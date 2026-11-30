@@ -71,32 +71,32 @@ destroy_radiation :: proc(m: ^Radiation) {
 //                           ** description : declination
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
-//                           ** max :
-//                           ** min : 0
-//                           ** unit :
+//                           ** max : 23.45
+//                           ** min : -23.45
+//                           ** unit : degree
 //             * name: astronomic_daylength
 //                           ** description : astronomic_daylength
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
-//                           ** max :
+//                           ** max : 24
 //                           ** min : 0
-//                           ** unit : mm
+//                           ** unit : h
 //             * name: effective_daylength
 //                           ** description : effective_daylength
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
-//                           ** max :
+//                           ** max : 24
 //                           ** min : 0
-//                           ** unit : mm
+//                           ** unit : h
 //             * name: photoperiodic_daylength
 //                           ** description : photoperiodic_daylength
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
-//                           ** max :
+//                           ** max : 24
 //                           ** min : 0
-//                           ** unit : mm
-//             * name: sunshine_hours_global_radiation
-//                           ** description : global radiation calculated from sunshine hours
+//                           ** unit : h
+//             * name: actual_global_radiation
+//                           ** description : global radiation: the input global_radiation if > 0, otherwise estimated from sunshine_hours and extraterrestrial radiation
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
 //                           ** max :
@@ -115,14 +115,14 @@ destroy_radiation :: proc(m: ^Radiation) {
 //                           ** datatype : DOUBLE
 //                           ** max :
 //                           ** min : 0
-//                           ** unit : MJ/m2
+//                           ** unit : J/m2
 //             * name: overcast_day_radiation
 //                           ** description : overcast_day_radiation
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
 //                           ** max :
 //                           ** min : 0
-//                           ** unit : MJ/m2
+//                           ** unit : J/m2
 //             * name: phot_act_radiation_mean
 //                           ** description : phot_act_radiation_mean
 //                           ** variablecategory : auxiliary
@@ -143,6 +143,8 @@ radiation_calculate_model :: proc(m: ^Radiation, s: ^Et_State, s1: ^Et_State, r:
 	a.phot_act_radiation_mean = 3600.0 * (decl_sin * a.astronomic_daylength + 24.0 / math.PI * decl_cos * math.sqrt(1.0 - arg_phot_act))
 	if a.phot_act_radiation_mean > 0.0 && a.astronomic_daylength > 0.0 {
 		a.clear_day_radiation = 0.5 * 1300.0 * a.phot_act_radiation_mean * cr_math.exp(-0.14 / (a.phot_act_radiation_mean / (a.astronomic_daylength * 3600.0)))
+	} else {
+		a.clear_day_radiation = 0.0
 	}
 	a.overcast_day_radiation = 0.2 * a.clear_day_radiation
 	solar_constant: f64
@@ -155,12 +157,12 @@ radiation_calculate_model :: proc(m: ^Radiation, s: ^Et_State, s1: ^Et_State, r:
 	sunset_solar_angle: f64
 	sunset_solar_angle = cr_math.acos(solar_angle)
 	a.extraterrestrial_radiation = sc * (sunset_solar_angle * decl_sin + decl_cos * cr_math.sin(sunset_solar_angle))
-	if ex.sunshine_hours > 0.0 {
-		if ex.global_radiation <= 0.0 && a.astronomic_daylength > 0.0 {
-			a.sunshine_hours_global_radiation = a.extraterrestrial_radiation * (0.19 + 0.55 * ex.sunshine_hours / a.astronomic_daylength)
-		} else {
-			a.sunshine_hours_global_radiation = 0.0
-		}
+	if ex.global_radiation > 0.0 {
+		a.actual_global_radiation = ex.global_radiation
+	} else if a.astronomic_daylength > 0.0 {
+		a.actual_global_radiation = a.extraterrestrial_radiation * (0.19 + 0.55 * ex.sunshine_hours / a.astronomic_daylength)
+	} else {
+		a.actual_global_radiation = 0.0
 	}
 }
 

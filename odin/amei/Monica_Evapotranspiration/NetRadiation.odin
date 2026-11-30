@@ -47,10 +47,10 @@ destroy_net_radiation :: proc(m: ^Net_Radiation) {
 //                           ** min : 0
 //                           ** default : 0
 //                           ** unit : dimensionless
-//             * name: global_radiation
-//                           ** description : global radiation
+//             * name: actual_global_radiation
+//                           ** description : global radiation (measured or estimated from sunshine hours, see Radiation)
 //                           ** inputtype : variable
-//                           ** variablecategory : exogenous
+//                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
 //                           ** max : 50
 //                           ** min : 0
@@ -105,10 +105,10 @@ net_radiation_calculate_model :: proc(m: ^Net_Radiation, s: ^Et_State, s1: ^Et_S
 	clear_sky_solar_radiation: f64
 	clear_sky_solar_radiation = (0.75 + 0.00002 * m.height_nn) * a.extraterrestrial_radiation
 	relative_shortwave_radiation: f64
-	relative_shortwave_radiation = clear_sky_solar_radiation > 0.0 ? min(ex.global_radiation / clear_sky_solar_radiation, 1.0) : 1.0
+	relative_shortwave_radiation = clear_sky_solar_radiation > 0.0 ? min(a.actual_global_radiation / clear_sky_solar_radiation, 1.0) : 1.0
 	bolzmann_constant: f64 = 0.0000000049
 	shortwave_radiation: f64
-	shortwave_radiation = (1.0 - m.reference_albedo) * ex.global_radiation
+	shortwave_radiation = (1.0 - m.reference_albedo) * a.actual_global_radiation
 	longwave_radiation: f64
 	longwave_radiation = bolzmann_constant * ((cr_math.pow(ex.min_air_temperature + 273.16, f64(4.0)) + cr_math.pow(ex.max_air_temperature + 273.16, f64(4.0))) / 2.0) * (1.35 * relative_shortwave_radiation - 0.35) * (0.34 - 0.14 * math.sqrt(a.vapor_pressure))
 	a.net_radiation = shortwave_radiation - longwave_radiation

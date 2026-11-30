@@ -84,10 +84,10 @@ destroy_stomata_resistance :: proc(m: ^Stomata_Resistance) {
 //                           ** unit : [mol m-2 s-1] or [cm3 cm-2 s-1]
 // - outputs:
 //             * name: stomata_resistance
-//                           ** description : stomata resistance (FAO default value is 100)
+//                           ** description : stomata resistance (FAO default value is 100, 0 if there is no crop)
 //                           ** variablecategory : auxiliary
 //                           ** datatype : DOUBLE
-//                           ** max : 10000
+//                           ** max : 1000000
 //                           ** min : 0
 //                           ** unit : s/m
 stomata_resistance_calculate_model :: proc(m: ^Stomata_Resistance, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
@@ -100,5 +100,7 @@ stomata_resistance_calculate_model :: proc(m: ^Stomata_Resistance, s: ^Et_State,
 		} else {
 			a.stomata_resistance = ex.atmospheric_co2_concentration * (1.0 + a.saturation_vapor_pressure_deficit / m.saturation_beta) / (m.stomata_conductance_alpha * a.gross_photosynthesis_reference_mol)
 		}
+	} else {
+		a.stomata_resistance = 0.0
 	}
 }
