@@ -48,7 +48,7 @@ destroy_saturation_vapor_pressure_deficit :: proc(m: ^Saturation_Vapor_Pressure_
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : kPa
-saturation_vapor_pressure_deficit_calculate_model :: proc(m: ^Saturation_Vapor_Pressure_Deficit, s: ^Amei_Ref_E_Tplus_State, s1: ^Amei_Ref_E_Tplus_State, r: ^Amei_Ref_E_Tplus_Rate, a: ^Amei_Ref_E_Tplus_Auxiliary, ex: ^Amei_Ref_E_Tplus_Exogenous, allocator := context.allocator) {
+saturation_vapor_pressure_deficit_calculate_model :: proc(m: ^Saturation_Vapor_Pressure_Deficit, s: ^Amei_Ref_Et_Plus_State, s1: ^Amei_Ref_Et_Plus_State, r: ^Amei_Ref_Et_Plus_Rate, a: ^Amei_Ref_Et_Plus_Auxiliary, ex: ^Amei_Ref_Et_Plus_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	a.saturation_vapor_pressure_deficit = a.saturated_vapor_pressure - a.vapor_pressure
 }

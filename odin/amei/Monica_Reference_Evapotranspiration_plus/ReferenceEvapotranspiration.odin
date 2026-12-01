@@ -114,7 +114,7 @@ destroy_reference_evapotranspiration :: proc(m: ^Reference_Evapotranspiration) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : mm
-reference_evapotranspiration_calculate_model :: proc(m: ^Reference_Evapotranspiration, s: ^Amei_Ref_E_Tplus_State, s1: ^Amei_Ref_E_Tplus_State, r: ^Amei_Ref_E_Tplus_Rate, a: ^Amei_Ref_E_Tplus_Auxiliary, ex: ^Amei_Ref_E_Tplus_Exogenous, allocator := context.allocator) {
+reference_evapotranspiration_calculate_model :: proc(m: ^Reference_Evapotranspiration, s: ^Amei_Ref_Et_Plus_State, s1: ^Amei_Ref_Et_Plus_State, r: ^Amei_Ref_Et_Plus_Rate, a: ^Amei_Ref_Et_Plus_Auxiliary, ex: ^Amei_Ref_Et_Plus_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	atmospheric_pressure: f64
 	atmospheric_pressure = 101.3 * cr_math.pow((293.0 - 0.0065 * m.height_nn) / 293.0, f64(5.26))

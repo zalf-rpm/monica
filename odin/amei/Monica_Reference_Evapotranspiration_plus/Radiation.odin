@@ -130,7 +130,7 @@ destroy_radiation :: proc(m: ^Radiation) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : J/m2
-radiation_calculate_model :: proc(m: ^Radiation, s: ^Amei_Ref_E_Tplus_State, s1: ^Amei_Ref_E_Tplus_State, r: ^Amei_Ref_E_Tplus_Rate, a: ^Amei_Ref_E_Tplus_Auxiliary, ex: ^Amei_Ref_E_Tplus_Exogenous, allocator := context.allocator) {
+radiation_calculate_model :: proc(m: ^Radiation, s: ^Amei_Ref_Et_Plus_State, s1: ^Amei_Ref_Et_Plus_State, r: ^Amei_Ref_Et_Plus_Rate, a: ^Amei_Ref_Et_Plus_Auxiliary, ex: ^Amei_Ref_Et_Plus_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	decl_sin: f64
 	decl_cos: f64

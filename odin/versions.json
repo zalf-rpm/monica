@@ -55,7 +55,7 @@
       },
       "EvapoTranspirationModels": {
         "url": "https://github.com/AgriculturalModelExchangeInitiative/EvapoTranspirationModels.git",
-        "commit": "169c5565e2a545825545d29e41278a576d7364e1",
+        "commit": "7f1aa35ef3c006193c27ccdd95cd82a00f741cd7",
         "path": "Monica",
         "packages": ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration", "Monica_Reference_Evapotranspiration", "Monica_Reference_Evapotranspiration_plus"]
       }

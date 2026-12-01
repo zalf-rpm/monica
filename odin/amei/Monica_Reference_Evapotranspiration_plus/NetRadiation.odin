@@ -100,7 +100,7 @@ destroy_net_radiation :: proc(m: ^Net_Radiation) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : MJ/m2
-net_radiation_calculate_model :: proc(m: ^Net_Radiation, s: ^Amei_Ref_E_Tplus_State, s1: ^Amei_Ref_E_Tplus_State, r: ^Amei_Ref_E_Tplus_Rate, a: ^Amei_Ref_E_Tplus_Auxiliary, ex: ^Amei_Ref_E_Tplus_Exogenous, allocator := context.allocator) {
+net_radiation_calculate_model :: proc(m: ^Net_Radiation, s: ^Amei_Ref_Et_Plus_State, s1: ^Amei_Ref_Et_Plus_State, r: ^Amei_Ref_Et_Plus_Rate, a: ^Amei_Ref_Et_Plus_Auxiliary, ex: ^Amei_Ref_Et_Plus_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	clear_sky_solar_radiation: f64
 	clear_sky_solar_radiation = (0.75 + 0.00002 * m.height_nn) * a.extraterrestrial_radiation

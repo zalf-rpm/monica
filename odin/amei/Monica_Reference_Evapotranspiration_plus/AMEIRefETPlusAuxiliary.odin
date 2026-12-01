@@ -1,6 +1,6 @@
 package monica_reference_evapotranspiration_plus
 
-Amei_Ref_E_Tplus_Auxiliary :: struct {
+Amei_Ref_Et_Plus_Auxiliary :: struct {
 	stomata_resistance: f64 `unit:"s/m"`, // stomata resistance (FAO default value is 100)
 	declination: f64 `unit:"degree"`, // declination
 	astronomic_daylength: f64 `unit:"h"`, // astronomic_daylength
@@ -18,5 +18,5 @@ Amei_Ref_E_Tplus_Auxiliary :: struct {
 	saturation_vapor_pressure_deficit: f64 `unit:"kPa"`, // saturation vapor pressure deficit
 }
 
-destroy_amei_ref_e_tplus_auxiliary :: proc(x: ^Amei_Ref_E_Tplus_Auxiliary) {
+destroy_amei_ref_et_plus_auxiliary :: proc(x: ^Amei_Ref_Et_Plus_Auxiliary) {
 }

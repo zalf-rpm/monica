@@ -22,37 +22,37 @@ import c2m "../../crop2ml"
 import rep "../../../../amei/Monica_Reference_Evapotranspiration_plus"
 
 Monica_Ref_Et_Plus :: struct {
-	c:     rep.Amei_Ref_E_Tplus_Component,
-	s, s1: rep.Amei_Ref_E_Tplus_State, // empty: the model has no state
-	r:     rep.Amei_Ref_E_Tplus_Rate,
-	a:     rep.Amei_Ref_E_Tplus_Auxiliary,
-	ex:    rep.Amei_Ref_E_Tplus_Exogenous,
+	c:     rep.Amei_Ref_Et_Plus_Component,
+	s, s1: rep.Amei_Ref_Et_Plus_State, // empty: the model has no state
+	r:     rep.Amei_Ref_Et_Plus_Rate,
+	a:     rep.Amei_Ref_Et_Plus_Auxiliary,
+	ex:    rep.Amei_Ref_Et_Plus_Exogenous,
 }
 
 make_monica_ref_et_plus :: proc(allocator: etm.Allocator) -> etm.Module {
 	b := new(Monica_Ref_Et_Plus, allocator)
-	b.c = rep.make_amei_ref_e_tplus_component(allocator)
+	b.c = rep.make_amei_ref_et_plus_component(allocator)
 	return etm.Module{data = b, type = Monica_Ref_Et_Plus}
 }
 
 destroy_monica_ref_et_plus :: proc(b: ^Monica_Ref_Et_Plus, allocator := context.allocator) {
 	context.allocator = allocator
-	rep.destroy_amei_ref_e_tplus_component(&b.c)
-	rep.destroy_amei_ref_e_tplus_state(&b.s)
-	rep.destroy_amei_ref_e_tplus_state(&b.s1)
-	rep.destroy_amei_ref_e_tplus_rate(&b.r)
-	rep.destroy_amei_ref_e_tplus_auxiliary(&b.a)
-	rep.destroy_amei_ref_e_tplus_exogenous(&b.ex)
+	rep.destroy_amei_ref_et_plus_component(&b.c)
+	rep.destroy_amei_ref_et_plus_state(&b.s)
+	rep.destroy_amei_ref_et_plus_state(&b.s1)
+	rep.destroy_amei_ref_et_plus_rate(&b.r)
+	rep.destroy_amei_ref_et_plus_auxiliary(&b.a)
+	rep.destroy_amei_ref_et_plus_exogenous(&b.ex)
 	free(b)
 }
 
 // The model has no init; its parameters are the site's latitude and height,
 // the reference albedo and λ (<= 0: MONICA's 0.408 and 0.000665 * pressure).
 monica_ref_et_plus_init :: proc(b: ^Monica_Ref_Et_Plus, in_: ^etm.Input, allocator := context.allocator) {
-	rep.amei_ref_e_tplus_component_set_latitude(&b.c, in_.latitude)
-	rep.amei_ref_e_tplus_component_set_height_nn(&b.c, in_.height_nn)
-	rep.amei_ref_e_tplus_component_set_reference_albedo(&b.c, in_.reference_albedo)
-	rep.amei_ref_e_tplus_component_set_latent_heat_of_vaporization(&b.c, max(in_.latent_heat_of_vaporization, 0))
+	rep.amei_ref_et_plus_component_set_latitude(&b.c, in_.latitude)
+	rep.amei_ref_et_plus_component_set_height_nn(&b.c, in_.height_nn)
+	rep.amei_ref_et_plus_component_set_reference_albedo(&b.c, in_.reference_albedo)
+	rep.amei_ref_et_plus_component_set_latent_heat_of_vaporization(&b.c, max(in_.latent_heat_of_vaporization, 0))
 }
 
 monica_ref_et_plus_step :: proc(b: ^Monica_Ref_Et_Plus, in_: ^etm.Input, out: ^etm.Output, allocator := context.allocator) {
@@ -68,7 +68,7 @@ monica_ref_et_plus_step :: proc(b: ^Monica_Ref_Et_Plus, in_: ^etm.Input, out: ^e
 	ex.wind_speed_height = in_.wind_speed_height
 	b.a.stomata_resistance = in_.stomata_resistance
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
-	rep.amei_ref_e_tplus_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
+	rep.amei_ref_et_plus_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
 	out.reference_evapotranspiration = b.a.reference_evapotranspiration
 	out.saturation_vapor_pressure_deficit = b.a.saturation_vapor_pressure_deficit
 	out.net_radiation = b.a.net_radiation

@@ -736,7 +736,7 @@ Monica_Reference_Evapotranspiration_plus, 2026-12-01 (the ET0 with the intermedi
 from the weather by the package's own units - radiation, vapour pressures and deficit, net
 radiation - as MONICA does; only the stomata resistance comes in):
 
-* EvapoTranspirationModels pinned at 169c556 (the new package; Monica_Evapotranspiration's
+* EvapoTranspirationModels pinned at 169c556, then 7f1aa35 (composition renamed AMEIRefETPlus; the new package; Monica_Evapotranspiration's
   Radiation gives actual_global_radiation, the input or else estimated from the sunshine hours,
   which NetRadiation reads; its stomata resistance is 0 without a crop).
 * Binding `monica/modules/evapotranspiration/monica_ref_et_plus/`, a driver only, in the

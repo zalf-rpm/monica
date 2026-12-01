@@ -66,7 +66,7 @@ destroy_saturated_vapor_pressure :: proc(m: ^Saturated_Vapor_Pressure) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : kPa
-saturated_vapor_pressure_calculate_model :: proc(m: ^Saturated_Vapor_Pressure, s: ^Amei_Ref_E_Tplus_State, s1: ^Amei_Ref_E_Tplus_State, r: ^Amei_Ref_E_Tplus_Rate, a: ^Amei_Ref_E_Tplus_Auxiliary, ex: ^Amei_Ref_E_Tplus_Exogenous, allocator := context.allocator) {
+saturated_vapor_pressure_calculate_model :: proc(m: ^Saturated_Vapor_Pressure, s: ^Amei_Ref_Et_Plus_State, s1: ^Amei_Ref_Et_Plus_State, r: ^Amei_Ref_Et_Plus_Rate, a: ^Amei_Ref_Et_Plus_Auxiliary, ex: ^Amei_Ref_Et_Plus_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	saturated_vapor_pressure_max: f64
 	saturated_vapor_pressure_max = 0.6108 * cr_math.exp(17.27 * ex.max_air_temperature / (237.3 + ex.max_air_temperature))

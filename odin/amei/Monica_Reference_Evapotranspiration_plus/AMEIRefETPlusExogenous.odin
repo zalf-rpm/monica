@@ -1,6 +1,6 @@
 package monica_reference_evapotranspiration_plus
 
-Amei_Ref_E_Tplus_Exogenous :: struct {
+Amei_Ref_Et_Plus_Exogenous :: struct {
 	global_radiation: f64 `unit:"MJ/m2"`, // global radiation
 	julian_day: int `unit:"day"`, // day of year
 	sunshine_hours: f64 `unit:"h"`, // number of sunshine hours
@@ -12,5 +12,5 @@ Amei_Ref_E_Tplus_Exogenous :: struct {
 	wind_speed_height: f64 `unit:"m"`, // height at which the wind speed has been measured
 }
 
-destroy_amei_ref_e_tplus_exogenous :: proc(x: ^Amei_Ref_E_Tplus_Exogenous) {
+destroy_amei_ref_et_plus_exogenous :: proc(x: ^Amei_Ref_Et_Plus_Exogenous) {
 }
