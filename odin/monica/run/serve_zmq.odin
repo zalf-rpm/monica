@@ -201,6 +201,17 @@ handle_env_message :: proc(
 	started_server_in_debug_mode: bool,
 	allocator := context.allocator,
 ) -> mio.Output {
+	// The request's allocator (an arena in the servers) is also the ambient
+	// one for building the env and running the model, so that what MONICA
+	// allocates without naming an allocator - arrays and maps growing from
+	// their zero value - goes with the request instead of staying on the heap
+	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (tools.process_cache_allocator); nothing in here frees through the
+	// context what was allocated elsewhere. The same for temp allocations: the
+	// thread's temp allocator is never reset in a server (run_monica's day loop
+	// has its own).
+	context.allocator = allocator
+	context.temp_allocator = allocator
 	out: mio.Output
 	custom_id := jx.get(msg_json, "customId")
 	out.custom_id = custom_id
@@ -373,6 +384,9 @@ serve_zmq_monica_full :: proc(
 		jx.arena_init(&msg_arena)
 		defer jx.arena_destroy(&msg_arena)
 		msg_allocator := jx.arena_allocator(&msg_arena)
+		// temp allocations of this message (e.g. jx.dump's sorted keys) go with
+		// it - the thread's temp allocator is never reset (PERFORMANCE.md O3)
+		context.temp_allocator = msg_allocator
 
 		msg: Msg
 		if int(poll_items[0].revents) & int(zmq.Poll_Event.POLLIN) != 0 {

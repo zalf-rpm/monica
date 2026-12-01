@@ -318,12 +318,23 @@ run_loop :: proc(
 ) {
 	for fbp.port_connector_in_connected(ports, PORT_ENV) &&
 	    fbp.port_connector_out_connected(ports, PORT_RESULT) {
+		// this message's temp allocations - capnp_dyn copies every string it
+		// sends into the temp allocator, the result JSON too - go with it
+		// (PERFORMANCE.md O3)
+		iter_arena: jx.Arena
+		jx.arena_init(&iter_arena)
+		defer jx.arena_destroy(&iter_arena)
+		context.temp_allocator = jx.arena_allocator(&iter_arena)
+
 		msg, err, ok := capnp_dyn.call(fbp.port_connector_in(ports, PORT_ENV), "read", nil)
 		if !ok {
 			// C++: catch (const kj::Exception &e) around the whole loop
 			fmt.eprintfln("%s: exception reading the env port: %s", APP_NAME, err)
 			return
 		}
+		// what capnp_dyn decodes per message lives on the heap until freed
+		// (PERFORMANCE.md O3); deferred to the end of this iteration
+		defer mcapnp.free_params(msg)
 		// C++: if (msg.isDone()) break;
 		if _, done := capnp_dyn.field_get(msg, "done"); done {
 			return
@@ -332,6 +343,7 @@ run_loop :: proc(
 		if !has_ip {
 			continue
 		}
+		defer mcapnp.free_params(in_ip)
 
 		// C++: simply forward open and close brackets downstream
 		ip_t := fbp.ip_type(in_ip)
@@ -366,12 +378,16 @@ run_loop :: proc(
 			fmt.eprintfln("%s: env IP content is not an Env: %s", APP_NAME, as_err)
 			continue
 		}
+		defer mcapnp.free_params(env)
 
 		result_json, produced := run_one(monica, env, monica_schema)
 		if !produced {
 			continue
 		}
 		write_result(ports, in_ip, result_json, to_attr, schema)
+		if _, local := monica.(^mcapnp.Run_Monica); local {
+			delete(result_json) // run_one's copy out of its arena
+		}
 	}
 }
 
@@ -416,12 +432,19 @@ run_one :: proc(
 		return text, true
 
 	case ^mcapnp.Run_Monica:
-		out := mcapnp.run_monica_env_blocking(m, env, context.allocator)
-		text := jx.dump(mio.output_to_json(&out, context.allocator), context.allocator)
+		// one arena per run, gone after the run (PERFORMANCE.md O3); the
+		// result is copied out of it, the caller frees it
+		arena: jx.Arena
+		jx.arena_init(&arena)
+		defer jx.arena_destroy(&arena)
+		a := jx.arena_allocator(&arena)
+		context.temp_allocator = a
+		out := mcapnp.run_monica_env_blocking(m, env, a)
+		text := jx.dump(mio.output_to_json(&out, a), a)
 		if len(text) == 0 {
 			return "", false
 		}
-		return text, true
+		return strings.clone(text), true
 	}
 	return "", false
 }

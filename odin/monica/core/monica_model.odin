@@ -32,6 +32,7 @@
 // already used for soil_temperature_step/soil_moisture_step/crop_module_step.
 package core
 
+import "base:runtime"
 import clim "../../support/climate"
 import "../../support/cr_math"
 import d "../../support/date"
@@ -71,6 +72,11 @@ Monica_Model :: struct {
 	// the climate data of every day so far (outputs read climate_data.#last.tavg),
 	// and which elements the climate data has - the same every day
 	climate_data:                    [dynamic][clim.ACD]f64,
+	// what the model was made with (make_monica_model) - in the servers the
+	// request's arena - for what the run adds to it later (the climate days,
+	// worksteps' crops and residues), so that it goes with the request
+	// (PERFORMANCE.md O3)
+	allocator:                       runtime.Allocator,
 	climate_present:                 bit_set[clim.ACD],
 	current_events:                  map[string]bool,
 	previous_days_events:            map[string]bool,
@@ -99,6 +105,8 @@ make_monica_model :: proc(
 	allocator := context.allocator,
 ) -> ^Monica_Model {
 	model := new(Monica_Model, allocator)
+	model.allocator = allocator
+	model.climate_data = make([dynamic][clim.ACD]f64, allocator)
 
 	model.site_params = cpp.site_params
 	model.env_params = cpp.env_params

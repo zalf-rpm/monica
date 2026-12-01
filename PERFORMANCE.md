@@ -3,7 +3,7 @@
 Status: written 2026-11-03; code references updated and Linux measurements added
 2026-12-01. Done: O1 (`-o:speed` is the default build), O4's CSV
 formatting and column storage (Hohenfinow2 on Linux: 1.98 s -> 0.16 s, 73 -> 27 MB),
-O2 and most of O3 (-> 21 MB), O5 (7 years without outputs 13.7 MB, C++ 12.3 MB). Companion to the review of the
+O2, O3 including the servers (memory flat over 1000+ requests), O5 (7 years without outputs 13.7 MB, C++ 12.3 MB). Companion to the review of the
 C++ MONICA (`PERFORMANCE.md` in the C++ repo, C++ `master`; finding numbers like "C++ B5"
 refer to it). Paths below are relative to `odin/` unless they say otherwise. Findings
 come from reading the code plus the measurements below; the leak and copy findings were
@@ -164,7 +164,37 @@ factors, the dead-roots map and the sorted keys are freed after use; `clear_even
 swaps and clears the two event maps. Massif, 1 vs 7 years without outputs: Odin grows
 ~0.75 KB per day (was ~4.5 KB), C++ ~0.3 KB; the rest is the climate map per day (O5).
 All 66 suite simulations identical (also with `MONICA_POISON_SCRATCH`). Not done: the
-hourly FvCB maps (off by default) and the servers' allocators (last bullets).
+hourly FvCB maps (off by default).
+
+**Servers - done 2026-12-01.** Measured with load clients (`tests/zmq_load_client.py`,
+`tests/capnp/load_client.py`, `fbp_harness.py` with more envs), Hohenfinow2 fixtures:
+
+| | before | now |
+|---|---|---|
+| `monica-zmq-server` (obj-outputs env) | +0.85 MB per request | 9.6 MB flat over 1500 requests |
+| `monica-capnp-server` | +2.9 MB per run | 16.5 MB flat over 1000 runs |
+| `monica-capnp-fbp-component` (inline MONICA) | +~0.8 MB per env | ~20 MB flat over 300 envs |
+
+Replies byte-identical to before; alternating two envs, each always gets its reply; the
+capnp acceptance tests (`run_client` + `compare_with_monica_run`, `capability_client`,
+`malformed_client`) and the fbp harness pass. What it took:
+- **Results with the run's allocator**: `Store_Data.allocator` (`run_monica`'s, the
+  request's arena in a server) for the columns, the obj-outputs rows (values fetched into
+  the scratch arena and copied, like the columns) and the aggregation; `Monica_Model.allocator`
+  for the climate history and the worksteps' crops and residues.
+- **The request's arena as `context.allocator` and `context.temp_allocator`** while the
+  env is built and the model runs (`handle_env_message`, `run_monica_env`): everything
+  that grows from a zero value without naming an allocator goes with the request.
+  Process-lifetime caches already name the heap (`tools.process_cache_allocator`);
+  `supported_patterns`' map now does too. Not around `capnp_dyn`, which frees what it
+  decoded through the context (`free_params`) - that is what corrupted the heap when the
+  whole capnp handler ran with an ambient arena.
+- **Temp allocators**: a thread's temp allocator is never reset in a server; the zmq
+  loop, the capnp call and each fbp message get their arena as temp allocator
+  (`capnp_dyn` copies every string it sends into it - the result JSON too).
+- **capnp_dyn values**: the decoded `env.rest` (the env JSON) is freed after parsing (the
+  JSON parser copies its strings); the fbp component frees each message, IP and Env
+  (`free_params`, now public) and runs MONICA in its own arena.
 
 Was:
 

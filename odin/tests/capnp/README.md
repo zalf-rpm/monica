@@ -184,3 +184,14 @@ Same tests, against a binary with no DLL next to it:
 Note `MONICA_CAPNP_SCHEMA_DIR`: unlike the C++, which links generated code, this
 server parses the `.capnp` files at runtime and defaults to a path relative to the
 executable — which no longer resolves once the exe is moved out of `odin/build/`.
+
+## `load_client.py` — memory over many runs
+
+    $PY load_client.py $SCHEMAS capnp://localhost:6789/monica-test-token <server-pid> 1000
+
+Sends the Hohenfinow2 fixture again and again and prints the server's resident
+memory (from `/proc`, so Linux) every so often; every reply must be the same.
+A server that keeps something of each request grows steadily
+(`PERFORMANCE.md` O3: 2.9 MB per run before, flat now). The ZMQ server's
+counterpart is `odin/tests/zmq_load_client.py`. For the fbp component, raise
+`N_ENVS` in `fbp_harness.py` and watch the component's memory.

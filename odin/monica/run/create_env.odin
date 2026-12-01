@@ -267,6 +267,9 @@ supported_patterns :: proc() -> map[string]Pattern_Proc {
 	@(static) m: map[string]Pattern_Proc
 	@(static) built: bool
 	if !built {
+		// built once for the process: not from the first caller's allocator
+		// (a request's arena in a server)
+		m = make(map[string]Pattern_Proc, 16, tl.process_cache_allocator())
 		m["include-from-file"] = pattern_from_file
 		m["ref"] = pattern_ref
 		m["humus_st2corg"] = pattern_humus2corg

@@ -338,7 +338,11 @@ spec_expr_eval :: proc(e: Spec_Expr, model: ^core.Monica_Model) -> bool {
 // (io/output_columns.odin), the C++ has a JSON array each. `scratch` holds
 // the jx.Values a day's outputs are fetched as, until they are copied into
 // the columns (reset after every store); `agg_buf` is aggregation scratch.
+// `allocator`: the run's (run_monica's), which every result is made with -
+// in the servers the request's arena, so that nothing of a request's results
+// stays on the heap after its reply (PERFORMANCE.md O3).
 Store_Data :: struct {
+	allocator:                    mem.Allocator,
 	within_event_start_end_range: Maybe(bool),
 	within_event_from_to_range:   Maybe(bool),
 	spec:                         Spec,
@@ -395,7 +399,10 @@ store_results :: proc(
 	results: ^[dynamic]mio.Column,
 	model: ^core.Monica_Model,
 ) {
-	allocator := context.allocator
+	allocator := store_data_allocator(sd)
+	if results^ == nil {
+		results^ = make([dynamic]mio.Column, 0, len(sd.output_ids), allocator)
+	}
 	if len(results^) < len(sd.output_ids) {
 		resize(results, len(sd.output_ids))
 	}
@@ -419,27 +426,50 @@ store_results :: proc(
 	reset_scratch(&sd.scratch)
 }
 
-// C++: void storeResultsObj(const vector<OId>&, vector<J11Object>&, const MonicaModel&) [private]
+// The allocator results are made with (Store_Data.allocator; a zero
+// Store_Data, as in the unit tests: context.allocator).
 @(private)
-store_results_obj :: proc(
-	output_ids: []mio.OId,
-	results: ^[dynamic]jx.Value,
-	model: ^core.Monica_Model,
-	allocator := context.allocator,
-) {
+store_data_allocator :: proc(sd: ^Store_Data) -> mem.Allocator {
+	return sd.allocator.procedure != nil ? sd.allocator : context.allocator
+}
+
+// C++: void storeResultsObj(const vector<OId>&, vector<J11Object>&, const MonicaModel&) [private]
+//
+// As store_results: fetched into the scratch arena, copied into the row.
+@(private)
+store_results_obj :: proc(sd: ^Store_Data, model: ^core.Monica_Model) {
+	allocator := store_data_allocator(sd)
+	if !sd.scratch_ready {
+		mem.dynamic_arena_init(&sd.scratch, allocator, allocator)
+		sd.scratch_ready = true
+	}
+	if sd.results_obj == nil {
+		sd.results_obj = make([dynamic]jx.Value, allocator)
+	}
 	result := make(jx.Object, allocator)
-	for &oid in output_ids {
-		if v, ok := mio.oid_get_value(model, oid); ok {
-			jx.obj_set(&result, mio.oid_output_name(&oid, context.temp_allocator), v, allocator)
+	{
+		context.allocator = mem.dynamic_arena_allocator(&sd.scratch)
+		for &oid in sd.output_ids {
+			if v, ok := mio.oid_get_value(model, oid); ok {
+				jx.obj_set(&result, mio.oid_output_name(&oid, context.temp_allocator), jx.clone(v, allocator), allocator)
+			}
 		}
 	}
-	append(results, jx.Value(result))
+	reset_scratch(&sd.scratch)
+	append(&sd.results_obj, jx.Value(result))
 }
 
 // C++: void monica::store_data_aggregate_results(StoreData*)
-store_data_aggregate_results :: proc(sd: ^Store_Data, allocator := context.allocator) {
+store_data_aggregate_results :: proc(sd: ^Store_Data) {
 	if len(sd.intermediate_results) == 0 {
 		return
+	}
+	allocator := store_data_allocator(sd)
+	if sd.results == nil {
+		sd.results = make([dynamic]mio.Column, 0, len(sd.intermediate_results), allocator)
+	}
+	if sd.agg_buf == nil {
+		sd.agg_buf = make([dynamic]f64, allocator)
 	}
 	if len(sd.results) < len(sd.intermediate_results) {
 		resize(&sd.results, len(sd.intermediate_results))
@@ -463,9 +493,13 @@ store_data_aggregate_results :: proc(sd: ^Store_Data, allocator := context.alloc
 // was empty. run_monica's final aggregation pass therefore adds one empty
 // row ({}) to every while / from-to section whose last range was already
 // aggregated, which the array path doesn't. Reproduced.
-store_data_aggregate_results_obj :: proc(sd: ^Store_Data, allocator := context.allocator) {
+store_data_aggregate_results_obj :: proc(sd: ^Store_Data) {
 	if len(sd.intermediate_results) == 0 {
 		return
+	}
+	allocator := store_data_allocator(sd)
+	if sd.results_obj == nil {
+		sd.results_obj = make([dynamic]jx.Value, allocator)
 	}
 
 	result := make(jx.Object, allocator)
@@ -538,7 +572,7 @@ store_data_store_results_if_spec_applies :: proc(
 		// check for at event
 		if spec_expr_is_set(spec.atf) && spec_expr_eval(spec.atf, model) {
 			if store_obj_outputs {
-				store_results_obj(sd.output_ids[:], &sd.results_obj, model)
+				store_results_obj(sd, model)
 			} else {
 				store_results(sd, &sd.results, model)
 			}
@@ -626,6 +660,7 @@ setup_storage :: proc(
 		}
 
 		sd: Store_Data
+		sd.allocator = allocator
 		sd.spec.orig_spec = e2os[i]
 		spec := sd.spec.orig_spec
 

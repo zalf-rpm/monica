@@ -617,15 +617,15 @@ workstep_is_active :: proc(ws: ^Workstep) -> bool {
 workstep_apply :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 	switch _ in ws.data {
 	case Sowing_Data:
-		return sowing_apply(&ws.data.(Sowing_Data), ws, model)
+		return sowing_apply(&ws.data.(Sowing_Data), ws, model, model.allocator)
 	case Automatic_Sowing_Data:
-		return automatic_sowing_apply(&ws.data.(Automatic_Sowing_Data), ws, model)
+		return automatic_sowing_apply(&ws.data.(Automatic_Sowing_Data), ws, model, model.allocator)
 	case Transplant_Data:
-		return transplant_apply(&ws.data.(Transplant_Data), ws, model)
+		return transplant_apply(&ws.data.(Transplant_Data), ws, model, model.allocator)
 	case Harvest_Data:
-		return harvest_apply(&ws.data.(Harvest_Data), ws, model)
+		return harvest_apply(&ws.data.(Harvest_Data), ws, model, model.allocator)
 	case Automatic_Harvest_Data:
-		return automatic_harvest_apply(&ws.data.(Automatic_Harvest_Data), ws, model)
+		return automatic_harvest_apply(&ws.data.(Automatic_Harvest_Data), ws, model, model.allocator)
 	case Cutting_Data:
 		return cutting_apply(&ws.data.(Cutting_Data), ws, model)
 	case Mineral_Fertilization_Data:

@@ -205,6 +205,9 @@ run_monica_run :: proc(
 		return "failed to allocate the per-call arena", false
 	}
 	call.allocator = jx.arena_allocator(&call.arena)
+	// this thread's temp allocator is never reset: the call's temp
+	// allocations (capnp_dyn's C strings) go with the call (PERFORMANCE.md O3)
+	context.temp_allocator = call.allocator
 
 	env_value, has_env := capnp_dyn.field_get(params, "env")
 	if !has_env {
@@ -246,6 +249,9 @@ run_monica_run :: proc(
 		)
 		return "", true
 	}
+	// decoded onto this thread's heap (context.allocator here); the JSON parser
+	// copies what it keeps
+	defer free_params(rest)
 
 	// C++: if (rest.getType() != StructuredText::Type::JSON)
 	//        return makeOutput("Error: 'rest' field is not valid JSON!");
@@ -419,6 +425,9 @@ run_call_abort :: proc(call: ^Run_Call, message: string) {
 // single KJ event loop thread.
 @(private)
 run_call_finish :: proc(call: ^Run_Call) {
+	// temp allocations of this call (e.g. jx.dump's sorted keys) go with it -
+	// the thread's temp allocator is never reset (PERFORMANCE.md O3)
+	context.temp_allocator = call.allocator
 	out: mio.Output
 	if call.rest_error != "" {
 		out = mio.make_output(call.rest_error, call.allocator)
@@ -521,6 +530,17 @@ run_monica_env :: proc(
 	soil_layers: jx.Value, // C++: J11Array soilLayers; a nil Value when absent
 	allocator := context.allocator,
 ) -> mio.Output {
+	// The request's allocator (an arena in the servers) is also the ambient
+	// one for building the env and running the model, so that what MONICA
+	// allocates without naming an allocator - arrays and maps growing from
+	// their zero value - goes with the request instead of staying on the heap
+	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (tools.process_cache_allocator); nothing in here frees through the
+	// context what was allocated elsewhere. The same for temp allocations: the
+	// thread's temp allocator is never reset in a server (run_monica's day loop
+	// has its own).
+	context.allocator = allocator
+	context.temp_allocator = allocator
 	env: run.Env
 
 	// C++ installs env.params.siteParameters.calculateAndSetPwpFcSatFunctions here;
@@ -658,6 +678,8 @@ run_monica_env_blocking :: proc(
 			allocator,
 		)
 	}
+	// decoded with context.allocator; the JSON parser copies what it keeps
+	defer free_params(rest)
 	if !structured_text_is_json(rest) {
 		return mio.make_output("Error: 'rest' field is not valid JSON!", allocator)
 	}
@@ -853,7 +875,8 @@ handle_call :: proc(
 //
 // Capability handles are NOT touched: they are plain handles the caller decides
 // the lifetime of, and run() holds on to them past the handler returning.
-@(private)
+// Also for anything else capnp_dyn decoded with the heap as context.allocator
+// (monica-capnp-fbp-component frees its messages with it).
 free_params :: proc(fields: []capnp_dyn.Field) {
 	for f in fields {
 		delete(f.name)
