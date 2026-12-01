@@ -213,6 +213,37 @@ Proto, as Debug; now RelWithDebInfo (Nix and Docker already built Release). Per 
 The rest (2-11 ms) is the dynamic API: the result JSON (777 KB for `sim-min`) converted
 through the C shim, and the pycapnp client.
 
+**Server profile and the JSON reply - done 2026-12-01.** Callgrind of the zmq server,
+20 requests `test_env.json`: the simulation ~50% of the instructions (the model step ~38%,
+the obj-output rows ~7%), writing the reply (`jx.dump`) ~25%, parsing the env ~12.5%,
+reading the climate CSV ~9%. The servers get a ready env, so reference resolution
+(`find_and_replace_references`) isn't part of it - that is `monica-run`'s setup only.
+In the reply:
+- `%.17g` (json11's number format, ~14%): `support/tools/format_g.odin` computes the 17
+  digits exactly with u128 integers - x = m * 2^e, one product m * 10^k (< 2^127), shift
+  and remainder, ties to even - for 0 and finite doubles from ~1e-6 to ~1e38; strconv
+  for the rest. 37 ns instead of 226 ns per number; identical to strconv and libc's
+  printf on 38 million values (32 million through the fast path; random bits, ties at
+  the 17th digit and neighbours, whole numbers, powers of two), pinned in
+  `tests/json_number_format_test.odin`. The %g string assembly is shared with the CSV's
+  %.6g.
+- Object keys (sorted, as json11's std::map, ~4-5%): `jx.dump` keeps the sorted key
+  lists it made and reuses one for an object with exactly the same keys (obj-output
+  rows, output ids).
+
+JSON output of all 66 suite simulations (149 MB) and the zmq replies (up to 777 KB)
+byte-identical. Per request, old and new alternating, 100 requests:
+
+| | before | now |
+|---|---|---|
+| zmq, `test_env.json` (160 days) | 9.2 ms | 8.1 ms |
+| zmq, `sim-min` (2557 days) | 72 ms | 63 ms |
+| capnp, `test_env.json` | 10.3 ms | 9.1 ms |
+| capnp, `sim-min` | 82.5 ms | 70 ms |
+
+Left in a server request: parsing the env JSON (core:encoding/json) and the climate CSV
+reader (which splits every line into strings first - also `monica-run`'s setup).
+
 Was:
 
 

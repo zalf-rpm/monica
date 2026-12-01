@@ -91,71 +91,11 @@ format_g6_fast :: proc(buf: []byte, x: f64) -> (string, bool) {
 		e += 1
 	}
 
-	// the 6 digits, and how many are left without trailing zeros
+	// the 6 digits
 	digits: [6]byte
 	for i := 5; i >= 0; i -= 1 {
 		digits[i] = byte('0' + n % 10)
 		n /= 10
 	}
-	nd := 6
-	for nd > 1 && digits[nd - 1] == '0' {
-		nd -= 1
-	}
-
-	i := 0
-	if x < 0 {
-		buf[i] = '-'
-		i += 1
-	}
-	if e >= -4 && e < 6 {
-		if e >= 0 {
-			for j in 0 ..= e {
-				buf[i] = digits[j]
-				i += 1
-			}
-			if nd > e + 1 {
-				buf[i] = '.'
-				i += 1
-				for j in e + 1 ..< nd {
-					buf[i] = digits[j]
-					i += 1
-				}
-			}
-		} else {
-			buf[i] = '0'
-			buf[i + 1] = '.'
-			i += 2
-			for _ in 0 ..< -e - 1 {
-				buf[i] = '0'
-				i += 1
-			}
-			for j in 0 ..< nd {
-				buf[i] = digits[j]
-				i += 1
-			}
-		}
-	} else {
-		buf[i] = digits[0]
-		i += 1
-		if nd > 1 {
-			buf[i] = '.'
-			i += 1
-			for j in 1 ..< nd {
-				buf[i] = digits[j]
-				i += 1
-			}
-		}
-		buf[i] = 'e'
-		buf[i + 1] = e < 0 ? '-' : '+'
-		i += 2
-		ae := abs(e)
-		if ae >= 100 {
-			buf[i] = byte('0' + ae / 100)
-			i += 1
-		}
-		buf[i] = byte('0' + ae / 10 % 10)
-		buf[i + 1] = byte('0' + ae % 10)
-		i += 2
-	}
-	return string(buf[:i]), true
+	return tl.format_g_digits(buf, x < 0, digits[:], e), true
 }

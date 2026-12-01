@@ -110,6 +110,9 @@ apply_oid_op :: proc(op: OId_Op, vs: []f64) -> f64 {
 apply_oid_op_json :: proc(op: OId_Op, js: []jx.Value, allocator := context.allocator) -> jx.Value {
 	if len(js) > 0 && jx.is_array(js[0]) {
 		dss := make([][dynamic]f64, len(jx.array_items(js[0])), context.temp_allocator)
+		for &ds in dss {
+			ds = make([dynamic]f64, 0, len(js), context.temp_allocator) // not the heap
+		}
 		for j in js {
 			for j2, i in jx.array_items(j) {
 				if i < len(dss) {

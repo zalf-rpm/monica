@@ -285,6 +285,52 @@ dump :: proc(v: Value, allocator := context.allocator) -> string {
 }
 
 dump_to :: proc(b: ^strings.Builder, v: Value) {
+	cache: Key_Order_Cache
+	dump_value(b, v, &cache)
+}
+
+// The sorted key lists of the objects written so far, by key count: an
+// output's rows (obj-outputs) and its output ids are many objects with the
+// same keys, so the sort is done once instead of once per object
+// (PERFORMANCE.md).
+@(private)
+Key_Order_Cache :: struct {
+	lists: [dynamic][]string,
+}
+
+// The keys of `o`, sorted - from the cache if a list there has exactly these
+// keys (same count, all present).
+@(private)
+sorted_keys :: proc(o: json.Object, cache: ^Key_Order_Cache) -> []string {
+	list_loop: for keys in cache.lists {
+		if len(keys) != len(o) {
+			continue
+		}
+		for k in keys {
+			if k not_in o {
+				continue list_loop
+			}
+		}
+		return keys
+	}
+	keys := make([]string, len(o), context.temp_allocator)
+	i := 0
+	for k in o {
+		keys[i] = k
+		i += 1
+	}
+	slice.sort(keys)
+	if cache.lists == nil {
+		cache.lists = make([dynamic][]string, 0, 8, context.temp_allocator)
+	}
+	if len(cache.lists) < 16 {
+		append(&cache.lists, keys)
+	}
+	return keys
+}
+
+@(private)
+dump_value :: proc(b: ^strings.Builder, v: Value, cache: ^Key_Order_Cache) {
 	switch n in v {
 	case json.Null:
 		strings.write_string(b, "null")
@@ -302,25 +348,18 @@ dump_to :: proc(b: ^strings.Builder, v: Value) {
 			if i > 0 {
 				strings.write_string(b, ", ")
 			}
-			dump_to(b, item)
+			dump_value(b, item, cache)
 		}
 		strings.write_string(b, "]")
 	case json.Object:
 		strings.write_string(b, "{")
-		keys := make([]string, len(n), context.temp_allocator)
-		i := 0
-		for k in n {
-			keys[i] = k
-			i += 1
-		}
-		slice.sort(keys)
-		for k, idx in keys {
+		for k, idx in sorted_keys(n, cache) {
 			if idx > 0 {
 				strings.write_string(b, ", ")
 			}
 			write_string_json11(b, k)
 			strings.write_string(b, ": ")
-			dump_to(b, n[k])
+			dump_value(b, n[k], cache)
 		}
 		strings.write_string(b, "}")
 	case:
@@ -341,11 +380,22 @@ write_double_json11 :: proc(b: ^strings.Builder, value: f64) {
 		return
 	}
 	buf: [64]byte
-	s := strconv.write_float(buf[:], value, 'g', 17, 64)
+	// exact integer path for most doubles (tools.format_g17_fast), strconv's
+	// arbitrary-precision decimal for the rest - the same text either way
+	if s, ok := tl.format_g17_fast(buf[:], value); ok {
+		strings.write_string(b, s)
+		return
+	}
+	strings.write_string(b, format_double_g17_exact(buf[:], value))
+}
+
+// %.17g through strconv (exact for every double), without the leading '+'.
+format_double_g17_exact :: proc(buf: []byte, value: f64) -> string {
+	s := strconv.write_float(buf, value, 'g', 17, 64)
 	if len(s) > 0 && s[0] == '+' {
 		s = s[1:]
 	}
-	strings.write_string(b, s)
+	return s
 }
 
 @(private)
