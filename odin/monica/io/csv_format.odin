@@ -6,11 +6,14 @@
 // Number formatting: C++'s `ostream << double` with no precision/flags set
 // anywhere in csv-format.cpp uses the stream's default - 6 significant
 // digits, %g-style (scientific below 1e-4 or at/above 1e6, trailing zeros
-// trimmed). Verified empirically (build/ref/fmt_test.cpp vs a throwaway Odin
-// probe) that Odin's `fmt` "%.6g" verb reproduces this byte-for-byte across
-// representative magnitudes, including the exponent digit count (e+06, not
-// e+006) and negative zero ("-0"). That's the formatting this file uses for
-// every NUMBER value.
+// trimmed). strconv.write_float(.., 'g', 6, 64) writes it byte for byte, once
+// its leading '+' is dropped: checked against libc's printf("%.6g") and
+// Odin's fmt "%.6g" (used here before, PERFORMANCE.md O4) on 14 million
+// values - random bit patterns, ties at the 7th digit, integers, subnormals,
+// e+06 / e-05 exponents, "-0". Only +Inf is kept as fmt wrote it ("+Inf");
+// libc writes "inf". Hohenfinow2's sim.json (552k cells): 1.20 s with
+// fmt.wprintf through the io.Writer, 0.37 s with fmt.bprintf into a buffer,
+// 0.29 s with strconv - most of the cost was wprintf's path through the stream.
 //
 // Line endings: the checked-in sim-min-out_section_*.csv baselines use \r\n
 // (the C++ side writes through a text-mode ofstream, which translates `endl`
@@ -133,15 +136,22 @@ write_output_header_rows :: proc(
 // output.csv-options.precision, not in the C++. The default 6 keeps the
 // C++'s formatting above; 17 makes every number round-trip, for checks that
 // compare values exactly.
+// A number as %.<precision>g (see the top of the file).
+@(private)
+write_number :: proc(w: io.Writer, x: f64, precision: int) {
+	buf: [64]byte
+	s := strconv.write_float(buf[:], x, 'g', precision, 64)
+	if s[0] == '+' && (precision != 6 || s != "+Inf") { 	// +Inf: as fmt's %.6g wrote it
+		s = s[1:]
+	}
+	io.write_string(w, s)
+}
+
 @(private)
 write_json_scalar :: proc(w: io.Writer, v: jx.Value, csv_sep, trailing: string, precision := 6) {
 	switch {
-	case jx.is_number(v) && precision == 6:
-		fmt.wprintf(w, "%.6g", jx.number_value(v))
 	case jx.is_number(v):
-		buf: [64]byte
-		s := strconv.write_float(buf[:], jx.number_value(v), 'g', precision, 64)
-		io.write_string(w, s[0] == '+' ? s[1:] : s)
+		write_number(w, jx.number_value(v), precision)
 	case jx.is_string(v):
 		s := jx.string_value_of(v)
 		if needs_quote(s, csv_sep) {

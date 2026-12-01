@@ -1,7 +1,8 @@
 # MONICA Odin port: performance review
 
 Status: written 2026-11-03; code references updated and Linux measurements added
-2026-12-01. Done: O1 (`-o:speed` is the default build). Companion to the review of the
+2026-12-01. Done: O1 (`-o:speed` is the default build), O4's CSV
+formatting. Companion to the review of the
 C++ MONICA (`PERFORMANCE.md` in the C++ repo, C++ `master`; finding numbers like "C++ B5"
 refer to it). Paths below are relative to `odin/` unless they say otherwise. Findings
 come from reading the code plus the measurements below; the leak and copy findings were
@@ -170,15 +171,18 @@ Now:
   allocator: `monica/capnp/run_monica_capnp.odin:351-358` records that this corrupted the
   heap.
 
-### O4. Output path: ~5x slower than C++ (high)
+### O4. Output path: ~5x slower than C++ (high) - formatting done 2026-12-01
 
-- **CSV formatting with `fmt`** (`io/csv_format.odin:139-140`): `fmt.wprintf(w, "%.6g",
-  ...)` per cell, ~1.8 us (`-o:speed`) / 3.5 us (default) per value - see the
-  measurements. The `precision != 6` branch right below already uses
-  `strconv.write_float(..., 'g', precision, 64)` at ~0.2 us. Change: use a `strconv`
-  path for 6 as well, **but it must reproduce `%.6g` byte for byte** (exponent format,
-  trailing zeros, `-0`) - presumably why `fmt` is used there; validate with the test
-  suites, or write a small `%g` formatter on top of `strconv`.
+- **CSV formatting with `fmt`** - done: `io/csv_format.odin:139-146` writes numbers with
+  `strconv.write_float(..., 'g', precision, 64)` for every precision (the leading `+`
+  dropped; `+Inf` kept as `fmt` wrote it). Checked byte for byte against libc's
+  `printf("%.6g")` and `fmt`'s `%.6g` on 14 million values (random bit patterns, ties at
+  the 7th digit, integers, subnormals, `-0`), pinned in `tests/csv_number_format_test.odin`;
+  all 66 suite simulations identical. Hohenfinow2 `sim.json` on Linux (`-o:speed`):
+  **1.20 s -> 0.29 s** (C++ 0.63 s), memory unchanged. Most of the cost wasn't the
+  formatting but `fmt.wprintf`'s path through the `io.Writer`: `fmt.bprintf` into a stack
+  buffer gives 0.37 s; in a stand-alone loop `wprintf` costs only ~0.3 us more per value,
+  in `monica-run` ~1.5 us (not investigated further).
 - **Rounding every output value calls `pow`**: `support/tools/algorithms.odin:39`
   (`cr_math.pow(10, digits)`) per value, per layer, per day via `round_or_not`
   (`io/output_paths.odin:491`). A table of exact powers of ten (0-22) is identical,
@@ -248,9 +252,10 @@ code comparable line by line.
 
 ## Suggested order
 
-1. **Output path (O4)**: `%.6g` via `strconv` (validated byte for byte), the `round`
-   power table, pre-sized/temp arrays in collection. Then profile the rest of the
-   collection (~1.1 s on Linux with `-o:speed`, C++ ~0.55 s).
+1. **Output path (O4)**: `%.6g` via `strconv` - done, Hohenfinow2 now 0.29 s (C++ 0.63 s).
+   Then profile what is left (~0.2 s of collection and writing), the `round` power
+   table, pre-sized arrays in collection, and outputs stored as columns of `f64` instead
+   of `jx.Value`s (formats written from the columns at the end).
 2. **Memory (O2, O3)**: per-day `free_all(context.temp_allocator)` (after
    `clear_events`), members instead of leaked per-day arrays, explicit allocators in the
    servers. Matters most for long runs and long-running servers.
