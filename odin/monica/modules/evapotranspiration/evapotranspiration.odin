@@ -8,13 +8,15 @@
 // capillary rise. Unlike soil temperature it changes MONICA's state: the soil
 // moisture and the surface water storage come in and go out again.
 //
-// Three modules: Monica_Evapotranspiration, MONICA's whole evapotranspiration,
+// Four modules: Monica_Evapotranspiration, MONICA's whole evapotranspiration,
 // Monica_AMEI_potential_Evapotranspiration, just its ET0 and potential ET
 // from intermediates (vapour pressures, net radiation, stomata resistance)
 // that are inputs here - from outside standalone, from MONICA's own ET0 as a
 // driver (core/evapotranspiration_impl.odin). It can't replace MONICA's own,
 // which also has to give the evaporation, transpiration and soil water.
-// Monica_Reference_Evapotranspiration is the same with only the ET0.
+// Monica_Reference_Evapotranspiration is the same with only the ET0;
+// Monica_Reference_Evapotranspiration_plus calculates the intermediates but
+// the stomata resistance itself, from the weather, as MONICA does.
 //
 // A module (R3): as in monica/modules/soil_temperature, its package with a
 // constant Module_Entry at the end, built in by a line in

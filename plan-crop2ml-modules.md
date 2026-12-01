@@ -732,6 +732,20 @@ as MONICA does):
 * Checks: refused integrated; as a driver on sim-min its ET0 == MONICA's (2557 days); standalone
   on the driver's inputs == the driver; Odin == the generated Python (5114 of 5114 values).
 
+Monica_Reference_Evapotranspiration_plus, 2026-12-01 (the ET0 with the intermediates calculated
+from the weather by the package's own units - radiation, vapour pressures and deficit, net
+radiation - as MONICA does; only the stomata resistance comes in):
+
+* EvapoTranspirationModels pinned at 169c556 (the new package; Monica_Evapotranspiration's
+  Radiation gives actual_global_radiation, the input or else estimated from the sunshine hours,
+  which NetRadiation reads; its stomata resistance is 0 without a crop).
+* Binding `monica/modules/evapotranspiration/monica_ref_et_plus/`, a driver only, in the
+  `amei` plugin. MONICA's evapotranspiration has no sunshine hours: they are 0 (overcast) where
+  globrad <= 0, which MONICA's climate input doesn't let happen.
+* Checks: refused integrated; as a driver on sim-min its ET0, net radiation and saturation
+  deficit == MONICA's (2557 days, bit-identical, with and without a crop); standalone on the
+  driver's inputs == the driver; Odin == the generated Python (7671 values, 2 within 1e-12).
+
 **Phase 6: a second process as a module (optional, proves R3).** E.g. move evapotranspiration's
 internal code behind its own union like soil temperature in phase 1, then write a small
 hand-written variant as the "PhD student" test case. Check: R1, R2, and that the variant needed

@@ -312,6 +312,8 @@ MODULES = {
                                                  lambda j, ls, d0: monica_amei_pot_et(j, ls)),
     "Monica_Reference_Evapotranspiration": ("EvapoTranspirationModels",
                                             lambda j, ls, d0: monica_ref_et(j, ls)),
+    "Monica_Reference_Evapotranspiration_plus": ("EvapoTranspirationModels",
+                                                 lambda j, ls, d0: monica_ref_et_plus(j, ls)),
 }
 
 
@@ -350,6 +352,26 @@ def monica_ref_et(j, layers):
         }
 
     columns = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit"]
+    return params, daily, lambda env, n: [env[c] for c in columns], columns
+
+
+def monica_ref_et_plus(j, layers):
+    """monica/modules/evapotranspiration/monica_ref_et_plus/monica_ref_et_plus.odin"""
+    params = {"latitude": j.get("Latitude", 0.0), "height_nn": j.get("HeightNN", 0.0),
+              "reference_albedo": j.get("ReferenceAlbedo", 0.0),
+              "latent_heat_of_vaporization": max(j.get("LatentHeatOfVaporization", 0.0), 0.0)}
+
+    def daily(day):
+        return {
+            "julian_day": int(day.get("julian_day") or julian_day(day["date"])),
+            "global_radiation": day.get("globrad", 0.0), "sunshine_hours": 0.0,
+            "max_air_temperature": day.get("tmax", 0.0), "min_air_temperature": day.get("tmin", 0.0),
+            "mean_air_temperature": day.get("tavg", 0.0), "relative_humidity": day.get("relative_humidity", 0.0),
+            "wind_speed": day.get("wind", 0.0), "wind_speed_height": day.get("wind_speed_height", 0.0),
+            "stomata_resistance": day.get("stomata_resistance", 0.0),
+        }
+
+    columns = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit", "net_radiation"]
     return params, daily, lambda env, n: [env[c] for c in columns], columns
 
 

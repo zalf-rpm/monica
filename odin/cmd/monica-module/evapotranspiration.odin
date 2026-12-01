@@ -38,7 +38,11 @@
 // crop), crop_remaining_evapotranspiration [mm], vapor_pressure,
 // saturated_vapor_pressure [kPa], stomata_resistance [s m-1], net_radiation
 // [MJ m-2]; Monica_Reference_Evapotranspiration the same without kc_factor,
-// developmental_stage and crop_remaining_evapotranspiration. A missing
+// developmental_stage and crop_remaining_evapotranspiration.
+// Monica_Reference_Evapotranspiration_plus reads Latitude, HeightNN,
+// ReferenceAlbedo and LatentHeatOfVaporization, and the daily columns
+// julian_day, tmin, tavg, tmax [°C], globrad [MJ m-2 d-1], relative_humidity
+// [0-1], wind, wind_speed_height and stomata_resistance. A missing
 // column is 0 and named on stderr. For modules with layers also
 // soil_moisture_1 ... soil_moisture_<n> [m3 m-3] (default: the layers'
 // SoilMoisture) and crop_transpiration_1 ... [mm] (default 0).

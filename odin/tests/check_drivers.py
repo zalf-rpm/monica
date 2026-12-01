@@ -27,6 +27,8 @@
 5. Monica_AMEI_potential_Evapotranspiration: refused integrated; as a driver
    MONICA's ET0 and potential ET; standalone the driver's outputs.
    Monica_Reference_Evapotranspiration the same, with only the ET0.
+   Monica_Reference_Evapotranspiration_plus too, which calculates the net
+   radiation and the vapour pressures itself: also they are MONICA's.
 
 Needs MONICA_PARAMETERS. Standard library only.
 """
@@ -48,7 +50,7 @@ MODULES = ["Monica_SoilTemp", "DSSAT_ST_standalone", "DSSAT_EPICST_standalone", 
            "SQ_Soil_Temperature", "Stics_soil_temperature"]
 DRIVERS = "modules.soil_temperature_drivers"
 ET_MODULES = ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration",
-              "Monica_Reference_Evapotranspiration"]
+              "Monica_Reference_Evapotranspiration", "Monica_Reference_Evapotranspiration_plus"]
 ET_INTEGRATED = ["Monica_Evapotranspiration"]  # the others only compute some of the outputs
 POT_ET = "Monica_AMEI_potential_Evapotranspiration"
 # its inputs (monica/modules/evapotranspiration's Daily)
@@ -60,6 +62,16 @@ REF_ET = "Monica_Reference_Evapotranspiration"
 REF_ET_INPUTS = ["tavg", "wind", "wind_speed_height", "vapor_pressure", "saturated_vapor_pressure",
                  "stomata_resistance", "net_radiation"]
 REF_ET_OUTPUTS = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit"]
+REF_ET_PLUS = "Monica_Reference_Evapotranspiration_plus"
+REF_ET_PLUS_INPUTS = ["julian_day", "tmin", "tavg", "tmax", "globrad", "relative_humidity", "wind",
+                      "wind_speed_height", "stomata_resistance"]
+REF_ET_PLUS_OUTPUTS = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit", "net_radiation"]
+# its parameters (monica/modules/evapotranspiration's Input): monica-module's
+# input file key -> Input field, taken from what the driver got
+REF_ET_PLUS_PARAMS = {"Latitude": "latitude", "HeightNN": "height_nn", "ReferenceAlbedo": "reference_albedo",
+                      "LatentHeatOfVaporization": "latent_heat_of_vaporization"}
+# MONICA's intermediates it calculates itself (Daily, what the other drivers get)
+REF_ET_PLUS_MONICA = ["net_radiation", "vapor_pressure", "saturated_vapor_pressure"]
 ET_DRIVERS = "modules.evapotranspiration_drivers"
 ET_SCALARS = ["reference_evapotranspiration", "net_radiation", "evaporated_from_surface", "actual_evaporation",
               "actual_transpiration", "actual_evapotranspiration"]
@@ -240,7 +252,7 @@ def evapotranspiration(monica_run, work):
         check(same, f"{m} integrated: MONICA's evaporation/transpiration/ET0 == the module's, {len(days)} days")
 
 
-def et0_driver(monica_run, monica_module, work, module, inputs, outputs, tag):
+def et0_driver(monica_run, monica_module, work, module, inputs, outputs, tag, params=None, monica=()):
     """Monica_AMEI_potential_Evapotranspiration (and, without the potential
     ET, Monica_Reference_Evapotranspiration): refused integrated; as a
     driver, MONICA's ET0, and MONICA's potential ET before evaporation from
@@ -248,7 +260,12 @@ def et0_driver(monica_run, monica_module, work, module, inputs, outputs, tag):
     remaining ET with a crop, ET0 * Kc without, at most 6.5 mm) - the full
     module reports it after that; standalone on the inputs the driver got, the
     driver's outputs. tests/check_modules.sh compares that standalone run with
-    the generated Python."""
+    the generated Python.
+
+    params: the standalone input file's parameters (key -> Input field, the
+    driver's values; default: HeightNN from the site). monica: MONICA's
+    intermediates (Daily) the module calculates itself; then its net
+    radiation and saturation deficit must be MONICA's too."""
     print(f"== {module}")
     j = json.loads((H2 / "sim-min.json").read_text())
     for key in ("crop.json", "site.json", "climate.csv"):
@@ -268,12 +285,24 @@ def et0_driver(monica_run, monica_module, work, module, inputs, outputs, tag):
     cols = ["Date", {"path": "soil_moisture.reference_evapotranspiration", "name": "ET0"}]
     cols += [{"path": f"{m}.output.{v}", "name": v} for v in outputs]
     cols += [{"path": f"{m}.input.daily.{v}", "name": f"in.{v}"} for v in inputs]
+    cols += [{"path": f"{m}.input.{v}", "name": f"param.{v}"} for v in (params or {}).values()]
+    cols += [{"path": f"{m}.input.daily.{v}", "name": f"monica.{v}"} for v in monica]
     out["events"] = ["daily", cols]
     (work / f"{name}.json").write_text(json.dumps(j, indent=1))
     run([monica_run, f"{name}.json"], work)
     days = read_section(work / f"{name}.csv")
-    check(len(days) > 0 and all(r["reference_evapotranspiration"] == r["ET0"] for r in days),
-          f"driver ET0 == MONICA's, {len(days)} days")
+    def same_as_monica(what, ours, monicas):
+        same = [ours(r) == monicas(r) for r in days]
+        msg = f"driver {what} == MONICA's, {len(days)} days"
+        if not all(same):
+            rel = max(abs(ours(r) - monicas(r)) / max(abs(monicas(r)), 1e-300) for r in days)
+            msg += f" ({same.count(False)} differ, largest relative difference {rel:.3g})"
+        check(len(days) > 0 and all(same), msg)
+    same_as_monica("ET0", lambda r: float(r["reference_evapotranspiration"]), lambda r: float(r["ET0"]))
+    if "net_radiation" in monica:
+        same_as_monica("net radiation", lambda r: float(r["net_radiation"]), lambda r: float(r["monica.net_radiation"]))
+        same_as_monica("saturation deficit", lambda r: float(r["saturation_vapor_pressure_deficit"]),
+                       lambda r: float(r["monica.saturated_vapor_pressure"]) - float(r["monica.vapor_pressure"]))
 
     def potential(r):
         p = (float(r["in.crop_remaining_evapotranspiration"]) if int(r["in.developmental_stage"]) > 0
@@ -287,10 +316,14 @@ def et0_driver(monica_run, monica_module, work, module, inputs, outputs, tag):
         f.write(",".join(["date"] + inputs) + "\n")
         for r in days:
             f.write(",".join([r["Date"]] + [r[f"in.{v}"] for v in inputs]) + "\n")
-    site = json.loads((H2 / j["site.json"]).read_text())
-    height = site["SiteParameters"]["HeightNN"]
-    height = height[0] if isinstance(height, list) else height
-    (work / f"{tag}-standalone.json").write_text(json.dumps({"HeightNN": height, "Daily": f"{tag}-standalone.csv"}))
+    if params:
+        standalone = {k: float(days[0][f"param.{v}"]) for k, v in params.items()}
+    else:
+        site = json.loads((H2 / j["site.json"]).read_text())
+        height = site["SiteParameters"]["HeightNN"]
+        standalone = {"HeightNN": height[0] if isinstance(height, list) else height}
+    standalone["Daily"] = f"{tag}-standalone.csv"
+    (work / f"{tag}-standalone.json").write_text(json.dumps(standalone))
     run([monica_module, "run", "Evapotranspiration", module, f"{tag}-standalone.json", f"{tag}-standalone-out.csv"],
         work)
     sa = list(csv.DictReader(open(work / f"{tag}-standalone-out.csv", newline="")))
@@ -317,6 +350,8 @@ def main():
                "pot-et")
     et0_driver(ns.monica_run.resolve(), ns.monica_module.resolve(), work, REF_ET, REF_ET_INPUTS, REF_ET_OUTPUTS,
                "ref-et")
+    et0_driver(ns.monica_run.resolve(), ns.monica_module.resolve(), work, REF_ET_PLUS, REF_ET_PLUS_INPUTS,
+               REF_ET_PLUS_OUTPUTS, "ref-et-plus", REF_ET_PLUS_PARAMS, REF_ET_PLUS_MONICA)
     print("== FAIL" if failures else "== PASS")
     return 1 if failures else 0
 

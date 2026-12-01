@@ -11,6 +11,7 @@ package amei_plugin
 
 import et_amei_pot "../../monica/modules/evapotranspiration/monica_amei_pot_et"
 import et_ref "../../monica/modules/evapotranspiration/monica_ref_et"
+import et_ref_plus "../../monica/modules/evapotranspiration/monica_ref_et_plus"
 import etm "../../monica/modules/evapotranspiration"
 import pl "../../monica/modules/plugin"
 import stm "../../monica/modules/soil_temperature"
@@ -37,7 +38,11 @@ st_entries := [?]stm.Module_Entry {
 	st_stics.stics_entry,
 }
 @(private = "file")
-et_entries := [?]etm.Module_Entry{et_amei_pot.monica_amei_pot_et_entry, et_ref.monica_ref_et_entry}
+et_entries := [?]etm.Module_Entry {
+	et_amei_pot.monica_amei_pot_et_entry,
+	et_ref.monica_ref_et_entry,
+	et_ref_plus.monica_ref_et_plus_entry,
+}
 @(private = "file")
 infos: [len(st_entries) + len(et_entries)]pl.Module_Info
 

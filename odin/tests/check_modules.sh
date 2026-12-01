@@ -70,4 +70,8 @@ python tools/module_reference.py --compare "$D/pot-et-standalone-py.csv" "$D/pot
   "$D/ref-et-standalone.json" "$D/ref-et-standalone-py.csv"
 echo -n "Monica_Reference_Evapotranspiration Odin vs Python: "
 python tools/module_reference.py --compare "$D/ref-et-standalone-py.csv" "$D/ref-et-standalone-out.csv" || rc=1
+"$PIXI" run "${PYCROPML_ENV[@]}" python tools/module_reference.py Monica_Reference_Evapotranspiration_plus \
+  "$D/ref-et-plus-standalone.json" "$D/ref-et-plus-standalone-py.csv"
+echo -n "Monica_Reference_Evapotranspiration_plus Odin vs Python: "
+python tools/module_reference.py --compare "$D/ref-et-plus-standalone-py.csv" "$D/ref-et-plus-standalone-out.csv" || rc=1
 exit "$rc"
