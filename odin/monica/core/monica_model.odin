@@ -748,6 +748,12 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		relhumid = v
 	}
 
+	// as for the crop step: -1.0 without sunshine hours in the climate data
+	sunhours := -1.0
+	if v, ok := daily_climate[.sunhours]; ok {
+		sunhours = v
+	}
+
 	// test if simulated gw or measured values should be used
 	gw_available, gw_depth := p.get_groundwater_information(
 		&model.groundwater_information,
@@ -839,6 +845,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		int(julday),
 		et0,
 		model.sim_params.dual_kc_method,
+		sunshine_hours = sunhours,
 	)
 
 	if model.soil_organic.mod_params.mineral_n_as_rates {

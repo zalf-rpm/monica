@@ -11,6 +11,7 @@ import "core:testing"
 import tl "../support/tools"
 import "../support/cr_math"
 import mcore "../monica/core"
+import p "../monica/params"
 
 // soil_moisture.odin's reference_evapotranspiration before G1, the part
 // leading to the extraterrestrial radiation, verbatim.
@@ -51,4 +52,31 @@ test_soil_et0_extraterrestrial_radiation_is_the_crops :: proc(t: ^testing.T) {
 		}
 	}
 	testing.expectf(t, mismatches == 0, "%d mismatches", mismatches)
+}
+
+// Without a global radiation, soil moisture's ET0 uses the one crop_radiation
+// estimates from the sunshine hours, as the crop's ET0 does - not 0 (the C++).
+@(test)
+test_soil_et0_global_radiation_from_sunshine_hours :: proc(t: ^testing.T) {
+	site := p.Site_Parameters {
+		latitude  = 52.8,
+		height_nn = 50,
+	}
+	crop_ps := p.Crop_Module_Parameters {
+		reference_albedo = 0.23,
+	}
+	sm := mcore.Soil_Moisture {
+		site_params     = &site,
+		crop_mod_params = &crop_ps,
+	}
+	et0 :: proc(sm: ^mcore.Soil_Moisture, globrad, sunshine_hours: f64) -> f64 {
+		return mcore.reference_evapotranspiration(sm, 25, 12, 0.65, 18.5, 2.5, 2, globrad, sunshine_hours, 172)
+	}
+	estimated := mcore.crop_radiation({julian_day = 172, latitude = 52.8, sunshine_hours = 8}).global_radiation
+	testing.expect(t, estimated > 0)
+	// the estimate, as if measured
+	testing.expect_value(t, et0(&sm, 0, 8), et0(&sm, estimated, -1))
+	// a measured one is used as it is
+	testing.expect_value(t, et0(&sm, 15, 8), et0(&sm, 15, -1))
+	testing.expect(t, et0(&sm, 0, 8) != et0(&sm, 15, 8))
 }

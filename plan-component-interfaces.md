@@ -368,6 +368,13 @@ What was done:
     extraterrestrial radiation is bit-identical: the former code is kept in
     `tests/radiation_shared_test.odin` as the reference, checked for every day
     of the year at latitudes -66..66.
+  - 2026-12-01, a deliberate deviation from the C++: soil moisture's ET0 also
+    gets the sunshine hours and uses crop_radiation's global radiation (the
+    measured one, or without one the estimate from the sunshine hours), as the
+    crop's ET0 does; the C++ uses the measured one, also when it is 0. No
+    difference in practice: MONICA's climate input already estimates a missing
+    global radiation from the sunshine hours (C++ suites identical). Checked
+    in `tests/radiation_shared_test.odin`.
 - **G2 One Penman-Monteith ET0.** Soil moisture's `reference_evapotranspiration`
   repeated the crop's FAO-56 formulas; the only difference is the stomata
   resistance (the FAO default `STOMATA_RESISTANCE`, 100 s m-1, vs. the crop's
