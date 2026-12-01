@@ -88,6 +88,8 @@ Watch out for:
 - **Your local vcpkg checkout** must be at least as new as the baseline. In
   manifest mode the override is resolved against the checkout's own versions
   database. `check-pins` reports this as `capnproto vcpkg version`.
+- **CI** checks vcpkg out at `vcpkg_baseline` (`.github/workflows/odin.yml`), so
+  moving the baseline also moves the vcpkg tool CI bootstraps.
 - **Nix:** `flake.nix` takes nixpkgs' `capnproto` recipe and swaps in our
   source. For a version far from what nixpkgs ships, the recipe may need
   adjustments (patches, CMake flags); `nix build` will show it. When our version
