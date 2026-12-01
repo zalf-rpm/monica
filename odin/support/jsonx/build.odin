@@ -65,3 +65,24 @@ obj :: proc(allocator: Allocator, pairs: ..Pair) -> Value {
 obj_set :: proc(o: ^Object, key: string, v: Value, allocator: Allocator) {
 	o[strings.clone(key, allocator)] = v
 }
+
+// A deep copy of v, all of it in `allocator`.
+clone :: proc(v: Value, allocator := context.allocator) -> Value {
+	#partial switch x in v {
+	case String:
+		return Value(String(strings.clone(string(x), allocator)))
+	case Array:
+		arr := make(Array, 0, len(x), allocator)
+		for it in x {
+			append(&arr, clone(it, allocator))
+		}
+		return Value(arr)
+	case Object:
+		obj := make(Object, len(x), allocator)
+		for k, it in x {
+			obj[strings.clone(k, allocator)] = clone(it, allocator)
+		}
+		return Value(obj)
+	}
+	return v
+}

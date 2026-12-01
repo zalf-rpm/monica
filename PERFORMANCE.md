@@ -2,7 +2,7 @@
 
 Status: written 2026-11-03; code references updated and Linux measurements added
 2026-12-01. Done: O1 (`-o:speed` is the default build), O4's CSV
-formatting. Companion to the review of the
+formatting and column storage (Hohenfinow2 on Linux: 1.98 s -> 0.16 s, 73 -> 27 MB). Companion to the review of the
 C++ MONICA (`PERFORMANCE.md` in the C++ repo, C++ `master`; finding numbers like "C++ B5"
 refer to it). Paths below are relative to `odin/` unless they say otherwise. Findings
 come from reading the code plus the measurements below; the leak and copy findings were
@@ -67,6 +67,8 @@ the breakdown), binaries alternating. The C++ Release binary (`_cmake_release`, 
   With it the model step is as fast as C++; the output path takes ~1.1 s vs ~0.55 s.
 - `-no-bounds-check` on top of `-o:speed`: 1.16 s vs 1.20 s (~3%), same results.
 - Memory: still ~9 MB more than C++ without outputs (O2, O3).
+- After O4 (same day, `-o:speed`): `sim.json`'s ~178 entries 0.16 s, 27 MB (C++ 0.63 s,
+  60 MB); no outputs 0.08 s, 21 MB.
 - The whole test suite run (66 simulations, `-j 8`): 36 s `-o:minimal`, 29 s `-o:speed`
   (mostly git and process start).
 
@@ -158,10 +160,8 @@ Now:
   day's accumulator maps.
 - In the servers these escape the per-request arena (`serve_zmq.odin:372-375`), because
   a zero-value `[dynamic]`/map takes `context.allocator` on first use. Same for
-  `Store_Data.results` / `intermediate_results` (`run/run_monica.odin:352-363`, one
-  48-byte `jx.Value` per output per day, e.g. ~16 MB for 30 daily columns x 30 years),
-  `oid_get_value` without allocator (`run_monica.odin:361, 377` ->
-  `io/build_output.odin:150-151, 543, 560`), `model.climate_data`
+  `Store_Data.results` / `intermediate_results` (now columns, 8 bytes per number, O4),
+  `model.climate_data`
   (`run_monica.odin:931`) and the `ref_cache` maps (`run/create_env.odin:37-60`,
   `reset_caches` sets them to nil without freeing).
 - Change: scratch arrays as members sized once in the constructors (zeroed where C++ relies
@@ -183,19 +183,43 @@ Now:
   formatting but `fmt.wprintf`'s path through the `io.Writer`: `fmt.bprintf` into a stack
   buffer gives 0.37 s; in a stand-alone loop `wprintf` costs only ~0.3 us more per value,
   in `monica-run` ~1.5 us (not investigated further).
-- **Rounding every output value calls `pow`**: `support/tools/algorithms.odin:39`
+
+  Then a fast path (`io/number_format.odin`): `strconv` uses an arbitrary-precision
+  decimal and was still ~half of `monica-run`'s instructions (callgrind). For precision 6,
+  |x| is scaled into [1e5, 1e6) with one multiplication or division by an exact power of
+  ten (correctly rounded, < 1.2e-10 off) and rounded to an integer; within 1e-6 of a tie,
+  or outside ~[1e-17, 1e22), the exact `strconv` path decides. 30 ns instead of 128 ns per
+  value; identical to the exact path and to libc on 43 million values (random bits, ties
+  at the 7th digit and their neighbours, rounded outputs). Hohenfinow2: **0.28 s ->
+  0.21 s**.
+- **Rounding every output value calls `pow`** - done (`tools.pow10`,
+  `support/tools/algorithms.odin:31-44`; ~0.02 s). Was: `support/tools/algorithms.odin:39`
   (`cr_math.pow(10, digits)`) per value, per layer, per day via `round_or_not`
   (`io/output_paths.odin:491`). A table of exact powers of ten (0-22) is identical,
   since `cr` `pow` is correctly rounded. The C++ `Tools::round` has the same cost
   (`mas_cpp_misc/tools/algorithms.h:441`, now C++ B17a).
-- **Per-day allocations in collection** (`io/build_output.odin:150-151`): every
-  unaggregated layer output allocates an array per day growing from capacity 0 (give it
-  `to-from+1`); every aggregated layer output allocates `vs` and never frees it (temp
-  allocator); `Date` allocates twice per day (`:543`, `to_iso_date_string` + clone in
-  `jx.s`); obj-outputs build a map and clone a key per output per day
-  (`run_monica.odin:375-381`) - compute names once.
-- **Values as `jx.Value`**: a 48-byte union per cell (vs. 8 bytes for an `f64` column); a
-  bigger, bit-identical refactor.
+- **Values as `jx.Value`** - done 2026-12-01: results are columns
+  (`io/output_columns.odin`): a column takes the kind of its first value - `f64` per row,
+  a fixed number of `f64`s per row (layers), or a string - and turns generic (`jx.Value`s,
+  as before) for anything else: bools (which aggregate as 0), mixed kinds, varying layer
+  counts. Integers become `f64` (the CSV writes both through `%.6g`; `jx.dump` writes the
+  same text for whole numbers). Aggregation runs on the `f64`s (`column_aggregate_into`),
+  the CSV writer reads the columns directly, JSON (`output_to_json`, the servers) is
+  built from them at the end. Values are fetched into a per-section scratch arena
+  (`Store_Data.scratch`, reset after each day's store) and copied into the columns, so the
+  per-day arrays and `Date` strings of the getters below no longer stay allocated.
+  Checked: CSV of all 66 suite simulations and their JSON output byte-identical, the
+  obj-outputs form too (Hohenfinow2); a validation build
+  (`-define:MONICA_POISON_OUTPUT_SCRATCH=true`) overwrites the scratch memory after every
+  day, with the same results (no getter keeps scratch memory); unit tests compare columns
+  with the `jx.Value` path (`tests/output_columns_test.odin`). Hohenfinow2: **0.21 s ->
+  0.16 s, 72 -> 27 MB** peak (C++ 0.63 s, 60 MB).
+- **Per-day allocations in collection** (`io/build_output.odin:150-151`), now in the
+  scratch arena: every unaggregated layer output allocates an array per day growing from
+  capacity 0 (give it `to-from+1`); every aggregated layer output allocates `vs`; `Date`
+  allocates twice per day (`:543`, `to_iso_date_string` + clone in `jx.s`); obj-outputs
+  build a map and clone a key per output per day (`run_monica.odin:375-381`) - compute
+  names once. Small now.
 - Lambda outputs do one int-keyed map lookup per output per day
   (`io/output_paths.odin:395`): store the proc pointer in `OId` when parsing.
 - `for oid, i in output_ids` (`run_monica.odin:355`) and `oid := oid_in`
@@ -239,7 +263,7 @@ code comparable line by line.
 | B13 `OId` copies | mostly doesn't apply | no vtable, slices, no `std::function`; see O4 |
 | B14 output function lookup | applies differently | path outputs use a plan compiled once (`support/reflectpath/reflectpath.odin:521-694`, cheap); lambda outputs see O4 |
 | B15 unused `origSpec.dump()` | doesn't apply (removed, `run_monica.odin:475`) | |
-| B16 results storage | applies differently | no heap node per scalar, but see O4; the end-of-run copy doesn't apply |
+| B16 results storage | applies differently | no heap node per scalar; columns of `f64` (O4, done); the end-of-run copy doesn't apply |
 | B17 CSV `endl` flush | doesn't apply | 64 KiB `bufio`, one flush per section (`csv_format.odin:194`); but see O4 (`fmt`) |
 | B18 unused env dump | doesn't apply | |
 | B19 climate round trip, re-read per request | applies | `run/create_env_json.odin:174-190` -> `run_monica.odin:159`; `serve_zmq.odin:231-238`, `run_monica_capnp.odin:573-581` |
@@ -252,10 +276,11 @@ code comparable line by line.
 
 ## Suggested order
 
-1. **Output path (O4)**: `%.6g` via `strconv` - done, Hohenfinow2 now 0.29 s (C++ 0.63 s).
-   Then profile what is left (~0.2 s of collection and writing), the `round` power
-   table, pre-sized arrays in collection, and outputs stored as columns of `f64` instead
-   of `jx.Value`s (formats written from the columns at the end).
+1. **Output path (O4)**: `%.6g` via `strconv` plus a fast exact path, the `round` power
+   table, columns instead of `jx.Value`s - done, Hohenfinow2 now 0.16 s and 27 MB (C++
+   0.63 s, 60 MB; without outputs Odin 0.08 s, 21 MB). Left: getters writing straight into
+   the columns (no `jx.Value` per day at all), lambda lookup, setup
+   (`find_and_replace_references`, climate CSV).
 2. **Memory (O2, O3)**: per-day `free_all(context.temp_allocator)` (after
    `clear_events`), members instead of leaked per-day arrays, explicit allocators in the
    servers. Matters most for long runs and long-running servers.

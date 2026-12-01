@@ -191,11 +191,12 @@ oid_output_name :: proc(oid: ^OId, allocator := context.allocator) -> string {
 //
 // Exactly one of results / resultsObj is filled, depending on the env's
 // "obj-outputs?" (see run.env_return_obj_outputs): results is one column per
-// output id, resultsObj one JSON object per row, keyed by oid_output_name.
+// output id (output_columns.odin; the C++ has a JSON array each), resultsObj
+// one JSON object per row, keyed by oid_output_name.
 Output_Data :: struct {
 	orig_spec:   string,
 	output_ids:  [dynamic]OId,
-	results:     [dynamic][dynamic]jx.Value,
+	results:     [dynamic]Column,
 	results_obj: [dynamic]jx.Value,
 }
 
@@ -248,9 +249,11 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 	for &dd in out.data {
 		rs := make(jx.Array, 0, max(len(dd.results), len(dd.results_obj)), allocator)
 		if len(dd.results) > 0 {
-			for r in dd.results {
-				row := make(jx.Array, 0, len(r), allocator)
-				append(&row, ..r[:])
+			for &r in dd.results {
+				row := make(jx.Array, 0, r.rows, allocator)
+				for k in 0 ..< r.rows {
+					append(&row, column_value(&r, k, allocator))
+				}
 				append(&rs, jx.Value(row))
 			}
 		} else {

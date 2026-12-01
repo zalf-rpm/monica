@@ -17,9 +17,11 @@ oid :: proc(name: string, agg: mio.OId_Op, display := "") -> mio.OId {
 }
 
 @(private = "file")
-column :: proc(vs: ..jx.Value) -> [dynamic]jx.Value {
-	c := make([dynamic]jx.Value, 0, len(vs), context.temp_allocator)
-	append(&c, ..vs)
+column :: proc(vs: ..jx.Value) -> mio.Column {
+	c: mio.Column
+	for v in vs {
+		mio.column_append(&c, v, context.temp_allocator)
+	}
 	return c
 }
 
@@ -43,7 +45,7 @@ test_aggregate_results_obj :: proc(t: ^testing.T) {
 	_, has_phase := row["Phase"]
 	testing.expect(t, !has_phase)
 	// and the aggregated columns were consumed
-	testing.expect_value(t, len(sd.intermediate_results[0]), 0)
+	testing.expect_value(t, sd.intermediate_results[0].rows, 0)
 	// the array form stays untouched
 	testing.expect_value(t, len(sd.results), 0)
 
