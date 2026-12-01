@@ -171,6 +171,9 @@ soil_moisture_step :: proc(
 	reference_evapotranspiration_mm: f64,
 	dual_kc_method: bool = false,
 	daily_sum_irrigation_water_mm: f64 = 0.0,
+	// NOTE(deviation): for the ET0's global radiation when there is none
+	// (crop_radiation), as the crop's ET0 has it; < 0 without them in the climate data
+	sunshine_hours: f64 = -1.0,
 ) {
 	sc := sm.soil_column
 
@@ -261,6 +264,7 @@ soil_moisture_step :: proc(
 			wind_speed_m_per_s,
 			wind_speed_height_m,
 			global_radiation_mj_per_m2,
+			sunshine_hours,
 			precipitation_mm,
 			dev_stage,
 			julian_day,
@@ -279,6 +283,7 @@ soil_moisture_step :: proc(
 			wind_speed_m_per_s,
 			wind_speed_height_m,
 			global_radiation_mj_per_m2,
+			sunshine_hours,
 			precipitation_mm,
 			dev_stage,
 			julian_day,
@@ -984,6 +989,7 @@ evapotranspiration :: proc(
 	wind_speed_m_per_s,
 	wind_speed_height_m,
 	globral_radiation_mj_per_m2,
+	sunshine_hours,
 	precip_mm: f64,
 	developmental_stage: int,
 	julian_day: int,
@@ -1035,6 +1041,7 @@ evapotranspiration :: proc(
 				wind_speed_m_per_s,
 				wind_speed_height_m,
 				globral_radiation_mj_per_m2,
+				sunshine_hours,
 				julian_day,
 			)
 		} else {
@@ -1240,24 +1247,33 @@ reference_evapotranspiration :: proc(
 	mean_air_temperature,
 	wind_speed,
 	wind_speed_height,
-	global_radiation: f64,
+	global_radiation,
+	sunshine_hours: f64,
 	julian_day: int,
 	terms: ^Et0_Terms = nil,
 ) -> f64 {
 	// Declination, day lengths and radiation: the crop's function, whose
 	// formulas this procedure used to repeat (plan-component-interfaces.md G1;
 	// tests/radiation_shared_test.odin checks the bits). Of those values the
-	// ET0 uses only the extraterrestrial radiation; the others (day lengths,
-	// PAR, clear and overcast day radiation) were dead stores here, in the C++
-	// too.
-	extraterrestrial_radiation :=
-		crop_radiation(
-			Radiation_In {
-				julian_day = f64(julian_day),
-				latitude = sm.site_params.latitude,
-				global_radiation = global_radiation,
-			},
-		).extraterrestrial_radiation // [MJ m-2]
+	// ET0 uses the extraterrestrial radiation and the global radiation; the
+	// others (day lengths, PAR, clear and overcast day radiation) were dead
+	// stores here, in the C++ too.
+	//
+	// NOTE(deviation): the global radiation is crop_radiation's - the measured
+	// one, or without one estimated from the sunshine hours - as in the crop's
+	// ET0 (crop_et0), so that both ET0s treat a missing global radiation alike.
+	// The C++ uses the measured one here. No difference with MONICA's climate
+	// input, which already estimates a missing global radiation from the
+	// sunshine hours.
+	radiation := crop_radiation(
+		Radiation_In {
+			julian_day = f64(julian_day),
+			latitude = sm.site_params.latitude,
+			global_radiation = global_radiation,
+			sunshine_hours = sunshine_hours,
+		},
+	)
+	extraterrestrial_radiation := radiation.extraterrestrial_radiation // [MJ m-2]
 
 	// The Penman-Monteith formulas are the crop's (fao56_et0, et0.odin), which
 	// this procedure used to repeat; only the stomata resistance differs: the
@@ -1272,7 +1288,7 @@ reference_evapotranspiration :: proc(
 			wind_speed_height = wind_speed_height,
 			height_nn = sm.site_params.height_nn,
 			extraterrestrial_radiation = extraterrestrial_radiation,
-			global_radiation = global_radiation,
+			global_radiation = radiation.global_radiation,
 			reference_albedo = sm.crop_mod_params.reference_albedo,
 			latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
 		},

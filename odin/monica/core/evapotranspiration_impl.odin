@@ -109,7 +109,7 @@ make_evapotranspiration_module :: proc(
 evapotranspiration_with_modules :: proc(
 	sm: ^Soil_Moisture,
 	max_air_temp, min_air_temp, relative_humidity, avg_air_temp: f64,
-	wind_speed, wind_speed_height, global_radiation, precipitation: f64,
+	wind_speed, wind_speed_height, global_radiation, sunshine_hours, precipitation: f64,
 	developmental_stage, julian_day: int,
 	reference_evapotranspiration_mm: f64,
 	dual_kc_method: bool,
@@ -181,6 +181,7 @@ evapotranspiration_with_modules :: proc(
 			wind_speed,
 			wind_speed_height,
 			global_radiation,
+			sunshine_hours,
 			julian_day,
 			&terms,
 		)
@@ -236,6 +237,7 @@ evapotranspiration_with_modules :: proc(
 			wind_speed,
 			wind_speed_height,
 			global_radiation,
+			sunshine_hours,
 			precipitation,
 			developmental_stage,
 			julian_day,
