@@ -603,6 +603,7 @@ add_and_distribute_root_biomass_in_soil :: proc(
 	allocator := context.allocator,
 ) -> map[int]f64 {
 	root_density_factor, root_density_factor_sum := calc_root_density_factor_and_sum(cm, allocator)
+	defer delete(root_density_factor)
 	return dead_roots_per_layer(
 		root_biomass,
 		root_density_factor_sum,
@@ -977,6 +978,7 @@ crop_module_step :: proc(
 				prev.n_concentration_root,
 			)
 		}
+		delete(dead_roots) // daily (PERFORMANCE.md O3)
 
 		growth_limit_n_demand(
 			&cm.growth,

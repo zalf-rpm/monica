@@ -282,7 +282,7 @@ monica_model_daily_reset :: proc(model: ^Monica_Model, allocator := context.allo
 	model.daily_sum_organic_fertilizer_dm = 0.0
 	model.opt_carbon_exported_residues = 0.0
 	model.opt_carbon_returned_residues = 0.0
-	monica_model_clear_events(model, allocator)
+	monica_model_clear_events(model)
 
 	if model.clear_crop_upon_next_day {
 		model.current_crop_module = nil
@@ -421,12 +421,13 @@ groundwater_depth_for_date :: proc(
 // Odin maps are reference-like (assignment aliases the same backing store),
 // so - unlike C++'s std::set copy-assignment, a genuine deep copy -
 // previousDaysEvents is handed the old currentEvents map as-is and
-// currentEvents is repointed at a brand-new, empty map, rather than clearing
-// currentEvents in place after the alias (which would also empty
-// previousDaysEvents, since they'd share the same backing store).
-monica_model_clear_events :: proc(model: ^Monica_Model, allocator := context.allocator) {
-	model.previous_days_events = model.current_events
-	model.current_events = make(map[string]bool, 0, allocator)
+// currentEvents gets the map previousDaysEvents had, cleared - rather than
+// clearing currentEvents in place after the alias (which would also empty
+// previousDaysEvents, since they'd share the same backing store). The two maps
+// are reused, not one made per day (PERFORMANCE.md O3).
+monica_model_clear_events :: proc(model: ^Monica_Model) {
+	model.previous_days_events, model.current_events = model.current_events, model.previous_days_events
+	clear(&model.current_events)
 }
 
 // C++: void monica::monicamodel::setOtherCropHeightAndLAIt(MonicaModel*,
@@ -516,6 +517,7 @@ monica_model_harvest_current_crop :: proc(
 				cm.n_concentration_root,
 			)
 		}
+		delete(roots)
 
 		if exported && len(spec.organ_to_spec_val) == 0 {
 			if opt_carb_mgmt_data.opt_carbon_conservation {

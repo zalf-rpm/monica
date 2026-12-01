@@ -174,6 +174,7 @@ root_system_step :: proc(
 		input.soil_layers,
 		allocator,
 	)
+	defer delete(root_density_factor) // daily (PERFORMANCE.md O3)
 
 	// calculate the distribution of dead root biomass (for later addition
 	// into AOM pools in soil-organic)

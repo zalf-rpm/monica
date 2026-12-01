@@ -16,6 +16,10 @@ import libc "core:c/libc"
 
 // C++: struct monica::SoilOrganic
 Soil_Organic :: struct {
+	// Per-layer work arrays of one step's procedures (urea, MIT,
+	// nitrification, denitrification), handed out zeroed by work_arrays - as
+	// the C++'s local vectors, without an allocation per day (PERFORMANCE.md O3).
+	scratch:                      [dynamic]f64,
 	soil_column:                  ^Soil_Column,
 	mod_params:                   p.Soil_Organic_Module_Parameters,
 	added_organic_matter:         bool,
@@ -185,24 +189,32 @@ make_soil_organic :: proc(
 	return so
 }
 
+// `count` zeroed arrays of `n` values from so.scratch, valid until the next
+// call. (The C++ makes local vectors of n zeros.)
+@(private = "file")
+work_arrays :: proc(so: ^Soil_Organic, $count: int, n: int) -> (arrays: [count][]f64) {
+	if len(so.scratch) < count * n {
+		resize(&so.scratch, count * n)
+	}
+	buf := so.scratch[:count * n]
+	for &x in buf {
+		x = 0
+	}
+	for i in 0 ..< count {
+		arrays[i] = buf[i * n:][:n]
+	}
+	return
+}
+
 // C++: void monica::soilorganic::foUrea(SoilOrganic*)
 // `rates` non-nil (mineral_n_as_rates): records hydrolysis and the NH3
 // volatilisation as demands instead of changing the pools; both then see the
 // start-of-step NH4.
-soil_organic_urea :: proc(
-	so: ^Soil_Organic,
-	rates: ^Mineral_N_Rates = nil,
-	allocator := context.allocator,
-) {
+soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers
-	soil_carbamid_solid := make([dynamic]f64, nools, allocator)
-	soil_carbamid_aq := make([dynamic]f64, nools, allocator)
-	hydrolysis_rate1 := make([dynamic]f64, nools, allocator)
-	hydrolysis_rate2 := make([dynamic]f64, nools, allocator)
-	hydrolysis_rate_max := make([dynamic]f64, nools, allocator)
-	hydrolysis_ph_effect := make([dynamic]f64, nools, allocator)
-	hydrolysis_rate := make([dynamic]f64, nools, allocator)
+	soil_carbamid_solid, soil_carbamid_aq, hydrolysis_rate1, hydrolysis_rate2,
+	hydrolysis_rate_max, hydrolysis_ph_effect, hydrolysis_rate := expand_values(work_arrays(so, 7, nools))
 	h3o_ion_concentration := 0.0
 	nh3_aq_equilibrium_const := 0.0
 	nh3_equilibrium_const := 0.0
@@ -356,11 +368,7 @@ soil_organic_urea :: proc(
 // `rates` non-nil (mineral_n_as_rates): records net mineralisation and the
 // immobilisation from NH4 and NO3 as demands instead of changing the pools.
 // The C pools' deltas are the same either way.
-soil_organic_mit :: proc(
-	so: ^Soil_Organic,
-	rates: ^Mineral_N_Rates = nil,
-	allocator := context.allocator,
-) {
+soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	sc := so.soil_column
 	params := &so.mod_params
 
@@ -383,18 +391,18 @@ soil_organic_mit :: proc(
 	immobilisation_rate_coeff_nh4 := params.immobilisation_rate_coeff_nh4
 	immobilisation_rate_coeff_no3 := params.immobilisation_rate_coeff_no3
 
-	ao_mslow_to_sm_bfast := make([dynamic]f64, nools, allocator)
-	ao_mslow_to_sm_bslow := make([dynamic]f64, nools, allocator)
-	ao_mfast_to_sm_bfast := make([dynamic]f64, nools, allocator)
+	ao_mslow_to_sm_bfast, ao_mslow_to_sm_bslow, ao_mfast_to_sm_bfast, aom_fast_dec_rate_sum,
+	aom_fast_delta_sum, aom_slow_dec_rate_sum, aom_slow_delta_sum, n_balance,
+	smb_fast_co2_evolution_rate, smb_fast_death_rate, smb_fast_death_rate_coeff,
+	smb_fast_dec_rate, smb_fast_maint_rate_coeff, smb_fast_maint_rate,
+	smb_slow_co2_evolution_rate, smb_slow_death_rate, smb_slow_death_rate_coeff,
+	smb_slow_dec_rate, smb_slow_maint_rate_coeff, smb_slow_maint_rate, som_fast_dec_coeff,
+	som_fast_dec_rate, som_slow_dec_coeff, som_slow_dec_rate := expand_values(work_arrays(so, 24, nools))
 
 	// Sum of decomposition rates for fast added organic matter pools
-	aom_fast_dec_rate_sum := make([dynamic]f64, nools, allocator)
 	// Sum of all changes to added organic matter fast pool [kg C m-3]
-	aom_fast_delta_sum := make([dynamic]f64, nools, allocator)
 	// Sum of decomposition rates for slow added organic matter pools
-	aom_slow_dec_rate_sum := make([dynamic]f64, nools, allocator)
 	// Sum of all changes to added organic matter slow pool [kg C m-3]
-	aom_slow_delta_sum := make([dynamic]f64, nools, allocator)
 
 	// [kg m-3]
 	for i in 0 ..< len(so.c_balance) {
@@ -402,36 +410,19 @@ soil_organic_mit :: proc(
 	}
 
 	// N balance of each layer [kg N m-3]
-	n_balance := make([dynamic]f64, nools, allocator)
 
-	smb_fast_co2_evolution_rate := make([dynamic]f64, nools, allocator)
-	smb_fast_death_rate := make([dynamic]f64, nools, allocator)
-	smb_fast_death_rate_coeff := make([dynamic]f64, nools, allocator)
-	smb_fast_dec_rate := make([dynamic]f64, nools, allocator)
-	smb_fast_maint_rate_coeff := make([dynamic]f64, nools, allocator)
-	smb_fast_maint_rate := make([dynamic]f64, nools, allocator)
 	for i in 0 ..< len(so.smb_fast_delta) {
 		so.smb_fast_delta[i] = 0.0
 	}
 
-	smb_slow_co2_evolution_rate := make([dynamic]f64, nools, allocator)
-	smb_slow_death_rate := make([dynamic]f64, nools, allocator)
-	smb_slow_death_rate_coeff := make([dynamic]f64, nools, allocator)
-	smb_slow_dec_rate := make([dynamic]f64, nools, allocator)
-	smb_slow_maint_rate_coeff := make([dynamic]f64, nools, allocator)
-	smb_slow_maint_rate := make([dynamic]f64, nools, allocator)
 	for i in 0 ..< len(so.smb_slow_delta) {
 		so.smb_slow_delta[i] = 0.0
 	}
 
-	som_fast_dec_coeff := make([dynamic]f64, nools, allocator)
-	som_fast_dec_rate := make([dynamic]f64, nools, allocator)
 	for i in 0 ..< len(so.som_fast_delta) {
 		so.som_fast_delta[i] = 0.0
 	}
 
-	som_slow_dec_coeff := make([dynamic]f64, nools, allocator)
-	som_slow_dec_rate := make([dynamic]f64, nools, allocator)
 	for i in 0 ..< len(so.som_slow_delta) {
 		so.som_slow_delta[i] = 0.0
 	}
@@ -1066,8 +1057,7 @@ soil_organic_nitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = 
 	ammonia_oxidation_rate_coeff_standard := params.ammonia_oxidation_rate_coeff_standard
 	nitrite_oxidation_rate_coeff_standard := params.nitrite_oxidation_rate_coeff_standard
 
-	ammonia_oxidation_rate_coeff := make([dynamic]f64, nools, context.temp_allocator)
-	nitrite_oxidation_rate_coeff := make([dynamic]f64, nools, context.temp_allocator)
+	ammonia_oxidation_rate_coeff, nitrite_oxidation_rate_coeff := expand_values(work_arrays(so, 2, nools))
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
@@ -1159,7 +1149,7 @@ soil_organic_denitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates 
 	params := &so.mod_params
 
 	nools := sc.number_of_organic_layers
-	pot_denitrification_rate := make([dynamic]f64, nools, context.temp_allocator)
+	pot_denitrification_rate := expand_values(work_arrays(so, 1, nools))
 	spec_anaerob_denitrification := params.spec_anaerob_denitrification
 	transport_rate_coeff := params.transport_rate_coeff
 	so.total_denitrification = 0.0
@@ -1452,6 +1442,7 @@ soil_organic_add_organic_matter :: proc(
 
 	// sorted keys, matching std::map's iteration order
 	keys := make([dynamic]int, 0, len(layer_to_added_organic_matter_amount), allocator)
+	defer delete(keys)
 	for k in layer_to_added_organic_matter_amount {
 		append(&keys, k)
 	}

@@ -306,7 +306,7 @@ main :: proc() {
 	dump_model(&t, "model", model)
 	model.current_events["Sowing"] = true
 	model.current_events["Irrigation"] = true
-	core.monica_model_clear_events(model, a)
+	core.monica_model_clear_events(model)
 	{
 		keys := make([dynamic]string, 0, a)
 		for k in model.previous_days_events {

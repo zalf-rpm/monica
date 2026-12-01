@@ -2,7 +2,8 @@
 
 Status: written 2026-11-03; code references updated and Linux measurements added
 2026-12-01. Done: O1 (`-o:speed` is the default build), O4's CSV
-formatting and column storage (Hohenfinow2 on Linux: 1.98 s -> 0.16 s, 73 -> 27 MB). Companion to the review of the
+formatting and column storage (Hohenfinow2 on Linux: 1.98 s -> 0.16 s, 73 -> 27 MB),
+O2 and most of O3 (-> 21 MB; 7 years without outputs 14.5 MB, C++ 12.3 MB). Companion to the review of the
 C++ MONICA (`PERFORMANCE.md` in the C++ repo, C++ `master`; finding numbers like "C++ B5"
 refer to it). Paths below are relative to `odin/` unless they say otherwise. Findings
 come from reading the code plus the measurements below; the leak and copy findings were
@@ -126,7 +127,19 @@ Now:
 - Not done: `-no-bounds-check` - ~3% (Linux measurements) isn't worth losing the checks.
   `-microarch` stays off (FMA).
 
-### O2. `context.temp_allocator` is never reset (high, results unchanged)
+### O2. `context.temp_allocator` is never reset (high, results unchanged) - done 2026-12-01
+
+Done differently than proposed below: the day loop in `run_monica` gets its own temp
+arena, reset after every day (`reset_scratch`), instead of `free_all` on the global temp
+allocator - setup allocates from that one, and resetting it would have to prove that no
+setup result points into it. The `Stage-<n>` event names, which stay in the event maps
+until the next day, come from a table (`crop_to_soil.odin`, `STAGE_EVENT_NAMES`).
+`-define:MONICA_POISON_SCRATCH=true` overwrites the arena before every reset: all 66 suite
+simulations identical with it, so nothing keeps a temp allocation across days. The
+servers' temp allocations outside the day loop are not covered.
+
+Was:
+
 
 - The default temp allocator is a growing arena; `free_all(context.temp_allocator)` only
   appears in `cmd/monica-module/main.odin:219` (and `evapotranspiration.odin:149`, tests) - not in `monica-run`, the zmq
@@ -143,7 +156,18 @@ Now:
   because `monica_model_add_crop_events` (`:163-168`) stores the `tprintf`'d event name as a
   map key without cloning it.
 
-### O3. Heap allocations per day that are never freed (high, results unchanged)
+### O3. Heap allocations per day that are never freed (high, results unchanged) - mostly done 2026-12-01
+
+Done: `soil_organic`'s 34 work arrays per day (urea, MIT, nitrification, denitrification)
+are slices of one zeroed buffer in `Soil_Organic.scratch` (`work_arrays`); the root density
+factors, the dead-roots map and the sorted keys are freed after use; `clear_events`
+swaps and clears the two event maps. Massif, 1 vs 7 years without outputs: Odin grows
+~0.75 KB per day (was ~4.5 KB), C++ ~0.3 KB; the rest is the climate map per day (O5).
+All 66 suite simulations identical (also with `MONICA_POISON_SCRATCH`). Not done: the
+hourly FvCB maps (off by default) and the servers' allocators (last bullets).
+
+Was:
+
 
 `monica-run` and the model use the plain `context.allocator` (`cmd/monica-run/main.odin:131`
 -> `run_monica.odin:968` -> `monica_model.odin:931`), and nothing frees these:
@@ -210,7 +234,7 @@ Now:
   per-day arrays and `Date` strings of the getters below no longer stay allocated.
   Checked: CSV of all 66 suite simulations and their JSON output byte-identical, the
   obj-outputs form too (Hohenfinow2); a validation build
-  (`-define:MONICA_POISON_OUTPUT_SCRATCH=true`) overwrites the scratch memory after every
+  (`-define:MONICA_POISON_SCRATCH=true`) overwrites the scratch memory after every
   day, with the same results (no getter keeps scratch memory); unit tests compare columns
   with the `jx.Value` path (`tests/output_columns_test.odin`). Hohenfinow2: **0.21 s ->
   0.16 s, 72 -> 27 MB** peak (C++ 0.63 s, 60 MB).
@@ -281,7 +305,7 @@ code comparable line by line.
    0.63 s, 60 MB; without outputs Odin 0.08 s, 21 MB). Left: getters writing straight into
    the columns (no `jx.Value` per day at all), lambda lookup, setup
    (`find_and_replace_references`, climate CSV).
-2. **Memory (O2, O3)**: per-day `free_all(context.temp_allocator)` (after
+2. **Memory (O2, O3)** - done, except the servers and hourly FvCB: per-day `free_all(context.temp_allocator)` (after
    `clear_events`), members instead of leaked per-day arrays, explicit allocators in the
    servers. Matters most for long runs and long-running servers.
 3. **Build (O1)**: done (`-o:speed` default, validated; `-no-bounds-check` not worth it).

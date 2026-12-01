@@ -361,11 +361,26 @@ store_data_destroy_scratch :: proc(sd: ^Store_Data) {
 	sd.agg_buf = nil
 }
 
-// Validation builds (-define:MONICA_POISON_OUTPUT_SCRATCH=true) overwrite the
-// scratch memory before reusing it, so a value that was not copied out - or
-// model state allocated there by an output's getter - shows up as garbage.
+// Validation builds (-define:MONICA_POISON_SCRATCH=true) overwrite scratch
+// memory before reusing it - the outputs' (store_results) and the day loop's
+// temp allocator (run_monica) - so anything still pointing into it shows up
+// as garbage in the results.
 @(private)
-POISON_OUTPUT_SCRATCH :: #config(MONICA_POISON_OUTPUT_SCRATCH, false)
+POISON_SCRATCH :: #config(MONICA_POISON_SCRATCH, false)
+
+// Resets a scratch arena (poisoning it first in validation builds).
+@(private)
+reset_scratch :: proc(a: ^mem.Dynamic_Arena) {
+	when POISON_SCRATCH {
+		if a.current_block != nil {
+			mem.set(a.current_block, 0xff, a.block_size)
+		}
+		for b in a.used_blocks {
+			mem.set(b, 0xff, a.block_size)
+		}
+	}
+	mem.dynamic_arena_reset(a)
+}
 
 // C++: void storeResults(const vector<OId>&, vector<J11Array>&, const MonicaModel&) [private]
 //
@@ -401,16 +416,7 @@ store_results :: proc(
 			}
 		}
 	}
-	when POISON_OUTPUT_SCRATCH {
-		a := &sd.scratch
-		if a.current_block != nil {
-			mem.set(a.current_block, 0xff, a.block_size)
-		}
-		for b in a.used_blocks {
-			mem.set(b, 0xff, a.block_size)
-		}
-	}
-	mem.dynamic_arena_reset(&sd.scratch)
+	reset_scratch(&sd.scratch)
 }
 
 // C++: void storeResultsObj(const vector<OId>&, vector<J11Object>&, const MonicaModel&) [private]
@@ -929,6 +935,16 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	)
 	model.current_events["run-started"] = true
 
+	// The day loop's temp allocations (the model's work arrays, formatting)
+	// go to an arena reset after every day (PERFORMANCE.md O2) - not the
+	// global temp allocator, which setup has allocated from. Nothing may keep
+	// a temp allocation from one day to the next.
+	day_temp: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&day_temp, allocator, allocator)
+	defer mem.dynamic_arena_destroy(&day_temp)
+	outer_temp_allocator := context.temp_allocator
+	context.temp_allocator = mem.dynamic_arena_allocator(&day_temp)
+
 	nods := clim.data_accessor_no_of_steps_possible(&env.climate_data)
 	for step_no in 0 ..< nods {
 		if check_and_init_shadow_of_next_crop_rotation(
@@ -1017,7 +1033,9 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		}
 
 		current_date = d.add(current_date, 1)
+		reset_scratch(&day_temp)
 	}
+	context.temp_allocator = outer_temp_allocator
 
 	for &sd in store {
 		// aggregate results of while events or unfinished other from/to ranges
