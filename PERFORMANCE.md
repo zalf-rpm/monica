@@ -196,6 +196,23 @@ capnp acceptance tests (`run_client` + `compare_with_monica_run`, `capability_cl
   JSON parser copies its strings); the fbp component frees each message, IP and Env
   (`free_params`, now public) and runs MONICA in its own arena.
 
+**capnp server speed - done 2026-12-01.** A capnp run took ~60-70 ms longer than the same
+env through the zmq server, whatever its length. Callgrind: 81% of the server's
+instructions were `capnp::SchemaParser::parseDiskFile` - the shim made a new
+`SchemaParser` and parsed the `.capnp` files (with their imports) on every call. The shim
+now shares one parser (`shared_schema_parser()`, mas_capnp_odin_shim `35e0346`), which
+caches what it parsed. And `pixi run capnp-shim` built the shim, with vcpkg's Cap'n
+Proto, as Debug; now RelWithDebInfo (Nix and Docker already built Release). Per request,
+`tests/capnp/load_client.py` / `tests/zmq_load_client.py` with the same env:
+
+| env | zmq | capnp before | shared parser | + RelWithDebInfo shim |
+|---|---|---|---|---|
+| `test_env.json` (160 days) | 9.6 ms | 81 ms | 32 ms | 11.2 ms |
+| `sim-min` (2557 days) | 69 ms | 148 ms | 98 ms | 80 ms |
+
+The rest (2-11 ms) is the dynamic API: the result JSON (777 KB for `sim-min`) converted
+through the C shim, and the pycapnp client.
+
 Was:
 
 

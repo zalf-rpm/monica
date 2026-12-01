@@ -2,7 +2,10 @@
 the server's resident memory, to see whether a request leaves memory behind
 (PERFORMANCE.md O3). Every reply must be the same.
 
-  python load_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> <server-pid> <n>
+  python load_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> <server-pid> <n> [env.json]
+
+env.json: send this env instead of the fixture (e.g. the ZMQ test env
+installer/Hohenfinow2/python/test_env.json, to compare the two servers).
 """
 
 import asyncio
@@ -18,6 +21,7 @@ from zalfmas_common.model import monica_io
 from _target import open_monica
 
 SCHEMA_ROOT, TARGET, PID, N = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+ENV_PATH = sys.argv[5] if len(sys.argv) > 5 else None
 CHECKPOINTS = {1, 2, 10, 50, 100, 200, 400, 600, 800, 1000, N}
 
 
@@ -51,7 +55,11 @@ def rss_mb():
 
 
 async def main():
-    env = json.dumps(build_env())
+    if ENV_PATH:
+        with open(ENV_PATH) as f:
+            env = f.read()
+    else:
+        env = json.dumps(build_env())
     replies = set()
     async with capnp.kj_loop():
         s, monica = await open_monica(TARGET, SCHEMA_ROOT)

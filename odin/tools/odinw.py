@@ -956,9 +956,12 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
     for variant in variants:
         # Release for the static variant, matching capnp_dynamic.odin's foreign
         # import path and its reason: a Debug (/MTd) combined lib fails to link
-        # into an Odin exe with unresolved _CrtDbgReport.
+        # into an Odin exe with unresolved _CrtDbgReport. RelWithDebInfo for the
+        # DLL: optimized (and with vcpkg's release Cap'n Proto), still
+        # debuggable - a Debug shim made a capnp server request ~20 ms slower
+        # (PERFORMANCE.md, servers).
         build_dir = SHIM_DIR / ("build-static" if variant == "static" else "build")
-        config = "Release" if variant == "static" else "Debug"
+        config = "Release" if variant == "static" else "RelWithDebInfo"
         _drop_stale_build_dir(build_dir, env, target_cxx)
         configure = [
             "cmake", "-S", str(SHIM_DIR), "-B", str(build_dir),
@@ -1267,7 +1270,7 @@ def main() -> int:
     p.add_argument(
         "--static",
         action="store_true",
-        help="build the combined static lib (Release) instead of the DLL (Debug)",
+        help="build the combined static lib (Release) instead of the DLL (RelWithDebInfo)",
     )
     p.add_argument("--all", action="store_true", help="build both variants")
     p.set_defaults(fn=cmd_capnp_shim)
