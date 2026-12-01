@@ -257,31 +257,41 @@ data_accessor_data_for_timestep_m :: proc(
 	return da.data[cache_index][da.from_step + step_no]
 }
 
+// A day's climate data: the C++'s std::map<ACD, double> as an enumerated
+// array plus the set of elements present (a missing one reads as 0, as an
+// absent map key did; PERFORMANCE.md O5).
+Day :: struct {
+	values:  [ACD]f64,
+	present: bit_set[ACD],
+}
+
+// An element of the day, and whether the climate data has it - the C++'s
+// map find.
+day_get :: proc(day: Day, acd: ACD) -> (f64, bool) {
+	return day.values[acd], acd in day.present
+}
+
 // C++: std::map<ACD, double> DataAccessor::allDataForStep(size_t, double) const
-data_accessor_all_data_for_step :: proc(
-	da: ^Data_Accessor,
-	step_no: int,
-	latitude: f64,
-	allocator := context.allocator,
-) -> map[ACD]f64 {
-	m := make(map[ACD]f64, allocator)
+data_accessor_all_data_for_step :: proc(da: ^Data_Accessor, step_no: int, latitude: f64) -> (day: Day) {
 	for k in 0 ..< len(da.acd_to_data_index) {
 		acd := ACD(k)
 		mv := data_accessor_data_for_timestep_m(da, acd, step_no)
 		if v, ok := mv.?; ok {
-			m[acd] = v
+			day.values[acd] = v
+			day.present += {acd}
 		} else if acd == .globrad {
 			mv2 := data_accessor_data_for_timestep_m(da, .sunhours, step_no)
 			if v2, ok2 := mv2.?; ok2 {
-				m[acd] = tl.sunshine2global_radiation(
+				day.values[acd] = tl.sunshine2global_radiation(
 					data_accessor_julian_day_for_step(da, step_no),
 					v2,
 					latitude,
 				)
+				day.present += {acd}
 			}
 		}
 	}
-	return m
+	return
 }
 
 // C++: std::vector<double> DataAccessor::dataAsVector(ACD) const

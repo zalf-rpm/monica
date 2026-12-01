@@ -302,17 +302,17 @@ oid_bind_path :: proc(
 
 // The unit of what `plan` reads: the `unit` tag of its last field
 // (reflectpath's "Units"), or for a day's climate data
-// (climate_data.#last.tavg), whose values are map entries rather than
-// fields, the element's from climate.ACD_UNITS.
+// (climate_data.#last.tavg), whose values are elements of an enumerated array
+// rather than fields, the element's from climate.ACD_UNITS.
 @(private)
 path_unit :: proc(plan: ^rp.Path_Plan) -> string {
 	#reverse for s in plan.steps {
 		#partial switch s.kind {
 		case .FIELD:
 			return plan.unit
-		case .MAP_KEY:
-			if s.key_type == typeid_of(clim.ACD) && len(s.key) == size_of(clim.ACD) {
-				acd := (^clim.ACD)(raw_data(s.key))^
+		case .INDEX:
+			if s.key_type == typeid_of(clim.ACD) {
+				acd := clim.ACD(s.index + int(min(clim.ACD)))
 				if acd >= min(clim.ACD) && acd <= max(clim.ACD) {
 					return clim.ACD_UNITS[acd]
 				}

@@ -3,7 +3,7 @@
 Status: written 2026-11-03; code references updated and Linux measurements added
 2026-12-01. Done: O1 (`-o:speed` is the default build), O4's CSV
 formatting and column storage (Hohenfinow2 on Linux: 1.98 s -> 0.16 s, 73 -> 27 MB),
-O2 and most of O3 (-> 21 MB; 7 years without outputs 14.5 MB, C++ 12.3 MB). Companion to the review of the
+O2 and most of O3 (-> 21 MB), O5 (7 years without outputs 13.7 MB, C++ 12.3 MB). Companion to the review of the
 C++ MONICA (`PERFORMANCE.md` in the C++ repo, C++ `master`; finding numbers like "C++ B5"
 refer to it). Paths below are relative to `odin/` unless they say otherwise. Findings
 come from reading the code plus the measurements below; the leak and copy findings were
@@ -249,7 +249,23 @@ Was:
 - `for oid, i in output_ids` (`run_monica.odin:355`) and `oid := oid_in`
   (`build_output.odin:144`) copy a ~150-byte struct; use `for &oid`. Low.
 
-### O5. Per-day climate map and unbounded history (medium, bit-identical)
+### O5. Per-day climate map and unbounded history (medium, bit-identical) - storage done 2026-12-01
+
+Done: a day's climate data is `clim.Day` (`support/climate/climate_common.odin`):
+`[ACD]f64` plus the `bit_set[ACD]` of elements present - the same set every day (an
+element is in the climate data or not; `globrad` may come from `sunhours`), so the model
+keeps `climate_data: [dynamic][ACD]f64` and one `climate_present`
+(`monica_model_today`). Lookups with a fallback go through `clim.day_get`; sums over the
+history check presence once (the sowing temperature sum must: `max(0, 0 - base_temp)`
+isn't 0). reflectpath got the enum-array step: on an enumerated array a segment naming
+an enum value is a fixed index, remembering the enum type for `path_unit`
+(`tests/reflectpath_enum_array_test.odin`), so `climate_data.#last.tavg` keeps its form.
+All 66 suite simulations identical (also with `MONICA_POISON_SCRATCH`), module and plugin
+checks unchanged. Gain small: 7 years without outputs 14.9 -> 13.7 MB, no measurable time.
+The history is still kept whole (272 bytes per day).
+
+Was:
+
 
 - `support/climate/climate_common.odin:261-286` builds a new `map[ACD]f64` per day
   (1-2 heap allocations, ~10 hashed inserts), appended to a history that is never trimmed
@@ -309,7 +325,8 @@ code comparable line by line.
    `clear_events`), members instead of leaked per-day arrays, explicit allocators in the
    servers. Matters most for long runs and long-running servers.
 3. **Build (O1)**: done (`-o:speed` default, validated; `-no-bounds-check` not worth it).
-4. B2 running sum (with automatic sowing), O5 climate storage.
+4. B2 running sum (with automatic sowing) - not worth it (a sowing window of ~60 days is
+   ~1800 additions per day while it is open); O5 climate storage - done.
 5. The model-internal C++ items (B4, B7-B12) together with the C++ side - small in
    absolute terms, the whole model step is ~20 us per day.
 6. Any further quirk fix (A4-A7) only on both sides together, as A1-A3 were.

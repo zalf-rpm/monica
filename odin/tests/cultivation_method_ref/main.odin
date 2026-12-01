@@ -311,15 +311,16 @@ main :: proc() {
 		julday := clim.data_accessor_julian_day_for_step(&da, day)
 		model.current_step_date = current_date
 
-		daily_map := make(map[clim.ACD]f64, 0, a)
-		daily_map[.tmin] = tmin
-		daily_map[.tmax] = tmax
-		daily_map[.tavg] = tavg
-		daily_map[.wind] = wind
-		daily_map[.globrad] = globrad
-		daily_map[.precip] = precip
-		daily_map[.relhumid] = relhumid
-		append(&model.climate_data, daily_map)
+		daily: [clim.ACD]f64
+		daily[.tmin] = tmin
+		daily[.tmax] = tmax
+		daily[.tavg] = tavg
+		daily[.wind] = wind
+		daily[.globrad] = globrad
+		daily[.precip] = precip
+		daily[.relhumid] = relhumid
+		append(&model.climate_data, daily)
+		model.climate_present = {.tmin, .tmax, .tavg, .wind, .globrad, .precip, .relhumid}
 
 		groundwater_depth: f64 = (day % 40) < 15 ? 3.0 : 15.0
 		et0 := -1.0

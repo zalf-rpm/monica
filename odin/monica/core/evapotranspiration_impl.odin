@@ -20,6 +20,7 @@
 // MONICA's own only; check_modules_config refuses it with an integrated module.
 package core
 
+import clim "../../support/climate"
 import etm "../modules/evapotranspiration"
 import p "../params"
 import "core:fmt"
@@ -130,7 +131,7 @@ evapotranspiration_with_modules :: proc(
 	day.wind_speed_height = wind_speed_height
 	day.has_external_et0 = reference_evapotranspiration_mm >= 0.0
 	day.external_et0 = reference_evapotranspiration_mm
-	if vp, ok := model.climate_data[len(model.climate_data) - 1][.vaporpress]; ok {
+	if vp, ok := clim.day_get(monica_model_today(model), .vaporpress); ok {
 		day.has_external_vapor_pressure = true
 		day.external_vapor_pressure = vp
 	}

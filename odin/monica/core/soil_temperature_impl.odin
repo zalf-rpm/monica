@@ -210,20 +210,20 @@ Soil_Temperature_Daily :: stm.Daily
 soil_temperature_daily :: proc(
 	model: ^Monica_Model,
 	julian_day: int,
-	climate: map[clim.ACD]f64,
+	climate: clim.Day,
 	soil_coverage: f64,
 ) -> (
 	day: stm.Daily,
 ) {
 	day.julian_day = julian_day
-	day.tmin = climate[.tmin]
-	day.tavg = climate[.tavg]
-	day.tmax = climate[.tmax]
-	day.globrad = climate[.globrad]
-	day.precip = climate[.precip]
-	day.wind = climate[.wind]
-	day.air_pressure = climate[.airpress] or_else 1010 // as the C++ AMEI adapter
-	if dl, ok := climate[.daylength]; ok {
+	day.tmin = climate.values[.tmin]
+	day.tavg = climate.values[.tavg]
+	day.tmax = climate.values[.tmax]
+	day.globrad = climate.values[.globrad]
+	day.precip = climate.values[.precip]
+	day.wind = climate.values[.wind]
+	day.air_pressure = clim.day_get(climate, .airpress) or_else 1010 // as the C++ AMEI adapter
+	if dl, ok := clim.day_get(climate, .daylength); ok {
 		day.day_length = dl
 	} else {
 		day.day_length = d.day_lengths(model.site_params.latitude, f64(julian_day)).astronomic_day_length

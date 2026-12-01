@@ -68,7 +68,10 @@ Monica_Model :: struct {
 	opt_carbon_exported_residues:    f64 `unit:"kgDM ha-1"`,
 	opt_carbon_returned_residues:    f64 `unit:"kgDM ha-1"`,
 	current_step_date:               d.Date,
-	climate_data:                    [dynamic]map[clim.ACD]f64,
+	// the climate data of every day so far (outputs read climate_data.#last.tavg),
+	// and which elements the climate data has - the same every day
+	climate_data:                    [dynamic][clim.ACD]f64,
+	climate_present:                 bit_set[clim.ACD],
 	current_events:                  map[string]bool,
 	previous_days_events:            map[string]bool,
 	clear_crop_upon_next_day:        bool,
@@ -430,6 +433,11 @@ monica_model_clear_events :: proc(model: ^Monica_Model) {
 	clear(&model.current_events)
 }
 
+// Today's climate data (the last day of model.climate_data).
+monica_model_today :: proc(model: ^Monica_Model) -> clim.Day {
+	return {model.climate_data[len(model.climate_data) - 1], model.climate_present}
+}
+
 // C++: void monica::monicamodel::setOtherCropHeightAndLAIt(MonicaModel*,
 //        double, double)
 monica_model_set_other_crop_height_and_lait :: proc(model: ^Monica_Model, crop_height, lait: f64) {
@@ -697,9 +705,9 @@ monica_model_step :: proc(model: ^Monica_Model, allocator := context.allocator) 
 	// C++: moved here from generalStep, so that the crop module's ET0 and the
 	// soil moisture's see the same day's CO2
 	date := model.current_step_date
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
+	daily_climate := monica_model_today(model)
 	// first try to get CO2 concentration from climate data
-	if co2v, ok := daily_climate[.co2]; ok {
+	if co2v, ok := clim.day_get(daily_climate, .co2); ok {
 		model.atmospheric_co2_concentration = co2v
 	} else if co2s, ok2 := model.env_params.atmospheric_co2s[d.year(date)]; ok2 {
 		// try to get yearly values from UserEnvironmentParameters
@@ -731,28 +739,28 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	julday := d.julian_day(date)
 	leap_year := d.is_leap_year(date)
 
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
-	tmin := daily_climate[.tmin]
+	daily_climate := monica_model_today(model)
+	tmin := daily_climate.values[.tmin]
 
 	// The crop as the soil components see it today (crop_to_soil.odin):
 	// after the crop step and the worksteps before it. Nothing below changes
 	// the crop.
 	model.crop_to_soil = crop_to_soil_of(model.current_crop_module, model.clear_crop_upon_next_day)
-	tavg := daily_climate[.tavg]
-	tmax := daily_climate[.tmax]
-	precip := daily_climate[.precip]
-	wind := daily_climate[.wind]
-	globrad := daily_climate[.globrad]
+	tavg := daily_climate.values[.tavg]
+	tmax := daily_climate.values[.tmax]
+	precip := daily_climate.values[.precip]
+	wind := daily_climate.values[.wind]
+	globrad := daily_climate.values[.globrad]
 
 	// test if data for relhumid are available; if not, value is set to -1.0
 	relhumid := -1.0
-	if v, ok := daily_climate[.relhumid]; ok {
+	if v, ok := clim.day_get(daily_climate, .relhumid); ok {
 		relhumid = v
 	}
 
 	// as for the crop step: -1.0 without sunshine hours in the climate data
 	sunhours := -1.0
-	if v, ok := daily_climate[.sunhours]; ok {
+	if v, ok := clim.day_get(daily_climate, .sunhours); ok {
 		sunhours = v
 	}
 
@@ -828,7 +836,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 
 	// first try to get ReferenceEvapotranspiration from climate data
 	et0 := -1.0
-	if v, ok := daily_climate[.et0]; ok {
+	if v, ok := clim.day_get(daily_climate, .et0); ok {
 		et0 = v
 	}
 
@@ -871,7 +879,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 // (never compiled there either) is not ported.
 monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.allocator) {
 	date := model.current_step_date
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
+	daily_climate := monica_model_today(model)
 
 	// do nothing if there is no crop
 	if model.current_crop_module == nil {
@@ -887,13 +895,13 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 	julday := d.julian_day(date)
 	_ = julday
 
-	tavg := daily_climate[.tavg]
-	tmax := daily_climate[.tmax]
-	tmin := daily_climate[.tmin]
-	globrad := daily_climate[.globrad]
+	tavg := daily_climate.values[.tavg]
+	tmax := daily_climate.values[.tmax]
+	tmin := daily_climate.values[.tmin]
+	globrad := daily_climate.values[.globrad]
 
 	// first try to get CO2 concentration from climate data
-	if o3v, ok := daily_climate[.o3]; ok {
+	if o3v, ok := clim.day_get(daily_climate, .o3); ok {
 		model.atmospheric_o3_concentration = o3v
 	} else if o3s, ok2 := model.env_params.atmospheric_o3s[d.year(date)]; ok2 {
 		// try to get yearly values from UserEnvironmentParameters
@@ -905,26 +913,26 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 
 	// test if data for sunhours are available; if not, value is set to -1.0
 	sunhours := -1.0
-	if v, ok := daily_climate[.sunhours]; ok {
+	if v, ok := clim.day_get(daily_climate, .sunhours); ok {
 		sunhours = v
 	}
 
 	// test if data for relhumid are available; if not, value is set to -1.0
 	relhumid := -1.0
-	if v, ok := daily_climate[.relhumid]; ok {
+	if v, ok := clim.day_get(daily_climate, .relhumid); ok {
 		relhumid = v
 	}
 
 	wind := -1.0
-	if v, ok := daily_climate[.wind]; ok {
+	if v, ok := clim.day_get(daily_climate, .wind); ok {
 		wind = v
 	}
 
-	precip := daily_climate[.precip]
+	precip := daily_climate.values[.precip]
 
 	// check if reference evapotranspiration was provided via climate files
 	et0 := -1.0
-	if v, ok := daily_climate[.et0]; ok {
+	if v, ok := clim.day_get(daily_climate, .et0); ok {
 		et0 = v
 	}
 

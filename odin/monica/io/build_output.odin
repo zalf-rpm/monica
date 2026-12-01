@@ -39,6 +39,7 @@
 // up front by the CLI entry point (phase 7 checkpoint 5) instead.
 package monica_io
 
+import clim "../../support/climate"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import rp "../../support/reflectpath"
@@ -674,8 +675,8 @@ of_soc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_tavg :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.tavg]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .tavg); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -683,8 +684,8 @@ of_tavg :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_precip :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.precip]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .precip); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -692,8 +693,8 @@ of_precip :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_globrad :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.globrad]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .globrad); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -771,8 +772,8 @@ of_month :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_tmax_ge_40 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.tmax]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .tmax); ok {
 		return jx.i(v >= 40 ? 1 : 0)
 	}
 	return jx.i(0)

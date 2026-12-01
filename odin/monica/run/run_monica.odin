@@ -966,15 +966,9 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		core.monica_model_daily_reset(model, allocator)
 
 		model.current_step_date = current_date
-		append(
-			&model.climate_data,
-			clim.data_accessor_all_data_for_step(
-				&env.climate_data,
-				step_no,
-				env.params.site_params.latitude,
-				allocator,
-			),
-		)
+		day := clim.data_accessor_all_data_for_step(&env.climate_data, step_no, env.params.site_params.latitude)
+		append(&model.climate_data, day.values)
+		model.climate_present = day.present
 
 		// test if monica's crop has been dying in the previous step; if yes, it
 		// will be incorporated into soil

@@ -381,15 +381,16 @@ is_soil_moisture_ok :: proc(
 // unclamped `climateData.rbegin(), climateData.rbegin() + 3` - reproduced
 // as-is; both sides only ever call this well past day 3 of a real run.
 is_precipitation_ok :: proc(
-	climate_data: [dynamic]map[clim.ACD]f64,
+	climate_data: [dynamic][clim.ACD]f64,
+	present: bit_set[clim.ACD],
 	max3day_precip_sum: f64,
 	max_current_day_precip_sum: f64,
 ) -> bool {
 	n := len(climate_data)
 	psum3d := 0.0
 	for i := n - 1; i >= n - 3; i -= 1 {
-		if v, ok := climate_data[i][.precip]; ok {
-			psum3d += v
+		if .precip in present {
+			psum3d += climate_data[i][.precip]
 		}
 	}
 	currentp := climate_data[n - 1][.precip]

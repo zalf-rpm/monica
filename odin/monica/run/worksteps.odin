@@ -434,12 +434,12 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 	cd := model.climate_data
 	current_cd := cd[len(cd) - 1]
 
-	avg :: proc(cd: [dynamic]map[clim.ACD]f64, acd: clim.ACD, days_in_temp_window: int) -> f64 {
+	avg :: proc(cd: [dynamic][clim.ACD]f64, present: bit_set[clim.ACD], acd: clim.ACD, days_in_temp_window: int) -> f64 {
 		n := min(len(cd), days_in_temp_window)
 		sum := 0.0
 		for i := len(cd) - 1; i >= len(cd) - n; i -= 1 {
-			if v, ok := cd[i][acd]; ok {
-				sum += v
+			if acd in present {
+				sum += cd[i][acd]
 			}
 		}
 		return sum / f64(n)
@@ -448,10 +448,10 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 	// check temperature
 	tok := false
 	if as.crop_params.cultivar_params.winter_crop {
-		avg_tavg := avg(cd, .tavg, as.days_in_temp_window)
+		avg_tavg := avg(cd, model.climate_present, .tavg, as.days_in_temp_window)
 		tok = avg_tavg <= as.min_temp_threshold
 	} else {
-		avg_tmin := avg(cd, .tmin, as.days_in_temp_window)
+		avg_tmin := avg(cd, model.climate_present, .tmin, as.days_in_temp_window)
 		avg_tmin_ok := avg_tmin >= as.min_temp_threshold
 		tmin_ok := current_cd[.tmin] >= as.min_temp_threshold
 		tok = avg_tmin_ok && tmin_ok
@@ -467,7 +467,7 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 	}
 
 	// check precipitation
-	if !is_precipitation_ok(cd, as.max_3day_precip_sum, as.max_current_day_precip_sum) {
+	if !is_precipitation_ok(cd, model.climate_present, as.max_3day_precip_sum, as.max_current_day_precip_sum) {
 		return false
 	}
 
@@ -478,9 +478,9 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 		max(0, d.number_of_days_to(as.abs_earliest_date, current_date) + 1),
 	)
 	temp_sum := 0.0
-	for m in cd[len(cd) - days_in_window:] {
-		if v, ok := m[.tavg]; ok {
-			temp_sum += max(0.0, v - base_temp)
+	if .tavg in model.climate_present {
+		for m in cd[len(cd) - days_in_window:] {
+			temp_sum += max(0.0, m[.tavg] - base_temp)
 		}
 	}
 	if temp_sum < as.temp_sum_above_base_temp {
@@ -682,7 +682,8 @@ automatic_harvest_condition :: proc(
 					core.maturity_reached(cg) &&
 					is_soil_moisture_ok(model, ah.min_percent_asw, ah.max_percent_asw) &&
 					is_precipitation_ok(
-						model.climate_data, // harvest after or at latest date// has maturity been reached// check soil moisture
+						model.climate_data, // harvest after or at latest date
+						model.climate_present,// has maturity been reached// check soil moisture
 						ah.max_3day_precip_sum,
 						ah.max_current_day_precip_sum,
 					)) // check precipitation
