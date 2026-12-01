@@ -60,9 +60,9 @@ RUN cmake -S support/capnp/shim_dynamic -B support/capnp/shim_dynamic/build -G N
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
     && cmake --build support/capnp/shim_dynamic/build --target mas_capnp_dynamic_shim
 
-# Unoptimized by default, like `pixi run build`: that is what the
-# byte-identical comparison against C++ validates. --build-arg
-# ODIN_BUILD_FLAGS=--release for -o:speed.
+# -o:speed by default, like `pixi run build` (same results as unoptimized,
+# PERFORMANCE.md O1). --build-arg ODIN_BUILD_FLAGS="--opt minimal" for
+# another optimization level.
 ARG ODIN_BUILD_FLAGS=
 RUN python3 tools/odinw.py build ${ODIN_BUILD_FLAGS} \
     && python3 tools/odinw.py build-plugin amei ${ODIN_BUILD_FLAGS}

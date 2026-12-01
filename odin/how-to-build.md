@@ -17,8 +17,8 @@ In every case, clone with the git submodules first: `mas_cpp_misc` (CORE-MATH,
 
 | OS | Way | Command | Builds in | Result | Meant for |
 |---|---|---|---|---|---|
-| Linux, Windows | pixi | `pixi run build` | `odin/build/` | there, unoptimized | day-to-day work, CI's pixi jobs and test suites |
-| Linux, Windows | pixi, optimized | `pixi run build-release` | `odin/build/` | there, `-o:speed` | speed; not what the comparisons validate |
+| Linux, Windows | pixi | `pixi run build` | `odin/build/` | there, `-o:speed` | day-to-day work, CI's pixi jobs and test suites |
+| Linux, Windows | pixi, debug | `pixi run build-debug` | `odin/build/` | there, unoptimized with debug info | a debugger |
 | Linux, Windows | pixi, single binary | `pixi run build-standalone` | `odin/build/` | a self-contained `monica-capnp-server` | releases without the shim library |
 | Linux | Nix package | `nix build .#monica-odin` (= `nix build`) | a sandbox, result in `/nix/store` | `result/bin/` (link) | a reproducible build, CI's Nix job |
 | Linux | Nix dev shell | `nix develop` | - | the tools for the pixi build and the editor | Odin language server, debugger, vcpkg's C++ needs |
@@ -61,8 +61,8 @@ says so. If you don't need those two, build the others by name:
 
 | Task | Does |
 |---|---|
-| `pixi run build [targets]` | builds into `build/`, unoptimized (the default, see below) |
-| `pixi run build-release` | the same with `-o:speed` |
+| `pixi run build [targets]` | builds into `build/` with `-o:speed` (see below); `--opt <level>` for another level |
+| `pixi run build-debug` | the same unoptimized (`-o:none`) with debug info (`-debug`) |
 | `pixi run test` | the unit tests in `odin/tests` (run from the repo root, as they need to be) |
 | `pixi run capnp-shim` | builds the shim library `support/capnp/shim_dynamic` (CMake + vcpkg's Cap'n Proto) |
 | `pixi run capnp-shim-static` | the shim as one static library, for `build-standalone` |
@@ -77,9 +77,10 @@ What `tools/odinw.py` (behind the tasks) does:
 - builds CORE-MATH (`mas_cpp_misc/cr_math`) into `build/cr_math/` on demand,
   with `mas_cpp_misc`'s own CMake flags, and links every program against it
   (`CONVENTIONS.md` §1);
-- calls `odin build cmd/<program> -out:build/<program>` - **unoptimized by
-  default**: the port's acceptance test is identical results to the C++, and
-  that is what the comparisons validate. `--release` (`-o:speed`) is opt-in;
+- calls `odin build cmd/<program> -o:speed -out:build/<program>`. `-o:speed`
+  gives the same results as an unoptimized build (all suite simulations
+  byte-identical, `PERFORMANCE.md` O1), and it is what CI compares with the
+  C++. `--opt minimal` (or `none`, `size`, `aggressive`) for another level;
 - copies the shim library next to the Cap'n Proto programs, which find it
   there at run time.
 
@@ -125,7 +126,7 @@ Run in the repository root. Like for the C++, Nix builds in a sandbox and
 stores the package in `/nix/store`; `result` is a link to it, replaced by
 every `nix build`. Odin, zeromq, Cap'n Proto, the shim and CORE-MATH are all
 built from pinned sources (`flake.lock`, and `versions.json` for Odin and Cap'n
-Proto). Unoptimized, like `pixi run build`. The Cap'n Proto programs are
+Proto). `-o:speed`, like `pixi run build`. The Cap'n Proto programs are
 wrapped to find their schemas in the store.
 
 Other packages of the flake: `odin` (the compiler), `capnproto`,
@@ -189,9 +190,9 @@ Cap'n Proto is built from source in the image at the pinned version.
   need an x86-64 CPU from 2012/2013 on (`CONVENTIONS.md` §1). The port's own
   code is built for generic x86-64, without FMA contraction - that is part of
   getting the same results as the C++.
-- **Unoptimized by default**: only the default build is what CI compares
-  with the C++; check `build-release` (`-o:speed`) the same way before relying
-  on its results.
+- **`-o:speed` by default**: that is what CI compares with the C++. Another
+  optimization level (`--opt`) should give the same results - no fast-math, no
+  FMA - but only the default is checked.
 - **Pins**: the Odin compiler, zeromq, Cap'n Proto, vcpkg's baseline, the
   Crop2ML packages and the C++ reference are pinned in `versions.json`; how to
   move them is in `UPDATING_VERSIONS.md`.

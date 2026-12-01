@@ -38,7 +38,7 @@ All pins live in **`versions.json`**, which `odinw.py`, `../flake.nix` and the
    tests the pixi path on **Linux and Windows**, plus Nix and Docker. The
    Windows job is the only place the Windows side is actually compiled and
    linked, so wait for it to pass.
-5. If numerics could be affected (new Odin compiler, new libm, `-o:speed`), run
+5. If numerics could be affected (new Odin compiler, new libm, another `-o` level), run
    `diff_vs_cpp.sh` against the C++ MONICA. The port's acceptance criterion is
    byte-identical CSV (`CONVENTIONS.md` §1).
 

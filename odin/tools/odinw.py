@@ -60,6 +60,9 @@ ODIN_ASSETS = {
     "linux": (f"odin-linux-amd64-{ODIN_TAG}.tar.gz", VERSIONS["odin"]["sha256"]["linux"]),
     "win32": (f"odin-windows-amd64-{ODIN_TAG}.zip", VERSIONS["odin"]["sha256"]["win32"]),
 }
+# -o: levels for build and build-plugin (PERFORMANCE.md O1)
+OPT_LEVELS = ("none", "minimal", "size", "speed", "aggressive")
+
 ODIN_URL = "https://github.com/odin-lang/Odin/releases/download/{tag}/{asset}"
 
 # --- pinned portable-MSVC fetcher (Windows fallback only) ---------------------
@@ -588,12 +591,11 @@ def cmd_build(ns: argparse.Namespace) -> int:
             "build", TARGETS[name],
             f"-out:{(BUILD_DIR / (name + ext)).relative_to(ROOT).as_posix()}",
         ]
-        # Default to an unoptimized build: the port's acceptance test is
-        # byte-identical CSV against the C++ reference (CONVENTIONS.md §1), and
-        # that is what every regression run so far has validated. -o:speed is
-        # opt-in so any numeric drift it might introduce is a deliberate choice.
-        if ns.release:
-            args.append("-o:speed")
+        # -o:speed by default: it gives the same results as the unoptimized
+        # build (all suite simulations byte-identical, PERFORMANCE.md O1) -
+        # no fast-math, no FMA on generic x86-64, cr_math calls are external
+        # (CONVENTIONS.md §1). CI compares this build with the C++.
+        args.append(f"-o:{ns.opt}")
         linker_flags = _cr_math_linker_flags()
         if name in CAPNP_TARGETS and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
@@ -660,8 +662,7 @@ def cmd_build_plugin(ns: argparse.Namespace) -> int:
         lib = out_dir / (name + (".dll" if IS_WINDOWS else ".so"))
         args = ["build", src.relative_to(ROOT).as_posix(), "-build-mode:shared",
                 f"-out:{lib.relative_to(ROOT).as_posix()}"]
-        if ns.release:
-            args.append("-o:speed")
+        args.append(f"-o:{ns.opt}")
         if linker_flags := _cr_math_linker_flags():
             args.append(f"-extra-linker-flags:{' '.join(linker_flags)}")
         args += ns.odin_args
@@ -1239,7 +1240,7 @@ def main() -> int:
 
     p = sub.add_parser("build", help="build the CLI binaries")
     p.add_argument("targets", nargs="*", help=f"default: {' '.join(TARGETS)}")
-    p.add_argument("--release", action="store_true", help="build with -o:speed")
+    p.add_argument("--opt", choices=OPT_LEVELS, default="speed", help="Odin optimization level (default: speed; minimal for debugging)")
     p.add_argument(
         "--capnp-link",
         choices=("dll", "static"),
@@ -1255,7 +1256,7 @@ def main() -> int:
 
     p = sub.add_parser("build-plugin", help="build module plugin libraries (plugins/, tests/plugins/) into build/plugins/")
     p.add_argument("plugins", nargs="*", help="default: all")
-    p.add_argument("--release", action="store_true", help="build with -o:speed")
+    p.add_argument("--opt", choices=OPT_LEVELS, default="speed", help="Odin optimization level (default: speed; minimal for debugging)")
     p.set_defaults(fn=cmd_build_plugin)
 
 
