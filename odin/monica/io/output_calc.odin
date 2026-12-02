@@ -30,70 +30,18 @@
 // at setup instead.
 package monica_io
 
-import cr "../../support/cr_math"
+import "../../support/calc"
 import jx "../../support/jsonx"
 import core "../core"
 import "core:fmt"
 import "core:math"
 
-Output_Calc_Op :: enum {
-	// binary: [op, operand]
-	ADD,
-	SUB,
-	MUL,
-	DIV,
-	POW,
-	MOD,
-	MIN,
-	MAX,
-	LT,
-	LE,
-	GT,
-	GE,
-	EQ,
-	NE,
-	// unary: [op]
-	NEG,
-	ABS,
-	SQRT,
-	EXP,
-	LN,
-	LOG10,
-	FLOOR,
-	CEIL,
-}
-
-// The names a sim.json writes. Comparisons give 1 or 0, so that "agg": "SUM"
-// counts the days a condition holds.
-@(rodata)
-output_calc_op_names := [Output_Calc_Op]string {
-	.ADD   = "+",
-	.SUB   = "-",
-	.MUL   = "*",
-	.DIV   = "/",
-	.POW   = "^",
-	.MOD   = "%", // remainder with the sign of the dividend, like C's fmod
-	.MIN   = "min",
-	.MAX   = "max",
-	.LT    = "<",
-	.LE    = "<=",
-	.GT    = ">",
-	.GE    = ">=",
-	.EQ    = "==",
-	.NE    = "!=",
-	.NEG   = "neg",
-	.ABS   = "abs",
-	.SQRT  = "sqrt",
-	.EXP   = "exp",
-	.LN    = "ln",
-	.LOG10 = "log10",
-	.FLOOR = "floor",
-	.CEIL  = "ceil",
-}
-
-output_calc_op_is_unary :: proc(op: Output_Calc_Op) -> bool {
-	return op >= .NEG
-}
+// The operators, their names and their arithmetic: support/calc, shared
+// with the climate CSV reader's "calc".
+Output_Calc_Op :: calc.Op
+output_calc_op_names := calc.OP_NAMES
+output_calc_op_is_unary :: calc.op_is_unary
+calc_apply :: calc.apply
 
 Calc_Step :: struct {
 	op:      Output_Calc_Op,
@@ -166,15 +114,7 @@ oid_parse_calc :: proc(oid: ^OId, j: jx.Value, allocator: jx.Allocator) -> strin
 	return ""
 }
 
-@(private)
-output_calc_op_by_name :: proc(name: string) -> (Output_Calc_Op, bool) {
-	for n, op in output_calc_op_names {
-		if n == name {
-			return op, true
-		}
-	}
-	return {}, false
-}
+output_calc_op_by_name :: calc.op_by_name
 
 // How many values an output gives per day: 0 for a number, n for n layers
 // (or organs), -1 if only the day will tell (a lambda-backed name).
@@ -272,57 +212,6 @@ calc_number :: proc(v: jx.Value) -> f64 {
 	}
 	if jx.is_bool(v) {
 		return jx.bool_value_of(v) ? 1 : 0
-	}
-	return math.nan_f64()
-}
-
-calc_apply :: proc(op: Output_Calc_Op, l, r: f64) -> f64 {
-	b :: proc(c: bool) -> f64 {return c ? 1 : 0}
-	switch op {
-	case .ADD:
-		return l + r
-	case .SUB:
-		return l - r
-	case .MUL:
-		return l * r
-	case .DIV:
-		return l / r
-	case .POW:
-		return cr.pow(l, r)
-	case .MOD:
-		return math.mod(l, r)
-	case .MIN:
-		return min(l, r)
-	case .MAX:
-		return max(l, r)
-	case .LT:
-		return b(l < r)
-	case .LE:
-		return b(l <= r)
-	case .GT:
-		return b(l > r)
-	case .GE:
-		return b(l >= r)
-	case .EQ:
-		return b(l == r)
-	case .NE:
-		return b(l != r)
-	case .NEG:
-		return -l
-	case .ABS:
-		return abs(l)
-	case .SQRT:
-		return math.sqrt(l)
-	case .EXP:
-		return cr.exp(l)
-	case .LN:
-		return cr.log(l)
-	case .LOG10:
-		return cr.log10(l)
-	case .FLOOR:
-		return math.floor(l)
-	case .CEIL:
-		return math.ceil(l)
 	}
 	return math.nan_f64()
 }

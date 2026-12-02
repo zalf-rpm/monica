@@ -53,7 +53,10 @@ format_number_exact :: proc(buf: []byte, x: f64, precision: int) -> string {
 @(private)
 format_g6_fast :: proc(buf: []byte, x: f64) -> (string, bool) {
 	v := abs(x)
-	if !(v >= 1e-17 && v < 1e22) { 	// also 0, inf, NaN
+	if v == 0 { 	// a third of a typical output's numbers
+		return (transmute(u64)x) >> 63 != 0 ? "-0" : "0", true
+	}
+	if !(v >= 1e-17 && v < 1e22) { 	// also inf, NaN
 		return "", false
 	}
 

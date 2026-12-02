@@ -177,7 +177,7 @@ create_env_json_from_json_objects :: proc(
 				true,
 				allocator,
 			)
-			da := tl.print_possible_errors_r(eda, false)
+			da := tl.print_possible_errors_r(eda, true)
 			set(&env, "climateData", clim.data_accessor_to_json(&da, allocator), allocator)
 		}
 	} else if jx.is_array(climate_csv) && len(jx.array_items(climate_csv)) > 0 {
@@ -186,7 +186,7 @@ create_env_json_from_json_objects :: proc(
 			append(&paths, jx.string_value_of(v))
 		}
 		eda := clim.read_climate_data_from_csv_files_via_headers(paths[:], csv_opts, allocator)
-		da := tl.print_possible_errors_r(eda, false)
+		da := tl.print_possible_errors_r(eda, true)
 		set(&env, "climateData", clim.data_accessor_to_json(&da, allocator), allocator)
 	}
 

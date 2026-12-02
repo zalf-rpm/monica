@@ -241,8 +241,17 @@ byte-identical. Per request, old and new alternating, 100 requests:
 | capnp, `test_env.json` | 10.3 ms | 9.1 ms |
 | capnp, `sim-min` | 82.5 ms | 70 ms |
 
-Left in a server request: parsing the env JSON (core:encoding/json) and the climate CSV
-reader (which splits every line into strings first - also `monica-run`'s setup).
+**Climate CSV reader and zeros in the CSV - done 2026-12-02.** Callgrind of `monica-run`
+`sim.json`: reading `climate.csv` (130 KB, 5100 lines) cost 73.5 M of 899 M instructions
+(8%) - `split_string` per line and field 35 M, a `map[ACD]f64` per day in a map per date
+19 M, the number parsing 5 M. Now (`support/climate/climate_file_io.odin`) the header
+becomes a plan per column, the fields are slices of the file, the days rows of
+`[ACD]f64` in an array (sorted only if the file isn't in order): 15.5 M, mostly
+`parse_f64`. And a third of the numbers in the CSV output are 0, which `%.6g`'s fast path
+sent to strconv (50 M, 5.6%); now written directly. Together 899 M -> 794 M instructions.
+All 66 suite simulations and the zmq reply for `test_env.json` byte-identical.
+
+Left in a server request: parsing the env JSON (core:encoding/json).
 
 Was:
 
@@ -398,7 +407,7 @@ code comparable line by line.
    table, columns instead of `jx.Value`s - done, Hohenfinow2 now 0.16 s and 27 MB (C++
    0.63 s, 60 MB; without outputs Odin 0.08 s, 21 MB). Left: getters writing straight into
    the columns (no `jx.Value` per day at all), lambda lookup, setup
-   (`find_and_replace_references`, climate CSV).
+   (`find_and_replace_references`); the climate CSV reader - done 2026-12-02.
 2. **Memory (O2, O3)** - done, except the servers and hourly FvCB: per-day `free_all(context.temp_allocator)` (after
    `clear_events`), members instead of leaked per-day arrays, explicit allocators in the
    servers. Matters most for long runs and long-running servers.

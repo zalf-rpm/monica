@@ -144,6 +144,64 @@ process's `Input`/`Output` is refused, as is one whose module has a built-in
 module's name. Paths into a module's own state
 (`modules.<process>_drivers.<name>.module...`) work for both kinds.
 
+## Climate data (`climate.csv-options`)
+
+`"climate.csv"` names one file or a list of files (the later ones replace or add
+elements, `plan-climate-merge.md`); `"climate.csv-options"` says how to read
+them. MONICA needs a date and `tmin`, `tmax`, `precip` and `globrad` (or
+`sunhours`) per day, in °C, mm, MJ m-2 and h (all units: `ACD_UNITS` in
+`support/climate/climate_common.odin`); `tavg` is calculated from `tmin` and
+`tmax` if it's missing.
+
+The C++ options, all still as they were:
+
+| Key | |
+|---|---|
+| `csv-separator` | `","` (default), `";"`, `"\t"`; every character given separates |
+| `no-of-climate-file-header-lines`, `line-no-of-header-line`, `line-no-of-data-start`, `line-no-of-data-end` | where the header and the data are (1-based) |
+| `header` | the column names, if the file has no header line |
+| `start-date`, `end-date` | the days to read |
+| `header-to-acd-names` | the file's column names to MONICA's: `"Tx": "tmax"`; with arithmetic `"Rs": ["globrad", "/", 100]` (`*`, `/`, `+`, `-`); `"Date": ["pattern-date", "DD/MM/YYYY"]` |
+
+MONICA's names: `iso-date`, `de-date` (`31.12.2000`), `pattern-date`, `day`,
+`month`, `year`, `tmin`, `tavg`, `tmax`, `precip`, `globrad`, `wind`, `sunhours`,
+`relhumid`, `cloudamount`, `airpress`, `vaporpress`, `co2`, `o3`, `et0`,
+`daylength`, `x1`..`x10`, `skip`.
+
+Not in the C++ (the C++ MONICA ignores them):
+
+| Key | |
+|---|---|
+| `header-to-acd-names` as an object | `"Rs": {"name": "globrad", "unit": "J/cm2"}`, `"T": {"name": "tavg", "unit": "K"}`, `"Rain": {"name": "precip", "calc": ["+", "Snow"]}`, `"Date": {"name": "pattern-date", "pattern": "DD/MM/YYYY"}` |
+| `line-no-of-units-line` | a line of the file with each column's unit, e.g. `2`; used for the columns without a conversion in the sim.json |
+| `csv-separator: "whitespace"` | runs of blanks and tabs separate (fixed-width files) |
+| `decimal-separator: ","` | `1,5` instead of `1.5` (with another `csv-separator`) |
+| `missing-values` | e.g. `["NA", "", -9999]`: such a field is no value; a day missing a required element is dropped (and then reported as missing) |
+| `doy` | a day-of-year column, with a `year` column |
+| `tav`, `tamp` | the climate's annual mean temperature and amplitude, for less than a year of data |
+
+**Units** are converted into MONICA's: temperatures `°C`/`K`/`°F`; radiation
+`MJ/m2`, `kJ/m2`, `J/m2`, `J/cm2`, `Wh/m2`, `kWh/m2`, `W/m2` (daily mean),
+`cal/cm2` (langley); water `mm`, `cm`, `m`, `in`, `kg/m2`; wind `m/s`, `km/h`,
+`kn`, `mph`; durations `h`, `min`, `s`; `%`, `fraction` (0..1), `okta`;
+pressures `Pa`, `hPa`/`mbar`, `kPa`, `bar`, `mmHg`; `ppm`, `ppb`. The spelling is
+free in case, blanks and `_`, `J cm-2` is `J/cm2`, and a trailing per day
+(`MJ m-2 d-1`) may be given. `J/cm2` divides by 100, so it gives exactly the
+numbers of `["globrad", "/", 100]`.
+
+**`calc`** is the output columns' (below): a list of steps applied left to
+right, `[op, operand]` or `[op]`, with `+ - * / ^ % min max < <= > >= == !=`
+and `neg abs sqrt exp ln log10 floor ceil`. An operand is a number, another
+column of the file by its header name (in MONICA's unit, if it is mapped to an
+element), or `{"column": "x", "calc": [...]}` for brackets. The order is: the
+file's number, its unit, the array form's arithmetic, `calc`.
+
+Errors name the line, the column and the value that can't be read, the
+required elements without a column (with how each column was mapped), names in
+`header-to-acd-names` MONICA doesn't know, and the first missing day. Warnings
+(printed by `monica-run`) point at implausible values: `tmin > tmax`, negative
+`precip`, `globrad` beyond 0..50 MJ m-2, `relhumid` beyond 0..100 %.
+
 ## Getting the results out
 
 Output columns can name any value by path (`plan-reflective-outputs.md`), with
