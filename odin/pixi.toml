@@ -74,6 +74,7 @@ bootstrap = { cmd = "python tools/odinw.py bootstrap", description = "Download t
 build = { cmd = "python tools/odinw.py build", depends-on = ["bootstrap"], description = "Build monica-run, monica-zmq-server and monica-capnp-server into build/ (-o:speed)" }
 build-debug = { cmd = "python tools/odinw.py build --opt none -- -debug", depends-on = ["bootstrap"], description = "Build unoptimized with debug info, for a debugger (the default build is -o:speed)" }
 test = { cmd = "python tools/odinw.py test", depends-on = ["bootstrap"], description = "Run the odin/tests unit suite from the repo root" }
+gen-format2-names = { cmd = "python tools/gen_format2_names.py", description = "Regenerate monica/run/format2_names.odin (format 2's names) from the merge procedures" }
 capnp-shim = { cmd = "python tools/odinw.py capnp-shim", description = "Build the Cap'n Proto C++ shim DLL (needs cmake + $VCPKG_ROOT)" }
 capnp-shim-static = { cmd = "python tools/odinw.py capnp-shim --static", description = "Build the Cap'n Proto shim as one combined static lib (for single-binary releases)" }
 clean = { cmd = "python tools/odinw.py clean", description = "Remove build/ and the Cap'n Proto shim's CMake build dirs" }

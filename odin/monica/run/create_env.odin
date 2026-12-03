@@ -452,3 +452,9 @@ resolve_refs :: proc(
 	}
 	return j, false
 }
+
+// Whether `name` is a reference function (["name", args...] is replaced by
+// its result when the documents are resolved).
+is_reference_function :: proc(name: string) -> bool {
+	return name in supported_patterns()
+}

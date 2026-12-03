@@ -8,7 +8,11 @@ package jsonx
 import "core:strconv"
 import "core:strings"
 
-PRETTY_LINE :: 100
+PRETTY_LINE :: 120
+
+// A member with this key is written as a comment: // its value (a string,
+// one comment line per line). The converter puts old files' "__..." keys there.
+COMMENT_KEY :: "//"
 
 dump_pretty :: proc(v: Value, allocator := context.allocator) -> string {
 	b := strings.builder_make(allocator)
@@ -48,12 +52,20 @@ pretty_value :: proc(b: ^strings.Builder, v: Value, indent: int) {
 			return
 		}
 		strings.write_string(b, "{\n")
+		last := len(n) - 1 // the last member that isn't a comment: no comma after it
+		for last > 0 && n[last].key == COMMENT_KEY {
+			last -= 1
+		}
 		for m, i in n {
+			if m.key == COMMENT_KEY {
+				write_comment(b, m.value, indent + 1)
+				continue
+			}
 			write_indent(b, indent + 1)
 			write_string_json11(b, m.key)
 			strings.write_string(b, ": ")
 			pretty_value(b, m.value, indent + 1)
-			strings.write_string(b, i + 1 < len(n) ? ",\n" : "\n")
+			strings.write_string(b, i < last ? ",\n" : "\n")
 		}
 		write_indent(b, indent)
 		strings.write_byte(b, '}')
@@ -137,6 +149,9 @@ compact :: proc(b: ^strings.Builder, v: Value, limit: int) -> bool {
 	case Object:
 		strings.write_byte(b, '{')
 		for m, i in n {
+			if m.key == COMMENT_KEY {
+				return false // a comment needs lines of its own
+			}
 			if i > 0 {
 				strings.write_string(b, ", ")
 			}
@@ -178,5 +193,16 @@ write_shortest_double :: proc(b: ^strings.Builder, value: f64) {
 	strings.write_string(b, s)
 	if !strings.contains_any(s, ".eE") {
 		strings.write_string(b, ".0")
+	}
+}
+
+@(private)
+write_comment :: proc(b: ^strings.Builder, v: Value, indent: int) {
+	text, _ := v.(String)
+	for line in strings.split_lines_iterator(&text) {
+		write_indent(b, indent)
+		strings.write_string(b, "// ")
+		strings.write_string(b, line)
+		strings.write_byte(b, '\n')
 	}
 }

@@ -1,0 +1,147 @@
+// Format 2 (monica/run/format2.odin, format2_convert.odin): old -> new ->
+// old gives the same documents; the reader's messages. The whole suite runs
+// through both in tests/format2_suite.sh.
+package tests
+
+import "core:strings"
+import "core:testing"
+import run "../monica/run"
+import jx "../support/jsonx"
+import tl "../support/tools"
+
+@(private = "file")
+parse :: proc(t: ^testing.T, text: string) -> jx.Value {
+	r := jx.parse_json_string(text, context.temp_allocator)
+	testing.expectf(t, tl.success(r.errs), "%v", r.errors)
+	return r.result
+}
+
+@(private = "file")
+has_message :: proc(msgs: [dynamic]string, part: string) -> bool {
+	for m in msgs {
+		if strings.contains(m, part) {
+			return true
+		}
+	}
+	return false
+}
+
+@(test)
+test_format2_round_trip :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	a := context.temp_allocator
+	sim := parse(t, `{
+		"__the sim": "",
+		"climate.csv": "climate.csv",
+		"climate.csv-options": {"start-date": "1991-01-01", "end-date": "1991-12-31",
+			"csv-separator": ";", "header-to-acd-names": {"DE-date": "de-date", "Strahlung": ["globrad", "/", 100]}},
+		"include-file-base-path": "${MONICA_PARAMETERS}/",
+		"UseSecondaryYields": true,
+		"NMinFertiliserPartition": ["include-from-file", "mineral-fertilisers/AN.json"],
+		"LayerThickness": 0.05,
+		"output": {"write-file?": true, "path-to-output": "./", "file-name": "out.csv",
+			"csv-options": {"csv-separator": ",", "include-header-row": true},
+			"events": ["daily", ["Date", "Yield"], "crop", [["Yield", "LAST"]]]},
+		"something": 1
+	}`)
+	crop := parse(t, `{
+		"crops": {"WW": {"is-winter-crop": true,
+			"cropParams": {"species": ["include-from-file", "crops/wheat.json"],
+				"cultivar": {"=": ["include-from-file", "crops/wheat/winter-wheat.json"], "BeginSensitivePhaseHeatStress": 600}},
+			"residueParams": ["include-from-file", "crop-residues/wheat.json"]}},
+		"fert-params": {"AN": ["include-from-file", "mineral-fertilisers/AN.json"]},
+		"cropRotation": [{"worksteps": [
+			{"date": "1991-03-01", "type": "Sowing", "crop": ["ref", "crops", "WW"]},
+			{"date": "1991-04-01", "type": "MineralFertilization", "amount": [40, "kg N"], "partition": ["ref", "fert-params", "AN"]},
+			{"date": "1991-08-01", "type": "Harvest"}]}],
+		"CropParameters": {"__enable_vernalisation_factor_fix__": true}
+	}`)
+	site := parse(t, `{
+		"SiteParameters": {"Latitude": 52.8, "SoilProfileParameters": [{"Thickness": 2, "KA5TextureClass": "Sl2", "Sand": ["%", 40]}]},
+		"EnvironmentParameters": {"=": ["include-from-file", "general/environment.json"], "LeachingDepth": 2}
+	}`)
+
+	doc, cerrs := run.old_to_format2(sim, crop, site)
+	testing.expectf(t, tl.success(cerrs), "%v", cerrs.errors)
+	testing.expect(t, has_message(cerrs.warnings, "'something' isn't read by MONICA"))
+	text := jx.dump_pretty(doc, a)
+
+	// the new names, the library, comments, the reference functions' values
+	for part in ([]string {
+			`"format": "monica/2"`,
+			`// the sim`,
+			`"latitude": 52.8`,
+			`"ka5_texture_class": "Sl2"`,
+			`"sand": 0.4`,
+			`"layer_thickness": 0.05`,
+			`"crop": "WW"`,
+			`"partition": "AN"`,
+			`"mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}`,
+			`"override": {"begin_sensitive_phase_heat_stress": 600}`,
+			`"override": {"leaching_depth": 2}`,
+			`"enable_vernalisation_factor_fix": true`,
+			`"globrad": {"from": "Strahlung", "calc": [["/", 100]]}`,
+			`"file": "./out.csv"`,
+			`{"event": "crop", "columns": [["Yield", "LAST"]]}`,
+			`"x-something": 1`,
+		}) {
+		testing.expectf(t, strings.contains(text, part), "missing %s in\n%s", part, text)
+	}
+
+	// and back: what the old files said, in the old names
+	reparsed := parse(t, text)
+	old, rerrs := run.format2_to_old(reparsed, "dir/")
+	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
+	testing.expect_value(t, len(rerrs.warnings), 0)
+	sp := jx.get(old.site, "SiteParameters")
+	testing.expect_value(t, jx.double_value(sp, "Latitude"), 52.8)
+	testing.expect_value(t, jx.double_value(sp, "LayerThickness"), 0.05)
+	testing.expect_value(t, jx.double_value(old.sim, "LayerThickness"), 0.05)
+	layer := jx.array_items(jx.get(sp, "SoilProfileParameters"))[0]
+	testing.expect_value(t, jx.string_value(layer, "KA5TextureClass"), "Sl2")
+	testing.expect_value(t, jx.double_value(layer, "Sand"), 0.4)
+	testing.expect_value(t, jx.string_value(old.sim, "climate.csv"), "climate.csv")
+	h2a := jx.get_path(old.sim, "climate.csv-options", "header-to-acd-names")
+	testing.expect_value(t, jx.string_value(h2a, "DE-date"), "de-date")
+	testing.expect_value(t, jx.string_value(jx.get(h2a, "Strahlung"), "name"), "globrad")
+	testing.expect_value(t, jx.string_value(jx.get(old.sim, "climate.csv-options"), "start-date"), "1991-01-01")
+	testing.expect_value(t, jx.string_value(jx.get(old.sim, "output"), "path-to-output"), "dir/.")
+	testing.expect_value(t, jx.string_value(jx.get(old.sim, "output"), "file-name"), "out.csv")
+	testing.expect_value(t, len(jx.array_items(jx.get_path(old.sim, "output", "events"))), 4)
+	ws := jx.array_items(jx.get(jx.array_items(jx.get(old.crop, "cropRotation"))[0], "worksteps"))
+	sowing_crop := jx.get(ws[0], "crop")
+	testing.expect(t, jx.bool_value_of(jx.get(sowing_crop, "is-winter-crop")))
+	cultivar := jx.get_path(sowing_crop, "cropParams", "cultivar")
+	testing.expect_value(t, jx.int_value_of(jx.get(cultivar, "BeginSensitivePhaseHeatStress")), 600)
+	testing.expect(t, jx.is_array(jx.get(cultivar, "=")))
+	testing.expect(t, jx.is_array(jx.get(ws[1], "partition"))) // the include of AN.json
+	testing.expect(t, jx.bool_value_of(jx.get(jx.get(old.crop, "CropParameters"), "__enable_vernalisation_factor_fix__")))
+	env := jx.get(old.site, "EnvironmentParameters")
+	testing.expect_value(t, jx.int_value_of(jx.get(env, "LeachingDepth")), 2)
+}
+
+@(test)
+test_format2_messages :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	doc := parse(t, `{
+		"format": "monica/2",
+		"site": {"latitud": 52, "Slope": 0, "x-mine": "anything"},
+		"library": {"crops": {"WW": {"is_winter_crop": true, "species": {}, "cultivar": {}}}},
+		"rotation": [{"worksteps": [
+			{"date": "1991-03-01", "type": "Sowing", "crop": "WX"},
+			{"date": "1991-04-01", "type": "MineralFertilization", "partition": "AN", "amount": 1},
+			{"type": "Plough"}]}],
+		"outptu": {}
+	}`)
+	_, errs := run.format2_to_old(doc, "")
+	testing.expect(t, has_message(errs.errors, "site: unknown key 'latitud' - did you mean 'latitude'?"))
+	testing.expect(t, has_message(errs.warnings, "site: 'Slope' is the old name of 'slope'"))
+	testing.expect(t, has_message(errs.errors, "crop 'WX' isn't in library.crops - did you mean 'WW'?"))
+	testing.expect(t, has_message(errs.errors, "'AN' isn't in library.mineral_fertilizers"))
+	testing.expect(t, has_message(errs.errors, "unknown workstep type 'Plough'"))
+	testing.expect(t, has_message(errs.errors, "the document: unknown key 'outptu' - did you mean 'output'?"))
+	testing.expect(t, !has_message(errs.errors, "x-mine"))
+
+	_, errs2 := run.format2_to_old(parse(t, `{"format": "monica/3"}`), "")
+	testing.expect(t, has_message(errs2.errors, `"format" must be "monica/2"`))
+}

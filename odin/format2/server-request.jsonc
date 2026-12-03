@@ -7,8 +7,8 @@
   "climate": {"capnp": "capnp://...@host:port/climate-ts"},
   "site": {
     "latitude": 52.8,
-    "soil_profile": [{"thickness": [2.0, "m"], "soil_texture": "Sl2",
-                               "soil_organic_carbon": [0.8, "%"], "soil_raw_density": [1446, "kg m-3"]}]
+    "soil_profile": [{"thickness": [2.0, "m"], "ka5_texture_class": "Sl2",
+                               "organic_carbon": [0.8, "%"], "raw_density": [1446, "kg m-3"]}]
   },
   "parameters": {
     // a parameter set the server has seen: by the hash of its content
@@ -22,7 +22,7 @@
         "is_winter_crop": true,
         "species": {"sha256": "e4d909c290d0fb1ca068ffaddf22cbd0..."},
         // calibration: this run's cultivar, sent in full - its own hash next time
-        "cultivar": {"cultivar_id": "winter wheat", "winter_crop": true, "begin_sensitive_phase_heat_stress": [600, "°C d"]},
+        "cultivar": {"cultivar_name": "winter wheat", "winter_crop": true, "begin_sensitive_phase_heat_stress": [600, "°C d"]},
         "residue": {"sha256": "d41d8cd98f00b204e9800998ecf8427e..."}
       }
     }

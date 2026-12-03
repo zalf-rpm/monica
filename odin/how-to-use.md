@@ -129,6 +129,21 @@ these files into the usual dicts. A parse error says where, e.g.
 "is-winter-crop", found '"cropParams"'`. A key twice in one object is an
 error. The keys keep the files' order (the C++ sorts them).
 
+### Format 2: one file
+
+    monica-run --convert sim.jsonc sim.json    # sim.json + crop.json + site.json -> one file
+    monica-run sim.jsonc                       # runs it
+
+A document with `"format": "monica/2"` is the whole simulation in one file,
+with snake_case names: `run`, `climate`, `site`, `parameters`, `library`
+(crops and fertilizers by id), `rotation`, `modules`, `output`. Complete
+example: `format2/hohenfinow2.jsonc`; the rules and the names:
+`plan-format2.md`. The old names are still read (with a warning), `x-...`
+keys are left alone (for scripts), any other unknown key is an error that
+names the closest known one. `--convert` writes it from today's files
+(`sim.json`'s `__` texts become comments); running the result gives the same
+output (checked for all the suite's simulations).
+
 ### What runs: `--resolved`
 
     monica-run --resolved env.json sim.json    # writes env.json, runs nothing

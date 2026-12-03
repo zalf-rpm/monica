@@ -23,7 +23,7 @@
   // ---------------------------------------------------------------------------
   // weather; paths relative to this file
   "climate": {
-    "files": ["../climate.csv"],
+    "files": ["../../installer/Hohenfinow2/climate.csv"],
     "csv": {
       "no_of_header_lines": 2,
       "separator": ";",
@@ -59,17 +59,17 @@
     // simulation; a horizon without "thickness" is one layer, the last horizon is
     // repeated down to number_of_layers.
     "soil_profile": [
-      {"thickness": [0.3, "m"], "soil_organic_carbon": [0.8, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]},
-      {"thickness": 0.1, "soil_organic_carbon": [0.15, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]},
-      {"thickness": 1.6, "soil_organic_carbon": [0.05, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]}
+      {"thickness": [0.3, "m"], "organic_carbon": [0.8, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 0.1, "organic_carbon": [0.15, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 1.6, "organic_carbon": [0.05, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]}
     ]
 
     // another soil profile (not Hohenfinow) - was the key "1 SoilProfileParameters":
     // "soil_profile": [
-    //   {"thickness": [0.35, "m"], "soil_texture": "Sl3", "soil_sand_content": 0.58,
-    //    "soil_clay_content": 0.1, "soil_raw_density": [1710, "kg m-3"],
-    //    "soil_organic_carbon": [0.59, "%"], "soil_ph": 7.66, "soil_stone_content": 0.058,
-    //    "saturation": 0.353},
+    //   {"thickness": [0.35, "m"], "ka5_texture_class": "Sl3", "sand": 0.58,
+    //    "clay": 0.1, "raw_density": [1710, "kg m-3"],
+    //    "organic_carbon": [0.59, "%"], "ph": 7.66, "stone_content": 0.058,
+    //    "pore_volume": 0.353},
     //   ...
     // ]
   },

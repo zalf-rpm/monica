@@ -6,7 +6,7 @@
   "format": "monica/2",
   "run": {"start": "1991-01-01", "end": "1997-12-31"},
   "climate": {
-    "files": ["../climate.csv"],
+    "files": ["../../installer/Hohenfinow2/climate.csv"],
     "csv": {"no_of_header_lines": 2, "separator": ";", "line_no_of_units_line": 2,
             "columns": {"date": {"from": "DE-date", "pattern": "DD.MM.YYYY"}}}
   },

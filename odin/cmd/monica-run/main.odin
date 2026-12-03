@@ -52,6 +52,7 @@ print_help :: proc() {
 	fmt.println(" -s   | --path-to-site FILE (default: ./site.json) ... path to site.json file")
 	fmt.println(" -w   | --path-to-climate FILE (default: ./climate.csv) ... path to climate.csv")
 	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
+	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (plan-format2.md) to FILE and stop")
 	fmt.println()
 	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
 }
@@ -81,6 +82,7 @@ main :: proc() {
 	write_multiple_output_files := false
 	path_to_sim_json := "./sim.json"
 	path_to_resolved := ""
+	path_to_convert := ""
 	crop := ""
 	site := ""
 	climate := ""
@@ -111,6 +113,9 @@ main :: proc() {
 			path_to_output_file = args[i]
 		case (arg == "-m" || arg == "--write-multiple-output-files"):
 			write_multiple_output_files = true
+		case arg == "--convert" && i + 1 < len(args):
+			i += 1
+			path_to_convert = args[i]
 		case (arg == "-r" || arg == "--resolved") && i + 1 < len(args):
 			i += 1
 			path_to_resolved = args[i]
@@ -145,10 +150,29 @@ main :: proc() {
 		os.exit(1)
 	}
 
+	if path_to_convert != "" {
+		if !convert_to_format2(path_to_convert, simr.result, path_of_sim_json, crop, site, a) {
+			os.exit(1)
+		}
+		return
+	}
+
 	env_json, sim_v: jx.Value
 	if jx.string_value(simr.result, "type") == "Env" {
 		env_json, sim_v = env_from_env_file(
 			simr.result, path_of_sim_json, {start_date = start_date, end_date = end_date, debug_set = debug_set, debug = debug, climate = climate},
+		)
+	} else if run.is_format2(simr.result) {
+		// format 2: the sim.json, crop.json and site.json it stands for
+		old, ferrs := run.format2_to_old(simr.result, path_of_sim_json, a)
+		tl.print_possible_errors(ferrs, true)
+		if tl.failure(ferrs) {
+			os.exit(1)
+		}
+		env_json, sim_v = env_from_sim_json(
+			old.sim, path_to_sim_json, path_of_sim_json,
+			{start_date, end_date, debug_set, debug, path_to_output, crop, site, climate},
+			old.crop, old.site,
 		)
 	} else {
 		env_json, sim_v = env_from_sim_json(
@@ -336,12 +360,15 @@ Cli_Overrides :: struct {
 
 // sim.json (+ crop.json, site.json) -> the env, as the C++'s monica-run does it.
 // Also returns the sim.json as amended (paths, the command line), from which
-// the output settings are taken.
+// the output settings are taken. crop_in, site_in: the documents (format 2),
+// else they are read from the files the sim.json names.
 @(private)
 env_from_sim_json :: proc(
 	sim_in: jx.Value,
 	path_to_sim_json, path_of_sim_json: string,
 	cli: Cli_Overrides,
+	crop_in: jx.Value = nil,
+	site_in: jx.Value = nil,
 ) -> (
 	env_json: jx.Value,
 	sim_v: jx.Value,
@@ -424,12 +451,19 @@ env_from_sim_json :: proc(
 
 	sim_v = jx.Value(simm)
 
-	cropr := jx.read_and_parse_json_file(jx.string_value(sim_v, "crop.json"), a)
-	tl.print_possible_errors(cropr.errs)
-	siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
-	tl.print_possible_errors(siter.errs)
+	crop_doc, site_doc := crop_in, site_in
+	if jx.is_null(crop_doc) {
+		cropr := jx.read_and_parse_json_file(jx.string_value(sim_v, "crop.json"), a)
+		tl.print_possible_errors(cropr.errs)
+		crop_doc = cropr.result
+	}
+	if jx.is_null(site_doc) {
+		siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
+		tl.print_possible_errors(siter.errs)
+		site_doc = siter.result
+	}
 
-	env_json = run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
+	env_json = run.create_env_json_from_json_objects(crop_doc, site_doc, sim_v, a, resolve_all = false)
 	return env_json, sim_v
 }
 
@@ -526,6 +560,45 @@ write_resolved_env :: proc(path: string, env_json: jx.Value, a := context.alloca
 		}
 	}
 	text := jx.dump_pretty(jx.Value(out), a)
+	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
+		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
+		return false
+	}
+	return true
+}
+
+// --convert: sim.json + crop.json + site.json -> one format 2 document
+@(private)
+convert_to_format2 :: proc(
+	path: string,
+	sim: jx.Value,
+	path_of_sim_json, crop_path, site_path: string,
+	a := context.allocator,
+) -> bool {
+	if run.is_format2(sim) {
+		fmt.eprintln("Error: the document is format 2 already.")
+		return false
+	}
+	doc_path :: proc(given: string, sim: jx.Value, key, dir: string, a := context.allocator) -> string {
+		p := given != "" ? given : jx.string_value(sim, key)
+		if p == "" || tl.is_absolute_path(p) || given != "" {
+			return p
+		}
+		return strings.concatenate({dir, p}, a)
+	}
+	cropr := jx.read_and_parse_json_file(doc_path(crop_path, sim, "crop.json", path_of_sim_json, a), a)
+	siter := jx.read_and_parse_json_file(doc_path(site_path, sim, "site.json", path_of_sim_json, a), a)
+	if tl.failure(cropr.errs) || tl.failure(siter.errs) {
+		tl.print_possible_errors(cropr.errs)
+		tl.print_possible_errors(siter.errs)
+		return false
+	}
+	doc, errs := run.old_to_format2(sim, cropr.result, siter.result, a)
+	tl.print_possible_errors(errs, true)
+	if tl.failure(errs) {
+		return false
+	}
+	text := jx.dump_pretty(doc, a)
 	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
 		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
 		return false
