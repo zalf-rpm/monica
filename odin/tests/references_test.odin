@@ -12,6 +12,8 @@ import tl "../support/tools"
 
 @(test)
 test_references_copy_on_write :: proc(t: ^testing.T) {
+	// the ref cache's maps: in the temp allocator, not left as a leak
+	context.allocator = context.temp_allocator
 	run.reset_caches()
 	defer run.reset_caches()
 	a := context.temp_allocator
@@ -46,7 +48,8 @@ test_references_include_cache :: proc(t: ^testing.T) {
 	a := context.temp_allocator
 	dir, derr := os.temp_directory(a)
 	testing.expect(t, derr == nil)
-	path := fmt.tprintf("%s/monica-include-test-%d.json", dir, os.get_pid())
+	// forward slashes: a Windows path's backslashes are escapes in JSON
+	path, _ := strings.replace_all(fmt.tprintf("%s/monica-include-test-%d.json", dir, os.get_pid()), "\\", "/", a)
 	defer os.remove(path)
 	testing.expect(t, os.write_entire_file(path, transmute([]byte)string(`{"p": 1} // comment`)) == nil)
 
@@ -56,9 +59,10 @@ test_references_include_cache :: proc(t: ^testing.T) {
 	v := pr.result
 	r := run.find_and_replace_references(v, v, a)
 	testing.expectf(t, tl.success(r.errs), "%v / %s", r.errors, jx.dump(v, a))
-	if !tl.success(r.errs) {return}
-	one := jx.get(r.result, "one").(jx.Object)
-	two := jx.get(r.result, "two").(jx.Object)
+	if !tl.success(pr.errs) || !tl.success(r.errs) {return}
+	one, ok1 := jx.get(r.result, "one").(jx.Object)
+	two, ok2 := jx.get(r.result, "two").(jx.Object)
+	testing.expect(t, ok1 && ok2)
 	testing.expect_value(t, jx.int_value_of(jx.get(jx.Value(one), "p")), 1)
 	testing.expect(t, raw_data(one) == raw_data(two))
 
