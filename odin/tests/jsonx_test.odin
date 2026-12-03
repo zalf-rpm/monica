@@ -1,5 +1,6 @@
 package tests
 
+import "core:strings"
 import "core:testing"
 import d "../support/date"
 import jx "../support/jsonx"
@@ -258,10 +259,9 @@ test_jsonx_dump :: proc(t: ^testing.T) {
 	testing.expect_value(t, s4, `{"f": false, "n": null, "t": true}`)
 }
 
-// Documented divergence: Odin's core:encoding/json drops empty-string keys
-// (parser.odin has an explicit `if key != ""` guard). MONICA never looks up "",
-// so this is accepted. This test pins the behaviour so a future core update
-// that changes it is noticed.
+// Documented divergence from json11: an empty key "" is dropped (as
+// core:encoding/json, the parser before jsonx's own, did). MONICA never looks
+// up "", so this is accepted; pinned here.
 @(test)
 test_jsonx_empty_key_is_dropped :: proc(t: ^testing.T) {
 	v := parse(t, `{"VCMAX25": 140.0, "": 13.1, "a": 1}`)
@@ -291,11 +291,94 @@ test_jsonx_has_object_shape :: proc(t: ^testing.T) {
 	testing.expect(t, jx.has_object_shape(jx.get(v, "cropParams"), "species"))
 }
 
-// Temp allocator here too: a failed parse leaves the partially built value
-// allocated (core:encoding/json does not unwind on error), which is harmless
-// under the arena but would show up as a leak on context.allocator.
+// Temp allocator here too: a failed parse leaves what it built allocated,
+// which is harmless under the arena but would show up as a leak on
+// context.allocator.
 @(test)
 test_jsonx_parse_failure :: proc(t: ^testing.T) {
 	r := jx.parse_json_string(`{"a": `, context.temp_allocator)
 	testing.expect(t, tl.failure(r.errs))
+}
+
+@(private = "file")
+parse_error :: proc(t: ^testing.T, s: string, parts: ..string, loc := #caller_location) {
+	r := jx.parse_json_string(s, context.temp_allocator)
+	testing.expectf(t, tl.failure(r.errs), "expected an error for %q", s, loc = loc)
+	if tl.failure(r.errs) {
+		for p in parts {
+			testing.expectf(t, strings.contains(r.errors[0], p), "%q not in %q", p, r.errors[0], loc = loc)
+		}
+	}
+}
+
+// The members stay in the file's order; only dump sorts.
+@(test)
+test_jsonx_order_kept :: proc(t: ^testing.T) {
+	v := parse(t, `{"zeta": 1, "alpha": {"y": 1, "x": 2}, "Mid": 3}`)
+	o := jx.object_items(v)
+	testing.expect_value(t, len(o), 3)
+	testing.expect_value(t, o[0].key, "zeta")
+	testing.expect_value(t, o[1].key, "alpha")
+	testing.expect_value(t, o[2].key, "Mid")
+	testing.expect_value(t, jx.object_items(o[1].value)[0].key, "y")
+
+	m := jx.object_items(v)
+	jx.obj_set(&m, "alpha", jx.i(7), context.temp_allocator) // in its place
+	jx.obj_set(&m, "new", jx.i(8), context.temp_allocator) // at the end
+	testing.expect_value(t, m[1].key, "alpha")
+	testing.expect_value(t, jx.int_value_of(m[1].value), 7)
+	testing.expect_value(t, m[3].key, "new")
+	testing.expect(t, jx.obj_remove(&m, "zeta"))
+	testing.expect_value(t, m[0].key, "alpha")
+}
+
+// JSONC (comments, trailing commas) and the JSON5 parts read before.
+@(test)
+test_jsonx_jsonc :: proc(t: ^testing.T) {
+	v := parse(t, "\xEF\xBB\xBF" + `// a site
+{
+  /* the start
+     of the simulation */
+  "start": "1991-01-01", // inline
+  "layers": [1, 2, 3,],
+  unquoted: 'single "quoted"',
+  "hex": 0x1F, "plus": +2, "lead": .5, "trail": 5., "exp": 1e-3,
+  "inf": -Infinity, "esc": "a\u00e4\ud83d\ude00\/b",
+  "url": "http://x//y/*z*/",
+}`)
+	testing.expect_value(t, jx.string_value_of(jx.get(v, "start")), "1991-01-01")
+	testing.expect_value(t, len(jx.array_items(jx.get(v, "layers"))), 3)
+	testing.expect_value(t, jx.string_value_of(jx.get(v, "unquoted")), `single "quoted"`)
+	testing.expect_value(t, jx.get(v, "hex").(jx.Integer), 31)
+	testing.expect_value(t, jx.get(v, "plus").(jx.Integer), 2)
+	testing.expect_value(t, jx.get(v, "lead").(jx.Float), 0.5)
+	testing.expect_value(t, jx.get(v, "trail").(jx.Float), 5)
+	testing.expect_value(t, jx.get(v, "exp").(jx.Float), 0.001)
+	testing.expect(t, jx.number_value(jx.get(v, "inf")) < -1e308)
+	testing.expect_value(t, jx.string_value_of(jx.get(v, "esc")), "a\u00e4\U0001F600/b")
+	testing.expect_value(t, jx.string_value_of(jx.get(v, "url")), "http://x//y/*z*/")
+
+	// integers stay integers (json11's JsonInt), beyond i64 a double
+	n := parse(t, `[12, -3, 12.0, 1e2, 123456789012345678901234]`)
+	testing.expect(t, jx.at(n, 0).(jx.Integer) == 12)
+	testing.expect(t, jx.at(n, 1).(jx.Integer) == -3)
+	_, f1 := jx.at(n, 2).(jx.Float)
+	_, f2 := jx.at(n, 3).(jx.Float)
+	_, f3 := jx.at(n, 4).(jx.Float)
+	testing.expect(t, f1 && f2 && f3)
+}
+
+// The messages say where.
+@(test)
+test_jsonx_parse_errors :: proc(t: ^testing.T) {
+	parse_error(t, "{\n  \"a\": 1\n  \"b\": 2\n}", "line 3, column 3", "expected ',' or '}' after the value of \"a\"")
+	parse_error(t, `{"a": 1, "a": 2}`, "the key \"a\" is twice")
+	parse_error(t, `{"a": [1, 2}`, "expected ',' or ']'")
+	parse_error(t, `{"a": tru}`, "expected a value, found 'tru}'")
+	parse_error(t, `{"a": "x}`, "without its closing")
+	parse_error(t, `{"a": 1} x`, "after the end of the document")
+	parse_error(t, `{"a": 1 /* open`, "/* comment without its */")
+	parse_error(t, `{"a": 12abc}`, "can't read the number")
+	parse_error(t, `{"a": "\q"}`, "unknown escape")
+	parse_error(t, ``, "a value is missing")
 }

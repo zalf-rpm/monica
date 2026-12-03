@@ -3,18 +3,19 @@
 // whitespace separation, decimal comma, missing values, doy, the messages.
 package tests
 
-import "core:encoding/json"
 import "core:strings"
 import "core:testing"
 import clim "../support/climate"
 import d "../support/date"
+import jx "../support/jsonx"
 import tl "../support/tools"
 
 // Reads `csv` with the options given as JSON.
 @(private = "file")
 read :: proc(t: ^testing.T, options_json: string, csv: string, loc := #caller_location) -> tl.EResult(clim.Data_Accessor) {
-	j, err := json.parse_string(options_json, allocator = context.temp_allocator)
-	testing.expectf(t, err == nil, "options JSON: %v", err, loc = loc)
+	jr := jx.parse_json_string(options_json, context.temp_allocator)
+	testing.expectf(t, tl.success(jr.errs), "options JSON: %v", jr.errors, loc = loc)
+	j := jr.result
 	o := clim.make_csv_via_header_options()
 	_ = clim.csv_via_header_options_merge(&o, j, context.temp_allocator)
 	return clim.read_climate_data_from_csv_string_via_headers(csv, o, context.temp_allocator)
@@ -161,7 +162,7 @@ test_climate_csv_formats :: proc(t: ^testing.T) {
 
 	sup := "date;co2\n2002-01-01;NA\n2002-01-02;400,5\n"
 	o := `{"csv-separator": ";", "decimal-separator": ",", "missing-values": "NA", "header-to-acd-names": {"date": "iso-date"}}`
-	j, _ := json.parse_string(o, allocator = context.temp_allocator)
+	j := jx.parse_json_string(o, context.temp_allocator).result
 	opts := clim.make_csv_via_header_options()
 	_ = clim.csv_via_header_options_merge(&opts, j, context.temp_allocator)
 	opts.supplementary = true

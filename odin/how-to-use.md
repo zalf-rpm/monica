@@ -110,6 +110,25 @@ Docker image load by default.
 `installer/Hohenfinow2/sim-min-amei.json` is a complete example, with the
 output columns below.
 
+The JSON files (sim/crop/site, included parameter files, an env sent to a
+server) may have comments and trailing commas (JSONC), which the C++ MONICA
+can't read:
+
+```jsonc
+{
+  // the start of the simulation
+  "climate.csv-options": {
+    "start-date": "1991-01-01", /* or leave it out */
+  },
+}
+```
+
+In Python, `json5` (`pip install json5`, `json5.loads`) or `pyjson5` read
+these files into the usual dicts. A parse error says where, e.g.
+`Error parsing JSON (crop.json:12:5): expected ',' or '}' after the value of
+"is-winter-crop", found '"cropParams"'`. A key twice in one object is an
+error. The keys keep the files' order (the C++ sorts them).
+
 ## Modules from plugin libraries
 
 A module doesn't have to be compiled into MONICA: it can come from a shared

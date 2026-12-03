@@ -622,7 +622,8 @@ data_accessor_merge :: proc(
 		res = data_accessor_merge(da, jx.get(j, "="), allocator)
 	}
 
-	for k, v in jx.object_items(jx.get(j, "data")) {
+	for _m in jx.object_items(jx.get(j, "data")) {
+		k, v := _m.key, _m.value
 		if acd_no, ok := strconv.parse_int(k); ok {
 			vec := jx.double_vector(v)
 			data_accessor_add_or_replace_climate_data(da, ACD(acd_no), vec[:], allocator)
@@ -646,7 +647,7 @@ data_accessor_to_json :: proc(da: ^Data_Accessor, a: Allocator) -> jx.Value {
 			buf: [12]byte
 			key := strconv.write_int(buf[:], i64(acd_no), 10)
 			vec := data_accessor_data_as_vector(da, ACD(acd_no), a)
-			data[strings.clone(key, a)] = prim_arr_f64(vec[:], a)
+			jx.obj_set(&data, key, prim_arr_f64(vec[:], a), a)
 		}
 	}
 

@@ -573,7 +573,8 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 	)
 
 	for organ_name in ([]string{"leaf", "shoot", "fruit", "struct", "sugar"}) {
-		for k, v in jx.object_items(j) {
+		for _m in jx.object_items(j) {
+			k, v := _m.key, _m.value
 			if tl.to_lower(k, allocator) == organ_name && jx.is_object(v) {
 				sv := core.Harvest_Spec_Value {
 					export_percentage = 100.0,
@@ -754,7 +755,8 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 	export_v := jx.get(j, "export")
 	export_ := jx.is_bool(export_v) ? jx.bool_value_of(export_v) : true
 
-	for k, v in jx.object_items(jx.get(j, "organs")) {
+	for _m in jx.object_items(jx.get(j, "organs")) {
+		k, v := _m.key, _m.value
 		oid := organ_id_from_name(k, &errors)
 		if oid == -1 {
 			continue
@@ -805,7 +807,8 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 		c.organ_id_2_export_fraction[oid] = export_ ? 1 : 0
 	}
 
-	for k, v in jx.object_items(jx.get(j, "export")) {
+	for _m in jx.object_items(jx.get(j, "export")) {
+		k, v := _m.key, _m.value
 		oid := organ_id_from_name(k, &errors)
 		if oid == -1 {
 			continue

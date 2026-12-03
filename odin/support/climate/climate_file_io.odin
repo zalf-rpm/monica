@@ -171,7 +171,8 @@ csv_via_header_options_merge :: proc(
 	}
 
 	header_names := make(map[string]string, allocator)
-	for k, v in jx.object_items(jx.get(j, "header-to-acd-names")) {
+	for _m in jx.object_items(jx.get(j, "header-to-acd-names")) {
+		k, v := _m.key, _m.value
 		if jx.is_array(v) && len(jx.array_items(v)) == 3 {
 			items := jx.array_items(v)
 			header_names[k] = jx.string_value_of(items[0])
@@ -371,14 +372,14 @@ csv_via_header_options_to_json :: proc(o: ^Csv_Via_Header_Options, a: Allocator)
 	header_names := make(jx.Object, 0, a)
 	for k, v in o.header_name_to_acd_name {
 		if spec, ok := o.convert[k]; ok {
-			header_names[strings.clone(k, a)] = jx.arr(
+			jx.obj_set(&header_names, k, jx.arr(
 				a,
 				jx.s(v, a),
 				jx.s(spec.op, a),
 				jx.f(spec.value),
-			)
+			), a)
 		} else {
-			header_names[strings.clone(k, a)] = jx.s(v, a)
+			jx.obj_set(&header_names, k, jx.s(v, a), a)
 		}
 	}
 

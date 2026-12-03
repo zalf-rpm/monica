@@ -38,19 +38,20 @@ main :: proc() {
 
 	// rebuild the sim object with the path fixups monica-run-main.cpp applies
 	simm := make(jx.Object, 0, alloc)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, alloc)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, alloc)
 	}
-	simm[strings.clone("sim.json", alloc)] = jx.Value(
+	jx.obj_set(&simm, "sim.json", jx.Value(
 		jx.String(strings.clone(path_to_sim_json, alloc)),
-	)
+	), alloc)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, alloc: runtime.Allocator) {
-		p := jx.string_value_of(m[key] or_else jx.Value{})
+		p := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(p) {
-			m[strings.clone(key, alloc)] = jx.Value(
+			jx.obj_set(m, key, jx.Value(
 				jx.String(strings.concatenate({base, p}, alloc)),
-			)
+			), alloc)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, alloc)
@@ -73,10 +74,11 @@ main :: proc() {
 		j := docs[i]
 		if !(jx.is_object(j) && jx.is_string(jx.get(j, "include-file-base-path"))) {
 			m := make(jx.Object, 0, alloc)
-			for k, v in jx.object_items(j) {
-				m[strings.clone(k, alloc)] = v
+			for _m in jx.object_items(j) {
+				k, v := _m.key, _m.value
+				jx.obj_set(&m, k, v, alloc)
 			}
-			m[strings.clone("include-file-base-path", alloc)] = base_path
+			jx.obj_set(&m, "include-file-base-path", base_path, alloc)
 			j = jx.Value(m)
 		}
 		r := mrun.find_and_replace_references(j, j, alloc)

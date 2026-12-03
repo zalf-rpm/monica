@@ -227,7 +227,7 @@ write_output_obj :: proc(
 		obj := jx.object_items(o)
 		for &oid, i in output_ids {
 			csv_sep_ := i + 1 == oids_size ? "" : csv_sep
-			j, found := obj[oid_output_name(&oid, context.temp_allocator)]
+			j, found := jx.obj_get_at(obj, oid_output_name(&oid, context.temp_allocator), i)
 			if !found {
 				continue
 			}

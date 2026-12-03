@@ -405,13 +405,14 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 		return fmt.aprintf("can't read %s: %v", sim_path, simr.errs.errors)
 	}
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
 	for key in ([]string{"crop.json", "site.json", "climate.csv"}) {
-		pth := jx.string_value_of(simm[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(simm), key))
 		if pth != "" && !tl.is_absolute_path(pth) {
-			simm[strings.clone(key, a)] = jx.s(strings.concatenate({sim_dir, pth}, a), a)
+			jx.obj_set(&simm, key, jx.s(strings.concatenate({sim_dir, pth}, a), a), a)
 		}
 	}
 	sim_v := jx.Value(simm)
@@ -420,7 +421,7 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 	if tl.failure(cropr.errs) || tl.failure(siter.errs) {
 		return "can't read the sim's crop.json or site.json"
 	}
-	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a)
+	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
 	path_to_soil_dir := tl.fix_system_separator(
 		tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", a),
 		a,

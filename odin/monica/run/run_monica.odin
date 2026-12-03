@@ -699,10 +699,11 @@ setup_storage :: proc(
 		   jx.is_null(jx.get(spec, "from")) &&
 		   jx.is_null(jx.get(spec, "to")) {
 			o := make(jx.Object, 0, allocator)
-			for k, v in jx.object_items(spec) {
-				o[strings.clone(k, allocator)] = v
+			for _m in jx.object_items(spec) {
+				k, v := _m.key, _m.value
+				jx.obj_set(&o, k, v, allocator)
 			}
-			o[strings.clone("at", allocator)] = jx.sl("xxxx-xx-xx")
+			jx.obj_set(&o, "at", jx.sl("xxxx-xx-xx"), allocator)
 			spec = jx.Value(o)
 		}
 

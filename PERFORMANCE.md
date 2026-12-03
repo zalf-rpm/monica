@@ -251,7 +251,28 @@ becomes a plan per column, the fields are slices of the file, the days rows of
 sent to strconv (50 M, 5.6%); now written directly. Together 899 M -> 794 M instructions.
 All 66 suite simulations and the zmq reply for `test_env.json` byte-identical.
 
-Left in a server request: parsing the env JSON (core:encoding/json).
+**JSON reading - done 2026-12-03.** Setup of Hohenfinow2 `sim.json` besides the
+climate was ~52 M instructions: `pattern_from_file` parsing the included parameter
+files with core:encoding/json 21 M, `find_and_replace_references` rebuilding every object
+and array with its keys sorted and cloned, and `pattern_ref` 11 M. Now:
+- own parser (`support/jsonx/parse.odin`): slices of the text for the strings, arrays and
+  objects allocated once with their size, objects as member lists in the file's order
+  instead of hash maps; reads JSONC (comments, trailing commas) and the JSON5 parts the
+  old one read; messages with file, line and column. `test_env.json` (48 KB) 750 -> 250
+  us, a crop file 31 -> 9 us.
+- `find_and_replace_references` copies on write: a subtree without a pattern is the
+  original value.
+- included files are cached for the process, checked by time and size (servers, batch).
+- files are read as bytes, not through `read_file` (which drops the line breaks, as the
+  C++ - it would break `//` comments and the line numbers).
+
+- `monica-run` and `monica-module` resolve only the parts of crop.json and site.json the env
+  takes (crops not in the rotation aren't read); library use (`create_env_json_from_json_objects`,
+  `resolve_all` default true) resolves everything as before, for scripts using the rest as
+  templates. Hohenfinow2 uses most of its crops: 1 M less.
+
+Setup (without the climate) 52 M -> ~14 M, `monica-run` 794 M -> 754 M instructions. All
+66 suite simulations and the zmq reply for `test_env.json` byte-identical.
 
 Was:
 

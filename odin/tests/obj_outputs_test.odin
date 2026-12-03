@@ -39,10 +39,10 @@ test_aggregate_results_obj :: proc(t: ^testing.T) {
 	run.store_data_aggregate_results_obj(&sd)
 	testing.expect_value(t, len(sd.results_obj), 1)
 	row := jx.object_items(sd.results_obj[0])
-	testing.expect_value(t, jx.number_value(row["Yield"]), 6.0)
-	testing.expect_value(t, jx.string_value_of(row["Date"]), "1992-12-31")
+	testing.expect_value(t, jx.number_value(jx.get(jx.Value(row), "Yield")), 6.0)
+	testing.expect_value(t, jx.string_value_of(jx.get(jx.Value(row), "Date")), "1992-12-31")
 	// an empty column contributes no key at all (not a null)
-	_, has_phase := row["Phase"]
+	has_phase := jx.obj_has(row, "Phase")
 	testing.expect(t, !has_phase)
 	// and the aggregated columns were consumed
 	testing.expect_value(t, sd.intermediate_results[0].rows, 0)

@@ -264,7 +264,8 @@ measured_groundwater_table_information_merge :: proc(
 		if gwi.groundwater_info == nil {
 			gwi.groundwater_info = make(map[string]f64, a)
 		}
-		for k, v in jx.object_items(jx.get(j, "groundwaterInfo")) {
+		for _m in jx.object_items(jx.get(j, "groundwaterInfo")) {
+			k, v := _m.key, _m.value
 			// the C++ round-trips through Date::fromIsoDateString; normalise the
 			// same way so a non-canonical key produces the same output key
 			dd := d.from_iso_date_string(k)
@@ -286,7 +287,7 @@ measured_groundwater_table_information_to_json :: proc(
 ) -> jx.Value {
 	gi := make(jx.Object, 0, a)
 	for k, v in gwi.groundwater_info {
-		gi[strings.clone(k, a)] = jx.f(v)
+		jx.obj_set(&gi, k, jx.f(v), a)
 	}
 	return jx.obj(
 		a,
@@ -1011,7 +1012,8 @@ environment_parameters_merge :: proc(
 		if ep.atmospheric_co2s == nil {
 			ep.atmospheric_co2s = make(map[int]f64, a)
 		}
-		for k, v in jx.object_items(jx.get(j, "AtmosphericCO2s")) {
+		for _m in jx.object_items(jx.get(j, "AtmosphericCO2s")) {
+			k, v := _m.key, _m.value
 			if year, ok := strconv.parse_int(k); ok {
 				ep.atmospheric_co2s[year] = jx.number_value(v)
 			}
@@ -1023,7 +1025,8 @@ environment_parameters_merge :: proc(
 		if ep.atmospheric_o3s == nil {
 			ep.atmospheric_o3s = make(map[int]f64, a)
 		}
-		for k, v in jx.object_items(jx.get(j, "AtmosphericO3s")) {
+		for _m in jx.object_items(jx.get(j, "AtmosphericO3s")) {
+			k, v := _m.key, _m.value
 			if year, ok := strconv.parse_int(k); ok {
 				ep.atmospheric_o3s[year] = jx.number_value(v)
 			}
@@ -1046,7 +1049,7 @@ environment_parameters_to_json :: proc(ep: ^Environment_Parameters, a: Allocator
 		for year, v in m {
 			buf: [32]byte
 			key := strconv.write_int(buf[:], i64(year), 10)
-			o[strings.clone(key, a)] = jx.f(v)
+			jx.obj_set(&o, key, jx.f(v), a)
 		}
 		return jx.Value(o)
 	}

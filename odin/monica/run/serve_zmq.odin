@@ -88,7 +88,8 @@ receive_msg :: proc(
 		str_msg = str_msg[topic_char_count:]
 	}
 
-	pr := jx.parse_json_string(str_msg, allocator)
+	// raw is in `allocator` already: the parser keeps slices of it
+	pr := jx.parse(str_msg, "", allocator, copy_text = false)
 	if tl.success(pr.errs) {
 		return Msg{json = pr.result, topic = topic, valid = true}
 	}

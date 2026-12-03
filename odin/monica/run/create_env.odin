@@ -14,6 +14,10 @@ package run
 
 import "core:strings"
 import "base:runtime"
+import "core:mem/virtual"
+import "core:os"
+import "core:sync"
+import "core:time"
 import soil "../soil"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -89,7 +93,7 @@ pattern_from_file :: proc(
 		path_to_file = tl.replace_env_vars(path_to_file, allocator)
 		path_to_file = tl.fix_system_separator(path_to_file, allocator)
 
-		jo := jx.read_and_parse_json_file(path_to_file, allocator)
+		jo := read_include(path_to_file, allocator)
 		if tl.success(jo.errs) && !jx.is_null(jo.result) {
 			res.result = jo.result
 			return res
@@ -97,6 +101,8 @@ pattern_from_file :: proc(
 
 		res.result = j
 		tl.append_errorf(&res, "Couldn't include file with path: '%s'!", path_to_file)
+		// not in the C++: why (missing, or where the JSON is broken)
+		tl.append_errors(&res, jo.errs)
 		return res
 	}
 
@@ -104,6 +110,59 @@ pattern_from_file :: proc(
 	d := jx.dump(j, allocator)
 	tl.append_errorf(&res, "Couldn't include file with function: %s!", d)
 	return res
+}
+
+// The parsed include files, for the process: a file is read and parsed once
+// and again only if its time or size changed (servers, batch runs). The
+// values are never changed after parsing (find_and_replace_references
+// copies on write), so every run can share them. They live in their own
+// arena; a file's older versions stay there - files of a parameter library
+// are few and rarely change while a server runs.
+@(private)
+Include_Entry :: struct {
+	mtime: time.Time,
+	size:  i64,
+	value: jx.Value,
+}
+
+@(private)
+include_cache: map[string]Include_Entry
+
+@(private)
+include_arena: virtual.Arena
+
+@(private)
+include_lock: sync.Mutex
+
+@(private)
+read_include :: proc(path: string, allocator: Allocator) -> tl.EResult(jx.Value) {
+	fi, serr := os.stat(path, context.temp_allocator)
+	if serr != nil {
+		// not there: the reader's message
+		return jx.read_and_parse_json_file(path, allocator)
+	}
+	sync.guard(&include_lock)
+	if e, ok := include_cache[path]; ok && e.mtime == fi.modification_time && e.size == fi.size {
+		res: tl.EResult(jx.Value)
+		res.allocator = allocator
+		res.result = e.value
+		return res
+	}
+	ca := virtual.arena_allocator(&include_arena)
+	r := jx.read_and_parse_json_file(path, ca)
+	if !tl.success(r.errs) {
+		return r
+	}
+	if include_cache == nil {
+		include_cache = make(map[string]Include_Entry, 64, tl.process_cache_allocator())
+	}
+	entry := Include_Entry{fi.modification_time, fi.size, r.result}
+	if path in include_cache {
+		include_cache[path] = entry
+	} else {
+		include_cache[strings.clone(path, ca)] = entry
+	}
+	return r
 }
 
 // C++: auto humus2corg = [](const Json&, const Json& j) -> EResult<Json>
@@ -312,73 +371,84 @@ reset_caches :: proc() {
 // ---------------------------------------------------------------------------
 
 // C++: EResult<Json> monica::findAndReplaceReferences(const Json& root, const Json& j)
+//
+// Copy on write: an array or object without a pattern somewhere below it is
+// returned as it is, not rebuilt, and the members stay in their order (the
+// C++ rebuilds everything, json11's std::map sorts the keys).
 find_and_replace_references :: proc(
 	root: jx.Value,
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.EResult(jx.Value) {
-	sp := supported_patterns()
-
 	res: tl.EResult(jx.Value)
 	res.allocator = allocator
+	res.result, _ = resolve_refs(root, j, supported_patterns(), &res, allocator)
+	return res
+}
 
-	if jx.is_array(j) && len(jx.array_items(j)) > 0 {
-		array_is_reference_function := false
-
-		if jx.is_string(jx.at(j, 0)) {
-			if p, found := sp[jx.string_value_of(jx.at(j, 0))]; found {
-				array_is_reference_function = true
-
+// The value with the patterns replaced, and whether anything was.
+@(private)
+resolve_refs :: proc(
+	root: jx.Value,
+	j: jx.Value,
+	sp: map[string]Pattern_Proc,
+	res: ^tl.EResult(jx.Value),
+	allocator: Allocator,
+) -> (
+	jx.Value,
+	bool,
+) {
+	#partial switch x in j {
+	case jx.Array:
+		if len(x) == 0 {
+			return j, false
+		}
+		if name, is_str := x[0].(jx.String); is_str {
+			if p, found := sp[string(name)]; found {
 				// check for nested function invocations in the arguments
-				func_arr := make(jx.Array, 0, len(jx.array_items(j)), allocator)
-				for item in jx.array_items(j) {
-					r := find_and_replace_references(root, item, allocator)
-					tl.append_errors(&res, r.errs)
-					append(&func_arr, r.result)
+				func_arr := make(jx.Array, len(x), len(x), allocator)
+				for item, i in x {
+					func_arr[i], _ = resolve_refs(root, item, sp, res, allocator)
 				}
 
 				// invoke function
 				jaes := p(root, jx.Value(func_arr), allocator)
-				tl.append_errors(&res, jaes.errs)
+				tl.append_errors(res, jaes.errs)
 
 				// if successful try to recurse into the result for functions in it
 				if tl.success(jaes.errs) {
-					r := find_and_replace_references(root, jaes.result, allocator)
-					tl.append_errors(&res, r.errs)
-					res.result = r.result
-					return res
-				} else {
-					// C++ returns an empty J11Object here, not the original value
-					res.result = jx.Value(make(jx.Object, 0, allocator))
-					return res
+					v, _ := resolve_refs(root, jaes.result, sp, res, allocator)
+					return v, true
 				}
+				// C++ returns an empty J11Object here, not the original value
+				return jx.Value(jx.make_object(0, allocator)), true
 			}
 		}
-
-		if !array_is_reference_function {
-			arr := make(jx.Array, 0, len(jx.array_items(j)), allocator)
-			for jv in jx.array_items(j) {
-				r := find_and_replace_references(root, jv, allocator)
-				tl.append_errors(&res, r.errs)
-				append(&arr, r.result)
+		arr: jx.Array
+		for item, i in x {
+			v, changed := resolve_refs(root, item, sp, res, allocator)
+			if changed && arr == nil {
+				arr = make(jx.Array, len(x), len(x), allocator)
+				copy(arr[:i], x[:i])
 			}
-			res.result = jx.Value(arr)
-			return res
+			if arr != nil {
+				arr[i] = v
+			}
 		}
-		// unreachable: array_is_reference_function always returns above
-		res.result = jx.Value(make(jx.Array, 0, allocator))
-		return res
-	} else if jx.is_object(j) {
-		obj := make(jx.Object, 0, allocator)
-		for k in jx.object_keys_sorted(j, context.temp_allocator) {
-			r := find_and_replace_references(root, jx.get(j, k), allocator)
-			tl.append_errors(&res, r.errs)
-			obj[strings.clone(k, allocator)] = r.result
+		return arr != nil ? jx.Value(arr) : j, arr != nil
+	case jx.Object:
+		obj: jx.Object
+		for m, i in x {
+			v, changed := resolve_refs(root, m.value, sp, res, allocator)
+			if changed && obj == nil {
+				obj = make(jx.Object, len(x), len(x), allocator)
+				copy(obj[:i], x[:i])
+			}
+			if obj != nil {
+				obj[i] = jx.Member{m.key, v}
+			}
 		}
-		res.result = jx.Value(obj)
-		return res
+		return obj != nil ? jx.Value(obj) : j, obj != nil
 	}
-
-	res.result = j
-	return res
+	return j, false
 }

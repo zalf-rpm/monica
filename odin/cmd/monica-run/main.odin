@@ -138,61 +138,63 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
 
 	// climate.csv-options: overlay CLI start-date/end-date onto whatever the
 	// sim.json already had
 	csvos := make(jx.Object, 0, a)
-	for k, v in jx.object_items(jx.get(jx.Value(simm), "climate.csv-options")) {
-		csvos[strings.clone(k, a)] = v
+	for _m in jx.object_items(jx.get(jx.Value(simm), "climate.csv-options")) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&csvos, k, v, a)
 	}
 	if start_date != "" {
-		csvos[strings.clone("start-date", a)] = jx.s(start_date, a)
+		jx.obj_set(&csvos, "start-date", jx.s(start_date, a), a)
 	}
 	if end_date != "" {
-		csvos[strings.clone("end-date", a)] = jx.s(end_date, a)
+		jx.obj_set(&csvos, "end-date", jx.s(end_date, a), a)
 	}
-	simm[strings.clone("climate.csv-options", a)] = jx.Value(csvos)
+	jx.obj_set(&simm, "climate.csv-options", jx.Value(csvos), a)
 
 	if debug_set {
-		simm[strings.clone("debug?", a)] = jx.b(debug)
+		jx.obj_set(&simm, "debug?", jx.b(debug), a)
 	}
 
 	if path_to_output != "" {
-		simm[strings.clone("path-to-output", a)] = jx.s(path_to_output, a)
+		jx.obj_set(&simm, "path-to-output", jx.s(path_to_output, a), a)
 	}
 
-	simm[strings.clone("sim.json", a)] = jx.s(path_to_sim_json, a)
+	jx.obj_set(&simm, "sim.json", jx.s(path_to_sim_json, a), a)
 
 	if crop != "" {
-		simm[strings.clone("crop.json", a)] = jx.s(crop, a)
+		jx.obj_set(&simm, "crop.json", jx.s(crop, a), a)
 	}
 	path_to_crop_json := jx.string_value(jx.Value(simm), "crop.json")
 	if !tl.is_absolute_path(path_to_crop_json) {
-		simm[strings.clone("crop.json", a)] = jx.s(strings.concatenate({path_of_sim_json, path_to_crop_json}, a), a)
+		jx.obj_set(&simm, "crop.json", jx.s(strings.concatenate({path_of_sim_json, path_to_crop_json}, a), a), a)
 	}
 
 	if site != "" {
-		simm[strings.clone("site.json", a)] = jx.s(site, a)
+		jx.obj_set(&simm, "site.json", jx.s(site, a), a)
 	}
 	path_to_site_json := jx.string_value(jx.Value(simm), "site.json")
 	if !tl.is_absolute_path(path_to_site_json) {
-		simm[strings.clone("site.json", a)] = jx.s(strings.concatenate({path_of_sim_json, path_to_site_json}, a), a)
+		jx.obj_set(&simm, "site.json", jx.s(strings.concatenate({path_of_sim_json, path_to_site_json}, a), a), a)
 	}
 
 	if climate != "" {
-		simm[strings.clone("climate.csv", a)] = jx.s(climate, a)
+		jx.obj_set(&simm, "climate.csv", jx.s(climate, a), a)
 	}
 	climate_csv_v := jx.get(jx.Value(simm), "climate.csv")
 	if jx.is_string(climate_csv_v) {
 		path_to_climate_csv := jx.string_value_of(climate_csv_v)
 		if !tl.is_absolute_path(path_to_climate_csv) {
-			simm[strings.clone("climate.csv", a)] = jx.s(
+			jx.obj_set(&simm, "climate.csv", jx.s(
 				strings.concatenate({path_of_sim_json, path_to_climate_csv}, a),
 				a,
-			)
+			), a)
 		}
 	} else if jx.is_array(climate_csv_v) {
 		ps := make(jx.Array, 0, a)
@@ -204,7 +206,7 @@ main :: proc() {
 				append(&ps, jx.s(strings.concatenate({path_of_sim_json, path_to_climate_csv}, a), a))
 			}
 		}
-		simm[strings.clone("climate.csv", a)] = jx.Value(ps)
+		jx.obj_set(&simm, "climate.csv", jx.Value(ps), a)
 	}
 
 	sim_v := jx.Value(simm)
@@ -214,7 +216,7 @@ main :: proc() {
 	siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
 	tl.print_possible_errors(siter.errs)
 
-	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a)
+	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
 
 	path_to_soil_dir := tl.fix_system_separator(tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", a), a)
 
