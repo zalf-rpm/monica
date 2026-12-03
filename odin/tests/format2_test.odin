@@ -5,6 +5,7 @@ package tests
 
 import "core:strings"
 import "core:testing"
+import p "../monica/params"
 import run "../monica/run"
 import jx "../support/jsonx"
 import tl "../support/tools"
@@ -144,4 +145,36 @@ test_format2_messages :: proc(t: ^testing.T) {
 
 	_, errs2 := run.format2_to_old(parse(t, `{"format": "monica/3"}`), "")
 	testing.expect(t, has_message(errs2.errors, `"format" must be "monica/2"`))
+}
+
+// The merges read the new names; old ones (today's files and requests) are
+// renamed - also in nested objects and through "=".
+@(test)
+test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	a := context.temp_allocator
+	for text in ([]string {
+			`{"UseSecondaryYields": false, "NitrogenResponseOn": false,
+			  "serializedMonicaState": {"save": {"atEnd": true, "noOfPreviousDaysSerializedClimateData": 3}}}`,
+			`{"use_secondary_yields": false, "nitrogen_response_on": false,
+			  "serialized_monica_state": {"save": {"at_end": true, "no_of_previous_days_serialized_climate_data": 3}}}`,
+			`{"=": {"UseSecondaryYields": false, "nitrogen_response_on": false},
+			  "serializedMonicaState": {"save": {"at_end": true, "noOfPreviousDaysSerializedClimateData": 3}}}`,
+		}) {
+		sp := p.make_simulation_parameters()
+		errs := p.simulation_parameters_merge(&sp, parse(t, text))
+		testing.expectf(t, tl.success(errs), "%v", errs.errors)
+		testing.expectf(t, !sp.use_secondary_yields, "%s", text)
+		testing.expectf(t, !sp.nitrogen_response_on, "%s", text)
+		testing.expectf(t, sp.serialize_monica_state_at_end, "%s", text)
+		testing.expect_value(t, sp.no_of_previous_days_serialized_climate_data, 3)
+	}
+
+	ep := p.make_environment_parameters()
+	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 2, "AtmosphericCO2": 400}`), a)
+	testing.expect_value(t, ep.leaching_depth_m, 2)
+	testing.expect_value(t, ep.atmospheric_co2, 400)
+	// both names: the new one's value
+	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 3, "leaching_depth": 4}`), a)
+	testing.expect_value(t, ep.leaching_depth_m, 4)
 }

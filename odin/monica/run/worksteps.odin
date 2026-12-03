@@ -10,6 +10,7 @@
 package run
 
 import clim "../../support/climate"
+import "../names"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -36,11 +37,12 @@ import "core:strings"
 // "make_X() before merge" fix already applies to Env.params in
 // run_monica.odin's env_merge.
 sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocator) -> tl.Errors {
+	j := names.to_new(.Sowing, j)
 	res: tl.Errors
 	s.crop_params = p.make_crop_parameters()
 
-	jx.set_iso_date_value(&s.sowing_date, j, "seedDate")
-	jx.set_iso_date_value(&s.harvest_date, j, "harvestDate")
+	jx.set_iso_date_value(&s.sowing_date, j, "sowing_date")
+	jx.set_iso_date_value(&s.harvest_date, j, "harvest_date")
 
 	jc := jx.get(j, "crop")
 	if jx.is_object(jc) {
@@ -111,12 +113,12 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 		}
 	}
 
-	jx.set_int_value(&s.plant_density, j, "PlantDensity")
+	jx.set_int_value(&s.plant_density, j, "plant_density")
 	if s.plant_density > 0 {
 		s.crop_params.species_params.plant_density = s.plant_density
 	}
 	// FAO-56 Dual Kc: optional initial Kcb at sowing (default 0.15 = bare soil)
-	jx.set_double_value(&s.initial_kcb, j, "initialKcb")
+	jx.set_double_value(&s.initial_kcb, j, "initial_kcb")
 
 	return res
 }
@@ -210,26 +212,27 @@ transplant_merge :: proc(
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Transplant, j)
 	// Mirrors Sowing's own merge (this is the only place that touches the
 	// common Workstep fields, via mergeCommon, done once by the make*Workstep
 	// factory - not repeated here).
 	res := sowing_merge(&t.sowing, j, allocator)
 
-	init_stage_v := jx.get(j, "initialStage")
+	init_stage_v := jx.get(j, "initial_stage")
 	if !jx.is_null(init_stage_v) {
 		t.initial_stage = jx.int_value_of(init_stage_v)
 	}
-	jx.set_double_value(&t.initial_gdd, j, "initialTemperatureSum")
-	jx.set_double_value(&t.init_root_mass, j, "initialRootBiomass")
-	jx.set_double_value(&t.init_leaf_mass, j, "initialLeafBiomass")
-	jx.set_double_value(&t.init_shoot_mass, j, "initialShootBiomass")
-	jx.set_double_value(&t.init_lai, j, "initialLAI")
-	jx.set_int_value(&t.post_transplant_delay, j, "postTransplantDelay")
+	jx.set_double_value(&t.initial_gdd, j, "initial_temperature_sum")
+	jx.set_double_value(&t.init_root_mass, j, "initial_root_biomass")
+	jx.set_double_value(&t.init_leaf_mass, j, "initial_leaf_biomass")
+	jx.set_double_value(&t.init_shoot_mass, j, "initial_shoot_biomass")
+	jx.set_double_value(&t.init_lai, j, "initial_lai")
+	jx.set_int_value(&t.post_transplant_delay, j, "post_transplant_delay")
 	// FAO-56 Dual Kc: optional initial Kcb at transplanting - re-parses the
 	// same key sowing_merge (above) already parsed into this same promoted
 	// field; harmless (idempotent), kept to mirror the C++'s two parse calls
 	// (see Transplant_Data's doc comment for why there's only one field here)
-	jx.set_double_value(&t.initial_kcb, j, "initialKcb")
+	jx.set_double_value(&t.initial_kcb, j, "initial_kcb")
 
 	return res // propagates ALL sub-errors (crop parse errors included)
 }
@@ -310,24 +313,25 @@ automatic_sowing_merge :: proc(
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Automatic_Sowing, j)
 	res := sowing_merge(&as.sowing, j, allocator)
 
-	jx.set_iso_date_value(&as.earliest_date, j, "earliest-date")
-	jx.set_iso_date_value(&as.latest_date, j, "latest-date")
-	jx.set_double_value(&as.min_temp_threshold, j, "min-temp")
-	jx.set_int_value(&as.days_in_temp_window, j, "days-in-temp-window")
-	jx.set_double_value(&as.min_percent_asw, j, "min-%-asw")
-	jx.set_double_value(&as.max_percent_asw, j, "max-%-asw")
-	jx.set_double_value(&as.max_3day_precip_sum, j, "max-3d-precip")
-	jx.set_double_value(&as.max_current_day_precip_sum, j, "max-curr-day-precip")
-	jx.set_double_value(&as.temp_sum_above_base_temp, j, "temp-sum-above-base-temp")
-	jx.set_double_value(&as.base_temp, j, "base-temp")
+	jx.set_iso_date_value(&as.earliest_date, j, "earliest_date")
+	jx.set_iso_date_value(&as.latest_date, j, "latest_date")
+	jx.set_double_value(&as.min_temp_threshold, j, "min_temp_threshold")
+	jx.set_int_value(&as.days_in_temp_window, j, "days_in_temp_window")
+	jx.set_double_value(&as.min_percent_asw, j, "min_percent_asw")
+	jx.set_double_value(&as.max_percent_asw, j, "max_percent_asw")
+	jx.set_double_value(&as.max_3day_precip_sum, j, "max_3day_precip_sum")
+	jx.set_double_value(&as.max_current_day_precip_sum, j, "max_current_day_precip_sum")
+	jx.set_double_value(&as.temp_sum_above_base_temp, j, "temp_sum_above_base_temp")
+	jx.set_double_value(&as.base_temp, j, "base_temp")
 
-	avg_soil_temp := jx.get(j, "avg-soil-temp")
+	avg_soil_temp := names.to_new(.Avg_Soil_Temp, jx.get(j, "avg_soil_temp"))
 	if jx.is_object(avg_soil_temp) {
 		jx.set_double_value(&as.soil_depth_for_averaging, avg_soil_temp, "depth")
 		jx.set_int_value(&as.days_in_soil_temp_window, avg_soil_temp, "days")
-		jx.set_double_value(&as.sowing_if_above_avg_soil_temp, avg_soil_temp, "Tavg")
+		jx.set_double_value(&as.sowing_if_above_avg_soil_temp, avg_soil_temp, "tavg")
 		as.check_for_soil_temperature =
 			as.soil_depth_for_averaging > 0 &&
 			as.days_in_soil_temp_window > 0 &&
@@ -547,29 +551,30 @@ make_automatic_sowing_workstep :: proc(j: jx.Value, allocator := context.allocat
 
 // C++: Errors workstep::merge(HarvestData*, json11::Json)
 harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.allocator) -> tl.Errors {
+	j := names.to_new(.Harvest, j)
 	res: tl.Errors
 
-	jx.set_int_value(&h.incorporate_into_layer_no, j, "incorporateIntoLayerNo")
+	jx.set_int_value(&h.incorporate_into_layer_no, j, "incorporate_into_layer_no")
 	h.incorporate_into_layer_no = max(1, h.incorporate_into_layer_no)
 	jx.set_bool_value(&h.exported, j, "exported")
-	jx.set_bool_value(&h.opt_carb_mgmt_data.opt_carbon_conservation, j, "opt-carbon-conservation")
+	jx.set_bool_value(&h.opt_carb_mgmt_data.opt_carbon_conservation, j, "opt_carbon_conservation")
 	jx.set_double_value(
 		&h.opt_carb_mgmt_data.crop_impact_on_humus_balance,
 		j,
-		"crop-impact-on-humus-balance",
+		"crop_impact_on_humus_balance",
 	)
-	cu := jx.string_value(j, "crop-usage")
+	cu := jx.string_value(j, "crop_usage")
 	if cu == "green-manure" {
 		h.opt_carb_mgmt_data.crop_usage = .Green_Manure
 	} else {
 		h.opt_carb_mgmt_data.crop_usage = .Biomass_Production
 	}
-	jx.set_double_value(&h.opt_carb_mgmt_data.residue_heq, j, "residue-heq")
-	jx.set_double_value(&h.opt_carb_mgmt_data.organic_fertilizer_heq, j, "organic-fertilizer-heq")
+	jx.set_double_value(&h.opt_carb_mgmt_data.residue_heq, j, "residue_heq")
+	jx.set_double_value(&h.opt_carb_mgmt_data.organic_fertilizer_heq, j, "organic_fertilizer_heq")
 	jx.set_double_value(
 		&h.opt_carb_mgmt_data.max_residue_recover_fraction,
 		j,
-		"max-residue-recover-fraction",
+		"max_residue_recover_fraction",
 	)
 
 	for organ_name in ([]string{"leaf", "shoot", "fruit", "struct", "sugar"}) {
@@ -580,7 +585,7 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 					export_percentage = 100.0,
 					incorporate       = true,
 				}
-				jx.set_double_value(&sv.export_percentage, v, "export")
+				jx.set_double_value(&sv.export_percentage, v, "export_percentage")
 				if h.spec.organ_to_spec_val == nil {
 					h.spec.organ_to_spec_val = make(map[int]core.Harvest_Spec_Value, 0, allocator)
 				}
@@ -640,14 +645,15 @@ automatic_harvest_merge :: proc(
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Automatic_Harvest, j)
 	res := harvest_merge(&ah.harvest, j, allocator)
 
-	jx.set_iso_date_value(&ah.latest_date, j, "latest-date")
-	jx.set_double_value(&ah.min_percent_asw, j, "min-%-asw")
-	jx.set_double_value(&ah.max_percent_asw, j, "max-%-asw")
-	jx.set_double_value(&ah.max_3day_precip_sum, j, "max-3d-precip-sum")
-	jx.set_double_value(&ah.max_current_day_precip_sum, j, "max-curr-day-precip")
-	jx.set_string_value(&ah.harvest_time, j, "harvest-time")
+	jx.set_iso_date_value(&ah.latest_date, j, "latest_date")
+	jx.set_double_value(&ah.min_percent_asw, j, "min_percent_asw")
+	jx.set_double_value(&ah.max_percent_asw, j, "max_percent_asw")
+	jx.set_double_value(&ah.max_3day_precip_sum, j, "max_3day_precip_sum")
+	jx.set_double_value(&ah.max_current_day_precip_sum, j, "max_current_day_precip_sum")
+	jx.set_string_value(&ah.harvest_time, j, "harvest_time")
 
 	return res
 }
@@ -750,6 +756,7 @@ make_automatic_harvest_workstep :: proc(j: jx.Value, allocator := context.alloca
 
 // C++: Errors workstep::merge(CuttingData*, json11::Json)
 cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.allocator) -> tl.Errors {
+	j := names.to_new(.Cutting, j)
 	errors: tl.Errors
 
 	export_v := jx.get(j, "export")
@@ -822,7 +829,7 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 	jx.set_double_value(
 		&c.cut_max_assimilation_rate_fraction,
 		j,
-		"cut-max-assimilation-rate",
+		"cut_max_assimilation_rate_fraction",
 		.PERCENT,
 	)
 
@@ -872,12 +879,13 @@ make_cutting_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^W
 
 // C++: Errors workstep::merge(MineralFertilizationData*, json11::Json)
 mineral_fertilization_merge :: proc(mf: ^Mineral_Fertilization_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Mineral_Fertilization, j)
 	res: tl.Errors
 	if jx.has_object_shape(j, "partition") {
 		_ = p.mineral_fertilizer_parameters_merge(&mf.partition, jx.get(j, "partition"))
 	}
 	jx.set_double_value(&mf.amount, j, "amount")
-	jx.set_int_value(&mf.at_layer, j, "atLayer")
+	jx.set_int_value(&mf.at_layer, j, "at_layer")
 	jx.set_double_value(&mf.depth, j, "depth")
 	return res
 }
@@ -926,9 +934,10 @@ n_demand_fertilization_merge :: proc(
 	ws: ^Workstep,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.N_Demand_Fertilization, j)
 	res: tl.Errors
 	nd.initial_date = ws.date
-	jx.set_double_value(&nd.n_demand, j, "N-demand")
+	jx.set_double_value(&nd.n_demand, j, "n_demand")
 	if jx.has_object_shape(j, "partition") {
 		_ = p.mineral_fertilizer_parameters_merge(&nd.partition, jx.get(j, "partition"))
 	}
@@ -1022,10 +1031,11 @@ make_n_demand_fertilization_workstep :: proc(
 
 // C++: Errors workstep::merge(OrganicFertilizationData*, json11::Json)
 organic_fertilization_merge :: proc(of: ^Organic_Fertilization_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Organic_Fertilization, j)
 	res: tl.Errors
 	_ = p.organic_matter_parameters_merge(&of.params, jx.get(j, "parameters"))
 	jx.set_double_value(&of.amount, j, "amount")
-	jx.set_int_value(&of.incorporate_into_layer_no, j, "incorporateIntoLayerNo")
+	jx.set_int_value(&of.incorporate_into_layer_no, j, "incorporate_into_layer_no")
 	of.incorporate_into_layer_no = max(1, of.incorporate_into_layer_no)
 	jx.set_bool_value(&of.incorporation, j, "incorporation")
 	return res
@@ -1070,6 +1080,7 @@ make_organic_fertilization_workstep :: proc(
 
 // C++: Errors workstep::merge(TillageData*, json11::Json)
 tillage_merge :: proc(t: ^Tillage_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Tillage, j)
 	res: tl.Errors
 	jx.set_double_value(&t.depth, j, "depth")
 	return res
@@ -1101,9 +1112,10 @@ make_tillage_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^W
 
 // C++: Errors workstep::merge(IrrigationData*, json11::Json)
 irrigation_merge :: proc(i: ^Irrigation_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Irrigation_Workstep, j)
 	res: tl.Errors
 	jx.set_double_value(&i.amount, j, "amount")
-	jx.set_int_value(&i.at_layer, j, "atLayer")
+	jx.set_int_value(&i.at_layer, j, "at_layer")
 	jx.set_double_value(&i.depth, j, "depth")
 	if jx.is_object(jx.get(j, "parameters")) {
 		_ = p.irrigation_parameters_merge(&i.params, jx.get(j, "parameters"))
@@ -1160,22 +1172,23 @@ make_irrigation_workstep :: proc(j: jx.Value, allocator := context.allocator) ->
 
 // C++: Errors workstep::merge(AutomaticIrrigationData*, json11::Json)
 automatic_irrigation_merge :: proc(ai: ^Automatic_Irrigation_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Automatic_Irrigation, j)
 	res: tl.Errors
 
-	jx.set_int_value(&ai.start_stage, j, "startStage")
+	jx.set_int_value(&ai.start_stage, j, "start_stage")
 	// 1-based stages (user side) -> 0-based stages (model side)
 	if ai.start_stage > -1 {
 		ai.start_stage = max(0, ai.start_stage - 1)
 	}
 
-	jx.set_int_value(&ai.end_stage, j, "endStage")
+	jx.set_int_value(&ai.end_stage, j, "end_stage")
 	// 1-based stages (user side) -> 0-based stages (model side)
 	if ai.end_stage > -1 {
 		ai.end_stage = min(7, ai.end_stage - 1)
 	}
 
-	jx.set_bool_value(&ai.irrigate_when_crop, j, "irrigateWhenCrop")
-	jx.set_bool_value(&ai.irrigate_when_crop, j, "irrigateCrop") // keep old name for compat reasons
+	jx.set_bool_value(&ai.irrigate_when_crop, j, "irrigate_when_crop")
+	jx.set_bool_value(&ai.irrigate_when_crop, j, "irrigate_when_crop") // keep old name for compat reasons
 	if ai.start_stage > -1 || ai.end_stage > -1 {
 		ai.irrigate_when_crop = true
 	}
@@ -1359,6 +1372,7 @@ set_value_merge :: proc(
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Set_Value, j)
 	res: tl.Errors
 
 	oids := mio.parse_output_ids([]jx.Value{jx.get(j, "var")}, allocator = allocator)

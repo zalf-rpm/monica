@@ -19,6 +19,7 @@
 // ("value", "calc" without "from"), per-event output files, "sha256".
 package run
 
+import nm "../names"
 import "core:fmt"
 import "core:strings"
 import jx "../../support/jsonx"
@@ -157,7 +158,7 @@ format2_to_old :: proc(
 	} else if !jx.is_null(simp) {
 		tl.append_error(&errs, "format 2: parameters.simulation must be an object")
 	}
-	put_set :: proc(f: ^F2, to: ^jx.Object, key: string, v: jx.Value, kind: Names_Kind, where_: string) {
+	put_set :: proc(f: ^F2, to: ^jx.Object, key: string, v: jx.Value, kind: nm.Names_Kind, where_: string) {
 		if !jx.is_null(v) {
 			jx.obj_put(to, key, param_set(f, v, kind, where_))
 		}
@@ -310,8 +311,8 @@ edit_distance :: proc(a, b: string) -> int {
 // the old name for a new one (the first of the kind's names), or for an old
 // one (with a warning); "" for an unknown key
 @(private = "file")
-old_name :: proc(f: ^F2, kind: Names_Kind, key: string, where_: string) -> (old: string, sub: Names_Kind) {
-	names := names_of(kind)
+old_name :: proc(f: ^F2, kind: nm.Names_Kind, key: string, where_: string) -> (old: string, sub: nm.Names_Kind) {
+	names := nm.names_of(kind)
 	for n in names {
 		if n.new == key {
 			return n.old, n.sub
@@ -334,7 +335,7 @@ old_name :: proc(f: ^F2, kind: Names_Kind, key: string, where_: string) -> (old:
 // An object of `kind` with the old names; nested objects of a sub-kind are
 // parameter sets themselves. `skip`: keys the caller handles.
 @(private = "file")
-translate :: proc(f: ^F2, v: jx.Value, kind: Names_Kind, where_: string, skip: []string = nil) -> jx.Value {
+translate :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string, skip: []string = nil) -> jx.Value {
 	o, ok := v.(jx.Object)
 	if !ok {
 		return v
@@ -373,7 +374,7 @@ translate :: proc(f: ^F2, v: jx.Value, kind: Names_Kind, where_: string, skip: [
 // A parameter set: an object, {"include": p}, {"include": p, "override": {...}},
 // or - for fertilizers - a library id.
 @(private = "file")
-param_set :: proc(f: ^F2, v: jx.Value, kind: Names_Kind, where_: string) -> jx.Value {
+param_set :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string) -> jx.Value {
 	#partial switch x in v {
 	case jx.String:
 		#partial switch kind {
@@ -421,7 +422,7 @@ library_entry :: proc(
 	f: ^F2,
 	lib: jx.Value,
 	id: string,
-	kind: Names_Kind,
+	kind: nm.Names_Kind,
 	lib_name: string,
 	where_: string,
 ) -> jx.Value {
@@ -515,7 +516,7 @@ rotation_to_old :: proc(f: ^F2, rot: jx.Value, where_: string) -> jx.Value {
 }
 
 @(private = "file")
-workstep_kind :: proc(type: string) -> Names_Kind {
+workstep_kind :: proc(type: string) -> nm.Names_Kind {
 	switch type {
 	case "Sowing", "Seed":
 		return .Sowing
@@ -602,16 +603,16 @@ workstep_to_old :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
 }
 
 @(private = "file")
-workstep_old_name :: proc(f: ^F2, kind: Names_Kind, key: string, where_: string) -> (string, Names_Kind) {
-	for k in ([]Names_Kind{kind, .Workstep}) {
-		for n in names_of(k) {
+workstep_old_name :: proc(f: ^F2, kind: nm.Names_Kind, key: string, where_: string) -> (string, nm.Names_Kind) {
+	for k in ([]nm.Names_Kind{kind, .Workstep}) {
+		for n in nm.names_of(k) {
 			if n.new == key {
 				return n.old, n.sub
 			}
 		}
 	}
-	for k in ([]Names_Kind{kind, .Workstep}) {
-		for n in names_of(k) {
+	for k in ([]nm.Names_Kind{kind, .Workstep}) {
+		for n in nm.names_of(k) {
 			if n.old == key {
 				tl.append_warningf(f.errs, "format 2: %s: '%s' is the old name of '%s'", where_, key, n.new)
 				return n.old, n.sub
@@ -619,8 +620,8 @@ workstep_old_name :: proc(f: ^F2, kind: Names_Kind, key: string, where_: string)
 		}
 	}
 	news := make([dynamic]string, 0, context.temp_allocator)
-	for k in ([]Names_Kind{kind, .Workstep}) {
-		for n in names_of(k) {
+	for k in ([]nm.Names_Kind{kind, .Workstep}) {
+		for n in nm.names_of(k) {
 			append(&news, n.new)
 		}
 	}

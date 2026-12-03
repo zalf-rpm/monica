@@ -4,6 +4,7 @@
 package params
 
 import jx "../../support/jsonx"
+import "../names"
 import tl "../../support/tools"
 
 // ---------------------------------------------------------------------------
@@ -27,9 +28,10 @@ make_yield_component :: proc() -> Yield_Component {
 // Note: unlike every other merge in this file, this one does NOT call
 // defaultMerge, and it always returns an empty Errors.
 yield_component_merge :: proc(yc: ^Yield_Component, j: jx.Value) -> tl.Errors {
-	jx.set_int_value(&yc.organ_id, j, "organId")
-	jx.set_double_value(&yc.yield_percentage, j, "yieldPercentage")
-	jx.set_double_value(&yc.yield_dry_matter, j, "yieldDryMatter")
+	j := names.to_new(.Yield_Component, j)
+	jx.set_int_value(&yc.organ_id, j, "organ_id")
+	jx.set_double_value(&yc.yield_percentage, j, "yield_percentage")
+	jx.set_double_value(&yc.yield_dry_matter, j, "yield_dry_matter")
 
 	res: tl.Errors
 	return res
@@ -165,22 +167,23 @@ organic_matter_parameters_merge :: proc(
 	omp: ^Organic_Matter_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Organic_Fertilizer, j)
 	res := default_merge(omp, j, organic_matter_parameters_merge)
 
-	jx.set_double_value(&omp.aom_dry_matter_content, j, "AOM_DryMatterContent")
-	jx.set_double_value(&omp.aom_nh4_content, j, "AOM_NH4Content")
-	jx.set_double_value(&omp.aom_no3_content, j, "AOM_NO3Content")
-	jx.set_double_value(&omp.aom_carbamid_content, j, "AOM_CarbamidContent")
-	jx.set_double_value(&omp.aom_slow_dec_coeff_standard, j, "AOM_SlowDecCoeffStandard")
-	jx.set_double_value(&omp.aom_fast_dec_coeff_standard, j, "AOM_FastDecCoeffStandard")
-	jx.set_double_value(&omp.part_aom_to_aom_slow, j, "PartAOM_to_AOM_Slow")
-	jx.set_double_value(&omp.part_aom_to_aom_fast, j, "PartAOM_to_AOM_Fast")
-	jx.set_double_value(&omp.cn_ratio_aom_slow, j, "CN_Ratio_AOM_Slow")
-	jx.set_double_value(&omp.cn_ratio_aom_fast, j, "CN_Ratio_AOM_Fast")
-	jx.set_double_value(&omp.part_aom_slow_to_smb_slow, j, "PartAOM_Slow_to_SMB_Slow")
-	jx.set_double_value(&omp.part_aom_slow_to_smb_fast, j, "PartAOM_Slow_to_SMB_Fast")
-	jx.set_double_value(&omp.n_concentration, j, "NConcentration")
-	jx.set_double_value(&omp.corg_content, j, "CorgContent")
+	jx.set_double_value(&omp.aom_dry_matter_content, j, "aom_dry_matter_content")
+	jx.set_double_value(&omp.aom_nh4_content, j, "aom_nh4_content")
+	jx.set_double_value(&omp.aom_no3_content, j, "aom_no3_content")
+	jx.set_double_value(&omp.aom_carbamid_content, j, "aom_carbamid_content")
+	jx.set_double_value(&omp.aom_slow_dec_coeff_standard, j, "aom_slow_dec_coeff_standard")
+	jx.set_double_value(&omp.aom_fast_dec_coeff_standard, j, "aom_fast_dec_coeff_standard")
+	jx.set_double_value(&omp.part_aom_to_aom_slow, j, "part_aom_to_aom_slow")
+	jx.set_double_value(&omp.part_aom_to_aom_fast, j, "part_aom_to_aom_fast")
+	jx.set_double_value(&omp.cn_ratio_aom_slow, j, "cn_ratio_aom_slow")
+	jx.set_double_value(&omp.cn_ratio_aom_fast, j, "cn_ratio_aom_fast")
+	jx.set_double_value(&omp.part_aom_slow_to_smb_slow, j, "part_aom_slow_to_smb_slow")
+	jx.set_double_value(&omp.part_aom_slow_to_smb_fast, j, "part_aom_slow_to_smb_fast")
+	jx.set_double_value(&omp.n_concentration, j, "n_concentration")
+	jx.set_double_value(&omp.corg_content, j, "corg_content")
 
 	return res
 }
@@ -324,6 +327,7 @@ organic_fertilizer_parameters_merge :: proc(
 	ofp: ^Organic_Fertilizer_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Organic_Fertilizer, j)
 	res := default_merge(ofp, j, organic_fertilizer_parameters_merge)
 
 	tl.append_errors(&res, organic_matter_parameters_merge(&ofp.base, j))
@@ -361,11 +365,12 @@ Crop_Residue_Parameters :: struct {
 
 // C++: Errors cropresidueparameters::merge(...)
 crop_residue_parameters_merge :: proc(crp: ^Crop_Residue_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Crop_Residue, j)
 	res := default_merge(crp, j, crop_residue_parameters_merge)
 
 	tl.append_errors(&res, organic_matter_parameters_merge(&crp.base, j))
 	jx.set_string_value(&crp.species, j, "species")
-	jx.set_string_value(&crp.residue_type, j, "residueType")
+	jx.set_string_value(&crp.residue_type, j, "residue_type")
 
 	return res
 }

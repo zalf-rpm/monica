@@ -22,6 +22,7 @@
 package params
 
 import jx "../../support/jsonx"
+import "../names"
 import tl "../../support/tools"
 
 // What a sim.json selects for one process. Empty strings are the defaults:
@@ -58,6 +59,7 @@ modules_config_is_default :: proc(mc: ^Modules_Config) -> bool {
 }
 
 modules_config_merge :: proc(mc: ^Modules_Config, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Modules, j)
 	res: tl.Errors
 	if jx.is_null(j) {
 		return res
@@ -66,17 +68,17 @@ modules_config_merge :: proc(mc: ^Modules_Config, j: jx.Value) -> tl.Errors {
 		tl.append_error(&res, "Modules: expected an object")
 		return res
 	}
-	tl.append_errors(&res, module_config_merge(&mc.soil_temperature, jx.get(j, "SoilTemperature"), "SoilTemperature"))
-	tl.append_errors(&res, drivers_merge(&mc.soil_temperature_drivers, j, "SoilTemperatureDrivers"))
+	tl.append_errors(&res, module_config_merge(&mc.soil_temperature, jx.get(j, "soil_temperature"), "soil_temperature"))
+	tl.append_errors(&res, drivers_merge(&mc.soil_temperature_drivers, j, "soil_temperature_drivers"))
 	tl.append_errors(
 		&res,
-		module_config_merge(&mc.evapotranspiration, jx.get(j, "Evapotranspiration"), "Evapotranspiration"),
+		module_config_merge(&mc.evapotranspiration, jx.get(j, "evapotranspiration"), "evapotranspiration"),
 	)
-	tl.append_errors(&res, drivers_merge(&mc.evapotranspiration_drivers, j, "EvapotranspirationDrivers"))
-	if v := jx.get(j, "Plugins"); !jx.is_null(v) && !jx.is_array(v) {
-		tl.append_error(&res, "Modules.Plugins: expected an array of library paths")
+	tl.append_errors(&res, drivers_merge(&mc.evapotranspiration_drivers, j, "evapotranspiration_drivers"))
+	if v := jx.get(j, "plugins"); !jx.is_null(v) && !jx.is_array(v) {
+		tl.append_error(&res, "Modules.plugins: expected an array of library paths")
 	} else {
-		jx.set_string_vector(&mc.plugins, j, "Plugins")
+		jx.set_string_vector(&mc.plugins, j, "plugins")
 	}
 	return res
 }
@@ -95,6 +97,7 @@ drivers_merge :: proc(drivers: ^[dynamic]string, j: jx.Value, key: string) -> tl
 
 @(private = "file")
 module_config_merge :: proc(mc: ^Module_Config, j: jx.Value, process: string) -> tl.Errors {
+	j := names.to_new(.Module_Config, j)
 	res: tl.Errors
 	if jx.is_null(j) {
 		return res

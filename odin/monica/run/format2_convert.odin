@@ -15,6 +15,7 @@
 //   with the old content
 package run
 
+import nm "../names"
 import "core:fmt"
 import "core:strings"
 import jx "../../support/jsonx"
@@ -163,7 +164,7 @@ old_to_format2 :: proc(
 	jx.obj_put(&params, "simulation", jx.Value(simp))
 	Set_Src :: struct {
 		key, new: string,
-		kind:     Names_Kind,
+		kind:     nm.Names_Kind,
 		from_crop: bool,
 	}
 	for s in ([]Set_Src {
@@ -344,14 +345,14 @@ is_switched_off :: proc(key: string) -> bool {
 }
 
 @(private = "file")
-new_name :: proc(kind: Names_Kind, old: string) -> (new: string, sub: Names_Kind, ok: bool) {
-	for n in names_of(kind) {
+new_name :: proc(kind: nm.Names_Kind, old: string) -> (new: string, sub: nm.Names_Kind, ok: bool) {
+	for n in nm.names_of(kind) {
 		if n.old == old {
 			// the first new name of this field (an alias's is the same)
 			return n.new, n.sub, true
 		}
 	}
-	for n in names_of(kind) {
+	for n in nm.names_of(kind) {
 		if n.new == old {
 			return n.new, n.sub, true
 		}
@@ -361,7 +362,7 @@ new_name :: proc(kind: Names_Kind, old: string) -> (new: string, sub: Names_Kind
 
 // o[key] = the converted value, under the new name; unknown -> x-<key>
 @(private = "file")
-put_converted :: proc(c: ^Conv, to: ^jx.Object, key: string, v: jx.Value, kind: Names_Kind, where_: string) {
+put_converted :: proc(c: ^Conv, to: ^jx.Object, key: string, v: jx.Value, kind: nm.Names_Kind, where_: string) {
 	// "__text": a comment - unless MONICA reads it (__enable_..._fix__ switches)
 	if _, _, known := new_name(kind, key); !known && strings.has_prefix(key, "__") {
 		append(to, jx.Member{jx.COMMENT_KEY, jx.s(comment_text(c, key, v), c.a)})
@@ -439,7 +440,7 @@ conv_value :: proc(c: ^Conv, v: jx.Value, root: jx.Value) -> jx.Value {
 
 // a parameter set of `kind` in today's form -> format 2's
 @(private = "file")
-conv_set :: proc(c: ^Conv, v: jx.Value, kind: Names_Kind, root: jx.Value, where_: string) -> jx.Value {
+conv_set :: proc(c: ^Conv, v: jx.Value, kind: nm.Names_Kind, root: jx.Value, where_: string) -> jx.Value {
 	#partial switch x in v {
 	case jx.Array:
 		if len(x) == 2 && jx.string_value_of(x[0]) == "include-from-file" {
@@ -522,7 +523,7 @@ as_ref :: proc(v: jx.Value) -> (section, id: string, ok: bool) {
 // a library entry for a ref: its id (another one if the id is taken by
 // another section's entry)
 @(private = "file")
-library_id :: proc(c: ^Conv, lib: ^jx.Object, section, id: string, kind: Names_Kind, where_: string) -> string {
+library_id :: proc(c: ^Conv, lib: ^jx.Object, section, id: string, kind: nm.Names_Kind, where_: string) -> string {
 	src := strings.concatenate({section, "/", id}, c.a)
 	lid := id
 	for n := 2; ; n += 1 {
@@ -658,7 +659,7 @@ workstep_to_new :: proc(c: ^Conv, ws: jx.Value, where_: string) -> jx.Value {
 }
 
 @(private = "file")
-fertilizer_to_new :: proc(c: ^Conv, lib: ^jx.Object, v: jx.Value, kind: Names_Kind, where_: string) -> jx.Value {
+fertilizer_to_new :: proc(c: ^Conv, lib: ^jx.Object, v: jx.Value, kind: nm.Names_Kind, where_: string) -> jx.Value {
 	if sec, id, ok := as_ref(v); ok {
 		return jx.s(library_id(c, lib, sec, id, kind, where_), c.a)
 	}
@@ -667,7 +668,7 @@ fertilizer_to_new :: proc(c: ^Conv, lib: ^jx.Object, v: jx.Value, kind: Names_Ki
 
 // the same as format2.odin's (private there)
 @(private = "file")
-workstep_kind_of :: proc(type: string) -> Names_Kind {
+workstep_kind_of :: proc(type: string) -> nm.Names_Kind {
 	switch type {
 	case "Sowing", "Seed":
 		return .Sowing

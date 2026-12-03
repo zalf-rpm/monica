@@ -3,6 +3,7 @@
 package params
 
 import jx "../../support/jsonx"
+import "../names"
 import tl "../../support/tools"
 import "core:strings"
 
@@ -88,99 +89,100 @@ make_species_parameters :: proc() -> Species_Parameters {
 
 // C++: Errors speciesparameters::merge(SpeciesParameters*, Json)
 species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Species, j)
 	res := default_merge(sp, j, species_parameters_merge)
 
-	jx.set_string_value(&sp.species_id, j, "SpeciesName")
-	jx.set_int_value(&sp.carboxylation_pathway, j, "CarboxylationPathway")
-	jx.set_double_value(&sp.default_radiation_use_efficiency, j, "DefaultRadiationUseEfficiency")
-	jx.set_double_value(&sp.part_biological_n_fixation, j, "PartBiologicalNFixation")
-	jx.set_double_value(&sp.initial_kc_factor, j, "InitialKcFactor")
-	jx.set_double_value(&sp.luxury_n_coeff, j, "LuxuryNCoeff")
-	jx.set_double_value(&sp.max_crop_diameter, j, "MaxCropDiameter")
-	jx.set_double_value(&sp.stage_at_max_height, j, "StageAtMaxHeight")
-	jx.set_double_value(&sp.stage_at_max_diameter, j, "StageAtMaxDiameter")
-	jx.set_double_value(&sp.minimum_n_concentration, j, "MinimumNConcentration")
+	jx.set_string_value(&sp.species_id, j, "species_name")
+	jx.set_int_value(&sp.carboxylation_pathway, j, "carboxylation_pathway")
+	jx.set_double_value(&sp.default_radiation_use_efficiency, j, "default_radiation_use_efficiency")
+	jx.set_double_value(&sp.part_biological_n_fixation, j, "part_biological_n_fixation")
+	jx.set_double_value(&sp.initial_kc_factor, j, "initial_kc_factor")
+	jx.set_double_value(&sp.luxury_n_coeff, j, "luxury_n_coeff")
+	jx.set_double_value(&sp.max_crop_diameter, j, "max_crop_diameter")
+	jx.set_double_value(&sp.stage_at_max_height, j, "stage_at_max_height")
+	jx.set_double_value(&sp.stage_at_max_diameter, j, "stage_at_max_diameter")
+	jx.set_double_value(&sp.minimum_n_concentration, j, "minimum_n_concentration")
 	jx.set_double_value(
 		&sp.minimum_temperature_for_assimilation,
 		j,
-		"MinimumTemperatureForAssimilation",
+		"minimum_temperature_for_assimilation",
 	)
 	jx.set_double_value(
 		&sp.optimum_temperature_for_assimilation,
 		j,
-		"OptimumTemperatureForAssimilation",
+		"optimum_temperature_for_assimilation",
 	)
 	jx.set_double_value(
 		&sp.maximum_temperature_for_assimilation,
 		j,
-		"MaximumTemperatureForAssimilation",
+		"maximum_temperature_for_assimilation",
 	)
 	jx.set_double_value(
 		&sp.n_concentration_aboveground_biomass,
 		j,
-		"NConcentrationAbovegroundBiomass",
+		"n_concentration_aboveground_biomass",
 	)
-	jx.set_double_value(&sp.n_concentration_b0, j, "NConcentrationB0")
-	jx.set_double_value(&sp.n_concentration_pn, j, "NConcentrationPN")
-	jx.set_double_value(&sp.n_concentration_root, j, "NConcentrationRoot")
+	jx.set_double_value(&sp.n_concentration_b0, j, "n_concentration_b0")
+	jx.set_double_value(&sp.n_concentration_pn, j, "n_concentration_pn")
+	jx.set_double_value(&sp.n_concentration_root, j, "n_concentration_root")
 	jx.set_int_value(
 		&sp.development_acceleration_by_nitrogen_stress,
 		j,
-		"DevelopmentAccelerationByNitrogenStress",
+		"development_acceleration_by_nitrogen_stress",
 	)
-	jx.set_double_value(&sp.field_condition_modifier, j, "FieldConditionModifier")
-	jx.set_double_value(&sp.assimilate_reallocation, j, "AssimilateReallocation")
-	jx.set_double_vector(&sp.base_temperature, j, "BaseTemperature")
-	jx.set_double_vector(&sp.organ_maintenance_respiration, j, "OrganMaintenanceRespiration")
-	jx.set_double_vector(&sp.organ_growth_respiration, j, "OrganGrowthRespiration")
-	jx.set_double_vector(&sp.stage_max_root_n_concentration, j, "StageMaxRootNConcentration")
-	jx.set_double_vector(&sp.initial_organ_biomass, j, "InitialOrganBiomass")
-	jx.set_double_vector(&sp.critical_oxygen_content, j, "CriticalOxygenContent")
+	jx.set_double_value(&sp.field_condition_modifier, j, "field_condition_modifier")
+	jx.set_double_value(&sp.assimilate_reallocation, j, "assimilate_reallocation")
+	jx.set_double_vector(&sp.base_temperature, j, "base_temperature")
+	jx.set_double_vector(&sp.organ_maintenance_respiration, j, "organ_maintenance_respiration")
+	jx.set_double_vector(&sp.organ_growth_respiration, j, "organ_growth_respiration")
+	jx.set_double_vector(&sp.stage_max_root_n_concentration, j, "stage_max_root_n_concentration")
+	jx.set_double_vector(&sp.initial_organ_biomass, j, "initial_organ_biomass")
+	jx.set_double_vector(&sp.critical_oxygen_content, j, "critical_oxygen_content")
 
-	jx.set_double_vector(&sp.stage_mobil_from_storage_coeff, j, "StageMobilFromStorageCoeff")
+	jx.set_double_vector(&sp.stage_mobil_from_storage_coeff, j, "stage_mobil_from_storage_coeff")
 	if len(sp.stage_mobil_from_storage_coeff) == 0 {
 		resize(&sp.stage_mobil_from_storage_coeff, len(sp.critical_oxygen_content))
 	}
 
-	jx.set_bool_vector(&sp.aboveground_organ, j, "AbovegroundOrgan")
-	jx.set_bool_vector(&sp.storage_organ, j, "StorageOrgan")
-	jx.set_double_value(&sp.sampling_depth, j, "SamplingDepth")
-	jx.set_double_value(&sp.target_n_sampling_depth, j, "TargetNSamplingDepth")
-	jx.set_double_value(&sp.target_n30, j, "TargetN30")
-	jx.set_double_value(&sp.max_n_uptake_param, j, "MaxNUptakeParam")
-	jx.set_double_value(&sp.root_distribution_param, j, "RootDistributionParam")
-	jx.set_int_value(&sp.plant_density, j, "PlantDensity")
-	jx.set_double_value(&sp.root_growth_lag, j, "RootGrowthLag")
-	jx.set_double_value(&sp.minimum_temperature_root_growth, j, "MinimumTemperatureRootGrowth")
-	jx.set_double_value(&sp.initial_rooting_depth, j, "InitialRootingDepth")
-	jx.set_double_value(&sp.root_penetration_rate, j, "RootPenetrationRate")
-	jx.set_double_value(&sp.root_form_factor, j, "RootFormFactor")
-	jx.set_double_value(&sp.specific_root_length, j, "SpecificRootLength")
-	jx.set_int_value(&sp.stage_after_cut, j, "StageAfterCut")
+	jx.set_bool_vector(&sp.aboveground_organ, j, "aboveground_organ")
+	jx.set_bool_vector(&sp.storage_organ, j, "storage_organ")
+	jx.set_double_value(&sp.sampling_depth, j, "sampling_depth")
+	jx.set_double_value(&sp.target_n_sampling_depth, j, "target_n_sampling_depth")
+	jx.set_double_value(&sp.target_n30, j, "target_n30")
+	jx.set_double_value(&sp.max_n_uptake_param, j, "max_n_uptake_param")
+	jx.set_double_value(&sp.root_distribution_param, j, "root_distribution_param")
+	jx.set_int_value(&sp.plant_density, j, "plant_density")
+	jx.set_double_value(&sp.root_growth_lag, j, "root_growth_lag")
+	jx.set_double_value(&sp.minimum_temperature_root_growth, j, "minimum_temperature_root_growth")
+	jx.set_double_value(&sp.initial_rooting_depth, j, "initial_rooting_depth")
+	jx.set_double_value(&sp.root_penetration_rate, j, "root_penetration_rate")
+	jx.set_double_value(&sp.root_form_factor, j, "root_form_factor")
+	jx.set_double_value(&sp.specific_root_length, j, "specific_root_length")
+	jx.set_int_value(&sp.stage_after_cut, j, "stage_after_cut")
 	if sp.stage_after_cut > 0 {
 		sp.stage_after_cut -= 1
 	}
-	jx.set_double_value(&sp.limiting_temperature_heat_stress, j, "LimitingTemperatureHeatStress")
-	jx.set_int_value(&sp.cutting_delay_days, j, "CuttingDelayDays")
+	jx.set_double_value(&sp.limiting_temperature_heat_stress, j, "limiting_temperature_heat_stress")
+	jx.set_int_value(&sp.cutting_delay_days, j, "cutting_delay_days")
 	jx.set_double_value(
 		&sp.drought_impact_on_fertility_factor,
 		j,
-		"DroughtImpactOnFertilityFactor",
+		"drought_impact_on_fertility_factor",
 	)
 
-	jx.set_double_value(&sp.ef_mono, j, "EF_MONO")
-	jx.set_double_value(&sp.ef_monos, j, "EF_MONOS")
-	jx.set_double_value(&sp.ef_iso, j, "EF_ISO")
-	jx.set_double_value(&sp.vcmax25, j, "VCMAX25")
-	jx.set_double_value(&sp.aekc, j, "AEKC")
-	jx.set_double_value(&sp.aevc, j, "AEVC")
-	jx.set_double_value(&sp.aeko, j, "AEKO")
-	jx.set_double_value(&sp.kc25, j, "KC25")
-	jx.set_double_value(&sp.ko25, j, "KO25")
+	jx.set_double_value(&sp.ef_mono, j, "ef_mono")
+	jx.set_double_value(&sp.ef_monos, j, "ef_monos")
+	jx.set_double_value(&sp.ef_iso, j, "ef_iso")
+	jx.set_double_value(&sp.vcmax25, j, "vcmax25")
+	jx.set_double_value(&sp.aekc, j, "aekc")
+	jx.set_double_value(&sp.aevc, j, "aevc")
+	jx.set_double_value(&sp.aeko, j, "aeko")
+	jx.set_double_value(&sp.kc25, j, "kc25")
+	jx.set_double_value(&sp.ko25, j, "ko25")
 
-	jx.set_int_value(&sp.transition_stage_leaf_exp, j, "TransitionStageLeafExp")
-	jx.set_int_value(&sp.dormancy_start_doy, j, "DormancyStartDoy")
-	jx.set_int_value(&sp.dormancy_end_doy, j, "DormancyEndDoy")
+	jx.set_int_value(&sp.transition_stage_leaf_exp, j, "transition_stage_leaf_exp")
+	jx.set_int_value(&sp.dormancy_start_doy, j, "dormancy_start_doy")
+	jx.set_int_value(&sp.dormancy_end_doy, j, "dormancy_end_doy")
 
 	return res
 }
@@ -323,6 +325,7 @@ make_cultivar_parameters :: proc() -> Cultivar_Parameters {
 
 // C++: Errors cultivarparameters::merge(CultivarParameters*, Json)
 cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Cultivar, j)
 	res := default_merge(cp, j, cultivar_parameters_merge)
 
 	merge_yield_components :: proc(arr: jx.Value) -> [dynamic]Yield_Component {
@@ -335,9 +338,9 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		return ycs
 	}
 
-	if jx.is_array(jx.get(j, "OrganIdsForPrimaryYield")) {
+	if jx.is_array(jx.get(j, "organ_ids_for_primary_yield")) {
 		cp.organ_ids_for_primary_yield = merge_yield_components(
-			jx.get(j, "OrganIdsForPrimaryYield"),
+			jx.get(j, "organ_ids_for_primary_yield"),
 		)
 	} else {
 		tl.append_errorf(
@@ -347,9 +350,9 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	if jx.is_array(jx.get(j, "OrganIdsForSecondaryYield")) {
+	if jx.is_array(jx.get(j, "organ_ids_for_secondary_yield")) {
 		cp.organ_ids_for_secondary_yield = merge_yield_components(
-			jx.get(j, "OrganIdsForSecondaryYield"),
+			jx.get(j, "organ_ids_for_secondary_yield"),
 		)
 	} else {
 		tl.append_errorf(
@@ -359,8 +362,8 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	if jx.is_array(jx.get(j, "OrganIdsForCutting")) {
-		cp.organ_ids_for_cutting = merge_yield_components(jx.get(j, "OrganIdsForCutting"))
+	if jx.is_array(jx.get(j, "organ_ids_for_cutting")) {
+		cp.organ_ids_for_cutting = merge_yield_components(jx.get(j, "organ_ids_for_cutting"))
 	} else {
 		tl.append_warningf(
 			&res,
@@ -369,58 +372,58 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	jx.set_string_value(&cp.cultivar_id, j, "CultivarName")
-	jx.set_string_value(&cp.description, j, "Description")
-	jx.set_bool_value(&cp.perennial, j, "Perennial")
-	jx.set_double_value(&cp.max_assimilation_rate, j, "MaxAssimilationRate")
-	jx.set_double_value(&cp.light_extinction_coefficient, j, "LightExtinctionCoefficient")
-	jx.set_double_value(&cp.max_crop_height, j, "MaxCropHeight")
-	jx.set_double_value(&cp.residue_n_ratio, j, "ResidueNRatio")
-	jx.set_double_value(&cp.lt50_cultivar, j, "LT50cultivar")
-	jx.set_double_value(&cp.crop_height_p1, j, "CropHeightP1")
-	jx.set_double_value(&cp.crop_height_p2, j, "CropHeightP2")
-	jx.set_double_value(&cp.crop_specific_max_rooting_depth, j, "CropSpecificMaxRootingDepth")
-	jx.set_double_vector(&cp.base_daylength, j, "BaseDaylength")
-	jx.set_double_vector(&cp.optimum_temperature, j, "OptimumTemperature")
-	jx.set_double_vector(&cp.daylength_requirement, j, "DaylengthRequirement")
-	jx.set_double_vector(&cp.drought_stress_threshold, j, "DroughtStressThreshold")
-	jx.set_double_vector(&cp.specific_leaf_area, j, "SpecificLeafArea")
-	jx.set_double_vector(&cp.stage_kc_factor, j, "StageKcFactor")
-	jx.set_double_vector(&cp.stage_temperature_sum, j, "StageTemperatureSum")
-	jx.set_double_vector(&cp.vernalisation_requirement, j, "VernalisationRequirement")
-	jx.set_double_value(&cp.heat_sum_irrigation_start, j, "HeatSumIrrigationStart")
-	jx.set_double_value(&cp.heat_sum_irrigation_end, j, "HeatSumIrrigationEnd")
-	jx.set_double_value(&cp.critical_temperature_heat_stress, j, "CriticalTemperatureHeatStress")
-	jx.set_double_value(&cp.begin_sensitive_phase_heat_stress, j, "BeginSensitivePhaseHeatStress")
-	jx.set_double_value(&cp.end_sensitive_phase_heat_stress, j, "EndSensitivePhaseHeatStress")
-	jx.set_double_value(&cp.frost_hardening, j, "FrostHardening")
-	jx.set_double_value(&cp.frost_dehardening, j, "FrostDehardening")
-	jx.set_double_value(&cp.low_temperature_exposure, j, "LowTemperatureExposure")
-	jx.set_double_value(&cp.respiratory_stress, j, "RespiratoryStress")
-	jx.set_int_value(&cp.latest_harvest_doy, j, "LatestHarvestDoy")
-	jx.set_bool_value(&cp.winter_crop, j, "WinterCrop")
+	jx.set_string_value(&cp.cultivar_id, j, "cultivar_name")
+	jx.set_string_value(&cp.description, j, "description")
+	jx.set_bool_value(&cp.perennial, j, "perennial")
+	jx.set_double_value(&cp.max_assimilation_rate, j, "max_assimilation_rate")
+	jx.set_double_value(&cp.light_extinction_coefficient, j, "light_extinction_coefficient")
+	jx.set_double_value(&cp.max_crop_height, j, "max_crop_height")
+	jx.set_double_value(&cp.residue_n_ratio, j, "residue_n_ratio")
+	jx.set_double_value(&cp.lt50_cultivar, j, "lt50_cultivar")
+	jx.set_double_value(&cp.crop_height_p1, j, "crop_height_p1")
+	jx.set_double_value(&cp.crop_height_p2, j, "crop_height_p2")
+	jx.set_double_value(&cp.crop_specific_max_rooting_depth, j, "crop_specific_max_rooting_depth")
+	jx.set_double_vector(&cp.base_daylength, j, "base_daylength")
+	jx.set_double_vector(&cp.optimum_temperature, j, "optimum_temperature")
+	jx.set_double_vector(&cp.daylength_requirement, j, "daylength_requirement")
+	jx.set_double_vector(&cp.drought_stress_threshold, j, "drought_stress_threshold")
+	jx.set_double_vector(&cp.specific_leaf_area, j, "specific_leaf_area")
+	jx.set_double_vector(&cp.stage_kc_factor, j, "stage_kc_factor")
+	jx.set_double_vector(&cp.stage_temperature_sum, j, "stage_temperature_sum")
+	jx.set_double_vector(&cp.vernalisation_requirement, j, "vernalisation_requirement")
+	jx.set_double_value(&cp.heat_sum_irrigation_start, j, "heat_sum_irrigation_start")
+	jx.set_double_value(&cp.heat_sum_irrigation_end, j, "heat_sum_irrigation_end")
+	jx.set_double_value(&cp.critical_temperature_heat_stress, j, "critical_temperature_heat_stress")
+	jx.set_double_value(&cp.begin_sensitive_phase_heat_stress, j, "begin_sensitive_phase_heat_stress")
+	jx.set_double_value(&cp.end_sensitive_phase_heat_stress, j, "end_sensitive_phase_heat_stress")
+	jx.set_double_value(&cp.frost_hardening, j, "frost_hardening")
+	jx.set_double_value(&cp.frost_dehardening, j, "frost_dehardening")
+	jx.set_double_value(&cp.low_temperature_exposure, j, "low_temperature_exposure")
+	jx.set_double_value(&cp.respiratory_stress, j, "respiratory_stress")
+	jx.set_int_value(&cp.latest_harvest_doy, j, "latest_harvest_doy")
+	jx.set_bool_value(&cp.winter_crop, j, "winter_crop")
 
-	if jx.is_array(jx.get(j, "AssimilatePartitioningCoeff")) {
-		apcs := jx.array_items(jx.get(j, "AssimilatePartitioningCoeff"))
+	if jx.is_array(jx.get(j, "assimilate_partitioning_coeff")) {
+		apcs := jx.array_items(jx.get(j, "assimilate_partitioning_coeff"))
 		resize(&cp.assimilate_partitioning_coeff, len(apcs))
 		for js, idx in apcs {
 			cp.assimilate_partitioning_coeff[idx] = jx.double_vector(js)
 		}
 	}
-	if jx.is_array(jx.get(j, "OrganSenescenceRate")) {
-		osrs := jx.array_items(jx.get(j, "OrganSenescenceRate"))
+	if jx.is_array(jx.get(j, "organ_senescence_rate")) {
+		osrs := jx.array_items(jx.get(j, "organ_senescence_rate"))
 		resize(&cp.organ_senescence_rate, len(osrs))
 		for js, idx in osrs {
 			cp.organ_senescence_rate[idx] = jx.double_vector(js)
 		}
 	}
 
-	jx.set_double_value(&cp.early_ref_leaf_exp, j, "EarlyRefLeafExp")
-	jx.set_double_value(&cp.ref_leaf_exp, j, "RefLeafExp")
+	jx.set_double_value(&cp.early_ref_leaf_exp, j, "early_ref_leaf_exp")
+	jx.set_double_value(&cp.ref_leaf_exp, j, "ref_leaf_exp")
 
-	jx.set_double_value(&cp.min_temp_dev_we, j, "MinTempDev_WE")
-	jx.set_double_value(&cp.opt_temp_dev_we, j, "OptTempDev_WE")
-	jx.set_double_value(&cp.max_temp_dev_we, j, "MaxTempDev_WE")
+	jx.set_double_value(&cp.min_temp_dev_we, j, "min_temp_dev_we")
+	jx.set_double_value(&cp.opt_temp_dev_we, j, "opt_temp_dev_we")
+	jx.set_double_value(&cp.max_temp_dev_we, j, "max_temp_dev_we")
 
 	return res
 }

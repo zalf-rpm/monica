@@ -8,6 +8,7 @@
 package params
 
 import d "../../support/date"
+import "../names"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 import "../soil"
@@ -33,13 +34,14 @@ mineral_fertilizer_parameters_merge :: proc(
 	fp: ^Mineral_Fertilizer_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Mineral_Fertilizer, j)
 	res := default_merge(fp, j, mineral_fertilizer_parameters_merge)
 
 	jx.set_string_value(&fp.id, j, "id")
 	jx.set_string_value(&fp.name, j, "name")
-	jx.set_double_value(&fp.carbamid, j, "Carbamid")
-	jx.set_double_value(&fp.nh4, j, "NH4")
-	jx.set_double_value(&fp.no3, j, "NO3")
+	jx.set_double_value(&fp.carbamid, j, "carbamid")
+	jx.set_double_value(&fp.nh4, j, "nh4")
+	jx.set_double_value(&fp.no3, j, "no3")
 
 	return res
 }
@@ -76,11 +78,12 @@ nmin_application_parameters_merge :: proc(
 	nap: ^NMin_Application_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.NMin_Application, j)
 	res := default_merge(nap, j, nmin_application_parameters_merge)
 
 	jx.set_double_value(&nap.min, j, "min")
 	jx.set_double_value(&nap.max, j, "max")
-	jx.set_int_value(&nap.delay_in_days, j, "delayInDays")
+	jx.set_int_value(&nap.delay_in_days, j, "delay_in_days")
 
 	return res
 }
@@ -118,11 +121,12 @@ make_irrigation_parameters :: proc() -> Irrigation_Parameters {
 
 // C++: Errors irrigationparameters::merge(...)
 irrigation_parameters_merge :: proc(ip: ^Irrigation_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Irrigation, j)
 	res := default_merge(ip, j, irrigation_parameters_merge)
 
-	jx.set_double_value(&ip.nitrate_concentration, j, "nitrateConcentration")
-	jx.set_double_value(&ip.sulfate_concentration, j, "sulfateConcentration")
-	jx.set_bool_value(&ip.is_drip_irrigation, j, "isDripIrrigation")
+	jx.set_double_value(&ip.nitrate_concentration, j, "nitrate_concentration")
+	jx.set_double_value(&ip.sulfate_concentration, j, "sulfate_concentration")
+	jx.set_bool_value(&ip.is_drip_irrigation, j, "is_drip_irrigation")
 	// note: fw is clamped and only assigned when the key is a bare number
 	if jx.is_number(jx.get(j, "fw")) {
 		ip.fw = max(0.0, min(1.0, jx.number_value(jx.get(j, "fw"))))
@@ -182,25 +186,26 @@ automatic_irrigation_parameters_merge :: proc(
 	aip: ^Automatic_Irrigation_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Auto_Irrigation, j)
 	res := default_merge(aip, j, automatic_irrigation_parameters_merge)
 
-	e := irrigation_parameters_merge(&aip.base, jx.get(j, "irrigationParameters"))
+	e := irrigation_parameters_merge(&aip.base, jx.get(j, "irrigation_parameters"))
 	tl.append_errors(&res, e)
 
-	jx.set_iso_date_value(&aip.start_date, j, "startDate")
-	jx.set_iso_date_value(&aip.end_date, j, "endDate")
-	jx.set_iso_date_value(&aip.end_date, j, "stopDate") // compatibility, if there is a stopDate use this one
+	jx.set_iso_date_value(&aip.start_date, j, "start_date")
+	jx.set_iso_date_value(&aip.end_date, j, "end_date")
+	jx.set_iso_date_value(&aip.end_date, j, "end_date") // compatibility, if there is a stopDate use this one
 	jx.set_double_value(&aip.amount, j, "amount")
-	jx.set_double_value(&aip.percent_nfc, j, "set_to_%nFC")
+	jx.set_double_value(&aip.percent_nfc, j, "percent_nfc")
 	jx.set_double_value(&aip.threshold, j, "threshold", jx.transform_if_percent(j, "threshold"))
-	jx.set_double_value(&aip.threshold, j, "trigger_if_nFC_below_%", .PERCENT)
+	jx.set_double_value(&aip.threshold, j, "threshold", .PERCENT)
 	jx.set_double_value(
 		&aip.critical_moisture_depth_m,
 		j,
-		"calc_nFC_until_depth_m",
-		jx.transform_if_not_meters(j, "calc_nFC_until_depth_m"),
+		"critical_moisture_depth",
+		jx.transform_if_not_meters(j, "critical_moisture_depth"),
 	)
-	jx.set_int_value(&aip.min_days_between_irrigation_events, j, "minDaysBetweenIrrigationEvents")
+	jx.set_int_value(&aip.min_days_between_irrigation_events, j, "min_days_between_irrigation_events")
 
 	return res
 }
@@ -377,6 +382,7 @@ site_parameters_merge :: proc(
 	path_to_soil_dir: string,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Site, j)
 	res: tl.Errors
 	if jx.is_object(jx.get(j, "DEFAULT")) {
 		res = site_parameters_merge(sp, jx.get(j, "DEFAULT"), path_to_soil_dir, allocator)
@@ -385,25 +391,25 @@ site_parameters_merge :: proc(
 		res = site_parameters_merge(sp, jx.get(j, "="), path_to_soil_dir, allocator)
 	}
 
-	jx.set_double_value(&sp.latitude, j, "Latitude")
-	jx.set_double_value(&sp.slope, j, "Slope")
-	jx.set_double_value(&sp.height_nn, j, "HeightNN")
-	jx.set_double_value(&sp.groundwater_depth, j, "GroundwaterDepth")
-	jx.set_double_value(&sp.soil_cn_ratio, j, "Soil_CN_Ratio")
-	jx.set_double_value(&sp.drainage_coeff, j, "DrainageCoeff")
-	jx.set_double_value(&sp.n_deposition, j, "NDeposition")
-	jx.set_double_value(&sp.max_effective_rooting_depth, j, "MaxEffectiveRootingDepth")
-	jx.set_double_value(&sp.impenetrable_layer_depth, j, "ImpenetrableLayerDepth")
+	jx.set_double_value(&sp.latitude, j, "latitude")
+	jx.set_double_value(&sp.slope, j, "slope")
+	jx.set_double_value(&sp.height_nn, j, "height_nn")
+	jx.set_double_value(&sp.groundwater_depth, j, "groundwater_depth")
+	jx.set_double_value(&sp.soil_cn_ratio, j, "soil_cn_ratio")
+	jx.set_double_value(&sp.drainage_coeff, j, "drainage_coeff")
+	jx.set_double_value(&sp.n_deposition, j, "n_deposition")
+	jx.set_double_value(&sp.max_effective_rooting_depth, j, "max_effective_rooting_depth")
+	jx.set_double_value(&sp.impenetrable_layer_depth, j, "impenetrable_layer_depth")
 	jx.set_double_value(
 		&sp.soil_specific_humus_balance_correction,
 		j,
-		"SoilSpecificHumusBalanceCorrection",
+		"soil_specific_humus_balance_correction",
 	)
-	jx.set_double_value(&sp.bare_soil_kc_factor, j, "Bare_soil_KC_factor")
-	jx.set_string_value(&sp.pwp_fc_sat_function, j, "pwpFcSatFunction")
+	jx.set_double_value(&sp.bare_soil_kc_factor, j, "bare_soil_kc_factor")
+	jx.set_string_value(&sp.pwp_fc_sat_function, j, "pwp_fc_sat_function")
 
-	jx.set_int_value(&sp.number_of_layers, j, "NumberOfLayers")
-	jx.set_double_value(&sp.layer_thickness, j, "LayerThickness")
+	jx.set_int_value(&sp.number_of_layers, j, "number_of_layers")
+	jx.set_double_value(&sp.layer_thickness, j, "layer_thickness")
 
 	// C++: std::function selectedSetPwpFcSatFunction = noSetPwpFcSat; if (find in
 	// calculateAndSetPwpFcSatFunctions) ... else warn
@@ -412,8 +418,8 @@ site_parameters_merge :: proc(
 		tl.append_warningf(&res, "Couldn't find pwpFcSatFunction: %s", sp.pwp_fc_sat_function)
 	}
 
-	if jx.is_array(jx.get(j, "SoilProfileParameters")) {
-		sp.init_soil_profile_spec = jx.get(j, "SoilProfileParameters")
+	if jx.is_array(jx.get(j, "soil_profile")) {
+		sp.init_soil_profile_spec = jx.get(j, "soil_profile")
 		r := soil.create_equal_sized_soil_pms(
 			method,
 			path_to_soil_dir,
@@ -430,8 +436,8 @@ site_parameters_merge :: proc(
 		} else {
 			tl.append_errors(&res, r.errs)
 		}
-	} else if jx.is_string(jx.get(j, "SoilProfileParameters")) &&
-	   !strings.has_prefix(jx.string_value_of(jx.get(j, "SoilProfileParameters")), "capnp") {
+	} else if jx.is_string(jx.get(j, "soil_profile")) &&
+	   !strings.has_prefix(jx.string_value_of(jx.get(j, "soil_profile")), "capnp") {
 		tl.append_error(
 			&res,
 			"Couldn't read 'SoilProfileParameters' JSON array from JSON object:\n",
@@ -525,65 +531,66 @@ make_simulation_parameters :: proc() -> Simulation_Parameters {
 
 // C++: Errors simulationparameters::merge(SimulationParameters*, Json)
 simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Simulation, j)
 	res := default_merge(sp, j, simulation_parameters_merge)
 
 	jx.set_iso_date_value(&sp.start_date, j, "startDate")
 	jx.set_iso_date_value(&sp.end_date, j, "endDate")
 
-	jx.set_bool_value(&sp.nitrogen_response_on, j, "NitrogenResponseOn")
-	jx.set_bool_value(&sp.water_deficit_response_on, j, "WaterDeficitResponseOn")
-	jx.set_bool_value(&sp.emergence_flooding_control_on, j, "EmergenceFloodingControlOn")
-	jx.set_bool_value(&sp.emergence_moisture_control_on, j, "EmergenceMoistureControlOn")
-	jx.set_bool_value(&sp.frost_kill_on, j, "FrostKillOn")
+	jx.set_bool_value(&sp.nitrogen_response_on, j, "nitrogen_response_on")
+	jx.set_bool_value(&sp.water_deficit_response_on, j, "water_deficit_response_on")
+	jx.set_bool_value(&sp.emergence_flooding_control_on, j, "emergence_flooding_control_on")
+	jx.set_bool_value(&sp.emergence_moisture_control_on, j, "emergence_moisture_control_on")
+	jx.set_bool_value(&sp.frost_kill_on, j, "frost_kill_on")
 
-	jx.set_bool_value(&sp.use_automatic_irrigation, j, "UseAutomaticIrrigation")
+	jx.set_bool_value(&sp.use_automatic_irrigation, j, "use_automatic_irrigation")
 	// the C++ discards this merge's errors
 	_ = automatic_irrigation_parameters_merge(
 		&sp.auto_irrigation_params,
-		jx.get(j, "AutoIrrigationParams"),
+		jx.get(j, "auto_irrigation_params"),
 	)
 
 	jx.set_bool_value(
 		&sp.use_n_min_mineral_fertilising_method,
 		j,
-		"UseNMinMineralFertilisingMethod",
+		"use_n_min_mineral_fertilizing_method",
 	)
 	_ = mineral_fertilizer_parameters_merge(
 		&sp.n_min_fertiliser_partition,
-		jx.get(j, "NMinFertiliserPartition"),
+		jx.get(j, "n_min_fertilizer_partition"),
 	)
-	_ = nmin_application_parameters_merge(&sp.n_min_user_params, jx.get(j, "NMinUserParams"))
-	jx.set_int_value(&sp.julian_day_automatic_fertilising, j, "JulianDayAutomaticFertilising")
+	_ = nmin_application_parameters_merge(&sp.n_min_user_params, jx.get(j, "n_min_user_params"))
+	jx.set_int_value(&sp.julian_day_automatic_fertilising, j, "julian_day_automatic_fertilizing")
 
-	jx.set_bool_value(&sp.use_secondary_yields, j, "UseSecondaryYields")
-	jx.set_bool_value(&sp.use_automatic_harvest_trigger, j, "UseAutomaticHarvestTrigger")
+	jx.set_bool_value(&sp.use_secondary_yields, j, "use_secondary_yields")
+	jx.set_bool_value(&sp.use_automatic_harvest_trigger, j, "use_automatic_harvest_trigger")
 	jx.set_int_value(&sp.number_of_layers, j, "NumberOfLayers")
 	jx.set_double_value(&sp.layer_thickness, j, "LayerThickness")
 
-	jx.set_int_value(&sp.start_pv_index, j, "StartPVIndex")
+	jx.set_int_value(&sp.start_pv_index, j, "start_pv_index")
 
-	ser_state := jx.get(j, "serializedMonicaState")
+	ser_state := names.to_new(.Serialized_State, jx.get(j, "serialized_monica_state"))
 	if jx.is_object(ser_state) && len(jx.object_items(ser_state)) > 0 {
-		load_state := jx.get(ser_state, "load")
+		load_state := names.to_new(.Serialized_Load, jx.get(ser_state, "load"))
 		if jx.is_object(load_state) {
-			jx.set_bool_value(&sp.load_serialized_monica_state_at_start, load_state, "atStart")
-			jx.set_bool_value(&sp.deserialized_monica_state_from_json, load_state, "fromJson")
+			jx.set_bool_value(&sp.load_serialized_monica_state_at_start, load_state, "at_start")
+			jx.set_bool_value(&sp.deserialized_monica_state_from_json, load_state, "from_json")
 			jx.set_string_value(&sp.path_to_load_serialization_file, load_state, "path")
 		}
-		save_state := jx.get(ser_state, "save")
+		save_state := names.to_new(.Serialized_Save, jx.get(ser_state, "save"))
 		if jx.is_object(save_state) {
-			jx.set_bool_value(&sp.serialize_monica_state_at_end, save_state, "atEnd")
-			jx.set_bool_value(&sp.serialize_monica_state_at_end_to_json, save_state, "toJson")
+			jx.set_bool_value(&sp.serialize_monica_state_at_end, save_state, "at_end")
+			jx.set_bool_value(&sp.serialize_monica_state_at_end_to_json, save_state, "to_json")
 			jx.set_string_value(&sp.path_to_serialization_at_end_file, save_state, "path")
 			sp.no_of_previous_days_serialized_climate_data = u64(
-				max(0, jx.int_value(save_state, "noOfPreviousDaysSerializedClimateData")),
+				max(0, jx.int_value(save_state, "no_of_previous_days_serialized_climate_data")),
 			)
 		}
 	}
 
-	// FAO-56 Dual Kc: "evapotranspiration-method": "FAO-56-Dual" activates the
+	// FAO-56 Dual Kc: "evapotranspiration_method": "FAO-56-Dual" activates the
 	// Dual Kc pathway; any other value (or an absent key) keeps single-Kc.
-	if jx.string_value_of(jx.get(j, "evapotranspiration-method")) == "FAO-56-Dual" {
+	if jx.string_value_of(jx.get(j, "evapotranspiration_method")) == "FAO-56-Dual" {
 		sp.dual_kc_method = true
 	}
 
@@ -720,42 +727,43 @@ make_crop_module_parameters :: proc(a: Allocator) -> Crop_Module_Parameters {
 
 // C++: Errors cropmoduleparameters::merge(CropModuleParameters*, Json)
 crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Crop_Module, j)
 	res := default_merge(cmp, j, crop_module_parameters_merge)
 
-	jx.set_double_value(&cmp.canopy_reflection_coefficient, j, "CanopyReflectionCoefficient")
-	jx.set_double_value(&cmp.reference_max_assimilation_rate, j, "ReferenceMaxAssimilationRate")
-	jx.set_double_value(&cmp.reference_leaf_area_index, j, "ReferenceLeafAreaIndex")
+	jx.set_double_value(&cmp.canopy_reflection_coefficient, j, "canopy_reflection_coefficient")
+	jx.set_double_value(&cmp.reference_max_assimilation_rate, j, "reference_max_assimilation_rate")
+	jx.set_double_value(&cmp.reference_leaf_area_index, j, "reference_leaf_area_index")
 	jx.set_double_value(
 		&cmp.maintenance_respiration_parameter1,
 		j,
-		"MaintenanceRespirationParameter1",
+		"maintenance_respiration_parameter1",
 	)
 	jx.set_double_value(
 		&cmp.maintenance_respiration_parameter2,
 		j,
-		"MaintenanceRespirationParameter2",
+		"maintenance_respiration_parameter2",
 	)
-	jx.set_double_value(&cmp.minimum_n_concentration_root, j, "MinimumNConcentrationRoot")
-	jx.set_double_value(&cmp.minimum_available_n, j, "MinimumAvailableN")
-	jx.set_double_value(&cmp.reference_albedo, j, "ReferenceAlbedo")
-	jx.set_double_value(&cmp.latent_heat_of_vaporization, j, "LatentHeatOfVaporization")
-	jx.set_double_value(&cmp.stomata_conductance_alpha, j, "StomataConductanceAlpha")
-	jx.set_double_value(&cmp.saturation_beta, j, "SaturationBeta")
-	jx.set_double_value(&cmp.growth_respiration_redux, j, "GrowthRespirationRedux")
-	jx.set_double_value(&cmp.max_crop_n_demand, j, "MaxCropNDemand")
-	jx.set_double_value(&cmp.growth_respiration_parameter1, j, "GrowthRespirationParameter1")
-	jx.set_double_value(&cmp.growth_respiration_parameter2, j, "GrowthRespirationParameter2")
-	jx.set_double_value(&cmp.tortuosity, j, "Tortuosity")
-	jx.set_bool_value(&cmp.adjust_root_depth_for_soil_props, j, "AdjustRootDepthForSoilProps")
+	jx.set_double_value(&cmp.minimum_n_concentration_root, j, "minimum_n_concentration_root")
+	jx.set_double_value(&cmp.minimum_available_n, j, "minimum_available_n")
+	jx.set_double_value(&cmp.reference_albedo, j, "reference_albedo")
+	jx.set_double_value(&cmp.latent_heat_of_vaporization, j, "latent_heat_of_vaporization")
+	jx.set_double_value(&cmp.stomata_conductance_alpha, j, "stomata_conductance_alpha")
+	jx.set_double_value(&cmp.saturation_beta, j, "saturation_beta")
+	jx.set_double_value(&cmp.growth_respiration_redux, j, "growth_respiration_redux")
+	jx.set_double_value(&cmp.max_crop_n_demand, j, "max_crop_n_demand")
+	jx.set_double_value(&cmp.growth_respiration_parameter1, j, "growth_respiration_parameter1")
+	jx.set_double_value(&cmp.growth_respiration_parameter2, j, "growth_respiration_parameter2")
+	jx.set_double_value(&cmp.tortuosity, j, "tortuosity")
+	jx.set_bool_value(&cmp.adjust_root_depth_for_soil_props, j, "adjust_root_depth_for_soil_props")
 
 	// a bare number fills every element; otherwise it is read as a vector
-	if jx.is_number(jx.get(j, "TimeUnderAnoxiaThreshold")) {
-		v := int(jx.number_value(jx.get(j, "TimeUnderAnoxiaThreshold")))
+	if jx.is_number(jx.get(j, "time_under_anoxia_threshold")) {
+		v := int(jx.number_value(jx.get(j, "time_under_anoxia_threshold")))
 		for i in 0 ..< len(cmp.time_under_anoxia_threshold) {
 			cmp.time_under_anoxia_threshold[i] = v
 		}
-	} else if jx.is_array(jx.get(j, "TimeUnderAnoxiaThreshold")) {
-		nv := jx.int_vector_d(jx.get(j, "TimeUnderAnoxiaThreshold"), nil, 0, context.allocator)
+	} else if jx.is_array(jx.get(j, "time_under_anoxia_threshold")) {
+		nv := jx.int_vector_d(jx.get(j, "time_under_anoxia_threshold"), nil, 0, context.allocator)
 		clear(&cmp.time_under_anoxia_threshold)
 		for x in nv {
 			append(&cmp.time_under_anoxia_threshold, x)
@@ -766,46 +774,46 @@ crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) 
 	jx.set_bool_value(
 		&cmp.__enable_Photosynthesis_WangEngelTemperatureResponse__,
 		j,
-		"__enable_Photosynthesis_WangEngelTemperatureResponse__",
+		"enable_photosynthesis_wang_engel_temperature_response",
 	)
 	jx.set_bool_value(
 		&cmp.__enable_Phenology_WangEngelTemperatureResponse__,
 		j,
-		"__enable_Phenology_WangEngelTemperatureResponse__",
+		"enable_phenology_wang_engel_temperature_response",
 	)
 	jx.set_bool_value(
 		&cmp.__enable_hourly_FvCB_photosynthesis__,
 		j,
-		"__enable_hourly_FvCB_photosynthesis__",
+		"enable_hourly_fvcb_photosynthesis",
 	)
 	jx.set_bool_value(
 		&cmp.__enable_T_response_leaf_expansion__,
 		j,
-		"__enable_T_response_leaf_expansion__",
+		"enable_t_response_leaf_expansion",
 	)
 	jx.set_bool_value(
 		&cmp.__disable_daily_root_biomass_to_soil__,
 		j,
-		"__disable_daily_root_biomass_to_soil__",
+		"disable_daily_root_biomass_to_soil",
 	)
 	jx.set_bool_value(
 		&cmp.__enable_vernalisation_factor_fix__,
 		j,
-		"__enable_vernalisation_factor_fix__",
+		"enable_vernalisation_factor_fix",
 	)
-	jx.set_bool_value(&cmp.__enable_PASW_root_penetration__, j, "__enable_PASW_root_penetration__")
+	jx.set_bool_value(&cmp.__enable_PASW_root_penetration__, j, "enable_pasw_root_penetration")
 
 	ic := jx.get(j, "intercropping")
 	jx.set_bool_value(&cmp.is_intercropping, ic, "is_intercropping")
 	jx.set_bool_value(&cmp.sequential_water_use, ic, "sequential_water_use")
 	jx.set_bool_value(&cmp.two_way_sync, ic, "two_way_sync")
-	jx.set_double_value(&cmp.intercropping_k_s, ic, "k_s")
-	jx.set_double_value(&cmp.intercropping_k_t, ic, "k_t")
-	jx.set_double_value(&cmp.intercropping_ph_redux, ic, "PHredux")
-	jx.set_double_value(&cmp.intercropping_dvs_phr, ic, "DVS_PHr")
-	jx.set_bool_value(&cmp.intercropping_auto_ph_redux, ic, "auto_PHredux")
-	jx.set_string_value(&cmp.intercropping_reader_sr, ic, "reader_sr")
-	jx.set_string_value(&cmp.intercropping_writer_sr, ic, "writer_sr")
+	jx.set_double_value(&cmp.intercropping_k_s, ic, "intercropping_k_s")
+	jx.set_double_value(&cmp.intercropping_k_t, ic, "intercropping_k_t")
+	jx.set_double_value(&cmp.intercropping_ph_redux, ic, "intercropping_ph_redux")
+	jx.set_double_value(&cmp.intercropping_dvs_phr, ic, "intercropping_dvs_phr")
+	jx.set_bool_value(&cmp.intercropping_auto_ph_redux, ic, "intercropping_auto_ph_redux")
+	jx.set_string_value(&cmp.intercropping_reader_sr, ic, "intercropping_reader_sr")
+	jx.set_string_value(&cmp.intercropping_writer_sr, ic, "intercropping_writer_sr")
 
 	return res
 }
@@ -952,6 +960,7 @@ environment_parameters_merge :: proc(
 	j: jx.Value,
 	a: Allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Environment, j)
 	res: tl.Errors
 	// defaultMerge, spelled out because this merge takes an extra allocator
 	if jx.is_object(jx.get(j, "DEFAULT")) {
@@ -961,7 +970,7 @@ environment_parameters_merge :: proc(
 		res = environment_parameters_merge(ep, jx.get(j, "="), a)
 	}
 
-	jx.set_double_value(&ep.albedo, j, "Albedo")
+	jx.set_double_value(&ep.albedo, j, "albedo")
 
 	// rcp accepts "85" / "8.5" / "rcp85" / "rcp8.5" as strings, or a number
 	// either as 8.5 or as 85. A non-numeric string throws in the C++ and is
@@ -1006,38 +1015,38 @@ environment_parameters_merge :: proc(
 		}
 	}
 
-	jx.set_double_value(&ep.atmospheric_co2, j, "AtmosphericCO2")
-	if jx.is_object(jx.get(j, "AtmosphericCO2s")) {
+	jx.set_double_value(&ep.atmospheric_co2, j, "atmospheric_co2")
+	if jx.is_object(jx.get(j, "atmospheric_co2s")) {
 		clear(&ep.atmospheric_co2s)
 		if ep.atmospheric_co2s == nil {
 			ep.atmospheric_co2s = make(map[int]f64, a)
 		}
-		for _m in jx.object_items(jx.get(j, "AtmosphericCO2s")) {
+		for _m in jx.object_items(jx.get(j, "atmospheric_co2s")) {
 			k, v := _m.key, _m.value
 			if year, ok := strconv.parse_int(k); ok {
 				ep.atmospheric_co2s[year] = jx.number_value(v)
 			}
 		}
 	}
-	jx.set_double_value(&ep.atmospheric_o3, j, "AtmosphericO3")
-	if jx.is_object(jx.get(j, "AtmosphericO3s")) {
+	jx.set_double_value(&ep.atmospheric_o3, j, "atmospheric_o3")
+	if jx.is_object(jx.get(j, "atmospheric_o3s")) {
 		clear(&ep.atmospheric_o3s)
 		if ep.atmospheric_o3s == nil {
 			ep.atmospheric_o3s = make(map[int]f64, a)
 		}
-		for _m in jx.object_items(jx.get(j, "AtmosphericO3s")) {
+		for _m in jx.object_items(jx.get(j, "atmospheric_o3s")) {
 			k, v := _m.key, _m.value
 			if year, ok := strconv.parse_int(k); ok {
 				ep.atmospheric_o3s[year] = jx.number_value(v)
 			}
 		}
 	}
-	jx.set_double_value(&ep.wind_speed_height_m, j, "WindSpeedHeight")
-	jx.set_double_value(&ep.leaching_depth_m, j, "LeachingDepth")
-	jx.set_double_value(&ep.time_step, j, "timeStep")
-	jx.set_double_value(&ep.max_groundwater_depth_m, j, "MaxGroundwaterDepth")
-	jx.set_double_value(&ep.min_groundwater_depth_m, j, "MinGroundwaterDepth")
-	jx.set_int_value(&ep.min_groundwater_depth_month, j, "MinGroundwaterDepthMonth")
+	jx.set_double_value(&ep.wind_speed_height_m, j, "wind_speed_height")
+	jx.set_double_value(&ep.leaching_depth_m, j, "leaching_depth")
+	jx.set_double_value(&ep.time_step, j, "time_step")
+	jx.set_double_value(&ep.max_groundwater_depth_m, j, "max_groundwater_depth")
+	jx.set_double_value(&ep.min_groundwater_depth_m, j, "min_groundwater_depth")
+	jx.set_int_value(&ep.min_groundwater_depth_month, j, "min_groundwater_depth_month")
 
 	return res
 }

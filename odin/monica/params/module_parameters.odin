@@ -9,6 +9,7 @@
 package params
 
 import jx "../../support/jsonx"
+import "../names"
 import tl "../../support/tools"
 import "base:runtime"
 
@@ -111,51 +112,52 @@ soil_moisture_module_parameters_merge :: proc(
 	smp: ^Soil_Moisture_Module_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Soil_Moisture, j)
 	res := default_merge(smp, j, soil_moisture_module_parameters_merge)
 
 	jx.set_double_value(
 		&smp.saturated_hydraulic_conductivity,
 		j,
-		"SaturatedHydraulicConductivity",
+		"saturated_hydraulic_conductivity",
 	)
-	jx.set_double_value(&smp.surface_roughness, j, "SurfaceRoughness")
-	jx.set_double_value(&smp.groundwater_discharge, j, "GroundwaterDischarge")
-	jx.set_double_value(&smp.hydraulic_conductivity_redux, j, "HydraulicConductivityRedux")
+	jx.set_double_value(&smp.surface_roughness, j, "surface_roughness")
+	jx.set_double_value(&smp.groundwater_discharge, j, "groundwater_discharge")
+	jx.set_double_value(&smp.hydraulic_conductivity_redux, j, "hydraulic_conductivity_redux")
 	jx.set_double_value(
 		&smp.snow_accumulation_threshold_temperature,
 		j,
-		"SnowAccumulationTresholdTemperature",
+		"snow_accumulation_threshold_temperature",
 	)
-	jx.set_double_value(&smp.kc_factor, j, "KcFactor")
+	jx.set_double_value(&smp.kc_factor, j, "kc_factor")
 	jx.set_double_value(
 		&smp.temperature_limit_for_liquid_water,
 		j,
-		"TemperatureLimitForLiquidWater",
+		"temperature_limit_for_liquid_water",
 	)
-	jx.set_double_value(&smp.correction_snow, j, "CorrectionSnow")
-	jx.set_double_value(&smp.correction_rain, j, "CorrectionRain")
-	jx.set_double_value(&smp.snow_max_additional_density, j, "SnowMaxAdditionalDensity")
-	jx.set_double_value(&smp.new_snow_density_min, j, "NewSnowDensityMin")
-	jx.set_double_value(&smp.snow_retention_capacity_min, j, "SnowRetentionCapacityMin")
-	jx.set_double_value(&smp.refreeze_parameter1, j, "RefreezeParameter1")
-	jx.set_double_value(&smp.refreeze_parameter2, j, "RefreezeParameter2")
-	jx.set_double_value(&smp.refreeze_temperature, j, "RefreezeTemperature")
-	jx.set_double_value(&smp.snow_melt_temperature, j, "SnowMeltTemperature")
-	jx.set_double_value(&smp.snow_packing, j, "SnowPacking")
-	jx.set_double_value(&smp.snow_retention_capacity_max, j, "SnowRetentionCapacityMax")
-	jx.set_double_value(&smp.evaporation_zeta, j, "EvaporationZeta")
-	jx.set_double_value(&smp.xsa_critical_soil_moisture, j, "XSACriticalSoilMoisture")
-	jx.set_double_value(&smp.maximum_evaporation_impact_depth, j, "MaximumEvaporationImpactDepth")
-	jx.set_double_value(&smp.max_percolation_rate, j, "MaxPercolationRate")
-	jx.set_double_value(&smp.moisture_init_value, j, "MoistureInitValue")
+	jx.set_double_value(&smp.correction_snow, j, "correction_snow")
+	jx.set_double_value(&smp.correction_rain, j, "correction_rain")
+	jx.set_double_value(&smp.snow_max_additional_density, j, "snow_max_additional_density")
+	jx.set_double_value(&smp.new_snow_density_min, j, "new_snow_density_min")
+	jx.set_double_value(&smp.snow_retention_capacity_min, j, "snow_retention_capacity_min")
+	jx.set_double_value(&smp.refreeze_parameter1, j, "refreeze_parameter1")
+	jx.set_double_value(&smp.refreeze_parameter2, j, "refreeze_parameter2")
+	jx.set_double_value(&smp.refreeze_temperature, j, "refreeze_temperature")
+	jx.set_double_value(&smp.snow_melt_temperature, j, "snow_melt_temperature")
+	jx.set_double_value(&smp.snow_packing, j, "snow_packing")
+	jx.set_double_value(&smp.snow_retention_capacity_max, j, "snow_retention_capacity_max")
+	jx.set_double_value(&smp.evaporation_zeta, j, "evaporation_zeta")
+	jx.set_double_value(&smp.xsa_critical_soil_moisture, j, "xsa_critical_soil_moisture")
+	jx.set_double_value(&smp.maximum_evaporation_impact_depth, j, "maximum_evaporation_impact_depth")
+	jx.set_double_value(&smp.max_percolation_rate, j, "max_percolation_rate")
+	jx.set_double_value(&smp.moisture_init_value, j, "moisture_init_value")
 	jx.set_double_value(
 		&smp.max_potential_evapotranspiration,
 		j,
-		"MaxPotentialEvapotranspiration",
+		"max_potential_evapotranspiration",
 	)
-	jx.set_bool_value(&smp.pond_evaporation_by_coverage, j, "PondEvaporationByCoverage")
-	jx.set_bool_value(&smp.infiltration_by_depth, j, "InfiltrationByDepth")
-	jx.set_double_value(&smp.infiltration_depth, j, "InfiltrationDepth")
+	jx.set_bool_value(&smp.pond_evaporation_by_coverage, j, "pond_evaporation_by_coverage")
+	jx.set_bool_value(&smp.infiltration_by_depth, j, "infiltration_by_depth")
+	jx.set_double_value(&smp.infiltration_depth, j, "infiltration_depth")
 
 	return res
 }
@@ -229,21 +231,22 @@ soil_temperature_module_parameters_merge :: proc(
 	stp: ^Soil_Temperature_Module_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Soil_Temperature, j)
 	res := default_merge(stp, j, soil_temperature_module_parameters_merge)
 
-	jx.set_double_value(&stp.n_tau, j, "NTau")
-	jx.set_double_value(&stp.initial_surface_temperature, j, "InitialSurfaceTemperature")
-	jx.set_double_value(&stp.base_temperature, j, "BaseTemperature")
-	jx.set_double_value(&stp.quartz_raw_density, j, "QuartzRawDensity")
-	jx.set_double_value(&stp.density_air, j, "DensityAir")
-	jx.set_double_value(&stp.density_water, j, "DensityWater")
-	jx.set_double_value(&stp.density_humus, j, "DensityHumus")
-	jx.set_double_value(&stp.specific_heat_capacity_air, j, "SpecificHeatCapacityAir")
-	jx.set_double_value(&stp.specific_heat_capacity_quartz, j, "SpecificHeatCapacityQuartz")
-	jx.set_double_value(&stp.specific_heat_capacity_water, j, "SpecificHeatCapacityWater")
-	jx.set_double_value(&stp.specific_heat_capacity_humus, j, "SpecificHeatCapacityHumus")
-	jx.set_double_value(&stp.soil_albedo, j, "SoilAlbedo")
-	jx.set_double_value(&stp.soil_moisture, j, "SoilMoisture")
+	jx.set_double_value(&stp.n_tau, j, "n_tau")
+	jx.set_double_value(&stp.initial_surface_temperature, j, "initial_surface_temperature")
+	jx.set_double_value(&stp.base_temperature, j, "base_temperature")
+	jx.set_double_value(&stp.quartz_raw_density, j, "quartz_raw_density")
+	jx.set_double_value(&stp.density_air, j, "density_air")
+	jx.set_double_value(&stp.density_water, j, "density_water")
+	jx.set_double_value(&stp.density_humus, j, "density_humus")
+	jx.set_double_value(&stp.specific_heat_capacity_air, j, "specific_heat_capacity_air")
+	jx.set_double_value(&stp.specific_heat_capacity_quartz, j, "specific_heat_capacity_quartz")
+	jx.set_double_value(&stp.specific_heat_capacity_water, j, "specific_heat_capacity_water")
+	jx.set_double_value(&stp.specific_heat_capacity_humus, j, "specific_heat_capacity_humus")
+	jx.set_double_value(&stp.soil_albedo, j, "soil_albedo")
+	jx.set_double_value(&stp.soil_moisture, j, "soil_moisture")
 
 	return res
 }
@@ -289,12 +292,13 @@ soil_transport_module_parameters_merge :: proc(
 	stp: ^Soil_Transport_Module_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Soil_Transport, j)
 	res := default_merge(stp, j, soil_transport_module_parameters_merge)
 
-	jx.set_double_value(&stp.dispersion_length, j, "DispersionLength")
-	jx.set_double_value(&stp.ad, j, "AD")
-	jx.set_double_value(&stp.diffusion_coefficient_standard, j, "DiffusionCoefficientStandard")
-	jx.set_double_value(&stp.n_deposition, j, "NDeposition")
+	jx.set_double_value(&stp.dispersion_length, j, "dispersion_length")
+	jx.set_double_value(&stp.ad, j, "ad")
+	jx.set_double_value(&stp.diffusion_coefficient_standard, j, "diffusion_coefficient_standard")
+	jx.set_double_value(&stp.n_deposition, j, "n_deposition")
 
 	return res
 }
@@ -405,6 +409,7 @@ make_stics_parameters :: proc() -> Stics_Parameters {
 
 // C++: Errors sticsparameters::merge(SticsParameters*, Json)
 stics_parameters_merge :: proc(sp: ^Stics_Parameters, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Stics, j)
 	res := default_merge(sp, j, stics_parameters_merge)
 
 	jx.set_bool_value(&sp.use_n2o, j, "use_n2o")
@@ -419,19 +424,19 @@ stics_parameters_merge :: proc(sp: ^Stics_Parameters, j: jx.Value) -> tl.Errors 
 	jx.set_int_value(&sp.code_hourly_wfps_denit, j, "code_hourly_wfps_denit")
 	jx.set_double_value(&sp.hminn, j, "hminn")
 	jx.set_double_value(&sp.hoptn, j, "hoptn")
-	jx.set_double_value(&sp.ph_min_nit, j, "pHminnit")
-	jx.set_double_value(&sp.ph_max_nit, j, "pHmaxnit")
+	jx.set_double_value(&sp.ph_min_nit, j, "ph_min_nit")
+	jx.set_double_value(&sp.ph_max_nit, j, "ph_max_nit")
 	jx.set_double_value(&sp.nh4_min, j, "nh4_min")
-	jx.set_double_value(&sp.ph_min_den, j, "pHminden")
-	jx.set_double_value(&sp.ph_max_den, j, "pHmaxden")
+	jx.set_double_value(&sp.ph_min_den, j, "ph_min_den")
+	jx.set_double_value(&sp.ph_max_den, j, "ph_max_den")
 	jx.set_double_value(&sp.wfpsc, j, "wfpsc")
 	jx.set_double_value(&sp.tdenitopt_gauss, j, "tdenitopt_gauss")
 	jx.set_double_value(&sp.scale_tdenitopt, j, "scale_tdenitopt")
-	jx.set_double_value(&sp.kd, j, "Kd")
+	jx.set_double_value(&sp.kd, j, "kd")
 	jx.set_double_value(&sp.k_desat, j, "k_desat")
 	jx.set_double_value(&sp.fnx, j, "fnx")
 	jx.set_double_value(&sp.vnitmax, j, "vnitmax")
-	jx.set_double_value(&sp.kamm, j, "Kamm")
+	jx.set_double_value(&sp.kamm, j, "kamm")
 	jx.set_double_value(&sp.tnitmin, j, "tnitmin")
 	jx.set_double_value(&sp.tnitopt, j, "tnitopt")
 	jx.set_double_value(&sp.tnitop2, j, "tnitop2")
@@ -611,73 +616,74 @@ soil_organic_module_parameters_merge :: proc(
 	sop: ^Soil_Organic_Module_Parameters,
 	j: jx.Value,
 ) -> tl.Errors {
+	j := names.to_new(.Soil_Organic, j)
 	res := default_merge(sop, j, soil_organic_module_parameters_merge)
 
-	jx.set_double_value(&sop.som_slow_dec_coeff_standard, j, "SOM_SlowDecCoeffStandard")
-	jx.set_double_value(&sop.som_fast_dec_coeff_standard, j, "SOM_FastDecCoeffStandard")
-	jx.set_double_value(&sop.smb_slow_maint_rate_standard, j, "SMB_SlowMaintRateStandard")
-	jx.set_double_value(&sop.smb_fast_maint_rate_standard, j, "SMB_FastMaintRateStandard")
-	jx.set_double_value(&sop.smb_slow_death_rate_standard, j, "SMB_SlowDeathRateStandard")
-	jx.set_double_value(&sop.smb_fast_death_rate_standard, j, "SMB_FastDeathRateStandard")
-	jx.set_double_value(&sop.smb_utilization_efficiency, j, "SMB_UtilizationEfficiency")
-	jx.set_double_value(&sop.som_slow_utilization_efficiency, j, "SOM_SlowUtilizationEfficiency")
-	jx.set_double_value(&sop.som_fast_utilization_efficiency, j, "SOM_FastUtilizationEfficiency")
-	jx.set_double_value(&sop.aom_slow_utilization_efficiency, j, "AOM_SlowUtilizationEfficiency")
-	jx.set_double_value(&sop.aom_fast_utilization_efficiency, j, "AOM_FastUtilizationEfficiency")
-	jx.set_double_value(&sop.aom_fast_max_c_to_n, j, "AOM_FastMaxC_to_N")
-	jx.set_double_value(&sop.part_som_fast_to_som_slow, j, "PartSOM_Fast_to_SOM_Slow")
-	jx.set_double_value(&sop.part_smb_slow_to_som_fast, j, "PartSMB_Slow_to_SOM_Fast")
-	jx.set_double_value(&sop.part_smb_fast_to_som_fast, j, "PartSMB_Fast_to_SOM_Fast")
-	jx.set_double_value(&sop.part_som_to_smb_slow, j, "PartSOM_to_SMB_Slow")
-	jx.set_double_value(&sop.part_som_to_smb_fast, j, "PartSOM_to_SMB_Fast")
-	jx.set_double_value(&sop.cn_ratio_smb, j, "CN_Ratio_SMB")
-	jx.set_double_value(&sop.limit_clay_effect, j, "LimitClayEffect")
-	jx.set_double_value(&sop.q_ten_factor, j, "QTenFactor")
-	jx.set_double_value(&sop.temp_dec_optimal, j, "TempDecOptimal")
-	jx.set_double_value(&sop.moisture_dec_optimal, j, "MoistureDecOptimal")
+	jx.set_double_value(&sop.som_slow_dec_coeff_standard, j, "som_slow_dec_coeff_standard")
+	jx.set_double_value(&sop.som_fast_dec_coeff_standard, j, "som_fast_dec_coeff_standard")
+	jx.set_double_value(&sop.smb_slow_maint_rate_standard, j, "smb_slow_maint_rate_standard")
+	jx.set_double_value(&sop.smb_fast_maint_rate_standard, j, "smb_fast_maint_rate_standard")
+	jx.set_double_value(&sop.smb_slow_death_rate_standard, j, "smb_slow_death_rate_standard")
+	jx.set_double_value(&sop.smb_fast_death_rate_standard, j, "smb_fast_death_rate_standard")
+	jx.set_double_value(&sop.smb_utilization_efficiency, j, "smb_utilization_efficiency")
+	jx.set_double_value(&sop.som_slow_utilization_efficiency, j, "som_slow_utilization_efficiency")
+	jx.set_double_value(&sop.som_fast_utilization_efficiency, j, "som_fast_utilization_efficiency")
+	jx.set_double_value(&sop.aom_slow_utilization_efficiency, j, "aom_slow_utilization_efficiency")
+	jx.set_double_value(&sop.aom_fast_utilization_efficiency, j, "aom_fast_utilization_efficiency")
+	jx.set_double_value(&sop.aom_fast_max_c_to_n, j, "aom_fast_max_c_to_n")
+	jx.set_double_value(&sop.part_som_fast_to_som_slow, j, "part_som_fast_to_som_slow")
+	jx.set_double_value(&sop.part_smb_slow_to_som_fast, j, "part_smb_slow_to_som_fast")
+	jx.set_double_value(&sop.part_smb_fast_to_som_fast, j, "part_smb_fast_to_som_fast")
+	jx.set_double_value(&sop.part_som_to_smb_slow, j, "part_som_to_smb_slow")
+	jx.set_double_value(&sop.part_som_to_smb_fast, j, "part_som_to_smb_fast")
+	jx.set_double_value(&sop.cn_ratio_smb, j, "cn_ratio_smb")
+	jx.set_double_value(&sop.limit_clay_effect, j, "limit_clay_effect")
+	jx.set_double_value(&sop.q_ten_factor, j, "q_ten_factor")
+	jx.set_double_value(&sop.temp_dec_optimal, j, "temp_dec_optimal")
+	jx.set_double_value(&sop.moisture_dec_optimal, j, "moisture_dec_optimal")
 	jx.set_double_value(
 		&sop.ammonia_oxidation_rate_coeff_standard,
 		j,
-		"AmmoniaOxidationRateCoeffStandard",
+		"ammonia_oxidation_rate_coeff_standard",
 	)
 	jx.set_double_value(
 		&sop.nitrite_oxidation_rate_coeff_standard,
 		j,
-		"NitriteOxidationRateCoeffStandard",
+		"nitrite_oxidation_rate_coeff_standard",
 	)
-	jx.set_double_value(&sop.transport_rate_coeff, j, "TransportRateCoeff")
-	jx.set_double_value(&sop.spec_anaerob_denitrification, j, "SpecAnaerobDenitrification")
-	jx.set_double_value(&sop.immobilisation_rate_coeff_no3, j, "ImmobilisationRateCoeffNO3")
-	jx.set_double_value(&sop.immobilisation_rate_coeff_nh4, j, "ImmobilisationRateCoeffNH4")
-	jx.set_double_value(&sop.denit1, j, "Denit1")
-	jx.set_double_value(&sop.denit2, j, "Denit2")
-	jx.set_double_value(&sop.denit3, j, "Denit3")
-	jx.set_double_value(&sop.hydrolysis_km, j, "HydrolysisKM")
-	jx.set_double_value(&sop.activation_energy, j, "ActivationEnergy")
-	jx.set_double_value(&sop.hydrolysis_p1, j, "HydrolysisP1")
-	jx.set_double_value(&sop.hydrolysis_p2, j, "HydrolysisP2")
-	jx.set_double_value(&sop.atmospheric_resistance, j, "AtmosphericResistance")
-	jx.set_double_value(&sop.n2o_production_rate, j, "N2OProductionRate")
-	jx.set_double_value(&sop.inhibitor_nh3, j, "Inhibitor_NH3")
-	jx.set_double_value(&sop.max_mineralisation_depth, j, "MaxMineralisationDepth")
+	jx.set_double_value(&sop.transport_rate_coeff, j, "transport_rate_coeff")
+	jx.set_double_value(&sop.spec_anaerob_denitrification, j, "spec_anaerob_denitrification")
+	jx.set_double_value(&sop.immobilisation_rate_coeff_no3, j, "immobilisation_rate_coeff_no3")
+	jx.set_double_value(&sop.immobilisation_rate_coeff_nh4, j, "immobilisation_rate_coeff_nh4")
+	jx.set_double_value(&sop.denit1, j, "denit1")
+	jx.set_double_value(&sop.denit2, j, "denit2")
+	jx.set_double_value(&sop.denit3, j, "denit3")
+	jx.set_double_value(&sop.hydrolysis_km, j, "hydrolysis_km")
+	jx.set_double_value(&sop.activation_energy, j, "activation_energy")
+	jx.set_double_value(&sop.hydrolysis_p1, j, "hydrolysis_p1")
+	jx.set_double_value(&sop.hydrolysis_p2, j, "hydrolysis_p2")
+	jx.set_double_value(&sop.atmospheric_resistance, j, "atmospheric_resistance")
+	jx.set_double_value(&sop.n2o_production_rate, j, "n2o_production_rate")
+	jx.set_double_value(&sop.inhibitor_nh3, j, "inhibitor_nh3")
+	jx.set_double_value(&sop.max_mineralisation_depth, j, "max_mineralisation_depth")
 
 	jx.set_bool_value(
 		&sop.__enable_kaiteew_TempOnDecompostion__,
 		j,
-		"__enable_kaiteew_TempOnDecompostion__",
+		"enable_kaiteew_temp_on_decompostion",
 	)
 	jx.set_bool_value(
 		&sop.__enable_kaiteew_MoistOnDecompostion__,
 		j,
-		"__enable_kaiteew_MoistOnDecompostion__",
+		"enable_kaiteew_moist_on_decompostion",
 	)
 	jx.set_bool_value(
 		&sop.__enable_kaiteew_ClayOnDecompostion__,
 		j,
-		"__enable_kaiteew_ClayOnDecompostion__",
+		"enable_kaiteew_clay_on_decompostion",
 	)
 
-	jx.set_bool_value(&sop.mineral_n_as_rates, j, "MineralNAsRates")
+	jx.set_bool_value(&sop.mineral_n_as_rates, j, "mineral_n_as_rates")
 
 	if jx.is_object(jx.get(j, "stics")) {
 		e := stics_parameters_merge(&sop.stics_params, jx.get(j, "stics"))

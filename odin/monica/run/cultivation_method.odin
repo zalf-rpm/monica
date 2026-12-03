@@ -7,6 +7,7 @@
 package run
 
 import core "../core"
+import "../names"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -40,12 +41,13 @@ cultivation_method_merge :: proc(
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Cultivation_Method, j)
 	res: tl.Errors
 
-	jx.set_int_value(&cm.custom_id, j, "customId")
+	jx.set_int_value(&cm.custom_id, j, "custom_id")
 	jx.set_string_value(&cm.name, j, "name")
-	jx.set_bool_value(&cm.can_be_skipped, j, "can-be-skipped")
-	jx.set_bool_value(&cm.is_cover_crop, j, "is-cover-crop")
+	jx.set_bool_value(&cm.can_be_skipped, j, "can_be_skipped")
+	jx.set_bool_value(&cm.is_cover_crop, j, "is_cover_crop")
 	jx.set_bool_value(&cm.repeat, j, "repeat")
 
 	// keep reference to sowing workstep for use with harvest workstep

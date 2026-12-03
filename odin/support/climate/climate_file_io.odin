@@ -158,11 +158,47 @@ make_csv_via_header_options :: proc() -> Csv_Via_Header_Options {
 // lineNoOfDataEnd check below) but always `return {};` at the end, discarding
 // it. Reproduced: this always returns a fresh empty Errors too; errors in the
 // new parts go to o.errors, which the reader reports.
+// The old names of the options (sim.json's "climate.csv-options"), read until
+// every input is format 2 (plan-format2.md); monica/names has MONICA's others.
+@(private = "file")
+CSV_OPTIONS_OLD_NAMES := [?][2]string {
+	{"csv-separator", "separator"},
+	{"line-no-of-data-start", "line_no_of_data_start"},
+	{"no-of-climate-file-header-lines", "no_of_header_lines"},
+	{"line-no-of-header-line", "line_no_of_header_line"},
+	{"line-no-of-data-end", "line_no_of_data_end"},
+	{"line-no-of-units-line", "line_no_of_units_line"},
+	{"decimal-separator", "decimal_separator"},
+	{"missing-values", "missing_values"},
+}
+
+@(private = "file")
+csv_options_to_new :: proc(j: jx.Value, allocator: Allocator) -> jx.Value {
+	o, is_obj := j.(jx.Object)
+	if !is_obj {
+		return j
+	}
+	out: jx.Object
+	for m, i in o {
+		for on in CSV_OPTIONS_OLD_NAMES {
+			if m.key == on[0] && jx.get(j, on[1]) == nil {
+				if out == nil {
+					out = make(jx.Object, len(o), allocator)
+					copy(out[:], o[:])
+				}
+				out[i].key = on[1]
+			}
+		}
+	}
+	return out == nil ? j : out
+}
+
 csv_via_header_options_merge :: proc(
 	o: ^Csv_Via_Header_Options,
 	j: jx.Value,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := csv_options_to_new(j, allocator)
 	err :: proc(o: ^Csv_Via_Header_Options, allocator: Allocator, format: string, args: ..any) {
 		if o.errors == nil {
 			o.errors = make([dynamic]string, allocator)
@@ -219,7 +255,7 @@ csv_via_header_options_merge :: proc(
 		}
 	}
 	o.header_name_to_acd_name = header_names
-	jx.set_string_value_d(&o.separator, j, "csv-separator", ",")
+	jx.set_string_value_d(&o.separator, j, "separator", ",")
 	o.whitespace_separated = o.separator == "whitespace"
 
 	jx.set_iso_date_value(&o.start_date, j, "start-date")
@@ -231,7 +267,7 @@ csv_via_header_options_merge :: proc(
 
 	o.line_no_of_data_start = jx.int_value_key_d(
 		j,
-		"line-no-of-data-start",
+		"line_no_of_data_start",
 		o.line_no_of_data_start,
 	)
 
@@ -239,12 +275,12 @@ csv_via_header_options_merge :: proc(
 	if len(o.header) == 0 {
 		o.no_of_header_lines = jx.int_value_key_d(
 			j,
-			"no-of-climate-file-header-lines",
+			"no_of_header_lines",
 			o.no_of_header_lines,
 		)
 		o.line_no_of_header_line = jx.int_value_key_d(
 			j,
-			"line-no-of-header-line",
+			"line_no_of_header_line",
 			o.line_no_of_header_line,
 		)
 		if o.line_no_of_header_line < 0 {
@@ -260,14 +296,14 @@ csv_via_header_options_merge :: proc(
 		}
 	}
 
-	o.line_no_of_data_end = jx.int_value_key_d(j, "line-no-of-data-end", o.line_no_of_data_end)
+	o.line_no_of_data_end = jx.int_value_key_d(j, "line_no_of_data_end", o.line_no_of_data_end)
 	if o.line_no_of_data_end > 0 && o.line_no_of_data_end < o.line_no_of_data_start {
 		o.line_no_of_data_end = -1
 	}
 
-	o.line_no_of_units_line = jx.int_value_key_d(j, "line-no-of-units-line", o.line_no_of_units_line)
+	o.line_no_of_units_line = jx.int_value_key_d(j, "line_no_of_units_line", o.line_no_of_units_line)
 
-	if ds := jx.get(j, "decimal-separator"); ds != nil {
+	if ds := jx.get(j, "decimal_separator"); ds != nil {
 		switch jx.string_value_of(ds) {
 		case ".":
 			o.decimal_comma = false
@@ -281,7 +317,7 @@ csv_via_header_options_merge :: proc(
 		}
 	}
 
-	if mv := jx.get(j, "missing-values"); mv != nil {
+	if mv := jx.get(j, "missing_values"); mv != nil {
 		items := jx.is_array(mv) ? jx.array_items(mv) : []jx.Value{mv}
 		for m in items {
 			switch {

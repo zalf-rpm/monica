@@ -30,6 +30,7 @@
 package run
 
 import clim "../../support/climate"
+import "../names"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -399,6 +400,7 @@ is_precipitation_ok :: proc(
 
 // C++: Errors workstep::mergeCommon(Workstep*, json11::Json)
 workstep_merge_common :: proc(ws: ^Workstep, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Workstep, j)
 	res := p.default_merge(ws, j, workstep_merge_common)
 
 	jx.set_iso_date_value(&ws.date, j, "date")
@@ -410,7 +412,7 @@ workstep_merge_common :: proc(ws: ^Workstep, j: jx.Value) -> tl.Errors {
 	}
 	jx.set_int_value(&ws.apply_no_of_days_after_event, j, "days")
 	jx.set_string_value(&ws.after_event, j, "after")
-	jx.set_bool_value(&ws.run_at_start_of_day, j, "runAtStartOfDay")
+	jx.set_bool_value(&ws.run_at_start_of_day, j, "run_at_start_of_day")
 
 	return res
 }

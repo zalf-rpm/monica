@@ -14,6 +14,7 @@
 package soil
 
 import jx "../../support/jsonx"
+import "../names"
 import tl "../../support/tools"
 import "base:runtime"
 import "core:strings"
@@ -203,45 +204,46 @@ soil_parameters_merge :: proc(
 	layer_no: int,
 	allocator := context.allocator,
 ) -> tl.Errors {
+	j := names.to_new(.Soil_Layer, j)
 	es: tl.Errors
 
-	jx.set_double_value(&sp.soil_sand_content, j, "Sand", jx.transform_if_percent(j, "Sand"))
-	jx.set_double_value(&sp.soil_clay_content, j, "Clay", jx.transform_if_percent(j, "Clay"))
-	jx.set_double_value(&sp.soil_ph, j, "pH")
+	jx.set_double_value(&sp.soil_sand_content, j, "sand", jx.transform_if_percent(j, "sand"))
+	jx.set_double_value(&sp.soil_clay_content, j, "clay", jx.transform_if_percent(j, "clay"))
+	jx.set_double_value(&sp.soil_ph, j, "ph")
 	jx.set_double_value(
 		&sp.soil_stone_content,
 		j,
-		"Sceleton",
-		jx.transform_if_percent(j, "Sceleton"),
+		"stone_content",
+		jx.transform_if_percent(j, "stone_content"),
 	)
-	jx.set_double_value(&sp.lambda, j, "Lambda")
+	jx.set_double_value(&sp.lambda, j, "lambda")
 	jx.set_double_value(
 		&sp.field_capacity,
 		j,
-		"FieldCapacity",
-		jx.transform_if_percent(j, "FieldCapacity"),
+		"field_capacity",
+		jx.transform_if_percent(j, "field_capacity"),
 	)
-	jx.set_double_value(&sp.saturation, j, "PoreVolume", jx.transform_if_percent(j, "PoreVolume"))
+	jx.set_double_value(&sp.saturation, j, "pore_volume", jx.transform_if_percent(j, "pore_volume"))
 	jx.set_double_value(
 		&sp.permanent_wilting_point,
 		j,
-		"PermanentWiltingPoint",
-		jx.transform_if_percent(j, "PermanentWiltingPoint"),
+		"permanent_wilting_point",
+		jx.transform_if_percent(j, "permanent_wilting_point"),
 	)
-	jx.set_string_value(&sp.soil_texture, j, "KA5TextureClass")
-	jx.set_double_value(&sp.soil_ammonium, j, "SoilAmmonium")
-	jx.set_double_value(&sp.soil_nitrate, j, "SoilNitrate")
-	jx.set_double_value(&sp.soil_cn_ratio, j, "CN")
-	jx.set_double_value(&sp.soil_moisture_percent_fc, j, "SoilMoisturePercentFC")
-	jx.set_double_value(&sp.soil_raw_density, j, "SoilRawDensity")
-	jx.set_double_value(&sp.soil_bulk_density, j, "SoilBulkDensity")
+	jx.set_string_value(&sp.soil_texture, j, "ka5_texture_class")
+	jx.set_double_value(&sp.soil_ammonium, j, "ammonium")
+	jx.set_double_value(&sp.soil_nitrate, j, "nitrate")
+	jx.set_double_value(&sp.soil_cn_ratio, j, "cn_ratio")
+	jx.set_double_value(&sp.soil_moisture_percent_fc, j, "moisture_percent_fc")
+	jx.set_double_value(&sp.soil_raw_density, j, "raw_density")
+	jx.set_double_value(&sp.soil_bulk_density, j, "bulk_density")
 	// unconditional /100, unlike the transformIfPercent-guarded fields above
-	jx.set_double_value(&sp.soil_organic_carbon, j, "SoilOrganicCarbon", .PERCENT)
+	jx.set_double_value(&sp.soil_organic_carbon, j, "organic_carbon", .PERCENT)
 	jx.set_double_value(
 		&sp.soil_organic_matter,
 		j,
-		"SoilOrganicMatter",
-		jx.transform_if_percent(j, "SoilOrganicMatter"),
+		"organic_matter",
+		jx.transform_if_percent(j, "organic_matter"),
 	)
 
 	st := sp.soil_texture
@@ -421,15 +423,15 @@ create_equal_sized_soil_pms :: proc(
 	layer_count := 0
 
 	for spi := 0; spi < len(json_soil_pms); spi += 1 {
-		sp_json := json_soil_pms[spi]
+		sp_json := names.to_new(.Soil_Layer, json_soil_pms[spi], allocator)
 
 		// repeat layers if there is an associated Thickness parameter
 		repeat_layer := 1
-		if !jx.is_null(jx.get(sp_json, "Thickness")) {
-			transf := jx.transform_if_not_meters(sp_json, "Thickness")
+		if !jx.is_null(jx.get(sp_json, "thickness")) {
+			transf := jx.transform_if_not_meters(sp_json, "thickness")
 			lt := jx.apply_transform(
 				transf,
-				jx.double_value_key_d(sp_json, "Thickness", layer_thickness),
+				jx.double_value_key_d(sp_json, "thickness", layer_thickness),
 			)
 			no_of_monica_layers := int(tl.round(lt / layer_thickness))
 			repeat_layer = min(max(1, no_of_monica_layers), number_of_layers - layer_count)
