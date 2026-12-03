@@ -382,3 +382,35 @@ test_jsonx_parse_errors :: proc(t: ^testing.T) {
 	parse_error(t, `{"a": "\q"}`, "unknown escape")
 	parse_error(t, ``, "a value is missing")
 }
+
+// dump_pretty: the members' order, floats as the shortest exact text (and
+// still floats), reads back as the same values; long arrays of short items
+// fill lines.
+@(test)
+test_jsonx_dump_pretty :: proc(t: ^testing.T) {
+	a := context.temp_allocator
+	src := `{"z": 52.809398651123047, "a": [1, 2.0, 0.30000001192092896, 1e-7, "s\"q"], "o": {}, "e": [],
+	"n": null, "b": true, "obj": {"k": [{"x": 1}]}}`
+	v := jx.parse_json_string(src, a).result
+	text := jx.dump_pretty(v, a)
+	testing.expect(t, strings.has_prefix(text, "{\n  \"z\": 52.80939865112305,\n  \"a\": [1, 2.0, 0.30000001192092896, 1e-07, \"s\\\"q\"],\n"), text)
+	back := jx.parse_json_string(text, a)
+	testing.expect(t, tl.success(back.errs))
+	testing.expect_value(t, jx.dump(back.result, a), jx.dump(v, a))
+	_, is_float := jx.get(back.result, "a").(jx.Array)[1].(jx.Float)
+	testing.expect(t, is_float)
+
+	// 60 columns: several lines, each at most 100 wide, nothing lost
+	cols := make(jx.Array, 0, 60, a)
+	for i in 0 ..< 60 {
+		append(&cols, jx.s(i % 2 == 0 ? "Column" : "Col", a))
+	}
+	text2 := jx.dump_pretty(jx.Value(cols), a)
+	lines := strings.split_lines(strings.trim_space(text2), a)
+	testing.expect(t, len(lines) > 3 && len(lines) < 10, text2)
+	for l in lines {
+		testing.expect(t, len(l) <= 100, l)
+	}
+	back2 := jx.parse_json_string(text2, a)
+	testing.expect_value(t, len(jx.array_items(back2.result)), 60)
+}

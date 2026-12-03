@@ -51,6 +51,9 @@ print_help :: proc() {
 	fmt.println(" -c   | --path-to-crop FILE (default: ./crop.json) ... path to crop.json file")
 	fmt.println(" -s   | --path-to-site FILE (default: ./site.json) ... path to site.json file")
 	fmt.println(" -w   | --path-to-climate FILE (default: ./climate.csv) ... path to climate.csv")
+	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
+	fmt.println()
+	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
 }
 
 @(private)
@@ -77,6 +80,7 @@ main :: proc() {
 	path_to_output_dir := "."
 	write_multiple_output_files := false
 	path_to_sim_json := "./sim.json"
+	path_to_resolved := ""
 	crop := ""
 	site := ""
 	climate := ""
@@ -107,6 +111,9 @@ main :: proc() {
 			path_to_output_file = args[i]
 		case (arg == "-m" || arg == "--write-multiple-output-files"):
 			write_multiple_output_files = true
+		case (arg == "-r" || arg == "--resolved") && i + 1 < len(args):
+			i += 1
+			path_to_resolved = args[i]
 		case (arg == "-c" || arg == "--path-to-crop") && i + 1 < len(args):
 			i += 1
 			crop = args[i]
@@ -135,88 +142,27 @@ main :: proc() {
 	simr := jx.read_and_parse_json_file(path_to_sim_json, a)
 	if tl.failure(simr.errs) {
 		tl.print_possible_errors(simr.errs)
+		os.exit(1)
 	}
 
-	simm := make(jx.Object, 0, a)
-	for _m in jx.object_items(simr.result) {
-		k, v := _m.key, _m.value
-		jx.obj_set(&simm, k, v, a)
+	env_json, sim_v: jx.Value
+	if jx.string_value(simr.result, "type") == "Env" {
+		env_json, sim_v = env_from_env_file(
+			simr.result, path_of_sim_json, {start_date = start_date, end_date = end_date, debug_set = debug_set, debug = debug, climate = climate},
+		)
+	} else {
+		env_json, sim_v = env_from_sim_json(
+			simr.result, path_to_sim_json, path_of_sim_json,
+			{start_date, end_date, debug_set, debug, path_to_output, crop, site, climate},
+		)
 	}
 
-	// climate.csv-options: overlay CLI start-date/end-date onto whatever the
-	// sim.json already had
-	csvos := make(jx.Object, 0, a)
-	for _m in jx.object_items(jx.get(jx.Value(simm), "climate.csv-options")) {
-		k, v := _m.key, _m.value
-		jx.obj_set(&csvos, k, v, a)
-	}
-	if start_date != "" {
-		jx.obj_set(&csvos, "start-date", jx.s(start_date, a), a)
-	}
-	if end_date != "" {
-		jx.obj_set(&csvos, "end-date", jx.s(end_date, a), a)
-	}
-	jx.obj_set(&simm, "climate.csv-options", jx.Value(csvos), a)
-
-	if debug_set {
-		jx.obj_set(&simm, "debug?", jx.b(debug), a)
-	}
-
-	if path_to_output != "" {
-		jx.obj_set(&simm, "path-to-output", jx.s(path_to_output, a), a)
-	}
-
-	jx.obj_set(&simm, "sim.json", jx.s(path_to_sim_json, a), a)
-
-	if crop != "" {
-		jx.obj_set(&simm, "crop.json", jx.s(crop, a), a)
-	}
-	path_to_crop_json := jx.string_value(jx.Value(simm), "crop.json")
-	if !tl.is_absolute_path(path_to_crop_json) {
-		jx.obj_set(&simm, "crop.json", jx.s(strings.concatenate({path_of_sim_json, path_to_crop_json}, a), a), a)
-	}
-
-	if site != "" {
-		jx.obj_set(&simm, "site.json", jx.s(site, a), a)
-	}
-	path_to_site_json := jx.string_value(jx.Value(simm), "site.json")
-	if !tl.is_absolute_path(path_to_site_json) {
-		jx.obj_set(&simm, "site.json", jx.s(strings.concatenate({path_of_sim_json, path_to_site_json}, a), a), a)
-	}
-
-	if climate != "" {
-		jx.obj_set(&simm, "climate.csv", jx.s(climate, a), a)
-	}
-	climate_csv_v := jx.get(jx.Value(simm), "climate.csv")
-	if jx.is_string(climate_csv_v) {
-		path_to_climate_csv := jx.string_value_of(climate_csv_v)
-		if !tl.is_absolute_path(path_to_climate_csv) {
-			jx.obj_set(&simm, "climate.csv", jx.s(
-				strings.concatenate({path_of_sim_json, path_to_climate_csv}, a),
-				a,
-			), a)
+	if path_to_resolved != "" {
+		if !write_resolved_env(path_to_resolved, env_json, a) {
+			os.exit(1)
 		}
-	} else if jx.is_array(climate_csv_v) {
-		ps := make(jx.Array, 0, a)
-		for jv in jx.array_items(climate_csv_v) {
-			path_to_climate_csv := jx.string_value_of(jv)
-			if tl.is_absolute_path(path_to_climate_csv) {
-				append(&ps, jx.s(path_to_climate_csv, a))
-			} else {
-				append(&ps, jx.s(strings.concatenate({path_of_sim_json, path_to_climate_csv}, a), a))
-			}
-		}
-		jx.obj_set(&simm, "climate.csv", jx.Value(ps), a)
+		return
 	}
-
-	sim_v := jx.Value(simm)
-
-	cropr := jx.read_and_parse_json_file(jx.string_value(sim_v, "crop.json"), a)
-	tl.print_possible_errors(cropr.errs)
-	siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
-	tl.print_possible_errors(siter.errs)
-
-	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
 
 	path_to_soil_dir := tl.fix_system_separator(tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", a), a)
 
@@ -224,6 +170,11 @@ main :: proc() {
 	merge_errs := run.env_merge(&env, env_json, path_to_soil_dir, a)
 	tl.print_possible_errors(merge_errs, debug) // like the C++: warnings only with -d
 	if tl.failure(merge_errs) {
+		os.exit(1)
+	}
+	// an env file without "climateData": its climate files (a sim.json's env has it)
+	if clim_r := run.read_env_climate(&env, env_json, a); tl.failure(clim_r.errs) {
+		tl.print_possible_errors(clim_r.errs)
 		os.exit(1)
 	}
 	// Odin only: switch on soil mineral N as rate/state (plan phase I) for
@@ -372,4 +323,212 @@ main :: proc() {
 			os.close(fout)
 		}
 	}
+}
+
+// What the command line changes in the simulation (the sim.json's or the env's)
+@(private)
+Cli_Overrides :: struct {
+	start_date, end_date: string,
+	debug_set, debug:     bool,
+	path_to_output:       string,
+	crop, site, climate:  string,
+}
+
+// sim.json (+ crop.json, site.json) -> the env, as the C++'s monica-run does it.
+// Also returns the sim.json as amended (paths, the command line), from which
+// the output settings are taken.
+@(private)
+env_from_sim_json :: proc(
+	sim_in: jx.Value,
+	path_to_sim_json, path_of_sim_json: string,
+	cli: Cli_Overrides,
+) -> (
+	env_json: jx.Value,
+	sim_v: jx.Value,
+) {
+	start_date, end_date := cli.start_date, cli.end_date
+	debug_set, debug := cli.debug_set, cli.debug
+	path_to_output, crop, site, climate := cli.path_to_output, cli.crop, cli.site, cli.climate
+	a := context.allocator
+	simm := make(jx.Object, 0, a)
+	for _m in jx.object_items(sim_in) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
+	}
+
+	// climate.csv-options: overlay CLI start-date/end-date onto whatever the
+	// sim.json already had
+	csvos := make(jx.Object, 0, a)
+	for _m in jx.object_items(jx.get(jx.Value(simm), "climate.csv-options")) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&csvos, k, v, a)
+	}
+	if start_date != "" {
+		jx.obj_set(&csvos, "start-date", jx.s(start_date, a), a)
+	}
+	if end_date != "" {
+		jx.obj_set(&csvos, "end-date", jx.s(end_date, a), a)
+	}
+	jx.obj_set(&simm, "climate.csv-options", jx.Value(csvos), a)
+
+	if debug_set {
+		jx.obj_set(&simm, "debug?", jx.b(debug), a)
+	}
+
+	if path_to_output != "" {
+		jx.obj_set(&simm, "path-to-output", jx.s(path_to_output, a), a)
+	}
+
+	jx.obj_set(&simm, "sim.json", jx.s(path_to_sim_json, a), a)
+
+	if crop != "" {
+		jx.obj_set(&simm, "crop.json", jx.s(crop, a), a)
+	}
+	path_to_crop_json := jx.string_value(jx.Value(simm), "crop.json")
+	if !tl.is_absolute_path(path_to_crop_json) {
+		jx.obj_set(&simm, "crop.json", jx.s(strings.concatenate({path_of_sim_json, path_to_crop_json}, a), a), a)
+	}
+
+	if site != "" {
+		jx.obj_set(&simm, "site.json", jx.s(site, a), a)
+	}
+	path_to_site_json := jx.string_value(jx.Value(simm), "site.json")
+	if !tl.is_absolute_path(path_to_site_json) {
+		jx.obj_set(&simm, "site.json", jx.s(strings.concatenate({path_of_sim_json, path_to_site_json}, a), a), a)
+	}
+
+	if climate != "" {
+		jx.obj_set(&simm, "climate.csv", jx.s(climate, a), a)
+	}
+	climate_csv_v := jx.get(jx.Value(simm), "climate.csv")
+	if jx.is_string(climate_csv_v) {
+		path_to_climate_csv := jx.string_value_of(climate_csv_v)
+		if !tl.is_absolute_path(path_to_climate_csv) {
+			jx.obj_set(&simm, "climate.csv", jx.s(
+				strings.concatenate({path_of_sim_json, path_to_climate_csv}, a),
+				a,
+			), a)
+		}
+	} else if jx.is_array(climate_csv_v) {
+		ps := make(jx.Array, 0, a)
+		for jv in jx.array_items(climate_csv_v) {
+			path_to_climate_csv := jx.string_value_of(jv)
+			if tl.is_absolute_path(path_to_climate_csv) {
+				append(&ps, jx.s(path_to_climate_csv, a))
+			} else {
+				append(&ps, jx.s(strings.concatenate({path_of_sim_json, path_to_climate_csv}, a), a))
+			}
+		}
+		jx.obj_set(&simm, "climate.csv", jx.Value(ps), a)
+	}
+
+	sim_v = jx.Value(simm)
+
+	cropr := jx.read_and_parse_json_file(jx.string_value(sim_v, "crop.json"), a)
+	tl.print_possible_errors(cropr.errs)
+	siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
+	tl.print_possible_errors(siter.errs)
+
+	env_json = run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
+	return env_json, sim_v
+}
+
+// An env file (what --resolved writes, or a server request saved as a file):
+// run as it is, with the command line's changes. Relative climate paths are
+// relative to the file. The output settings are the sim.json's, which the env
+// carries as params.simulationParameters.
+@(private)
+env_from_env_file :: proc(
+	env_in: jx.Value,
+	path_of_env_file: string,
+	cli: Cli_Overrides,
+) -> (
+	env_json: jx.Value,
+	sim_v: jx.Value,
+) {
+	a := context.allocator
+	env := jx.clone(env_in, a).(jx.Object)
+
+	if cli.start_date != "" || cli.end_date != "" {
+		csvos := jx.clone(jx.get(jx.Value(env), "csvViaHeaderOptions"), a)
+		o, ok := csvos.(jx.Object)
+		if !ok {
+			o = make(jx.Object, 0, a)
+		}
+		if cli.start_date != "" {
+			jx.obj_set(&o, "start-date", jx.s(cli.start_date, a), a)
+		}
+		if cli.end_date != "" {
+			jx.obj_set(&o, "end-date", jx.s(cli.end_date, a), a)
+		}
+		jx.obj_set(&env, "csvViaHeaderOptions", jx.Value(o), a)
+	}
+	if cli.debug_set {
+		jx.obj_set(&env, "debugMode", jx.b(cli.debug), a)
+	}
+	if cli.climate != "" {
+		jx.obj_set(&env, "pathToClimateCSV", jx.s(cli.climate, a), a)
+		jx.obj_remove(&env, "climateData")
+	} else {
+		jx.obj_set(&env, "pathToClimateCSV", climate_paths_relative_to(
+			jx.get(jx.Value(env), "pathToClimateCSV"), path_of_env_file, a,
+		), a)
+	}
+
+	env_json = jx.Value(env)
+	return env_json, jx.get_path(env_json, "params", "simulationParameters")
+}
+
+// the paths (a string or an array of them) with `dir` in front of the relative ones
+@(private)
+climate_paths_relative_to :: proc(paths: jx.Value, dir: string, a := context.allocator) -> jx.Value {
+	fix :: proc(p, dir: string, a := context.allocator) -> string {
+		if p == "" || tl.is_absolute_path(p) || strings.contains(p, "capnp://") {
+			return p
+		}
+		return strings.concatenate({dir, p}, a)
+	}
+	if jx.is_string(paths) {
+		return jx.s(fix(jx.string_value_of(paths), dir, a), a)
+	}
+	if !jx.is_array(paths) {
+		return paths
+	}
+	ps := make(jx.Array, 0, a)
+	for p in jx.array_items(paths) {
+		append(&ps, jx.s(fix(jx.string_value_of(p), dir, a), a))
+	}
+	return jx.Value(ps)
+}
+
+// --resolved: the env MONICA would run - every include and reference resolved,
+// the command line applied, the members in the files' order. Without the read
+// climate ("climateData"): the env names its files (absolute paths, so the
+// file can be run from anywhere), and running it reads them again.
+@(private)
+write_resolved_env :: proc(path: string, env_json: jx.Value, a := context.allocator) -> bool {
+	env, ok := env_json.(jx.Object)
+	if !ok {
+		fmt.eprintln("Error: couldn't create the env (see the errors above).")
+		return false
+	}
+	out := make(jx.Object, 0, len(env), a)
+	cwd, _ := os.get_working_directory(a)
+	cwd_slash := strings.concatenate({cwd, "/"}, a)
+	for m in env {
+		switch m.key {
+		case "climateData":
+			continue
+		case "pathToClimateCSV":
+			jx.obj_put(&out, m.key, climate_paths_relative_to(m.value, cwd_slash, a))
+		case:
+			jx.obj_put(&out, m.key, m.value)
+		}
+	}
+	text := jx.dump_pretty(jx.Value(out), a)
+	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
+		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
+		return false
+	}
+	return true
 }

@@ -1,0 +1,16 @@
+// A section in its own file: exactly what would stand under "site".
+// Used by split.jsonc via "site": {"include": "site.jsonc"}.
+{
+  "latitude": 52.80939865112305,
+  "slope": 0,
+  "height_nn": [0, "m"],
+  "n_deposition": [30, "kg N ha-1 y-1"],
+  // 40 layers of 5 cm instead of the default 20 of 10 cm
+  "layer_thickness": [0.05, "m"],
+  "number_of_layers": 40,
+  "soil_profile": [
+    {"thickness": [0.3, "m"], "soil_organic_carbon": [0.8, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]},
+    {"thickness": 0.1, "soil_organic_carbon": [0.15, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]},
+    {"thickness": 1.6, "soil_organic_carbon": [0.05, "%"], "soil_texture": "Sl2", "soil_raw_density": [1446, "kg m-3"]}
+  ]
+}

@@ -1,0 +1,37 @@
+// A request to a MONICA server (zmq/capnp) in format 2 - the same structure
+// as a file, everything inline or by content hash; no file paths.
+{
+  "format": "monica/2",
+  "run": {"start": "1991-01-01", "end": "1991-12-31"},
+  // climate: as now, the data inline or a capnp sturdy ref
+  "climate": {"capnp": "capnp://...@host:port/climate-ts"},
+  "site": {
+    "latitude": 52.8,
+    "soil_profile": [{"thickness": [2.0, "m"], "soil_texture": "Sl2",
+                               "soil_organic_carbon": [0.8, "%"], "soil_raw_density": [1446, "kg m-3"]}]
+  },
+  "parameters": {
+    // a parameter set the server has seen: by the hash of its content
+    // (sha256 of the canonical dump: sorted keys, %.17g numbers)
+    "crop": {"sha256": "5d41402abc4b2a76b9719d911017c592..."},
+    "environment": {"sha256": "9e107d9d372bb6826bd81d3542a419d6...", "override": {"rcp": "rcp45"}}
+  },
+  "library": {
+    "crops": {
+      "WW": {
+        "is_winter_crop": true,
+        "species": {"sha256": "e4d909c290d0fb1ca068ffaddf22cbd0..."},
+        // calibration: this run's cultivar, sent in full - its own hash next time
+        "cultivar": {"cultivar_id": "winter wheat", "winter_crop": true, "begin_sensitive_phase_heat_stress": [600, "°C d"]},
+        "residue": {"sha256": "d41d8cd98f00b204e9800998ecf8427e..."}
+      }
+    }
+  },
+  "rotation": [
+    {"worksteps": [{"date": "1991-03-01", "type": "Sowing", "crop": "WW"}, {"date": "1991-08-01", "type": "Harvest"}]}
+  ],
+  "output": {"obj_outputs": true, "events": [{"event": "crop", "columns": [["Yield", "LAST"]]}]}
+}
+// A hash the server doesn't have (any more): the reply is
+//   {"error": "unknown_hashes", "hashes": ["e4d909c2..."]}
+// and the client (zalfmas_common) sends the request again with those sets in full.

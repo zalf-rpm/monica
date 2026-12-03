@@ -129,6 +129,24 @@ these files into the usual dicts. A parse error says where, e.g.
 "is-winter-crop", found '"cropParams"'`. A key twice in one object is an
 error. The keys keep the files' order (the C++ sorts them).
 
+### What runs: `--resolved`
+
+    monica-run --resolved env.json sim.json    # writes env.json, runs nothing
+    monica-run env.json                        # runs it
+
+`--resolved FILE` writes the env MONICA would run from the sim.json (with its
+crop.json and site.json): every `include-from-file` and `ref` replaced by its
+content, the command line (`-sd`, `-ed`, `-d`, `-w`, ...) applied, the keys in
+the files' order, indented. It doesn't contain the climate data, only the
+climate files' absolute paths, so it runs from any directory. `"="` stays as
+it is (the merge applies it). Only what the env takes is resolved: crops in
+crop.json's `crops` that the rotation doesn't use aren't in it.
+
+monica-run runs such a file (`"type": "Env"`, also a server request saved
+as a file) directly; relative climate paths in it are relative to the file.
+A script can change the file and run it again - the output is the same as
+from the sim.json (checked for Hohenfinow2).
+
 ## Modules from plugin libraries
 
 A module doesn't have to be compiled into MONICA: it can come from a shared
