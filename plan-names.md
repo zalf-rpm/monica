@@ -2,8 +2,9 @@
 
 An audit of every name that is, or becomes, an interface: the model state reachable by path
 (output specs, `SetValue`), the format 2 keys and structure, workstep types, the module and
-plugin interfaces, units. Nothing is renamed yet - mark what you want (✓ / ✗ / other
-name), then everything is renamed in one go: the compiler finds the uses of a field, the
+plugin interfaces, units. Nothing is renamed yet. **Decided** (2026-12-04, see "Decisions"
+at the end): everything below as proposed, with the changes listed there; then everything is
+renamed in one go: the compiler finds the uses of a field, the
 alias table (`g_alias_table`, via `NAME_MAP.md` + `tools/gen_output_aliases.py`) gets the
 new paths, the old *output ids* (`Clay`, `Mois`, `pH`, ...) stay, format 2 keeps reading the
 old names (with a warning), the suite must stay byte-identical.
@@ -64,7 +65,7 @@ spelling; no obscure abbreviations.
 | Soil_Moisture | `soil_moisture_crit` | **delete** (dead) |
 | Snow/Frost/crop | `*_redux` (`lambda_redux`, `hydraulic_conductivity_redux`, `crop_n_redux`, `crop_heat_redux`, `crop_frost_redux`, `root_n_redux`, `transpiration_redux`) | `*_reduction` (Q3; aliases) |
 | Soil_Organic | `act_ammonia_oxidation_rate`, `act_nitrification_rate`, `act_denitrification_rate` | `actual_*` |
-| Soil_Organic | `soil_organic_c`, `inert_soil_organic_c` (+ `_high_cn`) | `organic_carbon_density`, `inert_organic_carbon_density` (Q5) |
+| Soil_Organic | `soil_organic_c`, `inert_soil_organic_c` (+ `_high_cn`) | `organic_carbon_per_volume`, `inert_organic_carbon_per_volume` (Q5; kgC per m³ soil = organic carbon × bulk density) |
 | Soil_Organic | `n2o_produced_nit`, `n2o_produced_denit` | `n2o_produced_nitrification`, `n2o_produced_denitrification` (aliases) |
 | Soil_Organic, Mineral_N_Rates | `*mineralisation*`, `*immobilisation*`, `*volatilisation*`, `nh3_volatilised` | `-ization`, `volatilized` (Q2) |
 | Soil_Transport | `soil_no3_aq` | `no3_aqueous` |
@@ -85,7 +86,7 @@ spelling; no obscure abbreviations.
 | Crop_Photosynthesis | `growth_respiration_as`, `maintenance_respiration_as` | `growth_respiration`, `maintenance_respiration` (aliases) |
 | Crop_Water_Uptake | `accumulated_et_a` | `accumulated_actual_evapotranspiration` |
 | Crop_Module | `no_of_dev_stages` | `number_of_developmental_stages` |
-| Crop_Intercropping | `intercropping_other_lait` | `intercropping_other_lai` |
+| Crop_Intercropping | `intercropping_other_lait` | **keep** (t = the taller crop's LAI, not a typo; comment it) |
 | Crop_O3 | `o3_w_stomatal_closure` | `o3_water_stress_stomatal_closure` (alias) |
 | Crop_Management | `cutting_delay_days` | `cutting_delay` (with the parameter) |
 
@@ -166,7 +167,7 @@ Old names stay readable everywhere (format 2: with a warning).
 2. **`-isation` -> `-ization`** everywhere (vernalization, mineralization, immobilization, volatilized)? **R:** yes (as `fertilizer`).
 3. **`_redux` -> `_reduction`?** **R:** yes.
 4. **`rooting_depth`** = metres, the layer count `rooting_layers` (the alias RootDep follows, its output unchanged)? **R:** yes.
-5. **Soil_Organic's carbon** per volume: `organic_carbon_density`? **R:** yes.
+5. **Soil_Organic's carbon** per volume: `organic_carbon_density`? **R:** yes. **Decided:** `organic_carbon_per_volume` ("density" reads as kg C m-2 of a profile).
 6. **`parameters.crop` -> `parameters.crop_module`?** **R:** yes.
 7. **Booleans** (`*_on`, `use_*`, `enable_*`, `is_*` all occur): unify? **R:** no, little gain.
 8. **Unit in names** (`percent`, `fraction`, `_days`): drop where the tag says it, keep where it is the meaning (`moisture_percent_fc` = % of FC)? **R:** yes.
@@ -175,3 +176,24 @@ Old names stay readable everywhere (format 2: with a warning).
 11. **Plugin ABI 3 now?** **R:** yes - there are no external plugins yet.
 12. **Events** (`Sowing`, `emergence`, `cereal-stem-elongation`, `Stage-1`, `run-started`): three styles, values shared with the C++. **R:** keep, document the list.
 13. **monica-parameters' directories** `mineral-fertilisers/`, `organic-fertilisers/`: with its conversion (later).
+
+## Decisions (2026-12-04)
+
+Answers 1-4, 6, 8, 11 as **R**; further:
+
+- **1.** `nh4`/`no3`/`no2`/`urea` everywhere (Carbamid = carbamide = urea), also the soil
+  profile's initial values - provided the format 1 -> 2 conversion renames them (it does:
+  converter, reader warning for the old keys, and the merges read the new names; a unit test
+  checks each old -> new mapping through converter + resolver).
+- **5.** `organic_carbon_per_volume`, `inert_organic_carbon_per_volume`.
+- **7.** Booleans are **not** unified (maybe later).
+- **9.** `name` (the containing struct gives the context).
+- **10.** as R: the real depth comes with the 40 × 5 cm step.
+- **12., 13.** as R.
+- `intercropping_other_lait` is kept (t = taller crop).
+- Dead fields confirmed (C++ only copies them, for its Cap'n Proto state; Odin has no state
+  serialization): `Soil_Layer.soil_ammonium`, `soil_nitrate`, `soil_moisture_percent_fc`,
+  `Soil_Moisture.soil_moisture_crit` - deleted. `Soil_Transport_Module_Parameters.n_deposition`
+  is read but unused (C++ and Odin take `site.n_deposition`) - dropped from format 2.
+- `partition`/`parameters` -> `fertilizer` in the three fertilization worksteps: the converter
+  writes it, the reader accepts the old keys with a warning naming `fertilizer`.
