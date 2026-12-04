@@ -864,7 +864,7 @@ crop_module_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = prev.leaf_growth_increment,
 				leaf_senescence_increment = prev.leaf_senescence_increment,
-				enable_t_response_leaf_expansion = cm.mod_params.__enable_T_response_leaf_expansion__,
+				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -963,8 +963,8 @@ crop_module_step :: proc(
 				number_of_organic_layers = soil_column.number_of_organic_layers,
 				impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 				max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
-				enable_pasw_root_penetration = cm.mod_params.__enable_PASW_root_penetration__,
-				disable_daily_root_biomass_to_soil = cm.mod_params.__disable_daily_root_biomass_to_soil__,
+				enable_pasw_root_penetration = cm.mod_params.enable_pasw_root_penetration,
+				disable_daily_root_biomass_to_soil = cm.mod_params.disable_daily_root_biomass_to_soil,
 			},
 			allocator,
 		)

@@ -5,7 +5,10 @@
 // core:encoding/json's .JSON5 read before, so no existing file breaks):
 //   - // and /* */ comments, trailing commas, a UTF-8 BOM
 //   - unquoted keys, single-quoted strings, hex integers, a leading '+',
-//     a leading or trailing '.', Infinity and NaN
+//     a leading or trailing '.', Infinity and NaN, the escapes \' \v \0 \x
+//     and a line continuation
+// With `strict` (a .json file, plan-format2.md: comments belong in .jsonc)
+// all of these but the BOM are errors.
 //
 // Objects keep the members in the file's order (value.odin). A key twice in
 // one object is an error, as before; an empty key "" is dropped, as before.
@@ -33,6 +36,7 @@ Parser :: struct {
 	members:   [dynamic]Member, // scratch stack for object members
 	err:       string,
 	err_pos:   int,
+	strict:    bool, // only JSON (a .json file)
 }
 
 @(private = "file")
@@ -40,12 +44,13 @@ MAX_DEPTH :: 512
 
 // Parses `text`. `name` (a file path or "") goes into the messages. With
 // copy_text = false the text must live as long as the values (it is in
-// `allocator` already).
+// `allocator` already). strict: only JSON (see the top).
 parse :: proc(
 	text: string,
 	name := "",
 	allocator := context.allocator,
 	copy_text := true,
+	strict := false,
 ) -> tl.EResult(Value) {
 	res: tl.EResult(Value)
 	res.allocator = allocator
@@ -54,6 +59,7 @@ parse :: proc(
 		text      = copy_text ? strings.clone(text, allocator) : text,
 		name      = name,
 		allocator = allocator,
+		strict    = strict,
 	}
 	p.values = make([dynamic]Value, 0, 256, context.temp_allocator)
 	p.members = make([dynamic]Member, 0, 256, context.temp_allocator)
@@ -88,6 +94,16 @@ fail :: proc(p: ^Parser, format: string, args: ..any) {
 		p.err = fmt.tprintf(format, ..args)
 		p.err_pos = p.pos
 	}
+}
+
+// in strict mode: what isn't JSON
+@(private = "file")
+not_json :: proc(p: ^Parser, what: string) -> bool {
+	if p.strict {
+		fail(p, "%s isn't JSON - a .json file is strict JSON (comments, trailing commas and the like: name it .jsonc)", what)
+		return true
+	}
+	return false
 }
 
 @(private = "file")
@@ -125,6 +141,9 @@ skip_space :: proc(p: ^Parser) {
 		case ' ', '\t', '\n', '\r', '\v', '\f':
 			p.pos += 1
 		case '/':
+			if p.pos + 1 < len(t) && (t[p.pos + 1] == '/' || t[p.pos + 1] == '*') && not_json(p, "a comment") {
+				return
+			}
 			if p.pos + 1 < len(t) && t[p.pos + 1] == '/' {
 				for p.pos < len(t) && t[p.pos] != '\n' {
 					p.pos += 1
@@ -175,6 +194,9 @@ parse_value :: proc(p: ^Parser, depth: int) -> (v: Value, ok: bool) {
 	case '[':
 		return parse_array(p, depth)
 	case '"', '\'':
+		if c == '\'' && not_json(p, "a string in single quotes") {
+			return
+		}
 		s := parse_string(p) or_return
 		return String(s), true
 	case '-', '+', '.', '0' ..= '9':
@@ -188,10 +210,13 @@ parse_value :: proc(p: ^Parser, depth: int) -> (v: Value, ok: bool) {
 			return Boolean(false), true
 		case "null":
 			return Null{}, true
-		case "Infinity":
-			return Float(transmute(f64)u64(0x7ff0000000000000)), true
-		case "NaN":
-			return Float(transmute(f64)u64(0x7ff7ffffffffffff)), true
+		case "Infinity", "NaN":
+			if p.strict {
+				p.pos -= len(word)
+				not_json(p, word)
+				return
+			}
+			return Float(transmute(f64)(word == "NaN" ? u64(0x7ff7ffffffffffff) : u64(0x7ff0000000000000))), true
 		}
 		p.pos -= len(word)
 		fail(p, "expected a value, found %s", describe_here(p))
@@ -224,11 +249,17 @@ parse_number :: proc(p: ^Parser) -> (v: Value, ok: bool) {
 	t := p.text
 	start := p.pos
 	neg := false
+	if t[p.pos] == '+' && not_json(p, "a number with a '+'") {
+		return
+	}
 	if t[p.pos] == '-' || t[p.pos] == '+' {
 		neg = t[p.pos] == '-'
 		p.pos += 1
 	}
 	if p.pos < len(t) && (t[p.pos] == 'I' || t[p.pos] == 'N') {
+		if not_json(p, "Infinity/NaN") {
+			return
+		}
 		word := ident(p)
 		switch word {
 		case "Infinity":
@@ -242,6 +273,9 @@ parse_number :: proc(p: ^Parser) -> (v: Value, ok: bool) {
 	}
 	// hex integer
 	if p.pos + 1 < len(t) && t[p.pos] == '0' && (t[p.pos + 1] == 'x' || t[p.pos + 1] == 'X') {
+		if not_json(p, "a hex number") {
+			return
+		}
 		p.pos += 2
 		for p.pos < len(t) && strings.index_byte("0123456789abcdefABCDEF", t[p.pos]) >= 0 {
 			p.pos += 1
@@ -272,6 +306,17 @@ parse_number :: proc(p: ^Parser) -> (v: Value, ok: bool) {
 		p.pos += 1
 	}
 	tok := t[start:p.pos]
+	if p.strict && digits > 0 {
+		mant := strings.trim_left(tok, "-")
+		if e := strings.index_any(mant, "eE"); e >= 0 {
+			mant = mant[:e]
+		}
+		if strings.has_prefix(mant, ".") || strings.has_suffix(mant, ".") {
+			p.pos = start
+			not_json(p, "a number starting or ending with '.'")
+			return
+		}
+	}
 	if digits > 0 && p.pos < len(t) && is_ident_byte(t[p.pos], false) {
 		digits = 0
 	}
@@ -351,6 +396,11 @@ parse_string :: proc(p: ^Parser) -> (s: string, ok: bool) {
 		}
 		e := t[p.pos + 1]
 		p.pos += 2
+		if p.strict && strings.index_byte("\"\\/bfnrtu", e) < 0 {
+			p.pos -= 2
+			not_json(p, fmt.tprintf("the escape '\\%c'", rune(e)))
+			return
+		}
 		switch e {
 		case '"', '\'', '\\', '/':
 			strings.write_byte(&b, e)
@@ -449,6 +499,9 @@ parse_array :: proc(p: ^Parser, depth: int) -> (v: Value, ok: bool) {
 			return
 		}
 		if p.pos < len(p.text) && p.text[p.pos] == ']' {
+			if len(p.values) > base && not_json(p, "a trailing comma") {
+				return
+			}
 			p.pos += 1
 			break
 		}
@@ -495,14 +548,19 @@ parse_object :: proc(p: ^Parser, depth: int) -> (v: Value, ok: bool) {
 		}
 		c := p.text[p.pos]
 		if c == '}' {
+			if len(p.members) > base && not_json(p, "a trailing comma") {
+				return
+			}
 			p.pos += 1
 			break
 		}
 		key_pos := p.pos
 		key: string
-		if c == '"' || c == '\'' {
+		if c == '"' || (c == '\'' && !not_json(p, "a key in single quotes")) {
 			key = parse_string(p) or_return
-		} else if is_ident_byte(c, true) {
+		} else if p.err != "" {
+			return
+		} else if is_ident_byte(c, true) && !not_json(p, "a key without quotes") {
 			key = ident(p)
 		} else {
 			fail(p, "expected a key (in quotes) or '}', found %s", describe_here(p))

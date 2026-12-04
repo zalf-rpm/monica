@@ -93,13 +93,13 @@ Sowing_Data :: struct {
 // simply doesn't repeat sowing_merge's already-done "initialKcb" parse.
 Transplant_Data :: struct {
 	using sowing:          Sowing_Data,
-	initial_stage:         int `unit:"" unit_guess:"high"`, // C++ default: 2 (size_t)
-	initial_gdd:           f64 `unit:"°C d" unit_guess:"high"`,
-	init_root_mass:        f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_leaf_mass:        f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_shoot_mass:       f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_lai:              f64 `unit:"m2 m-2" unit_guess:"high"`,
-	post_transplant_delay: int `unit:"d" unit_guess:"high"`,
+	initial_stage:           int `unit:"" unit_guess:"high"`, // C++ default: 2 (size_t)
+	initial_temperature_sum: f64 `unit:"°C d" unit_guess:"high"`,
+	initial_root_biomass:    f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_leaf_biomass:    f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_shoot_biomass:   f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_lai:             f64 `unit:"m2 m-2" unit_guess:"high"`,
+	post_transplant_delay:   int `unit:"d" unit_guess:"high"`,
 }
 
 // C++: struct AutomaticSowingData : SowingData
@@ -275,8 +275,8 @@ Workstep_Data :: union {
 Workstep :: struct {
 	date:                             d.Date,
 	abs_date:                         d.Date,
-	apply_no_of_days_after_event:     int `unit:"d" unit_guess:"high"`,
-	after_event:                      string,
+	days:                             int `unit:"d" unit_guess:"high"`,
+	after:                            string,
 	days_after_event_count:           int `unit:"d" unit_guess:"high"`,
 	days_after_event_count_activated: bool,
 	is_active:                        bool, // C++ default: true
@@ -407,11 +407,11 @@ workstep_merge_common :: proc(ws: ^Workstep, j: jx.Value) -> tl.Errors {
 	// at is a shortcut for after=event and days=1
 	at := jx.string_value(j, "at")
 	if at != "" {
-		ws.after_event = at
-		ws.apply_no_of_days_after_event = 1
+		ws.after = at
+		ws.days = 1
 	}
-	jx.set_int_value(&ws.apply_no_of_days_after_event, j, "days")
-	jx.set_string_value(&ws.after_event, j, "after")
+	jx.set_int_value(&ws.days, j, "days")
+	jx.set_string_value(&ws.after, j, "after")
 	jx.set_bool_value(&ws.run_at_start_of_day, j, "run_at_start_of_day")
 
 	return res
@@ -425,12 +425,12 @@ workstep_apply_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool 
 
 // C++: bool workstep::conditionCommon(Workstep*, MonicaModel*)
 workstep_condition_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
-	if ws.after_event == "" || ws.apply_no_of_days_after_event <= 0 {
+	if ws.after == "" || ws.days <= 0 {
 		return false
 	}
 
-	_, curr_ok := model.current_events[ws.after_event]
-	_, prev_ok := model.previous_days_events[ws.after_event]
+	_, curr_ok := model.current_events[ws.after]
+	_, prev_ok := model.previous_days_events[ws.after]
 
 	if ws.days_after_event_count_activated {
 		ws.days_after_event_count += 1
@@ -438,7 +438,7 @@ workstep_condition_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> b
 		ws.days_after_event_count_activated = true
 	}
 
-	return ws.days_after_event_count == ws.apply_no_of_days_after_event
+	return ws.days_after_event_count == ws.days
 }
 
 // C++: bool workstep::reinitCommon(Workstep*, Date, bool, bool)

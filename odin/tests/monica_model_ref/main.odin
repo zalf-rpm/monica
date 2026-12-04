@@ -272,7 +272,7 @@ main :: proc() {
 		base = p.Irrigation_Parameters{nitrate_concentration = 3.0, fw = 1.0},
 		amount = 15.0,
 		threshold = 0.99,
-		critical_moisture_depth_m = 0.3,
+		critical_moisture_depth = 0.3,
 	}
 	triggered, triggered_amount := core.apply_irrigation_via_trigger(&model.soil_column, &aip, core.irrigation_crop_window(&cm))
 	tr.dump(&t, "triggered", triggered)

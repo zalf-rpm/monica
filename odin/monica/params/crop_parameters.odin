@@ -13,7 +13,7 @@ import "core:strings"
 
 // C++: struct monica::SpeciesParameters
 Species_Parameters :: struct {
-	species_id:                                  string,
+	species_name:                                string,
 	carboxylation_pathway:                       int `unit:"" unit_guess:"high"`, // old TEMPTYP
 	default_radiation_use_efficiency:            f64 `unit:"kg CO2 ha-1 h-1 (J m-2 s-1)-1" unit_guess:"low"`,
 	part_biological_n_fixation:                  f64 `unit:"0-1" unit_guess:"high"`,
@@ -92,7 +92,7 @@ species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Err
 	j := names.to_new(.Species, j)
 	res := default_merge(sp, j, species_parameters_merge)
 
-	jx.set_string_value(&sp.species_id, j, "species_name")
+	jx.set_string_value(&sp.species_name, j, "species_name")
 	jx.set_int_value(&sp.carboxylation_pathway, j, "carboxylation_pathway")
 	jx.set_double_value(&sp.default_radiation_use_efficiency, j, "default_radiation_use_efficiency")
 	jx.set_double_value(&sp.part_biological_n_fixation, j, "part_biological_n_fixation")
@@ -192,7 +192,7 @@ species_parameters_to_json :: proc(sp: ^Species_Parameters, a: Allocator) -> jx.
 	return jx.obj(
 		a,
 		{"type", jx.sl("SpeciesParameters")},
-		{"SpeciesName", jx.s(sp.species_id, a)},
+		{"SpeciesName", jx.s(sp.species_name, a)},
 		{"CarboxylationPathway", jx.i(sp.carboxylation_pathway)},
 		{"DefaultRadiationUseEfficiency", jx.f(sp.default_radiation_use_efficiency)},
 		{"PartBiologicalNFixation", jx.f(sp.part_biological_n_fixation)},
@@ -271,7 +271,7 @@ species_parameters_number_of_organs :: proc(sp: ^Species_Parameters) -> int {
 
 // C++: struct monica::CultivarParameters
 Cultivar_Parameters :: struct {
-	cultivar_id:                       string,
+	cultivar_name:                     string,
 	description:                       string,
 	perennial:                         bool,
 	max_assimilation_rate:             f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`, // old MAXAMAX
@@ -372,7 +372,7 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	jx.set_string_value(&cp.cultivar_id, j, "cultivar_name")
+	jx.set_string_value(&cp.cultivar_name, j, "cultivar_name")
 	jx.set_string_value(&cp.description, j, "description")
 	jx.set_bool_value(&cp.perennial, j, "perennial")
 	jx.set_double_value(&cp.max_assimilation_rate, j, "max_assimilation_rate")
@@ -452,7 +452,7 @@ cultivar_parameters_to_json :: proc(cp: ^Cultivar_Parameters, a: Allocator) -> j
 	return jx.obj(
 		a,
 		{"type", jx.sl("CultivarParameters")},
-		{"CultivarName", jx.s(cp.cultivar_id, a)},
+		{"CultivarName", jx.s(cp.cultivar_name, a)},
 		{"Description", jx.s(cp.description, a)},
 		{"Perennial", jx.b(cp.perennial)},
 		{"MaxAssimilationRate", jx.f(cp.max_assimilation_rate)},
@@ -524,11 +524,11 @@ cultivar_parameters_number_of_developmental_stages :: proc(cp: ^Cultivar_Paramet
 
 // C++: struct monica::CropParameters
 Crop_Parameters :: struct {
-	species_params:                      Species_Parameters,
-	cultivar_params:                     Cultivar_Parameters,
+	species_params:  Species_Parameters,
+	cultivar_params: Cultivar_Parameters,
 	// Maybe, because unset should fall back to CropModuleParameters'
 	// __enable_vernalisation_factor_fix__ default, not to false.
-	__enable_vernalisation_factor_fix__: Maybe(bool),
+	enable_vernalisation_factor_fix: Maybe(bool),
 }
 
 make_crop_parameters :: proc() -> Crop_Parameters {
@@ -542,7 +542,7 @@ make_crop_parameters :: proc() -> Crop_Parameters {
 crop_parameters_merge :: proc(cp: ^Crop_Parameters, j: jx.Value) -> tl.Errors {
 	evff := jx.get(j, "__enable_vernalisation_factor_fix__")
 	if !jx.is_null(evff) && jx.is_bool(evff) {
-		cp.__enable_vernalisation_factor_fix__ = jx.bool_value_of(evff)
+		cp.enable_vernalisation_factor_fix = jx.bool_value_of(evff)
 	}
 	return crop_parameters_merge_sj_cj(cp, jx.get(j, "species"), jx.get(j, "cultivar"))
 }
@@ -572,7 +572,7 @@ crop_parameters_to_json :: proc(cp: ^Crop_Parameters, a: Allocator) -> jx.Value 
 // C++: inline string cropparameters::cropName(const CropParameters*) - old FRUCHT$(AKF)
 crop_name :: proc(cp: ^Crop_Parameters, a: Allocator) -> string {
 	return strings.concatenate(
-		{cp.species_params.species_id, "/", cp.cultivar_params.cultivar_id},
+		{cp.species_params.species_name, "/", cp.cultivar_params.cultivar_name},
 		a,
 	)
 }

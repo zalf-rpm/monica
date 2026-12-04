@@ -129,26 +129,26 @@ make_default_soil_layer :: proc(allocator := context.allocator) -> Soil_Layer {
 make_soil_layer :: proc(layer_thickness: f64, sps: ^soil.Soil_Parameters) -> Soil_Layer {
 	sl := make_default_soil_layer()
 	sl.layer_thickness_m = layer_thickness
-	sl.soil_nh4 = sps.soil_ammonium
-	sl.soil_no3 = sps.soil_nitrate
-	sl.soil_sand_content = sps.soil_sand_content
-	sl.soil_clay_content = sps.soil_clay_content
-	sl.soil_ph = sps.soil_ph
-	sl.soil_stone_content = sps.soil_stone_content
+	sl.soil_nh4 = sps.ammonium
+	sl.soil_no3 = sps.nitrate
+	sl.soil_sand_content = sps.sand
+	sl.soil_clay_content = sps.clay
+	sl.soil_ph = sps.ph
+	sl.soil_stone_content = sps.stone_content
 	sl.lambda = sps.lambda
 	sl.field_capacity = sps.field_capacity
-	sl.saturation = sps.saturation
+	sl.saturation = sps.pore_volume
 	sl.permanent_wilting_point = sps.permanent_wilting_point
-	sl.soil_texture = sps.soil_texture
-	sl.soil_ammonium = sps.soil_ammonium
-	sl.soil_nitrate = sps.soil_nitrate
-	sl.soil_cn_ratio = sps.soil_cn_ratio
-	sl.soil_moisture_percent_fc = sps.soil_moisture_percent_fc
-	sl.soil_raw_density = sps.soil_raw_density
-	sl.soil_bulk_density = sps.soil_bulk_density
-	sl.soil_organic_carbon = sps.soil_organic_carbon
-	sl.soil_organic_matter = sps.soil_organic_matter
-	sl.soil_moisture_m3 = sps.field_capacity * sps.soil_moisture_percent_fc / 100.0
+	sl.soil_texture = sps.ka5_texture_class
+	sl.soil_ammonium = sps.ammonium
+	sl.soil_nitrate = sps.nitrate
+	sl.soil_cn_ratio = sps.cn_ratio
+	sl.soil_moisture_percent_fc = sps.moisture_percent_fc
+	sl.soil_raw_density = sps.raw_density
+	sl.soil_bulk_density = sps.bulk_density
+	sl.soil_organic_carbon = sps.organic_carbon
+	sl.soil_organic_matter = sps.organic_matter
+	sl.soil_moisture_m3 = sps.field_capacity * sps.moisture_percent_fc / 100.0
 	return sl
 }
 
@@ -599,7 +599,7 @@ apply_irrigation_via_trigger :: proc(
 	act_paw := 0.0 // actualPlantAvailableWater
 	max_paw := 0.0 // maxPlantAvailableWater
 	layer_depth_m := 0.0
-	for i := 0; i < len(sc.layers) && layer_depth_m < aips.critical_moisture_depth_m; i += 1 {
+	for i := 0; i < len(sc.layers) && layer_depth_m < aips.critical_moisture_depth; i += 1 {
 		li := &sc.layers[i]
 		smi := li.soil_moisture_m3
 		fci := li.field_capacity
@@ -623,7 +623,7 @@ apply_irrigation_via_trigger :: proc(
 		} else if aips.percent_nfc > 0.0 {
 			layer_depth_m = 0.0
 			for i := 0;
-			    i < len(sc.layers) && layer_depth_m < aips.critical_moisture_depth_m;
+			    i < len(sc.layers) && layer_depth_m < aips.critical_moisture_depth;
 			    i += 1 {
 				li := &sc.layers[i]
 				smi := li.soil_moisture_m3

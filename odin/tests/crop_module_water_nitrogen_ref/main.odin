@@ -169,7 +169,7 @@ day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.__enable_T_response_leaf_expansion__,
+				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -216,8 +216,8 @@ day_step :: proc(
 					number_of_organic_layers = cm.soil_column.number_of_organic_layers,
 					impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 					max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
-					enable_pasw_root_penetration = cm.mod_params.__enable_PASW_root_penetration__,
-					disable_daily_root_biomass_to_soil = cm.mod_params.__disable_daily_root_biomass_to_soil__,
+					enable_pasw_root_penetration = cm.mod_params.enable_pasw_root_penetration,
+					disable_daily_root_biomass_to_soil = cm.mod_params.disable_daily_root_biomass_to_soil,
 				},
 				allocator,
 			)
@@ -444,7 +444,7 @@ main :: proc() {
 			(relhumid / 100.0),
 			tavg,
 			wind,
-			cpp.env_params.wind_speed_height_m,
+			cpp.env_params.wind_speed_height,
 			globrad,
 			julday,
 			et0,
@@ -461,7 +461,7 @@ main :: proc() {
 			frost_kill_on,
 			(relhumid / 100.0),
 			wind,
-			cpp.env_params.wind_speed_height_m,
+			cpp.env_params.wind_speed_height,
 			precip,
 			a,
 		)

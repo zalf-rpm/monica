@@ -202,7 +202,7 @@ photosynthesis_step :: proc(
 
 			// OLD exponential response
 			k_tvmax: f64
-			if crop_ps.__enable_Photosynthesis_WangEngelTemperatureResponse__ {
+			if crop_ps.enable_photosynthesis_wang_engel_temperature_response {
 				k_tvmax = max(
 					0.00001,
 					wang_engel_temperature_response(
@@ -498,7 +498,7 @@ photosynthesis_step :: proc(
 
 	julian_day := int(d.julian_day(current_date))
 	daily_gp := 0.0
-	if crop_ps.__enable_hourly_FvCB_photosynthesis__ && species_ps.carboxylation_pathway == 1 {
+	if crop_ps.enable_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
 		hourly_globrads := make([dynamic]f64, 0, 24, context.temp_allocator)
 		hourly_extrarad := make([dynamic]f64, 0, 24, context.temp_allocator)
 		sunrise_h := 0
@@ -596,7 +596,7 @@ photosynthesis_step :: proc(
 	}
 
 	gross_co2_assimilation =
-		crop_ps.__enable_hourly_FvCB_photosynthesis__ && species_ps.carboxylation_pathway == 1 ? daily_gp : gross_co2_assimilation
+		crop_ps.enable_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 ? daily_gp : gross_co2_assimilation
 
 	ph.fraction_of_intercepted_radiation1 = fraction_of_intercepted_radiation
 

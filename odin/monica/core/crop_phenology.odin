@@ -82,7 +82,7 @@ phenology_in :: proc(
 		time_step = cm.time_step,
 		emergence_moisture_control_on = cm.sim_params.emergence_moisture_control_on,
 		emergence_flooding_control_on = cm.sim_params.emergence_flooding_control_on,
-		enable_wang_engel_temperature_response = cm.mod_params.__enable_Phenology_WangEngelTemperatureResponse__,
+		enable_wang_engel_temperature_response = cm.mod_params.enable_phenology_wang_engel_temperature_response,
 	}
 }
 
@@ -463,9 +463,9 @@ Vernalisation_In :: struct {
 // The crop's own `__enable_vernalisation_factor_fix__`, else the crop module
 // parameters' (the C++ reads it inside fcVernalisationFactor).
 vernalisation_factor_fix_enabled :: proc(cm: ^Crop_Module) -> bool {
-	enable, ok := cm.crop_params.__enable_vernalisation_factor_fix__.?
+	enable, ok := cm.crop_params.enable_vernalisation_factor_fix.?
 	if !ok {
-		enable = cm.mod_params.__enable_vernalisation_factor_fix__
+		enable = cm.mod_params.enable_vernalisation_factor_fix
 	}
 	return enable
 }

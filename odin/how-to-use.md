@@ -110,9 +110,11 @@ Docker image load by default.
 `installer/Hohenfinow2/sim-min-amei.json` is a complete example, with the
 output columns below.
 
-The JSON files (sim/crop/site, included parameter files, an env sent to a
-server) may have comments and trailing commas (JSONC), which the C++ MONICA
-can't read:
+Files named `.jsonc` (sim/crop/site, included parameter files, a format 2
+document) may have comments and trailing commas (JSONC), which the C++ MONICA
+can't read. A `.json` file must be strict JSON: a comment in it is an error
+that says to name it `.jsonc`. (An env sent to a server is read like a
+`.jsonc` file.)
 
 ```jsonc
 {

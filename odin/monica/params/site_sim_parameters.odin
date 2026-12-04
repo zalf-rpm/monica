@@ -161,7 +161,7 @@ Automatic_Irrigation_Parameters :: struct {
 	amount:                             f64 `unit:"mm" unit_guess:"high"`,
 	percent_nfc:                        f64 `unit:"%" unit_guess:"high"`,
 	threshold:                          f64 `unit:"%" unit_guess:"high"`,
-	critical_moisture_depth_m:          f64 `unit:"m" unit_guess:"high"`,
+	critical_moisture_depth:            f64 `unit:"m" unit_guess:"high"`,
 	min_days_between_irrigation_events: int `unit:"d" unit_guess:"high"`,
 }
 
@@ -172,7 +172,7 @@ make_automatic_irrigation_parameters :: proc() -> Automatic_Irrigation_Parameter
 		amount = -1.0,
 		percent_nfc = -1.0,
 		threshold = -1.0,
-		critical_moisture_depth_m = 0.3,
+		critical_moisture_depth = 0.3,
 	}
 }
 
@@ -200,7 +200,7 @@ automatic_irrigation_parameters_merge :: proc(
 	jx.set_double_value(&aip.threshold, j, "threshold", jx.transform_if_percent(j, "threshold"))
 	jx.set_double_value(&aip.threshold, j, "threshold", .PERCENT)
 	jx.set_double_value(
-		&aip.critical_moisture_depth_m,
+		&aip.critical_moisture_depth,
 		j,
 		"critical_moisture_depth",
 		jx.transform_if_not_meters(j, "critical_moisture_depth"),
@@ -224,7 +224,7 @@ automatic_irrigation_parameters_to_json :: proc(
 		{"endDate", jx.s(end_iso, a)},
 		{"irrigationParameters", irrigation_parameters_to_json(&aip.base, a)},
 		{"trigger_if_nFC_below_%", jx.vu(aip.threshold * 100.0, "%", a)},
-		{"calc_nFC_until_depth_m", jx.vu(aip.critical_moisture_depth_m, "m", a)},
+		{"calc_nFC_until_depth_m", jx.vu(aip.critical_moisture_depth, "m", a)},
 		{
 			"minDaysBetweenIrrigationEvents",
 			jx.vu_int(aip.min_days_between_irrigation_events, "d", a),
@@ -494,7 +494,7 @@ Simulation_Parameters :: struct {
 	frost_kill_on:                               bool,
 	use_automatic_irrigation:                    bool,
 	auto_irrigation_params:                      Automatic_Irrigation_Parameters,
-	use_n_min_mineral_fertilising_method:        bool,
+	use_n_min_mineral_fertilizing_method:        bool,
 	n_min_fertiliser_partition:                  Mineral_Fertilizer_Parameters,
 	n_min_user_params:                           NMin_Application_Parameters,
 	use_secondary_yields:                        bool,
@@ -502,7 +502,7 @@ Simulation_Parameters :: struct {
 	number_of_layers:                            int `unit:"1" unit_guess:"high"`,
 	layer_thickness:                             f64 `unit:"m" unit_guess:"high"`,
 	start_pv_index:                              int `unit:"" unit_guess:"high"`,
-	julian_day_automatic_fertilising:            int `unit:"" unit_guess:"high"`,
+	julian_day_automatic_fertilizing:            int `unit:"" unit_guess:"high"`,
 	serialize_monica_state_at_end:               bool,
 	serialize_monica_state_at_end_to_json:       bool,
 	path_to_serialization_at_end_file:           string,
@@ -551,7 +551,7 @@ simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> 
 	)
 
 	jx.set_bool_value(
-		&sp.use_n_min_mineral_fertilising_method,
+		&sp.use_n_min_mineral_fertilizing_method,
 		j,
 		"use_n_min_mineral_fertilizing_method",
 	)
@@ -560,7 +560,7 @@ simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> 
 		jx.get(j, "n_min_fertilizer_partition"),
 	)
 	_ = nmin_application_parameters_merge(&sp.n_min_user_params, jx.get(j, "n_min_user_params"))
-	jx.set_int_value(&sp.julian_day_automatic_fertilising, j, "julian_day_automatic_fertilizing")
+	jx.set_int_value(&sp.julian_day_automatic_fertilizing, j, "julian_day_automatic_fertilizing")
 
 	jx.set_bool_value(&sp.use_secondary_yields, j, "use_secondary_yields")
 	jx.set_bool_value(&sp.use_automatic_harvest_trigger, j, "use_automatic_harvest_trigger")
@@ -637,13 +637,13 @@ simulation_parameters_to_json :: proc(sp: ^Simulation_Parameters, a: Allocator) 
 			"AutoIrrigationParams",
 			automatic_irrigation_parameters_to_json(&sp.auto_irrigation_params, a),
 		},
-		{"UseNMinMineralFertilisingMethod", jx.b(sp.use_n_min_mineral_fertilising_method)},
+		{"UseNMinMineralFertilisingMethod", jx.b(sp.use_n_min_mineral_fertilizing_method)},
 		{
 			"NMinFertiliserPartition",
 			mineral_fertilizer_parameters_to_json(&sp.n_min_fertiliser_partition, a),
 		},
 		{"NMinUserParams", nmin_application_parameters_to_json(&sp.n_min_user_params, a)},
-		{"JulianDayAutomaticFertilising", jx.i(sp.julian_day_automatic_fertilising)},
+		{"JulianDayAutomaticFertilising", jx.i(sp.julian_day_automatic_fertilizing)},
 		{"UseSecondaryYields", jx.b(sp.use_secondary_yields)},
 		{"UseAutomaticHarvestTrigger", jx.b(sp.use_automatic_harvest_trigger)},
 		{"NumberOfLayers", jx.i(sp.number_of_layers)},
@@ -670,43 +670,43 @@ simulation_parameters_to_json :: proc(sp: ^Simulation_Parameters, a: Allocator) 
 
 // C++: struct monica::CropModuleParameters
 Crop_Module_Parameters :: struct {
-	canopy_reflection_coefficient:                          f64 `unit:"0-1" unit_guess:"high"`,
-	reference_max_assimilation_rate:                        f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`,
-	reference_leaf_area_index:                              f64 `unit:"m2 m-2" unit_guess:"high"`,
-	maintenance_respiration_parameter1:                     f64 `unit:"1" unit_guess:"low"`,
-	maintenance_respiration_parameter2:                     f64 `unit:"1" unit_guess:"low"`,
-	minimum_n_concentration_root:                           f64 `unit:"kg N kg DM-1" unit_guess:"high"`,
-	minimum_available_n:                                    f64 `unit:"kg m-2"`,
-	reference_albedo:                                       f64 `unit:"0-1" unit_guess:"high"`,
+	canopy_reflection_coefficient:      f64 `unit:"0-1" unit_guess:"high"`,
+	reference_max_assimilation_rate:    f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`,
+	reference_leaf_area_index:          f64 `unit:"m2 m-2" unit_guess:"high"`,
+	maintenance_respiration_parameter1: f64 `unit:"1" unit_guess:"low"`,
+	maintenance_respiration_parameter2: f64 `unit:"1" unit_guess:"low"`,
+	minimum_n_concentration_root:       f64 `unit:"kg N kg DM-1" unit_guess:"high"`,
+	minimum_available_n:                f64 `unit:"kg m-2"`,
+	reference_albedo:                   f64 `unit:"0-1" unit_guess:"high"`,
 	// The FAO-56 ET0's latent heat of vaporization λ (core/et0.odin); 0 (the
 	// default): MONICA's constants (0.408 = 1/2.45, 0.000665 * pressure)
-	latent_heat_of_vaporization:                            f64 `unit:"MJ kg-1"`,
-	stomata_conductance_alpha:                              f64 `unit:"1" unit_guess:"medium"`,
-	saturation_beta:                                        f64 `unit:"1" unit_guess:"medium"`,
-	growth_respiration_redux:                               f64 `unit:"0-1" unit_guess:"medium"`,
-	max_crop_n_demand:                                      f64 `unit:"kg N ha-1 d-1" unit_guess:"medium"`,
-	growth_respiration_parameter1:                          f64 `unit:"1" unit_guess:"low"`,
-	growth_respiration_parameter2:                          f64 `unit:"°C" unit_guess:"medium"`,
-	tortuosity:                                             f64 `unit:"1" unit_guess:"medium"`, // old AD
-	adjust_root_depth_for_soil_props:                       bool,
-	time_under_anoxia_threshold:                            [dynamic]int `unit:"d" unit_guess:"high"`,
-	__enable_Phenology_WangEngelTemperatureResponse__:      bool,
-	__enable_Photosynthesis_WangEngelTemperatureResponse__: bool,
-	__enable_hourly_FvCB_photosynthesis__:                  bool,
-	__enable_T_response_leaf_expansion__:                   bool,
-	__disable_daily_root_biomass_to_soil__:                 bool,
-	__enable_vernalisation_factor_fix__:                    bool,
-	__enable_PASW_root_penetration__:                       bool,
-	is_intercropping:                                       bool,
-	sequential_water_use:                                   bool,
-	two_way_sync:                                           bool,
-	intercropping_k_s:                                      f64 `unit:"1" unit_guess:"low"`,
-	intercropping_k_t:                                      f64 `unit:"1" unit_guess:"low"`,
-	intercropping_ph_redux:                                 f64 `unit:"0-1" unit_guess:"low"`,
-	intercropping_dvs_phr:                                  f64 `unit:"" unit_guess:"low"`,
-	intercropping_auto_ph_redux:                            bool,
-	intercropping_reader_sr:                                string,
-	intercropping_writer_sr:                                string,
+	latent_heat_of_vaporization:                           f64 `unit:"MJ kg-1"`,
+	stomata_conductance_alpha:                             f64 `unit:"1" unit_guess:"medium"`,
+	saturation_beta:                                       f64 `unit:"1" unit_guess:"medium"`,
+	growth_respiration_redux:                              f64 `unit:"0-1" unit_guess:"medium"`,
+	max_crop_n_demand:                                     f64 `unit:"kg N ha-1 d-1" unit_guess:"medium"`,
+	growth_respiration_parameter1:                         f64 `unit:"1" unit_guess:"low"`,
+	growth_respiration_parameter2:                         f64 `unit:"°C" unit_guess:"medium"`,
+	tortuosity:                                            f64 `unit:"1" unit_guess:"medium"`, // old AD
+	adjust_root_depth_for_soil_props:                      bool,
+	time_under_anoxia_threshold:                           [dynamic]int `unit:"d" unit_guess:"high"`,
+	enable_phenology_wang_engel_temperature_response:      bool,
+	enable_photosynthesis_wang_engel_temperature_response: bool,
+	enable_hourly_fvcb_photosynthesis:                     bool,
+	enable_t_response_leaf_expansion:                      bool,
+	disable_daily_root_biomass_to_soil:                    bool,
+	enable_vernalisation_factor_fix:                       bool,
+	enable_pasw_root_penetration:                          bool,
+	is_intercropping:                                      bool,
+	sequential_water_use:                                  bool,
+	two_way_sync:                                          bool,
+	intercropping_k_s:                                     f64 `unit:"1" unit_guess:"low"`,
+	intercropping_k_t:                                     f64 `unit:"1" unit_guess:"low"`,
+	intercropping_ph_redux:                                f64 `unit:"0-1" unit_guess:"low"`,
+	intercropping_dvs_phr:                                 f64 `unit:"" unit_guess:"low"`,
+	intercropping_auto_ph_redux:                           bool,
+	intercropping_reader_sr:                               string,
+	intercropping_writer_sr:                               string,
 }
 
 // C++ in-class initialisers, incl. time_under_anoxia_threshold{4,4,4,4,4,4,4}
@@ -772,36 +772,36 @@ crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) 
 	}
 
 	jx.set_bool_value(
-		&cmp.__enable_Photosynthesis_WangEngelTemperatureResponse__,
+		&cmp.enable_photosynthesis_wang_engel_temperature_response,
 		j,
 		"enable_photosynthesis_wang_engel_temperature_response",
 	)
 	jx.set_bool_value(
-		&cmp.__enable_Phenology_WangEngelTemperatureResponse__,
+		&cmp.enable_phenology_wang_engel_temperature_response,
 		j,
 		"enable_phenology_wang_engel_temperature_response",
 	)
 	jx.set_bool_value(
-		&cmp.__enable_hourly_FvCB_photosynthesis__,
+		&cmp.enable_hourly_fvcb_photosynthesis,
 		j,
 		"enable_hourly_fvcb_photosynthesis",
 	)
 	jx.set_bool_value(
-		&cmp.__enable_T_response_leaf_expansion__,
+		&cmp.enable_t_response_leaf_expansion,
 		j,
 		"enable_t_response_leaf_expansion",
 	)
 	jx.set_bool_value(
-		&cmp.__disable_daily_root_biomass_to_soil__,
+		&cmp.disable_daily_root_biomass_to_soil,
 		j,
 		"disable_daily_root_biomass_to_soil",
 	)
 	jx.set_bool_value(
-		&cmp.__enable_vernalisation_factor_fix__,
+		&cmp.enable_vernalisation_factor_fix,
 		j,
 		"enable_vernalisation_factor_fix",
 	)
-	jx.set_bool_value(&cmp.__enable_PASW_root_penetration__, j, "enable_pasw_root_penetration")
+	jx.set_bool_value(&cmp.enable_pasw_root_penetration, j, "enable_pasw_root_penetration")
 
 	ic := jx.get(j, "intercropping")
 	jx.set_bool_value(&cmp.is_intercropping, ic, "is_intercropping")
@@ -850,19 +850,19 @@ crop_module_parameters_to_json :: proc(cmp: ^Crop_Module_Parameters, a: Allocato
 		{"TimeUnderAnoxiaThreshold", jx.Value(anoxia)},
 		{
 			"__enable_Phenology_WangEngelTemperatureResponse__",
-			jx.b(cmp.__enable_Phenology_WangEngelTemperatureResponse__),
+			jx.b(cmp.enable_phenology_wang_engel_temperature_response),
 		},
 		{
 			"__enable_Photosynthesis_WangEngelTemperatureResponse__",
-			jx.b(cmp.__enable_Photosynthesis_WangEngelTemperatureResponse__),
+			jx.b(cmp.enable_photosynthesis_wang_engel_temperature_response),
 		},
-		{"__enable_hourly_FvCB_photosynthesis__", jx.b(cmp.__enable_hourly_FvCB_photosynthesis__)},
-		{"__enable_T_response_leaf_expansion__", jx.b(cmp.__enable_T_response_leaf_expansion__)},
+		{"__enable_hourly_FvCB_photosynthesis__", jx.b(cmp.enable_hourly_fvcb_photosynthesis)},
+		{"__enable_T_response_leaf_expansion__", jx.b(cmp.enable_t_response_leaf_expansion)},
 		{
 			"__disable_daily_root_biomass_to_soil__",
-			jx.b(cmp.__disable_daily_root_biomass_to_soil__),
+			jx.b(cmp.disable_daily_root_biomass_to_soil),
 		},
-		{"__enable_vernalisation_factor_fix__", jx.b(cmp.__enable_vernalisation_factor_fix__)},
+		{"__enable_vernalisation_factor_fix__", jx.b(cmp.enable_vernalisation_factor_fix)},
 	)
 }
 
@@ -889,11 +889,11 @@ Environment_Parameters :: struct {
 	atmospheric_co2s:            map[int]f64 `unit:"ppm" unit_guess:"high"`,
 	atmospheric_o3:              f64 `unit:"ppb" unit_guess:"high"`,
 	atmospheric_o3s:             map[int]f64 `unit:"ppb" unit_guess:"high"`,
-	wind_speed_height_m:         f64 `unit:"m" unit_guess:"high"`,
-	leaching_depth_m:            f64 `unit:"m" unit_guess:"high"`,
+	wind_speed_height:           f64 `unit:"m" unit_guess:"high"`,
+	leaching_depth:              f64 `unit:"m" unit_guess:"high"`,
 	time_step:                   f64 `unit:"d" unit_guess:"high"`,
-	max_groundwater_depth_m:     f64 `unit:"m" unit_guess:"high"`,
-	min_groundwater_depth_m:     f64 `unit:"m" unit_guess:"high"`,
+	max_groundwater_depth:       f64 `unit:"m" unit_guess:"high"`,
+	min_groundwater_depth:       f64 `unit:"m" unit_guess:"high"`,
 	min_groundwater_depth_month: int `unit:"" unit_guess:"high"`,
 }
 
@@ -902,9 +902,9 @@ make_environment_parameters :: proc() -> Environment_Parameters {
 	return Environment_Parameters {
 		albedo = 0.23,
 		rcp = .RCP85,
-		wind_speed_height_m = 2.0,
-		max_groundwater_depth_m = 18.0,
-		min_groundwater_depth_m = 20.0,
+		wind_speed_height = 2.0,
+		max_groundwater_depth = 18.0,
+		min_groundwater_depth = 20.0,
 		min_groundwater_depth_month = 3,
 	}
 }
@@ -1041,11 +1041,11 @@ environment_parameters_merge :: proc(
 			}
 		}
 	}
-	jx.set_double_value(&ep.wind_speed_height_m, j, "wind_speed_height")
-	jx.set_double_value(&ep.leaching_depth_m, j, "leaching_depth")
+	jx.set_double_value(&ep.wind_speed_height, j, "wind_speed_height")
+	jx.set_double_value(&ep.leaching_depth, j, "leaching_depth")
 	jx.set_double_value(&ep.time_step, j, "time_step")
-	jx.set_double_value(&ep.max_groundwater_depth_m, j, "max_groundwater_depth")
-	jx.set_double_value(&ep.min_groundwater_depth_m, j, "min_groundwater_depth")
+	jx.set_double_value(&ep.max_groundwater_depth, j, "max_groundwater_depth")
+	jx.set_double_value(&ep.min_groundwater_depth, j, "min_groundwater_depth")
 	jx.set_int_value(&ep.min_groundwater_depth_month, j, "min_groundwater_depth_month")
 
 	return res
@@ -1072,11 +1072,11 @@ environment_parameters_to_json :: proc(ep: ^Environment_Parameters, a: Allocator
 		{"AtmosphericCO2s", year_map_to_json(ep.atmospheric_co2s, a)},
 		{"AtmosphericO3", jx.f(ep.atmospheric_o3)},
 		{"AtmosphericO3s", year_map_to_json(ep.atmospheric_o3s, a)},
-		{"WindSpeedHeight", jx.f(ep.wind_speed_height_m)},
-		{"LeachingDepth", jx.f(ep.leaching_depth_m)},
+		{"WindSpeedHeight", jx.f(ep.wind_speed_height)},
+		{"LeachingDepth", jx.f(ep.leaching_depth)},
 		{"timeStep", jx.f(ep.time_step)},
-		{"MaxGroundwaterDepth", jx.f(ep.max_groundwater_depth_m)},
-		{"MinGroundwaterDepth", jx.f(ep.min_groundwater_depth_m)},
+		{"MaxGroundwaterDepth", jx.f(ep.max_groundwater_depth)},
+		{"MinGroundwaterDepth", jx.f(ep.min_groundwater_depth)},
 		{"MinGroundwaterDepthMonth", jx.i(ep.min_groundwater_depth_month)},
 	)
 }

@@ -49,12 +49,12 @@ main :: proc() {
 		for rd in raw_densities {
 			for om in organic_matters {
 				sp := soil.make_soil_parameters()
-				sp.soil_texture = tex
-				sp.soil_stone_content = 0.1
-				sp.soil_raw_density = rd
-				sp.soil_organic_matter = om
+				sp.ka5_texture_class = tex
+				sp.stone_content = 0.1
+				sp.raw_density = rd
+				sp.organic_matter = om
 				sp.field_capacity = -1
-				sp.saturation = -1
+				sp.pore_volume = -1
 				sp.permanent_wilting_point = -1
 				e := soil.update_unset_pwp_fc_sat_from_ka5_texture_class(path_to_soil_dir, &sp, a)
 				fmt.printf(
@@ -64,7 +64,7 @@ main :: proc() {
 					g(om, a),
 					tl.success(e) ? 1 : 0,
 					g(sp.field_capacity, a),
-					g(sp.saturation, a),
+					g(sp.pore_volume, a),
 					g(sp.permanent_wilting_point, a),
 				)
 			}
@@ -75,13 +75,13 @@ main :: proc() {
 		clays_for_fallback := []f64{0.05, 0.15, 0.3}
 		for clay in clays_for_fallback {
 			sp := soil.make_soil_parameters()
-			sp.soil_texture = "LS2"
-			sp.soil_clay_content = clay
-			sp.soil_stone_content = 0.0
-			sp.soil_bulk_density = 1500
-			sp.soil_organic_carbon = 0.01
+			sp.ka5_texture_class = "LS2"
+			sp.clay = clay
+			sp.stone_content = 0.0
+			sp.bulk_density = 1500
+			sp.organic_carbon = 0.01
 			sp.field_capacity = -1
-			sp.saturation = -1
+			sp.pore_volume = -1
 			sp.permanent_wilting_point = -1
 			e := soil.update_unset_pwp_fc_sat_from_ka5_texture_class(path_to_soil_dir, &sp, a)
 			fmt.printf(
@@ -89,7 +89,7 @@ main :: proc() {
 				g(clay, a),
 				tl.success(e) ? 1 : 0,
 				g(sp.field_capacity, a),
-				g(sp.saturation, a),
+				g(sp.pore_volume, a),
 				g(sp.permanent_wilting_point, a),
 			)
 		}
@@ -112,13 +112,13 @@ main :: proc() {
 					for stone in stones {
 						{
 							sp := soil.make_soil_parameters()
-							sp.soil_sand_content = sand
-							sp.soil_clay_content = clay
-							sp.soil_stone_content = stone
-							sp.soil_bulk_density = bd
-							sp.soil_organic_carbon = oc
+							sp.sand = sand
+							sp.clay = clay
+							sp.stone_content = stone
+							sp.bulk_density = bd
+							sp.organic_carbon = oc
 							sp.field_capacity = -1
-							sp.saturation = -1
+							sp.pore_volume = -1
 							sp.permanent_wilting_point = -1
 							e := soil.update_unset_pwp_fc_sat_from_van_genuchten_vereecken(&sp)
 							fmt.printf(
@@ -130,19 +130,19 @@ main :: proc() {
 								g(stone, a),
 								tl.success(e) ? 1 : 0,
 								g(sp.field_capacity, a),
-								g(sp.saturation, a),
+								g(sp.pore_volume, a),
 								g(sp.permanent_wilting_point, a),
 							)
 						}
 						for layer_no in layer_nos {
 							sp := soil.make_soil_parameters()
-							sp.soil_sand_content = sand
-							sp.soil_clay_content = clay
-							sp.soil_stone_content = stone
-							sp.soil_bulk_density = bd
-							sp.soil_organic_carbon = oc
+							sp.sand = sand
+							sp.clay = clay
+							sp.stone_content = stone
+							sp.bulk_density = bd
+							sp.organic_carbon = oc
 							sp.field_capacity = -1
-							sp.saturation = -1
+							sp.pore_volume = -1
 							sp.permanent_wilting_point = -1
 							e := soil.update_unset_pwp_fc_sat_from_van_genuchten_toth(&sp, layer_no)
 							fmt.printf(
@@ -155,19 +155,19 @@ main :: proc() {
 								layer_no,
 								tl.success(e) ? 1 : 0,
 								g(sp.field_capacity, a),
-								g(sp.saturation, a),
+								g(sp.pore_volume, a),
 								g(sp.permanent_wilting_point, a),
 							)
 						}
 						{
 							sp := soil.make_soil_parameters()
-							sp.soil_sand_content = sand
-							sp.soil_clay_content = clay
-							sp.soil_stone_content = stone
-							sp.soil_bulk_density = bd
-							sp.soil_organic_carbon = oc
+							sp.sand = sand
+							sp.clay = clay
+							sp.stone_content = stone
+							sp.bulk_density = bd
+							sp.organic_carbon = oc
 							sp.field_capacity = -1
-							sp.saturation = -1
+							sp.pore_volume = -1
 							sp.permanent_wilting_point = -1
 							e := soil.update_unset_pwp_fc_sat_from_toth(&sp)
 							fmt.printf(
@@ -179,7 +179,7 @@ main :: proc() {
 								g(stone, a),
 								tl.success(e) ? 1 : 0,
 								g(sp.field_capacity, a),
-								g(sp.saturation, a),
+								g(sp.pore_volume, a),
 								g(sp.permanent_wilting_point, a),
 							)
 						}
@@ -206,12 +206,12 @@ main :: proc() {
 
 			{
 				sp := soil.make_soil_parameters()
-				sp.soil_texture = "LS2"
-				sp.soil_stone_content = 0.1
-				sp.soil_raw_density = 1500
-				sp.soil_organic_matter = 0.03
+				sp.ka5_texture_class = "LS2"
+				sp.stone_content = 0.1
+				sp.raw_density = 1500
+				sp.organic_matter = 0.03
 				sp.field_capacity = fc_set ? fc_preset : -1
-				sp.saturation = sat_set ? sat_preset : -1
+				sp.pore_volume = sat_set ? sat_preset : -1
 				sp.permanent_wilting_point = pwp_set ? pwp_preset : -1
 				e := soil.update_unset_pwp_fc_sat_from_ka5_texture_class(path_to_soil_dir, &sp, a)
 				fmt.printf(
@@ -219,19 +219,19 @@ main :: proc() {
 					mask,
 					tl.success(e) ? 1 : 0,
 					g(sp.field_capacity, a),
-					g(sp.saturation, a),
+					g(sp.pore_volume, a),
 					g(sp.permanent_wilting_point, a),
 				)
 			}
 			{
 				sp := soil.make_soil_parameters()
-				sp.soil_sand_content = 0.3
-				sp.soil_clay_content = 0.15
-				sp.soil_stone_content = 0.1
-				sp.soil_bulk_density = 1500
-				sp.soil_organic_carbon = 0.01
+				sp.sand = 0.3
+				sp.clay = 0.15
+				sp.stone_content = 0.1
+				sp.bulk_density = 1500
+				sp.organic_carbon = 0.01
 				sp.field_capacity = fc_set ? fc_preset : -1
-				sp.saturation = sat_set ? sat_preset : -1
+				sp.pore_volume = sat_set ? sat_preset : -1
 				sp.permanent_wilting_point = pwp_set ? pwp_preset : -1
 				e := soil.update_unset_pwp_fc_sat_from_van_genuchten_vereecken(&sp)
 				fmt.printf(
@@ -239,19 +239,19 @@ main :: proc() {
 					mask,
 					tl.success(e) ? 1 : 0,
 					g(sp.field_capacity, a),
-					g(sp.saturation, a),
+					g(sp.pore_volume, a),
 					g(sp.permanent_wilting_point, a),
 				)
 			}
 			{
 				sp := soil.make_soil_parameters()
-				sp.soil_sand_content = 0.3
-				sp.soil_clay_content = 0.15
-				sp.soil_stone_content = 0.1
-				sp.soil_bulk_density = 1500
-				sp.soil_organic_carbon = 0.01
+				sp.sand = 0.3
+				sp.clay = 0.15
+				sp.stone_content = 0.1
+				sp.bulk_density = 1500
+				sp.organic_carbon = 0.01
 				sp.field_capacity = fc_set ? fc_preset : -1
-				sp.saturation = sat_set ? sat_preset : -1
+				sp.pore_volume = sat_set ? sat_preset : -1
 				sp.permanent_wilting_point = pwp_set ? pwp_preset : -1
 				e := soil.update_unset_pwp_fc_sat_from_van_genuchten_toth(&sp, 1)
 				fmt.printf(
@@ -259,19 +259,19 @@ main :: proc() {
 					mask,
 					tl.success(e) ? 1 : 0,
 					g(sp.field_capacity, a),
-					g(sp.saturation, a),
+					g(sp.pore_volume, a),
 					g(sp.permanent_wilting_point, a),
 				)
 			}
 			{
 				sp := soil.make_soil_parameters()
-				sp.soil_sand_content = 0.3
-				sp.soil_clay_content = 0.15
-				sp.soil_stone_content = 0.1
-				sp.soil_bulk_density = 1500
-				sp.soil_organic_carbon = 0.01
+				sp.sand = 0.3
+				sp.clay = 0.15
+				sp.stone_content = 0.1
+				sp.bulk_density = 1500
+				sp.organic_carbon = 0.01
 				sp.field_capacity = fc_set ? fc_preset : -1
-				sp.saturation = sat_set ? sat_preset : -1
+				sp.pore_volume = sat_set ? sat_preset : -1
 				sp.permanent_wilting_point = pwp_set ? pwp_preset : -1
 				e := soil.update_unset_pwp_fc_sat_from_toth(&sp)
 				fmt.printf(
@@ -279,7 +279,7 @@ main :: proc() {
 					mask,
 					tl.success(e) ? 1 : 0,
 					g(sp.field_capacity, a),
-					g(sp.saturation, a),
+					g(sp.pore_volume, a),
 					g(sp.permanent_wilting_point, a),
 				)
 			}

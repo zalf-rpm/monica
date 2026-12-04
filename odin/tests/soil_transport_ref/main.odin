@@ -165,7 +165,7 @@ main :: proc() {
 			(relhumid / 100.0),
 			tavg,
 			wind,
-			cpp.env_params.wind_speed_height_m,
+			cpp.env_params.wind_speed_height,
 			globrad,
 			julday,
 			et0,

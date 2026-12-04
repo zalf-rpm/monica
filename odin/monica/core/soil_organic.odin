@@ -431,13 +431,13 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
 		tod :=
-			params.__enable_kaiteew_TempOnDecompostion__ ? soil_organic_temp_on_decompostion_kaiteew(so, layi.soil_temperature, params.q_ten_factor, params.temp_dec_optimal) : soil_organic_temp_on_decompostion(so, layi.soil_temperature) // prev code
+			params.enable_kaiteew_temp_on_decompostion ? soil_organic_temp_on_decompostion_kaiteew(so, layi.soil_temperature, params.q_ten_factor, params.temp_dec_optimal) : soil_organic_temp_on_decompostion(so, layi.soil_temperature) // prev code
 
 		mod_ :=
-			params.__enable_kaiteew_MoistOnDecompostion__ ? soil_organic_moist_on_decompostion_kaiteew(so, layi.soil_moisture_m3, layi.saturation, params.moisture_dec_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
+			params.enable_kaiteew_moist_on_decompostion ? soil_organic_moist_on_decompostion_kaiteew(so, layi.soil_moisture_m3, layi.saturation, params.moisture_dec_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
 
 		cod :=
-			params.__enable_kaiteew_ClayOnDecompostion__ ? soil_organic_clay_on_decompostion_kaiteew(so, layi.soil_clay_content, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.soil_clay_content, params.limit_clay_effect) // prev code
+			params.enable_kaiteew_clay_on_decompostion ? soil_organic_clay_on_decompostion_kaiteew(so, layi.soil_clay_content, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.soil_clay_content, params.limit_clay_effect) // prev code
 
 		som_slow_dec_coeff[i] = som_slow_dec_coeff_standard * tod * mod_
 		som_fast_dec_coeff[i] = som_fast_dec_coeff_standard * tod * mod_

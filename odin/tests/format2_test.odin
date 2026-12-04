@@ -183,9 +183,9 @@ test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
 
 	ep := p.make_environment_parameters()
 	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 2, "AtmosphericCO2": 400}`), a)
-	testing.expect_value(t, ep.leaching_depth_m, 2)
+	testing.expect_value(t, ep.leaching_depth, 2)
 	testing.expect_value(t, ep.atmospheric_co2, 400)
 	// both names: the new one's value
 	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 3, "leaching_depth": 4}`), a)
-	testing.expect_value(t, ep.leaching_depth_m, 4)
+	testing.expect_value(t, ep.leaching_depth, 4)
 }

@@ -49,7 +49,7 @@ test_references_include_cache :: proc(t: ^testing.T) {
 	dir, derr := os.temp_directory(a)
 	testing.expect(t, derr == nil)
 	// forward slashes: a Windows path's backslashes are escapes in JSON
-	path, _ := strings.replace_all(fmt.tprintf("%s/monica-include-test-%d.json", dir, os.get_pid()), "\\", "/", a)
+	path, _ := strings.replace_all(fmt.tprintf("%s/monica-include-test-%d.jsonc", dir, os.get_pid()), "\\", "/", a)
 	defer os.remove(path)
 	testing.expect(t, os.write_entire_file(path, transmute([]byte)string(`{"p": 1} // comment`)) == nil)
 

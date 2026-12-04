@@ -152,7 +152,7 @@ sowing_apply :: proc(
 			)
 		}
 
-		if model.sim_params.use_n_min_mineral_fertilising_method &&
+		if model.sim_params.use_n_min_mineral_fertilizing_method &&
 		   !model.current_crop_module.crop_params.cultivar_params.winter_crop {
 			core.clear_top_dressing_params(&model.soil_column)
 			fert_amount := core.monica_model_apply_mineral_fertiliser_via_n_min_method(
@@ -210,11 +210,11 @@ transplant_merge :: proc(
 	if !jx.is_null(init_stage_v) {
 		t.initial_stage = jx.int_value_of(init_stage_v)
 	}
-	jx.set_double_value(&t.initial_gdd, j, "initial_temperature_sum")
-	jx.set_double_value(&t.init_root_mass, j, "initial_root_biomass")
-	jx.set_double_value(&t.init_leaf_mass, j, "initial_leaf_biomass")
-	jx.set_double_value(&t.init_shoot_mass, j, "initial_shoot_biomass")
-	jx.set_double_value(&t.init_lai, j, "initial_lai")
+	jx.set_double_value(&t.initial_temperature_sum, j, "initial_temperature_sum")
+	jx.set_double_value(&t.initial_root_biomass, j, "initial_root_biomass")
+	jx.set_double_value(&t.initial_leaf_biomass, j, "initial_leaf_biomass")
+	jx.set_double_value(&t.initial_shoot_biomass, j, "initial_shoot_biomass")
+	jx.set_double_value(&t.initial_lai, j, "initial_lai")
 	jx.set_int_value(&t.post_transplant_delay, j, "post_transplant_delay")
 	// FAO-56 Dual Kc: optional initial Kcb at transplanting - re-parses the
 	// same key sowing_merge (above) already parsed into this same promoted
@@ -241,12 +241,12 @@ transplant_apply :: proc(
 
 	core.force_transplant_state(
 		crop_module,
-		t.initial_gdd,
-		t.init_lai,
+		t.initial_temperature_sum,
+		t.initial_lai,
 		t.initial_stage,
-		t.init_root_mass,
-		t.init_leaf_mass,
-		t.init_shoot_mass,
+		t.initial_root_biomass,
+		t.initial_leaf_biomass,
+		t.initial_shoot_biomass,
 		t.post_transplant_delay,
 	)
 

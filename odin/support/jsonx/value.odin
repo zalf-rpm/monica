@@ -93,6 +93,9 @@ parse_json_string :: proc(
 
 // C++: EResult<Json> Tools::readAndParseJsonFile(string path)
 //
+// A file ending in .json must be strict JSON; any other (.jsonc, ...) may have
+// comments, trailing commas and the other extras the parser reads.
+//
 // Reads the bytes as they are - not through tools.read_file, which drops the
 // line breaks like the C++ (a // comment would then run to the end of the
 // file, and the messages would have no line numbers).
@@ -105,8 +108,10 @@ read_and_parse_json_file :: proc(path: string, allocator := context.allocator) -
 		tl.append_errorf(&res, "Couldn't open file: '%s'", fixed)
 		return res
 	}
-	// the text is in `allocator` already: no second copy
-	return parse(string(data), fixed, allocator, copy_text = false)
+	// the text is in `allocator` already: no second copy. A .json file is
+	// strict JSON, comments and the like are for .jsonc (plan-format2.md).
+	strict := strings.has_suffix(strings.to_lower(fixed, context.temp_allocator), ".json")
+	return parse(string(data), fixed, allocator, copy_text = false, strict = strict)
 }
 
 // ---------------------------------------------------------------------------

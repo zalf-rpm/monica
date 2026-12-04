@@ -400,16 +400,16 @@ update_unset_pwp_fc_sat_from_ka5_texture_class :: proc(
 	sp: ^Soil_Parameters,
 	allocator := context.allocator,
 ) -> tl.Errors {
-	if len(sp.soil_texture) == 0 {
+	if len(sp.ka5_texture_class) == 0 {
 		return tl.make_errors_from_error("No soil texture defined!", allocator)
 	}
 
 	// we only need to update something, if any of the values is not already set
-	if sp.field_capacity < 0 || sp.saturation < 0 || sp.permanent_wilting_point < 0 {
+	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_ka5_texture_class(
 			path_to_soil_dir,
-			sp.soil_texture,
-			sp.soil_stone_content,
+			sp.ka5_texture_class,
+			sp.stone_content,
 			soil_raw_density(sp),
 			soil_organic_matter(sp),
 			allocator,
@@ -420,8 +420,8 @@ update_unset_pwp_fc_sat_from_ka5_texture_class :: proc(
 		if sp.field_capacity < 0 {
 			sp.field_capacity = res.result.fc
 		}
-		if sp.saturation < 0 {
-			sp.saturation = res.result.sat
+		if sp.pore_volume < 0 {
+			sp.pore_volume = res.result.sat
 		}
 		if sp.permanent_wilting_point < 0 {
 			sp.permanent_wilting_point = res.result.pwp
@@ -529,19 +529,19 @@ calc_van_genuchten_toth_params :: proc(
 //
 // The int (layer number) parameter is unused in the C++ too.
 update_unset_pwp_fc_sat_from_van_genuchten_vereecken :: proc(sp: ^Soil_Parameters) -> tl.Errors {
-	if sp.field_capacity < 0 || sp.saturation < 0 || sp.permanent_wilting_point < 0 {
+	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_van_genuchten_vereecken(
-			sp.soil_sand_content,
-			sp.soil_clay_content,
-			sp.soil_stone_content,
+			sp.sand,
+			sp.clay,
+			sp.stone_content,
 			soil_bulk_density(sp),
 			soil_organic_carbon(sp),
 		)
 		if sp.field_capacity < 0 {
 			sp.field_capacity = res.fc
 		}
-		if sp.saturation < 0 {
-			sp.saturation = res.sat
+		if sp.pore_volume < 0 {
+			sp.pore_volume = res.sat
 		}
 		if sp.permanent_wilting_point < 0 {
 			sp.permanent_wilting_point = res.pwp
@@ -555,20 +555,20 @@ update_unset_pwp_fc_sat_from_van_genuchten_toth :: proc(
 	sp: ^Soil_Parameters,
 	layer_no: int = 0,
 ) -> tl.Errors {
-	if sp.field_capacity < 0 || sp.saturation < 0 || sp.permanent_wilting_point < 0 {
+	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_van_genuchten_toth(
 			layer_no <= 3,
-			sp.soil_sand_content,
-			sp.soil_clay_content,
-			sp.soil_stone_content,
+			sp.sand,
+			sp.clay,
+			sp.stone_content,
 			soil_bulk_density(sp),
 			soil_organic_carbon(sp),
 		)
 		if sp.field_capacity < 0 {
 			sp.field_capacity = res.fc
 		}
-		if sp.saturation < 0 {
-			sp.saturation = res.sat
+		if sp.pore_volume < 0 {
+			sp.pore_volume = res.sat
 		}
 		if sp.permanent_wilting_point < 0 {
 			sp.permanent_wilting_point = res.pwp
@@ -581,19 +581,19 @@ update_unset_pwp_fc_sat_from_van_genuchten_toth :: proc(
 //
 // The int (layer number) parameter is unused in the C++ too.
 update_unset_pwp_fc_sat_from_toth :: proc(sp: ^Soil_Parameters) -> tl.Errors {
-	if sp.field_capacity < 0 || sp.saturation < 0 || sp.permanent_wilting_point < 0 {
+	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_toth(
-			sp.soil_sand_content,
-			sp.soil_clay_content,
-			sp.soil_stone_content,
+			sp.sand,
+			sp.clay,
+			sp.stone_content,
 			soil_bulk_density(sp),
 			soil_organic_carbon(sp),
 		)
 		if sp.field_capacity < 0 {
 			sp.field_capacity = res.fc
 		}
-		if sp.saturation < 0 {
-			sp.saturation = res.sat
+		if sp.pore_volume < 0 {
+			sp.pore_volume = res.sat
 		}
 		if sp.permanent_wilting_point < 0 {
 			sp.permanent_wilting_point = res.pwp

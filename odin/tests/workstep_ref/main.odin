@@ -25,8 +25,8 @@ ATM_O3 :: 60.0
 dump_ws_common :: proc(t: ^tr.Tracer, path: string, ws: ^run.Workstep) {
 	tr.dump(t, strings.concatenate({path, ".date.isValid"}), d.is_valid(ws.date))
 	tr.dump(t, strings.concatenate({path, ".date.toIsoDateString"}), d.to_iso_date_string(ws.date))
-	tr.dump(t, strings.concatenate({path, ".applyNoOfDaysAfterEvent"}), ws.apply_no_of_days_after_event)
-	tr.dump(t, strings.concatenate({path, ".afterEvent"}), ws.after_event)
+	tr.dump(t, strings.concatenate({path, ".applyNoOfDaysAfterEvent"}), ws.days)
+	tr.dump(t, strings.concatenate({path, ".afterEvent"}), ws.after)
 	tr.dump(t, strings.concatenate({path, ".daysAfterEventCount"}), ws.days_after_event_count)
 	tr.dump(
 		t,
@@ -310,13 +310,13 @@ main :: proc() {
 	dump_ws_common(&t, "wsIrrig", ws_irrig)
 	{
 		sd := &ws_sow.data.(run.Sowing_Data)
-		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.species_id)
+		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.species_name)
 		tr.dump(&t, "wsSow.initialKcb", sd.initial_kcb)
 		tr.dump(&t, "wsSow.isValid", sd.is_valid)
 	}
 	{
 		td := &ws_transplant.data.(run.Transplant_Data)
-		tr.dump(&t, "wsTransplant.initialGDD", td.initial_gdd)
+		tr.dump(&t, "wsTransplant.initialGDD", td.initial_temperature_sum)
 		tr.dump(&t, "wsTransplant.initialStage", td.initial_stage)
 	}
 	{
@@ -417,7 +417,7 @@ main :: proc() {
 			(relhumid / 100.0),
 			tavg,
 			wind,
-			model.env_params.wind_speed_height_m,
+			model.env_params.wind_speed_height,
 			globrad,
 			julday,
 			et0,
@@ -449,7 +449,7 @@ main :: proc() {
 				current_date,
 				(relhumid / 100.0),
 				wind,
-				model.env_params.wind_speed_height_m,
+				model.env_params.wind_speed_height,
 				ATM_CO2,
 				ATM_O3,
 				precip,

@@ -1,5 +1,6 @@
 package tests
 
+import "core:os"
 import "core:strings"
 import "core:testing"
 import d "../support/date"
@@ -413,4 +414,51 @@ test_jsonx_dump_pretty :: proc(t: ^testing.T) {
 	}
 	back2 := jx.parse_json_string(text2, a)
 	testing.expect_value(t, len(jx.array_items(back2.result)), 60)
+}
+
+// strict: only JSON (a .json file) - every extra is an error that says to
+// name the file .jsonc; read_and_parse_json_file decides by the extension
+@(test)
+test_jsonx_strict :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	not_json := []string {
+		`{"a": 1 // comment
+		}`,
+		`{"a": /* c */ 1}`,
+		`{"a": [1, 2,]}`,
+		`{"a": 1,}`,
+		`{'a': 1}`,
+		`{a: 1}`,
+		`{"a": 'x'}`,
+		`{"a": 0x10}`,
+		`{"a": +1}`,
+		`{"a": .5}`,
+		`{"a": 5.}`,
+		`{"a": NaN}`,
+		`{"a": -Infinity}`,
+		`{"a": "\x41"}`,
+		`{"a": "\v"}`,
+	}
+	for text in not_json {
+		lenient := jx.parse(text, "x.jsonc")
+		testing.expectf(t, tl.success(lenient.errs), "lenient: %s: %v", text, lenient.errors)
+		strict := jx.parse(text, "x.json", strict = true)
+		testing.expectf(t, tl.failure(strict.errs), "strict accepted %s", text)
+		if tl.failure(strict.errs) {
+			testing.expectf(t, strings.contains(strict.errors[0], "name it .jsonc"), "%s: %s", text, strict.errors[0])
+		}
+	}
+	ok := jx.parse(`{"a": [1, -2.5e3, 0.5, "ä\n", true, null, {}], "b": []}`, "x.json", strict = true)
+	testing.expectf(t, tl.success(ok.errs), "%v", ok.errors)
+
+	// the extension decides
+	dir := "odin/build/jsonx_strict_test"
+	os.make_directory(dir)
+	text := "{\"a\": 1, // comment\n}"
+	for name in ([]string{"x.json", "x.jsonc", "x.JSON"}) {
+		path := strings.concatenate({dir, "/", name})
+		_ = os.write_entire_file(path, transmute([]byte)text)
+		r := jx.read_and_parse_json_file(path)
+		testing.expectf(t, tl.success(r.errs) == strings.has_suffix(name, "jsonc"), "%s: %v", name, r.errors)
+	}
 }

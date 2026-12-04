@@ -131,7 +131,7 @@ soil_transport_transport :: proc(st: ^Soil_Transport, min_time_step_factor: f64)
 	// Nitrate transport is called according to the set time step
 	st.leaching_at_boundary = 0.0
 	for ts := 0; f64(ts) < (1.0 / min_time_step_factor); ts += 1 {
-		n_transport(st, st.env_params.leaching_depth_m, min_time_step_factor)
+		n_transport(st, st.env_params.leaching_depth, min_time_step_factor)
 	}
 
 	for i in 0 ..< nols {

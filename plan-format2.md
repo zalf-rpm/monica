@@ -92,7 +92,16 @@ structure, the next step. The climate CSV options' old names are renamed in
 What MONICA writes (`*_to_json`) still has the old names: the reference tests compare it
 with the C++'s.
 
-Still to do: the fields renamed to the table's names (`soil_sand_content` -> `sand`, ...).
+**The fields have the table's names** - done 2026-12-04: the parameter structs' fields
+that the merges read under another name are renamed to it (41 fields: `Soil_Parameters`'
+`soil_sand_content` -> `sand`, `saturation` -> `pore_volume`, `soil_texture` ->
+`ka5_texture_class`, ...; `species_id` -> `species_name`; the `__enable_..._fix__` switches
+-> `enable_..._fix`; `leaching_depth_m` -> `leaching_depth`; a workstep's `days`, `after`;
+Transplant's `initial_*`; the `fertilizing` spelling), with the compiler finding every use.
+Not renamed: the model's own state (`Soil_Layer.soil_sand_content` - the output paths
+`soil_column.layers....` name those), the nested objects' fields (the serialized state's
+`at_start` is `load_serialized_monica_state_at_start`, AutomaticSowing's `avg_soil_temp`),
+and what `*_to_json` writes (the C++'s keys, for the reference tests).
 
 ## Rules
 
@@ -262,8 +271,14 @@ outputs (2026-12-03). `tests/format2_test.odin`: a round trip and the reader's m
 `installer/Hohenfinow2/sim.json`.
 
 Not yet in the reader (an error says so): climate `capnp`, new climate columns,
-`file` per event and `file_per_event`, `sha256`; `.json` files are read with comments
-allowed (strict JSON for `.json`: to do).
+`file` per event and `file_per_event`, `sha256`.
+
+Strict `.json` - done 2026-12-04: a file ending in `.json` is read as strict JSON (the
+parser's `strict`: comments, trailing commas, single quotes, unquoted keys, hex, `+1`,
+`.5`, `NaN`/`Infinity` and the extra escapes are errors that say to name it `.jsonc`); any
+other file (`.jsonc`) and a request's text may have them. All 618 `.json` files of
+monica-parameters, both installers and the suite's scenario repositories are strict
+already.
 
 ## Order of work
 
@@ -275,7 +290,7 @@ allowed (strict JSON for `.json`: to do).
    through the converter - done 2026-12-03. monica-run runs format 2 (`"format":
    "monica/2"`). The merges read the new names - done 2026-12-03. Format 2 is the structure
    MONICA reads (the env is the resolved document, old files and env requests are
-   converted) - done 2026-12-03. Left: the fields renamed, strict `.json`. `monica-parameters`
+   converted) - done 2026-12-03. The fields renamed, strict `.json` - done 2026-12-04. `monica-parameters`
    stays as it is for now (C++ MONICA reads it too); converted later, in a copy or a branch
    of its repository.
 4. Strict checking from the field tags; JSON Schema.

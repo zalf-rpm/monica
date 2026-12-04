@@ -52,7 +52,7 @@ dump_crop_module_phenology :: proc(t: ^tr.Tracer, path: string, cm: ^core.Crop_M
 	tr.dump(
 		t,
 		jn(path, "cropParams.cultivarParams.pc_CultivarId"),
-		cm.crop_params.cultivar_params.cultivar_id,
+		cm.crop_params.cultivar_params.cultivar_name,
 	)
 
 	tr.dump(t, jn(path, "vc_AnthesisDay"), cm.anthesis_day)
@@ -175,7 +175,7 @@ phenology_day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.__enable_T_response_leaf_expansion__,
+				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -348,7 +348,7 @@ main :: proc() {
 		synth_crop_params.cultivar_params.min_temp_dev_we = 0.0
 		synth_crop_params.cultivar_params.opt_temp_dev_we = 20.0
 		synth_crop_params.cultivar_params.max_temp_dev_we = 35.0
-		synth_crop_params.__enable_vernalisation_factor_fix__ = false
+		synth_crop_params.enable_vernalisation_factor_fix = false
 		synth_crop_params.species_params.dormancy_start_doy = 6
 		synth_crop_params.species_params.dormancy_end_doy = 3
 		synth_crop_params.cultivar_params.stage_temperature_sum = make(
@@ -369,11 +369,11 @@ main :: proc() {
 		}
 
 		perennial_next_season := synth_crop_params
-		perennial_next_season.cultivar_params.cultivar_id = "synthetic-next-season"
+		perennial_next_season.cultivar_params.cultivar_name = "synthetic-next-season"
 
 		synth_crop_mod_params := cpp.crop_params
-		synth_crop_mod_params.__enable_Phenology_WangEngelTemperatureResponse__ = true
-		synth_crop_mod_params.__enable_vernalisation_factor_fix__ = true
+		synth_crop_mod_params.enable_phenology_wang_engel_temperature_response = true
+		synth_crop_mod_params.enable_vernalisation_factor_fix = true
 
 		cm := core.make_crop_module(
 			&sc,
@@ -388,7 +388,7 @@ main :: proc() {
 		perennial_next_season_ptr := new(p.Crop_Parameters, a)
 		perennial_next_season_ptr^ = perennial_next_season
 		cm.perennial_crop_params = perennial_next_season_ptr
-		cm.crop_params.cultivar_params.cultivar_id = "synthetic-season-1"
+		cm.crop_params.cultivar_params.cultivar_name = "synthetic-season-1"
 
 		Day :: struct {
 			mean_air_temperature, global_radiation, sunshine_hours: f64,

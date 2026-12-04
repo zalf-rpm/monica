@@ -235,7 +235,7 @@ monica_model_apply_mineral_fertiliser :: proc(
 	amount: f64,
 	layer := 0, // NOTE(deviation): the C++ always uses the top layer
 ) {
-	if !model.sim_params.use_n_min_mineral_fertilising_method {
+	if !model.sim_params.use_n_min_mineral_fertilizing_method {
 		apply_mineral_fertiliser(&model.soil_column, partition, amount, layer)
 		monica_model_add_daily_sum_fertiliser(model, amount)
 	}
@@ -782,8 +782,8 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		model.groundwater_depth_m = max(0.0, gw_depth)
 	} else {
 		model.groundwater_depth_m = groundwater_depth_for_date(
-			model.env_params.max_groundwater_depth_m,
-			model.env_params.min_groundwater_depth_m,
+			model.env_params.max_groundwater_depth,
+			model.env_params.min_groundwater_depth,
 			model.env_params.min_groundwater_depth_month,
 			f64(julday),
 			leap_year,
@@ -798,9 +798,9 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	monica_model_add_daily_sum_fertiliser(model, possible_top_dressing_amount)
 
 	if model.current_crop_module != nil &&
-	   model.sim_params.use_n_min_mineral_fertilising_method &&
+	   model.sim_params.use_n_min_mineral_fertilizing_method &&
 	   model.current_crop_module.crop_params.cultivar_params.winter_crop &&
-	   int(julday) == model.sim_params.julian_day_automatic_fertilising {
+	   int(julday) == model.sim_params.julian_day_automatic_fertilizing {
 		clear_top_dressing_params(&model.soil_column)
 		sps := model.current_crop_module.crop_params.species_params
 		fertilizer_amount := monica_model_apply_mineral_fertiliser_via_n_min_method(
@@ -858,7 +858,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		(relhumid / 100.0),
 		tavg,
 		wind,
-		model.env_params.wind_speed_height_m,
+		model.env_params.wind_speed_height,
 		globrad,
 		int(julday),
 		et0,
@@ -944,7 +944,7 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 		et0 = v
 	}
 
-	wind_speed_height := model.env_params.wind_speed_height_m
+	wind_speed_height := model.env_params.wind_speed_height
 
 	events := crop_module_step(
 		model.current_crop_module,
