@@ -68,39 +68,6 @@ extract_and_store :: proc(
 	return es
 }
 
-// C++: Errors monica::extractAndStoreCropRotations(const Json&, vector<CropRotation>&) [private]
-@(private)
-extract_and_store_crop_rotations :: proc(
-	jv: jx.Value,
-	vec: ^[dynamic]Crop_Rotation,
-	allocator := context.allocator,
-) -> tl.Errors {
-	es: tl.Errors
-	clear(vec)
-	for crj in jx.array_items(jv) {
-		v: Crop_Rotation
-		tl.append_errors(&es, crop_rotation_merge(&v, crj, allocator))
-		append(vec, v)
-	}
-	return es
-}
-
-// C++: Errors monica::crop_rotation_merge(CropRotation*, Json)
-crop_rotation_merge :: proc(
-	cr: ^Crop_Rotation,
-	j: jx.Value,
-	allocator := context.allocator,
-) -> tl.Errors {
-	es: tl.Errors
-	jx.set_iso_date_value(&cr.start, j, "start")
-	jx.set_iso_date_value(&cr.end, j, "end")
-	tl.append_errors(
-		&es,
-		extract_and_store(jx.get(j, "cropRotation"), &cr.crop_rotation, allocator),
-	)
-	return es
-}
-
 // ---------------------------------------------------------------------------
 // Env
 // ---------------------------------------------------------------------------
@@ -115,6 +82,7 @@ Env :: struct {
 	custom_id:      jx.Value,
 	params:         p.Central_Parameter_Provider,
 	debug_mode:     bool,
+	doc:            jx.Value, // the resolved format 2 document (env_format2.odin)
 }
 
 // C++: Env monica::makeEnv(CentralParameterProvider&&)
@@ -123,64 +91,6 @@ make_env :: proc(cpp: p.Central_Parameter_Provider, allocator := context.allocat
 	env.params = cpp
 	env.climate_data = clim.make_data_accessor(allocator)
 	return env
-}
-
-// C++: Errors monica::env_merge(Env*, Json)
-//
-// path_to_soil_dir is threaded through to central_parameter_provider_merge -
-// see its own doc comment (site_sim_parameters.odin) for why this differs
-// from the C++ signature.
-env_merge :: proc(
-	env: ^Env,
-	j: jx.Value,
-	path_to_soil_dir: string,
-	allocator := context.allocator,
-) -> tl.Errors {
-	res: tl.Errors
-
-	// C++'s `Env env;` default-constructs `CentralParameterProvider params`
-	// with its own in-class member defaults (Site_Parameters.latitude=52.5
-	// etc - see site_sim_parameters.odin); a zero-value Odin Central_Parameter_Provider{}
-	// lacks those, so callers starting from a zero Env need this run explicitly.
-	env.params = p.make_central_parameter_provider(allocator)
-
-	tl.append_errors(
-		&res,
-		p.central_parameter_provider_merge(
-			&env.params,
-			jx.get(j, "params"),
-			path_to_soil_dir,
-			allocator,
-		),
-	)
-
-	env.climate_data = clim.make_data_accessor(allocator)
-	tl.append_errors(
-		&res,
-		clim.data_accessor_merge(&env.climate_data, jx.get(j, "climateData"), allocator),
-	)
-
-	env.events = jx.get(j, "events")
-	env.outputs = jx.get(j, "outputs")
-
-	tl.append_errors(
-		&res,
-		extract_and_store(jx.get(j, "cropRotation"), &env.crop_rotation, allocator),
-	)
-	tl.append_errors(
-		&res,
-		extract_and_store_crop_rotations(
-			jx.get(j, "cropRotations"),
-			&env.crop_rotations,
-			allocator,
-		),
-	)
-
-	jx.set_bool_value(&env.debug_mode, j, "debugMode")
-
-	env.custom_id = jx.get(j, "customId")
-
-	return res
 }
 
 // C++: bool monica::env_return_obj_outputs(const Env*)

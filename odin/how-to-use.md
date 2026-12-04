@@ -146,21 +146,31 @@ output (checked for all the suite's simulations).
 
 ### What runs: `--resolved`
 
-    monica-run --resolved env.json sim.json    # writes env.json, runs nothing
-    monica-run env.json                        # runs it
+    monica-run --resolved env.jsonc sim.json    # writes env.jsonc, runs nothing
+    monica-run env.jsonc                        # runs it
 
-`--resolved FILE` writes the env MONICA would run from the sim.json (with its
-crop.json and site.json): every `include-from-file` and `ref` replaced by its
-content, the command line (`-sd`, `-ed`, `-d`, `-w`, ...) applied, the keys in
-the files' order, indented. It doesn't contain the climate data, only the
-climate files' absolute paths, so it runs from any directory. `"="` stays as
-it is (the merge applies it). Only what the env takes is resolved: crops in
-crop.json's `crops` that the rotation doesn't use aren't in it.
+What MONICA runs is always a format 2 document, resolved: a sim.json (with
+its crop.json and site.json) and a server request in today's form (`"type":
+"Env"`) are converted first, as `--convert` does. `--resolved FILE` writes
+it: every include read, every `override` (today's `"="`) applied, library ids
+replaced by the entries, the output's defaults filled in, the command line
+(`-sd`, `-ed`, `-d`, `-w`, ...) applied - in the same structure, with the new
+names, the keys in the files' order. Keys MONICA doesn't read (a parameter
+file's `"type"`, its explanations) are left out. It doesn't contain the
+climate data, only the climate files' absolute paths (the output file's too),
+so it runs from any directory. Only what is used is in it: crops of the
+library that no rotation uses aren't.
 
-monica-run runs such a file (`"type": "Env"`, also a server request saved
-as a file) directly; relative climate paths in it are relative to the file.
 A script can change the file and run it again - the output is the same as
-from the sim.json (checked for Hohenfinow2).
+from the sim.json (checked for Hohenfinow2). monica-run also runs today's env
+files (a server request saved as a file); relative climate paths in them are
+relative to the file.
+
+One thing differs from before: the simulation's soil layers are the site's
+`layer_thickness` and `number_of_layers` (format 2 has them once). Before,
+sim.json and site.json each had their own: a request that set 42 × 0.05 m only
+in `siteParameters` got 42 soil layers of 0.1 m each (each layer's properties
+at twice its depth). Set only in sim.json: the same as before.
 
 ## Modules from plugin libraries
 

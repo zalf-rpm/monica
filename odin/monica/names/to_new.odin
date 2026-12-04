@@ -7,6 +7,15 @@ import jx "../../support/jsonx"
 @(private = "file")
 old_to_new: [Names_Kind]map[string]string
 
+// every name (old and new) -> its new name and the kind of its value
+@(private = "file")
+Info :: struct {
+	new: string,
+	sub: Names_Kind,
+}
+@(private = "file")
+infos: [Names_Kind]map[string]Info
+
 @(init, private = "file")
 init_old_to_new :: proc "contextless" () {
 	context = runtime.default_context()
@@ -18,6 +27,19 @@ init_old_to_new :: proc "contextless" () {
 			}
 		}
 		old_to_new[kind] = m
+		im := make(map[string]Info)
+		for n in names_of(kind) {
+			if n.new not_in im {
+				im[n.new] = {n.new, n.sub}
+			}
+		}
+		// an old name: the new name of its field (an alias's is the first)
+		for n in names_of(kind) {
+			if n.old not_in im {
+				im[n.old] = im[n.new]
+			}
+		}
+		infos[kind] = im
 	}
 }
 
@@ -63,4 +85,15 @@ to_new :: proc(kind: Names_Kind, j: jx.Value, allocator := context.allocator) ->
 		append(&out, jx.Member{key = new, value = mem.value})
 	}
 	return out
+}
+
+// A key of an object of this kind: its new name, the kind of its value (a
+// nested parameter set) - ok: it's a name (new or old) of the kind; is_old:
+// an old name.
+name_info :: proc(kind: Names_Kind, key: string) -> (new: string, sub: Names_Kind, ok: bool, is_old: bool) {
+	i, found := infos[kind][key]
+	if !found {
+		return key, .None, false, false
+	}
+	return i.new, i.sub, true, i.new != key
 }

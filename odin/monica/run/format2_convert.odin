@@ -1,9 +1,10 @@
 // Today's sim.json, crop.json and site.json -> one format 2 document
-// (plan-format2.md, "Old formats: the converter"). The reverse of
-// format2_to_old: running the result gives the same output as the old files
-// (the suite checks it, tests/format2_suite.sh).
+// (plan-format2.md, "Old formats: the converter"). monica-run --convert
+// writes it; MONICA runs today's files and env requests through it
+// (env_format2.odin), so running the result gives the same output as the old
+// files (the suite checks it, tests/format2_suite.sh).
 //
-// - names: the new ones (format2_names.odin); a key MONICA doesn't read
+// - names: the new ones (monica/names); a key MONICA doesn't read
 //   becomes "x-<key>", with a warning
 // - ["include-from-file", p] -> {"include": p}; {"=": ..., k: v} ->
 //   {"include": ..., "override": {k: v}}
@@ -346,18 +347,8 @@ is_switched_off :: proc(key: string) -> bool {
 
 @(private = "file")
 new_name :: proc(kind: nm.Names_Kind, old: string) -> (new: string, sub: nm.Names_Kind, ok: bool) {
-	for n in nm.names_of(kind) {
-		if n.old == old {
-			// the first new name of this field (an alias's is the same)
-			return n.new, n.sub, true
-		}
-	}
-	for n in nm.names_of(kind) {
-		if n.new == old {
-			return n.new, n.sub, true
-		}
-	}
-	return "", .None, false
+	new, sub, ok, _ = nm.name_info(kind, old)
+	return
 }
 
 // o[key] = the converted value, under the new name; unknown -> x-<key>

@@ -11,15 +11,12 @@
 // env.debugMode assignment itself is kept for structural parity even though
 // nothing downstream reads Env.debugMode.
 //
-// env.climateCSV/pathsToClimateCSV/csvViaHeaderOptions were dropped from the
-// Odin Env struct (run_monica.odin) because monica-run's CLI path always
-// resolves climate data into env["climateData"] before env_merge runs. The
-// ZMQ server doesn't have that luxury: real producers (see
-// installer/Hohenfinow2/python/run-producer.py) send pathToClimateCSV and
-// csvViaHeaderOptions and expect the server to read the CSV itself. So this
-// file reads those three keys directly off the incoming jx.Value message
-// rather than threading them through Env, mirroring what run-monica.cpp's
-// env_merge used to do with them.
+// A request is today's env ("type": "Env") or a format 2 document: env_merge
+// turns it into the resolved format 2 document (env_format2.odin), whose
+// climate (climate.files/text/data, read with climate.csv) read_env_climate
+// reads - real producers (installer/Hohenfinow2/python/run-producer.py) send
+// pathToClimateCSV and csvViaHeaderOptions and expect the server to read the
+// CSV itself.
 //
 // zmq::error_t exceptions (thrown by cppzmq on every failed bind/connect/
 // send/recv) have no Odin analogue; the vendored bindings return C rc codes
@@ -171,62 +168,6 @@ bind_or_connect_all :: proc(socket: ^zmq.Socket, addresses: []string, op: Socket
 	return true
 }
 
-// C++: (inline, run-monica.cpp:131-139) the pathToClimateCSV -> pathsToClimateCSV
-// extraction that used to live in Env::merge.
-@(private)
-extract_paths_to_climate_csv :: proc(j: jx.Value, allocator := context.allocator) -> [dynamic]string {
-	paths := make([dynamic]string, 0, allocator)
-	v := jx.get(j, "pathToClimateCSV")
-	if jx.is_string(v) {
-		s := jx.string_value_of(v)
-		if s != "" {
-			append(&paths, s)
-		}
-	} else if jx.is_array(v) {
-		for item in jx.array_items(v) {
-			s := jx.string_value_of(item)
-			if s != "" {
-				append(&paths, s)
-			}
-		}
-	}
-	return paths
-}
-
-// The climate of an env without "climateData": from "climateCSV" (the CSV's
-// text) or the files in "pathToClimateCSV", read with "csvViaHeaderOptions".
-// Nothing to read (the env has its climate, or names none): success with an
-// empty result. On success the read climate is env.climate_data.
-read_env_climate :: proc(
-	env: ^Env,
-	env_json: jx.Value,
-	allocator := context.allocator,
-) -> tl.EResult(clim.Data_Accessor) {
-	// C++: EResult<DataAccessor> eda; - default-constructed, i.e. success()
-	// stays true unless a climate read is actually attempted and fails.
-	eda: tl.EResult(clim.Data_Accessor)
-	eda.allocator = allocator
-	if clim.data_accessor_is_valid(&env.climate_data) {
-		return eda
-	}
-	csv_opts := clim.make_csv_via_header_options()
-	_ = clim.csv_via_header_options_merge(&csv_opts, jx.get(env_json, "csvViaHeaderOptions"), allocator)
-
-	climate_csv := jx.string_value_of(jx.get(env_json, "climateCSV"))
-	if climate_csv != "" {
-		eda = clim.read_climate_data_from_csv_string_via_headers(climate_csv, csv_opts, allocator)
-	} else {
-		paths := extract_paths_to_climate_csv(env_json, allocator)
-		if len(paths) > 0 {
-			eda = clim.read_climate_data_from_csv_files_via_headers(paths[:], csv_opts, allocator)
-		}
-	}
-	if tl.success(eda.errs) && clim.data_accessor_is_valid(&eda.result) {
-		env.climate_data = eda.result
-	}
-	return eda
-}
-
 // C++: the "Env" branch of serveZmqMonicaFull's message loop
 // (serve-monica-zmq.cpp:154-260), Intercropping/out2 already dropped.
 @(private)
@@ -265,7 +206,7 @@ handle_env_message :: proc(
 		return out
 	}
 
-	eda := read_env_climate(&env, msg_json, allocator)
+	eda := read_env_climate(&env, allocator)
 
 	if tl.success(eda.errs) {
 		env.debug_mode = started_server_in_debug_mode && env.debug_mode

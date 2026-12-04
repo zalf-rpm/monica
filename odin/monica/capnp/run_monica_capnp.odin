@@ -561,7 +561,7 @@ run_monica_env :: proc(
 			&errors,
 			p.site_parameters_merge(
 				&env.params.site_params,
-				jx.obj(allocator, {"SoilProfileParameters", soil_layers}),
+				jx.obj(allocator, {"soil_profile", soil_layers}),
 				rm.path_to_soil_dir,
 				allocator,
 			),
@@ -578,33 +578,11 @@ run_monica_env :: proc(
 	if clim.data_accessor_is_valid(&da) {
 		eda.result = da
 	} else if !clim.data_accessor_is_valid(&env.climate_data) {
-		// C++ reads env.climateCSV / env.pathsToClimateCSV, both dropped from this
-		// port's Env - so read them straight off the incoming JSON, exactly as
-		// run/serve_zmq.odin does and for the same reason (see its file header).
-		csv_opts := clim.make_csv_via_header_options()
-		_ = clim.csv_via_header_options_merge(
-			&csv_opts,
-			jx.get(env_json, "csvViaHeaderOptions"),
-			allocator,
-		)
-
-		climate_csv := jx.string_value_of(jx.get(env_json, "climateCSV"))
-		if climate_csv != "" {
-			eda = clim.read_climate_data_from_csv_string_via_headers(
-				climate_csv,
-				csv_opts,
-				allocator,
-			)
-		} else {
-			paths := extract_paths_to_climate_csv(jx.get(env_json, "pathToClimateCSV"), allocator)
-			if len(paths) > 0 {
-				eda = clim.read_climate_data_from_csv_files_via_headers(
-					paths[:],
-					csv_opts,
-					allocator,
-				)
-			}
-		}
+		// C++ reads env.climateCSV / env.pathsToClimateCSV: the env's
+		// climate.text / climate.files here
+		r := run.read_env_climate(&env, allocator)
+		tl.append_errors(&r.errs, errors)
+		eda = r
 	}
 
 	if tl.success(eda.errs) {
@@ -789,31 +767,6 @@ capability_field :: proc(
 		return nil, false
 	}
 	return c, true
-}
-
-// C++: (inline, run-monica.cpp) the pathToClimateCSV -> pathsToClimateCSV
-// extraction that used to live in Env::merge. Same helper as run/serve_zmq.odin's
-// own private copy, which is not visible from this package.
-@(private)
-extract_paths_to_climate_csv :: proc(
-	v: jx.Value,
-	allocator := context.allocator,
-) -> [dynamic]string {
-	paths := make([dynamic]string, 0, allocator)
-	if jx.is_string(v) {
-		s := jx.string_value_of(v)
-		if s != "" {
-			append(&paths, s)
-		}
-	} else if jx.is_array(v) {
-		for item in jx.array_items(v) {
-			s := jx.string_value_of(item)
-			if s != "" {
-				append(&paths, s)
-			}
-		}
-	}
-	return paths
 }
 
 // C++: rest.getType() == mas::schema::common::StructuredText::Type::JSON

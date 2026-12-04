@@ -44,28 +44,20 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 	jx.set_iso_date_value(&s.sowing_date, j, "sowing_date")
 	jx.set_iso_date_value(&s.harvest_date, j, "harvest_date")
 
+	// the crop: format 2's {is_perennial_crop, species, cultivar, residue,
+	// perennial: {species, cultivar}}, or today's {is-perennial-crop,
+	// cropParams: {species, cultivar}, residueParams, perennialCropParams}
 	jc := jx.get(j, "crop")
 	if jx.is_object(jc) {
-		if jx.is_bool(jx.get(jc, "is-perennial-crop")) {
-			s.is_perennial_crop = jx.bool_value_of(jx.get(jc, "is-perennial-crop"))
+		old_shape := !jx.is_null(jx.get(jc, "cropParams"))
+		cps := old_shape ? jx.get(jc, "cropParams") : jc
+		perennial_key := old_shape ? "is-perennial-crop" : "is_perennial_crop"
+		if jx.is_bool(jx.get(jc, perennial_key)) {
+			s.is_perennial_crop = jx.bool_value_of(jx.get(jc, perennial_key))
 		}
 
-		if jx.has_object_shape(jc, "cropParams") {
-			jcps := jx.get(jc, "cropParams")
-			if jx.has_object_shape(jcps, "species") && jx.has_object_shape(jcps, "cultivar") {
-				_ = p.crop_parameters_merge(&s.crop_params, jcps)
-			} else {
-				tl.append_error(
-					&res,
-					strings.concatenate(
-						{
-							"Couldn't find 'species' or 'cultivar' key in JSON object 'cropParams':\n",
-							jx.dump(jc, allocator),
-						},
-						allocator,
-					),
-				)
-			}
+		if jx.has_object_shape(cps, "species") && jx.has_object_shape(cps, "cultivar") {
+			_ = p.crop_parameters_merge(&s.crop_params, cps)
 
 			if val, ok := s.is_perennial_crop.?; ok {
 				s.crop_params.cultivar_params.perennial = val
@@ -78,7 +70,7 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 			tl.append_error(
 				&res,
 				strings.concatenate(
-					{"Couldn't find 'cropParams' key in JSON object:\n", jx.dump(jc, allocator)},
+					{"Couldn't find the crop's 'species' or 'cultivar':\n", jx.dump(jc, allocator)},
 					allocator,
 				),
 			)
@@ -86,26 +78,22 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 		}
 
 		if val, ok := s.is_perennial_crop.?; ok && val {
-			if jx.has_object_shape(jc, "perennialCropParams") {
-				jcps := jx.get(jc, "perennialCropParams")
-				if jx.has_object_shape(jcps, "species") && jx.has_object_shape(jcps, "cultivar") {
-					s.separate_perennial_crop_params = new(p.Crop_Parameters, allocator)
-					s.separate_perennial_crop_params^ = p.make_crop_parameters()
-					_ = p.crop_parameters_merge(s.separate_perennial_crop_params, jcps)
-				}
+			jcps := jx.get(jc, old_shape ? "perennialCropParams" : "perennial")
+			if jx.has_object_shape(jcps, "species") && jx.has_object_shape(jcps, "cultivar") {
+				s.separate_perennial_crop_params = new(p.Crop_Parameters, allocator)
+				s.separate_perennial_crop_params^ = p.make_crop_parameters()
+				_ = p.crop_parameters_merge(s.separate_perennial_crop_params, jcps)
 			}
 		}
 
-		if jx.has_object_shape(jc, "residueParams") {
-			_ = p.crop_residue_parameters_merge(&s.residue_params, jx.get(jc, "residueParams"))
+		residue := jx.get(jc, old_shape ? "residueParams" : "residue")
+		if jx.is_object(residue) {
+			_ = p.crop_residue_parameters_merge(&s.residue_params, residue)
 		} else {
 			tl.append_error(
 				&res,
 				strings.concatenate(
-					{
-						"Couldn't find 'residueParams' key in JSON object:\n",
-						jx.dump(jc, allocator),
-					},
+					{"Couldn't find the crop's residue parameters ('residue'):\n", jx.dump(jc, allocator)},
 					allocator,
 				),
 			)

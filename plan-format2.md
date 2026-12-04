@@ -27,7 +27,7 @@ A proposal - nothing reads format 2 yet. Examples in `odin/format2/`:
 | `format` | `"monica/2"` | - |
 | `include_base_path` | base of relative `include`s in parameter sets, default `${MONICA_PARAMETERS}/` | `include-file-base-path` |
 | `run` | `start`, `end`, `debug` | `climate.csv-options.start-date/end-date`, `debugMode` |
-| `climate` | `files` (relative to the file) or `data` or `capnp`; `csv`: the reading options with `columns` | `pathToClimateCSV`, `csvViaHeaderOptions`, `climateData` |
+| `climate` | `files` (relative to the file) or `data` or `text` (the CSV itself) or `capnp`; `csv`: the reading options with `columns` | `pathToClimateCSV`, `csvViaHeaderOptions`, `climateData`, `climateCSV` |
 | `site` | the site parameters, also `layer_thickness`, `number_of_layers`, `soil_profile` | `params.siteParameters` |
 | `parameters` | `simulation`, `crop`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport` - parameter sets | `params.simulationParameters` (was all of sim.json), `params.user*Parameters` |
 | `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` - by id | `crop.json` `crops`/`fert-params` via `ref` |
@@ -176,6 +176,29 @@ hash replaced by its content, `override`s applied, defaults filled in - in the s
 structure, keys in the file's order. That is what MONICA runs; a script can work on that
 file and give it back to MONICA.
 
+Done 2026-12-03 (`run.format2_resolve`): the env MONICA runs is this document -
+`env_merge` (`monica/run/env_format2.odin`) reads it; today's sim.json/crop.json/site.json
+and today's env requests are converted to format 2 first (`old_to_format2`,
+`old_env_to_format2`). Included parameter files (monica-parameters, in the old names) are
+read as they are: their reference functions evaluated, `"="`/`DEFAULT` applied, the names
+renamed, keys MONICA doesn't read left out. An `override` gets a nested parameter set's
+keys (as the merges did it), everything else is replaced. The climate is read from
+`climate.files`/`text` (one file with strict date checking, as before), with `climate.csv`,
+`run.start`/`end` and the site's latitude. Checked: the suite's 66 simulations (directly
+and through `--convert`), Hohenfinow2's `--resolved` files run from elsewhere, the zmq
+request with layers in both places - all byte-identical; a server request costs the same
+(7.0 against 6.9 ms).
+
+**Changed results:** the simulation's soil layers are now the site's (decided 2026-12-03:
+the site wins). Today sim.json's (`simulationParameters`) `LayerThickness`/`NumberOfLayers`
+and the site's are read separately: the site's cut the soil profile into layers, the
+simulation's thickness is what each of those layers gets in the soil column. A request that
+sets them only in `siteParameters` (as `installer/Hohenfinow2/python/test_env.json`: 42 ×
+0.05 m) got 42 layers of 0.1 m - a 4.2 m column with each soil layer's properties at twice
+its depth; now 42 layers of 0.05 m. Only in sim.json (the usual case before the AMEI
+project): as before, the converter moves them to the site. In both and different: the
+site's, with a warning.
+
 ## Servers: content hashes
 
 A request is format 2 with everything inline (no files). Sending the same parameter sets
@@ -199,11 +222,10 @@ Requests without `"format"` are the old env (`"type": "Env"`), converted on arri
 
 ## Old formats: the converter
 
-`monica-run --convert sim.jsonc sim.json` (`run.old_to_format2`). Done 2026-12-03. The
-reverse, `run.format2_to_old`, is how format 2 runs: it gives today's three documents
-(includes as `["include-from-file", p]`, overrides as `"="`, library ids replaced by the
-entries), which go the way they always went (`create_env_json_from_json_objects`: lazy
-resolution, include cache, merges).
+`monica-run --convert sim.jsonc sim.json` (`run.old_to_format2`). Done 2026-12-03. It is
+also how MONICA reads today's files and env requests: converted, then resolved like any
+format 2 document (see `--resolved`). `create_env_json_from_json_objects` (today's env) is
+left for the reference tests, whose envs `env_merge` converts.
 
 | old | new |
 |---|---|
@@ -239,7 +261,7 @@ outputs (2026-12-03). `tests/format2_test.odin`: a round trip and the reader's m
 `odin/format2/hohenfinow2.jsonc` (written by hand) gives the same output as
 `installer/Hohenfinow2/sim.json`.
 
-Not yet in the reader (an error says so): climate `data`/`capnp`, new climate columns,
+Not yet in the reader (an error says so): climate `capnp`, new climate columns,
 `file` per event and `file_per_event`, `sha256`; `.json` files are read with comments
 allowed (strict JSON for `.json`: to do).
 
@@ -251,10 +273,11 @@ allowed (strict JSON for `.json`: to do).
    (how-to-use.md).
 3. The names (the table under Names), the reader of format 2, the converter; the suite
    through the converter - done 2026-12-03. monica-run runs format 2 (`"format":
-   "monica/2"`). The merges read the new names - done 2026-12-03. Left: format 2 as the
-   structure MONICA reads (the env is the resolved format-2 document; old files and old env
-   requests are converted, `format2_to_old` goes), the fields renamed, `monica-parameters`
-   converted (C++ MONICA reads it too - a copy, or after the C++ is gone?), strict `.json`.
+   "monica/2"`). The merges read the new names - done 2026-12-03. Format 2 is the structure
+   MONICA reads (the env is the resolved document, old files and env requests are
+   converted) - done 2026-12-03. Left: the fields renamed, strict `.json`. `monica-parameters`
+   stays as it is for now (C++ MONICA reads it too); converted later, in a copy or a branch
+   of its repository.
 4. Strict checking from the field tags; JSON Schema.
 5. Climate `columns` with new columns; per-event output files (then `-m` goes); the
    40 × 5 cm check.

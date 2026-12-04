@@ -36,7 +36,7 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 		"climate.csv": "climate.csv",
 		"climate.csv-options": {"start-date": "1991-01-01", "end-date": "1991-12-31",
 			"csv-separator": ";", "header-to-acd-names": {"DE-date": "de-date", "Strahlung": ["globrad", "/", 100]}},
-		"include-file-base-path": "${MONICA_PARAMETERS}/",
+		"include-file-base-path": "odin/tests/format2_params/",
 		"UseSecondaryYields": true,
 		"NMinFertiliserPartition": ["include-from-file", "mineral-fertilisers/AN.json"],
 		"LayerThickness": 0.05,
@@ -89,36 +89,47 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 		testing.expectf(t, strings.contains(text, part), "missing %s in\n%s", part, text)
 	}
 
-	// and back: what the old files said, in the old names
+	// resolved: the env MONICA runs - the includes read, overrides applied,
+	// library ids replaced, in the new names
 	reparsed := parse(t, text)
-	old, rerrs := run.format2_to_old(reparsed, "dir/")
+	env, rerrs := run.format2_resolve(reparsed, "dir/")
 	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
 	testing.expect_value(t, len(rerrs.warnings), 0)
-	sp := jx.get(old.site, "SiteParameters")
-	testing.expect_value(t, jx.double_value(sp, "Latitude"), 52.8)
-	testing.expect_value(t, jx.double_value(sp, "LayerThickness"), 0.05)
-	testing.expect_value(t, jx.double_value(old.sim, "LayerThickness"), 0.05)
-	layer := jx.array_items(jx.get(sp, "SoilProfileParameters"))[0]
-	testing.expect_value(t, jx.string_value(layer, "KA5TextureClass"), "Sl2")
-	testing.expect_value(t, jx.double_value(layer, "Sand"), 0.4)
-	testing.expect_value(t, jx.string_value(old.sim, "climate.csv"), "climate.csv")
-	h2a := jx.get_path(old.sim, "climate.csv-options", "header-to-acd-names")
+	env_site := jx.get(env, "site")
+	testing.expect_value(t, jx.double_value(env_site, "latitude"), 52.8)
+	testing.expect_value(t, jx.double_value(env_site, "layer_thickness"), 0.05)
+	layer := jx.array_items(jx.get(env_site, "soil_profile"))[0]
+	testing.expect_value(t, jx.string_value(layer, "ka5_texture_class"), "Sl2")
+	testing.expect_value(t, jx.double_value(layer, "sand"), 0.4)
+	climate := jx.get(env, "climate")
+	testing.expect_value(t, jx.string_value_of(jx.array_items(jx.get(climate, "files"))[0]), "dir/climate.csv")
+	testing.expect_value(t, jx.string_value(jx.get(climate, "csv"), "separator"), ";")
+	h2a := run.climate_columns_to_header_names(jx.get_path(climate, "csv", "columns"), context.temp_allocator)
 	testing.expect_value(t, jx.string_value(h2a, "DE-date"), "de-date")
 	testing.expect_value(t, jx.string_value(jx.get(h2a, "Strahlung"), "name"), "globrad")
-	testing.expect_value(t, jx.string_value(jx.get(old.sim, "climate.csv-options"), "start-date"), "1991-01-01")
-	testing.expect_value(t, jx.string_value(jx.get(old.sim, "output"), "path-to-output"), "dir/.")
-	testing.expect_value(t, jx.string_value(jx.get(old.sim, "output"), "file-name"), "out.csv")
-	testing.expect_value(t, len(jx.array_items(jx.get_path(old.sim, "output", "events"))), 4)
-	ws := jx.array_items(jx.get(jx.array_items(jx.get(old.crop, "cropRotation"))[0], "worksteps"))
+	testing.expect_value(t, jx.string_value(jx.get(env, "run"), "start"), "1991-01-01")
+	out := jx.get(env, "output")
+	testing.expect_value(t, jx.string_value(out, "file"), "dir/./out.csv")
+	testing.expect(t, jx.bool_value_of(jx.get(out, "write_file")))
+	testing.expect_value(t, jx.string_value(jx.get(out, "csv"), "separator"), ",")
+	testing.expect_value(t, len(jx.array_items(jx.get(out, "events"))), 2)
+	ws := jx.array_items(jx.get(jx.array_items(jx.get(env, "rotation"))[0], "worksteps"))
 	sowing_crop := jx.get(ws[0], "crop")
-	testing.expect(t, jx.bool_value_of(jx.get(sowing_crop, "is-winter-crop")))
-	cultivar := jx.get_path(sowing_crop, "cropParams", "cultivar")
-	testing.expect_value(t, jx.int_value_of(jx.get(cultivar, "BeginSensitivePhaseHeatStress")), 600)
-	testing.expect(t, jx.is_array(jx.get(cultivar, "=")))
-	testing.expect(t, jx.is_array(jx.get(ws[1], "partition"))) // the include of AN.json
-	testing.expect(t, jx.bool_value_of(jx.get(jx.get(old.crop, "CropParameters"), "__enable_vernalisation_factor_fix__")))
-	env := jx.get(old.site, "EnvironmentParameters")
-	testing.expect_value(t, jx.int_value_of(jx.get(env, "LeachingDepth")), 2)
+	testing.expect(t, jx.bool_value_of(jx.get(sowing_crop, "is_winter_crop")))
+	cultivar := jx.get(sowing_crop, "cultivar")
+	// winter-wheat.json (old names) renamed, the override applied on top
+	testing.expect_value(t, jx.int_value_of(jx.get(cultivar, "begin_sensitive_phase_heat_stress")), 600)
+	testing.expect(t, jx.is_null(jx.get(cultivar, "BeginSensitivePhaseHeatStress")))
+	testing.expect_value(t, jx.string_value(cultivar, "cultivar_name"), "winter wheat")
+	// its "=" (base.json): applied
+	testing.expect_value(t, jx.double_value(cultivar, "crop_specific_max_rooting_depth"), 1.3)
+	testing.expect_value(t, jx.string_value(jx.get(sowing_crop, "species"), "species_name"), "wheat")
+	testing.expect(t, jx.is_object(jx.get(sowing_crop, "residue")))
+	testing.expect(t, jx.is_object(jx.get(ws[1], "partition"))) // AN.json, from the library
+	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "crop", "enable_vernalisation_factor_fix")))
+	env_params := jx.get_path(env, "parameters", "environment")
+	testing.expect_value(t, jx.int_value_of(jx.get(env_params, "leaching_depth")), 2)
+	testing.expect_value(t, jx.double_value(env_params, "albedo"), 0.23) // from general/environment.json
 }
 
 @(test)
@@ -134,7 +145,7 @@ test_format2_messages :: proc(t: ^testing.T) {
 			{"type": "Plough"}]}],
 		"outptu": {}
 	}`)
-	_, errs := run.format2_to_old(doc, "")
+	_, errs := run.format2_resolve(doc, "")
 	testing.expect(t, has_message(errs.errors, "site: unknown key 'latitud' - did you mean 'latitude'?"))
 	testing.expect(t, has_message(errs.warnings, "site: 'Slope' is the old name of 'slope'"))
 	testing.expect(t, has_message(errs.errors, "crop 'WX' isn't in library.crops - did you mean 'WW'?"))
@@ -143,7 +154,7 @@ test_format2_messages :: proc(t: ^testing.T) {
 	testing.expect(t, has_message(errs.errors, "the document: unknown key 'outptu' - did you mean 'output'?"))
 	testing.expect(t, !has_message(errs.errors, "x-mine"))
 
-	_, errs2 := run.format2_to_old(parse(t, `{"format": "monica/3"}`), "")
+	_, errs2 := run.format2_resolve(parse(t, `{"format": "monica/3"}`), "")
 	testing.expect(t, has_message(errs2.errors, `"format" must be "monica/2"`))
 }
 
