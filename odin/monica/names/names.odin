@@ -52,6 +52,8 @@ Names_Kind :: enum u8 {
 	Serialized_Save,
 	Avg_Soil_Temp,
 	Modules,
+	Intercropping,
+	Harvest_Organ,
 }
 
 Name :: struct {
@@ -336,18 +338,22 @@ NAMES_CROP_MODULE := [?]Name{
 	{"disable_daily_root_biomass_to_soil", "__disable_daily_root_biomass_to_soil__", .None},
 	{"enable_vernalisation_factor_fix", "__enable_vernalisation_factor_fix__", .None},
 	{"enable_pasw_root_penetration", "__enable_PASW_root_penetration__", .None},
+	{"time_under_anoxia_threshold", "TimeUnderAnoxiaThreshold", .None},
+	{"intercropping", "intercropping", .Intercropping},
+}
+
+@(rodata)
+NAMES_INTERCROPPING := [?]Name{
 	{"is_intercropping", "is_intercropping", .None},
 	{"sequential_water_use", "sequential_water_use", .None},
 	{"two_way_sync", "two_way_sync", .None},
-	{"intercropping_k_s", "k_s", .None},
-	{"intercropping_k_t", "k_t", .None},
-	{"intercropping_ph_redux", "PHredux", .None},
-	{"intercropping_dvs_phr", "DVS_PHr", .None},
-	{"intercropping_auto_ph_redux", "auto_PHredux", .None},
-	{"intercropping_reader_sr", "reader_sr", .None},
-	{"intercropping_writer_sr", "writer_sr", .None},
-	{"time_under_anoxia_threshold", "TimeUnderAnoxiaThreshold", .None},
-	{"intercropping", "intercropping", .None},
+	{"k_s", "k_s", .None},
+	{"k_t", "k_t", .None},
+	{"ph_redux", "PHredux", .None},
+	{"dvs_ph_redux", "DVS_PHr", .None},
+	{"auto_ph_redux", "auto_PHredux", .None},
+	{"reader_sr", "reader_sr", .None},
+	{"writer_sr", "writer_sr", .None},
 }
 
 @(rodata)
@@ -588,7 +594,11 @@ NAMES_HARVEST := [?]Name{
 	{"residue_heq", "residue-heq", .None},
 	{"organic_fertilizer_heq", "organic-fertilizer-heq", .None},
 	{"max_residue_recover_fraction", "max-residue-recover-fraction", .None},
-	{"export_percentage", "export", .None},
+	{"leaf", "Leaf", .Harvest_Organ},
+	{"shoot", "Shoot", .Harvest_Organ},
+	{"fruit", "Fruit", .Harvest_Organ},
+	{"struct", "Struct", .Harvest_Organ},
+	{"sugar", "Sugar", .Harvest_Organ},
 	{"crop_usage", "crop-usage", .None},
 }
 
@@ -601,7 +611,11 @@ NAMES_AUTOMATIC_HARVEST := [?]Name{
 	{"residue_heq", "residue-heq", .None},
 	{"organic_fertilizer_heq", "organic-fertilizer-heq", .None},
 	{"max_residue_recover_fraction", "max-residue-recover-fraction", .None},
-	{"export_percentage", "export", .None},
+	{"leaf", "Leaf", .Harvest_Organ},
+	{"shoot", "Shoot", .Harvest_Organ},
+	{"fruit", "Fruit", .Harvest_Organ},
+	{"struct", "Struct", .Harvest_Organ},
+	{"sugar", "Sugar", .Harvest_Organ},
 	{"crop_usage", "crop-usage", .None},
 	{"latest_date", "latest-date", .None},
 	{"min_percent_asw", "min-%-asw", .None},
@@ -717,6 +731,12 @@ NAMES_MODULES := [?]Name{
 	{"evapotranspiration_drivers", "EvapotranspirationDrivers", .None},
 }
 
+// a Harvest's per-organ object ({"leaf": {"export_percentage": 80}})
+@(rodata)
+NAMES_HARVEST_ORGAN := [?]Name{
+	{"export_percentage", "export", .None},
+}
+
 names_of :: proc(kind: Names_Kind) -> []Name {
 	#partial switch kind {
 	case .Site:
@@ -801,6 +821,10 @@ names_of :: proc(kind: Names_Kind) -> []Name {
 		return NAMES_AVG_SOIL_TEMP[:]
 	case .Modules:
 		return NAMES_MODULES[:]
+	case .Intercropping:
+		return NAMES_INTERCROPPING[:]
+	case .Harvest_Organ:
+		return NAMES_HARVEST_ORGAN[:]
 	}
 	return nil
 }

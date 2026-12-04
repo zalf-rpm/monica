@@ -189,3 +189,47 @@ test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
 	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 3, "leaching_depth": 4}`), a)
 	testing.expect_value(t, ep.leaching_depth, 4)
 }
+
+// Nested objects with names of their own (intercropping, a Harvest's organs):
+// read in old and new names, directly and through the converter and the
+// resolver (a bug of 3c0dd383 ignored their old keys)
+@(test)
+test_nested_names :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	for text in ([]string {
+			`{"intercropping": {"is_intercropping": true, "k_s": 0.5, "PHredux": 0.3, "DVS_PHr": 1.2}}`,
+			`{"intercropping": {"is_intercropping": true, "k_s": 0.5, "ph_redux": 0.3, "dvs_ph_redux": 1.2}}`,
+		}) {
+		cmp := p.make_crop_module_parameters(context.temp_allocator)
+		_ = p.crop_module_parameters_merge(&cmp, parse(t, text))
+		testing.expectf(t, cmp.is_intercropping, "%s", text)
+		testing.expect_value(t, cmp.intercropping_k_s, 0.5)
+		testing.expect_value(t, cmp.intercropping_ph_redux, 0.3)
+		testing.expect_value(t, cmp.intercropping_dvs_phr, 1.2)
+	}
+	for text in ([]string{`{"Leaf": {"export": 80}}`, `{"leaf": {"export_percentage": 80}}`}) {
+		h: run.Harvest_Data
+		_ = run.harvest_merge(&h, parse(t, text))
+		testing.expectf(t, len(h.spec.organ_to_spec_val) == 1, "%s", text)
+		for _, sv in h.spec.organ_to_spec_val {
+			testing.expect_value(t, sv.export_percentage, 80)
+		}
+	}
+
+	// converted and resolved: the new names
+	sim := parse(t, `{"include-file-base-path": "odin/tests/format2_params/"}`)
+	crop := parse(t, `{
+		"CropParameters": {"intercropping": {"k_s": 0.5, "PHredux": 0.3}},
+		"cropRotation": [{"worksteps": [{"date": "1991-08-01", "type": "Harvest", "Leaf": {"export": 80}}]}]
+	}`)
+	doc, cerrs := run.old_to_format2(sim, crop, parse(t, `{}`))
+	testing.expectf(t, tl.success(cerrs), "%v", cerrs.errors)
+	testing.expectf(t, len(cerrs.warnings) == 0, "%v", cerrs.warnings)
+	env, rerrs := run.format2_resolve(doc, "")
+	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
+	ic := jx.get_path(env, "parameters", "crop", "intercropping")
+	testing.expect_value(t, jx.double_value(ic, "k_s"), 0.5)
+	testing.expect_value(t, jx.double_value(ic, "ph_redux"), 0.3)
+	harvest := jx.array_items(jx.get(jx.array_items(jx.get(env, "rotation"))[0], "worksteps"))[0]
+	testing.expect_value(t, jx.double_value(jx.get(harvest, "leaf"), "export_percentage"), 80)
+}

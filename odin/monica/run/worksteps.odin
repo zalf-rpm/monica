@@ -573,7 +573,8 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 					export_percentage = 100.0,
 					incorporate       = true,
 				}
-				jx.set_double_value(&sv.export_percentage, v, "export_percentage")
+				organ := names.to_new(.Harvest_Organ, v, allocator)
+				jx.set_double_value(&sv.export_percentage, organ, "export_percentage")
 				if h.spec.organ_to_spec_val == nil {
 					h.spec.organ_to_spec_val = make(map[int]core.Harvest_Spec_Value, 0, allocator)
 				}
