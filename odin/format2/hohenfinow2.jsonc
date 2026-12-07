@@ -6,6 +6,7 @@
 // Names: snake_case, the same as the fields in MONICA (Odin). The old names
 // (Latitude, csv-separator, fertiliser, ...) are still read, with a warning.
 {
+  "$schema": "monica-format2.schema.json", // for editors (MONICA ignores it)
   "format": "monica/2",
 
   // Relative paths of "include" in parameter sets are relative to this

@@ -89,11 +89,18 @@ to_new :: proc(kind: Names_Kind, j: jx.Value, allocator := context.allocator) ->
 
 // An old name's value as the new name has it: a number in percent where the
 // new name's is a fraction becomes [number, "%"] (which the merges read as
-// percent); anything else stays as it is.
+// percent) - also [number, "unit"] with another unit (the C++ read it as
+// percent whatever the unit); anything else stays as it is.
 old_value :: proc(kind: Names_Kind, key: string, v: jx.Value, allocator := context.allocator) -> jx.Value {
 	for o in OLD_NAMES_IN_PERCENT {
-		if o.kind == kind && o.old == key && jx.is_number(v) {
+		if o.kind != kind || o.old != key {
+			continue
+		}
+		if jx.is_number(v) {
 			return jx.Value(jx.arr(allocator, v, jx.s("%", allocator)))
+		}
+		if arr, ok := v.(jx.Array); ok && len(arr) >= 1 && jx.is_number(arr[0]) {
+			return jx.Value(jx.arr(allocator, arr[0], jx.s("%", allocator)))
 		}
 	}
 	return v

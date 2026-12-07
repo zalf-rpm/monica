@@ -327,7 +327,7 @@ main :: proc() {
 			tr.dump(&t, "wsCutting.spec.unit", int(v.unit))
 			tr.dump(&t, "wsCutting.spec.cut_or_left", int(v.cut_or_left))
 		}
-		tr.dump(&t, "wsCutting.cutMaxAssimilationRateFraction", cd.cut_max_assimilation_rate_fraction)
+		tr.dump(&t, "wsCutting.cutMaxAssimilationRateFraction", cd.max_assimilation_rate_after_cut)
 	}
 	{
 		aid := &ws_ai.data.(run.Automatic_Irrigation_Data)

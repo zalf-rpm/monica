@@ -801,23 +801,38 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 		c.organ_id_2_export_fraction[oid] = export_ ? 1 : 0
 	}
 
-	for _m in jx.object_items(jx.get(j, "export")) {
-		k, v := _m.key, _m.value
-		oid := organ_id_from_name(k, &errors)
-		if oid == -1 {
-			continue
+	// the exported share per organ: "export_shares" (fractions, [value, "%"]
+	// in percent); today's "export" object is in percent (the C++ read whole
+	// numbers)
+	set_shares :: proc(c: ^Cutting_Data, shares: jx.Value, old_percent: bool, errors: ^tl.Errors, allocator: Allocator) {
+		for _m in jx.object_items(shares) {
+			k := _m.key
+			oid := organ_id_from_name(k, errors)
+			if oid == -1 {
+				continue
+			}
+			if c.organ_id_2_export_fraction == nil {
+				c.organ_id_2_export_fraction = make(map[int]f64, 0, allocator)
+			}
+			share := 0.0
+			if old_percent {
+				share = f64(jx.int_value_d(_m.value, 0)) / 100.0
+			} else {
+				jx.set_double_value(&share, shares, k, jx.transform_if_percent(shares, k))
+			}
+			c.organ_id_2_export_fraction[oid] = share
 		}
-		if c.organ_id_2_export_fraction == nil {
-			c.organ_id_2_export_fraction = make(map[int]f64, 0, allocator)
-		}
-		c.organ_id_2_export_fraction[oid] = f64(jx.int_value_d(v, 0)) / 100.0
 	}
+	if jx.is_object(export_v) {
+		set_shares(c, export_v, true, &errors, allocator)
+	}
+	set_shares(c, jx.get(j, "export_shares"), false, &errors, allocator)
 
 	jx.set_double_value(
-		&c.cut_max_assimilation_rate_fraction,
+		&c.max_assimilation_rate_after_cut,
 		j,
-		"cut_max_assimilation_rate_fraction",
-		.PERCENT,
+		"max_assimilation_rate_after_cut",
+		jx.transform_if_percent(j, "max_assimilation_rate_after_cut"),
 	)
 
 	return errors
@@ -833,7 +848,7 @@ cutting_apply :: proc(c: ^Cutting_Data, ws: ^Workstep, model: ^core.Monica_Model
 		cm,
 		c.organ_id_2_cutting_spec,
 		c.organ_id_2_export_fraction,
-		c.cut_max_assimilation_rate_fraction,
+		c.max_assimilation_rate_after_cut,
 	)
 	if len(residues) > 0 {
 		core.soil_organic_add_organic_matter(
@@ -852,7 +867,7 @@ cutting_apply :: proc(c: ^Cutting_Data, ws: ^Workstep, model: ^core.Monica_Model
 make_cutting_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep {
 	ws := new_workstep(allocator)
 	ws.data = Cutting_Data {
-		cut_max_assimilation_rate_fraction = 1.0,
+		max_assimilation_rate_after_cut = 1.0,
 	}
 	res := workstep_merge_common(ws, j)
 	tl.append_errors(&res, cutting_merge(&ws.data.(Cutting_Data), j, allocator))

@@ -137,9 +137,30 @@ def main():
                     continue
                 print(f"{kind}: {p} reads '{key}', which isn't a name of {kind} in monica/names/names.odin")
                 bad += 1
+    bad += check_unit_transforms()
     if bad:
         sys.exit(1)
     print(f"ok: {len(SOURCES)} kinds, the merges read only names of the table")
+
+
+def check_unit_transforms():
+    """MERGE_UNIT_TRANSFORMS (monica/run/format2_check.odin: the keys whose
+    merge converts [v, "%"] / [v, "cm"] itself, which the converter keeps) has
+    every key a merge reads with transform_if_percent / transform_if_not_meters"""
+    src = open("monica/run/format2_check.odin", encoding="utf-8").read()
+    listed = {(k, m == "true") for k, m in re.findall(r'\{\.\w+, "(\w+)", (true|false)\}', src)}
+    bad = 0
+    for f in glob.glob("monica/**/*.odin", recursive=True):
+        if "/names/" in f.replace("\\", "/") or "format2" in f:
+            continue
+        text = open(f, encoding="utf-8").read()
+        for fn, key in re.findall(r'transform_if_(percent|not_meters)\(\s*\w+,\s*"(\w+)"\)', text):
+            if key == "Thickness":
+                continue  # the old name, read before renaming (soil_parameters.odin)
+            if (key, fn == "not_meters") not in listed:
+                print(f"{f}: transform_if_{fn} of '{key}' isn't in MERGE_UNIT_TRANSFORMS (monica/run/format2_check.odin)")
+                bad += 1
+    return bad
 
 
 main()

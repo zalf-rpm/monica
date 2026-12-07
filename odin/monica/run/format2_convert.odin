@@ -395,6 +395,7 @@ put_converted :: proc(c: ^Conv, to: ^jx.Object, key: string, v: jx.Value, kind: 
 		}
 	} else {
 		val = nm.old_value(kind, key, conv_value(c, v, root_of(c, where_)), c.a)
+		val = conv_value_for(kind, new, val, where_, c.errs, c.a)
 	}
 	jx.obj_put(to, new, val)
 }
@@ -623,6 +624,21 @@ workstep_to_new :: proc(c: ^Conv, ws: jx.Value, where_: string) -> jx.Value {
 		case "partition":
 			if kind == .Mineral_Fertilization || kind == .N_Demand_Fertilization {
 				jx.obj_put(&out, "fertilizer", fertilizer_to_new(c, &c.min_ferts, m.value, .Mineral_Fertilizer, where_))
+				continue
+			}
+		case "export":
+			// a Cutting's per-organ export in percent -> export_shares
+			if kind == .Cutting && jx.is_object(m.value) {
+				shares := make(jx.Object, 0, c.a)
+				for o in jx.object_items(m.value) {
+					v := o.value
+					if jx.is_number(v) {
+						// the C++ read whole numbers
+						v = jx.arr(c.a, jx.f(f64(jx.int_value_d(v, 0))), jx.s("%", c.a))
+					}
+					jx.obj_put(&shares, o.key, v)
+				}
+				jx.obj_put(&out, "export_shares", jx.Value(shares))
 				continue
 			}
 		case "parameters":

@@ -307,7 +307,22 @@ already.
    names reviewed and renamed in one go (`plan-names.md`) - done 2026-12-07. `monica-parameters`
    stays as it is for now (C++ MONICA reads it too); converted later, in a copy or a branch
    of its repository.
-4. Strict checking from the field tags; JSON Schema.
+4. Strict checking from the field tags; JSON Schema - done 2026-12-07. Every value of a
+   kind's key is checked against the field of its name (`monica/run/format2_check.odin`):
+   the type, and the unit tag - `[value, "unit"]` is converted into the field's unit if it
+   fits (`support/units`: prefixes, `ha`, `L`, `%`, what a mass is of - `kgN`, `kg N`), an
+   error if it doesn't; a field whose unit is a guess (`unit_guess`) takes only its own. The
+   env has the plain numbers. The converter writes today's values as MONICA 3 read them (a
+   unit it ignored: the plain number, with a warning where the unit says something else;
+   `[70, "kg N"]` without one - the "per ha" left out was meant), so old files give the same
+   results. Included parameter files (monica-parameters) aren't checked until they are
+   converted. JSON Schema: `monica-run --schema FILE` writes it from the same tables and
+   fields - `odin/format2/monica-format2.schema.json` (a unit test checks it is current,
+   `pixi run check-format2-schema` that the examples are valid under it; the suite's 68
+   converted documents are). Also fixed on the way: a Cutting's shares were percent
+   (`cut-max-assimilation-rate`, `export: {"leaf": 80}`): now `max_assimilation_rate_after_cut`
+   and `export_shares` (fractions; `export` is true/false only). Not done: the reference
+   documentation from the tags (the schema's descriptions have the units).
 5. Climate `columns` with new columns; per-event output files (then `-m` goes); the
    40 × 5 cm check.
 6. Servers: format 2 natively, content hashes; zalfmas_common.

@@ -53,6 +53,7 @@ print_help :: proc() {
 	fmt.println(" -w   | --path-to-climate FILE (default: ./climate.csv) ... path to climate.csv")
 	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
 	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (plan-format2.md) to FILE and stop")
+	fmt.println("      --schema FILE ... write the JSON Schema of format 2 (for editors) to FILE and stop")
 	fmt.println()
 	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
 }
@@ -113,6 +114,14 @@ main :: proc() {
 			path_to_output_file = args[i]
 		case (arg == "-m" || arg == "--write-multiple-output-files"):
 			write_multiple_output_files = true
+		case arg == "--schema" && i + 1 < len(args):
+			i += 1
+			schema := jx.dump_pretty(run.format2_schema(context.allocator), context.allocator)
+			if err := os.write_entire_file(args[i], transmute([]byte)strings.concatenate({schema, "\n"})); err != nil {
+				fmt.eprintfln("Error: couldn't write %s: %v", args[i], err)
+				os.exit(1)
+			}
+			os.exit(0)
 		case arg == "--convert" && i + 1 < len(args):
 			i += 1
 			path_to_convert = args[i]

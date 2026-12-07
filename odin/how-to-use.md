@@ -149,6 +149,22 @@ names the closest known one. `--convert` writes it from today's files
 (`sim.json`'s `__` texts become comments); running the result gives the same
 output (checked for all the suite's simulations).
 
+Values are checked against the parameter they set: its type (number, whole
+number, `true`/`false`, text, date `"YYYY-MM-DD"`, list) and its unit. A
+number is in the parameter's unit; `[value, "unit"]` gives another one, which
+is converted if it fits (`[30, "cm"]` for a depth in m, `[1.4, "g cm-3"]` for
+a density in kg m-3, `[80, "%"]` for a fraction) and an error if it doesn't
+(`[40, "kg N"]` for an amount in kgN ha-1). A share is always a fraction (0-1);
+percent only as `[80, "%"]`. `--convert` writes today's values as MONICA 3 read
+them: where it ignored a unit, the plain number (with a warning if the unit
+said something else).
+
+For editors: `format2/monica-format2.schema.json` (a JSON Schema, written by
+`monica-run --schema FILE`) gives completion, every parameter's unit and the
+checks while typing - put `"$schema": "monica-format2.schema.json"` (the path
+to it) at the top of a document, or map `*.jsonc` to it in the editor's
+settings.
+
 ### What runs: `--resolved`
 
     monica-run --resolved env.jsonc sim.json    # writes env.jsonc, runs nothing

@@ -155,6 +155,13 @@ jobs:
           pixi run check-components
           pixi run python tools/component_check.py doc -o components.md --check
 
+      # Format 2's JSON Schema is valid and the example documents are valid
+      # under it (that it is current: the unit tests)
+      - name: Format 2 schema
+        if: runner.os == 'Linux'
+        working-directory: monica/odin
+        run: pixi run check-format2-schema
+
       # The C++ repo at the pinned commit, for its tests/ (run.py, the suite
       # definitions) and its monica-parameters submodule.
       - name: Pinned C++ commit

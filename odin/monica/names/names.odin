@@ -703,8 +703,12 @@ NAMES_AUTOMATIC_HARVEST := [?]Name{
 
 @(rodata)
 NAMES_CUTTING := [?]Name{
-	{"cut_max_assimilation_rate_fraction", "cut-max-assimilation-rate", .None},
+	{"max_assimilation_rate_after_cut", "cut-max-assimilation-rate", .None},
+	{"max_assimilation_rate_after_cut", "cut_max_assimilation_rate_fraction", .None},
 	{"export", "export", .None},
+	// the per-organ shares; today's "export": {"leaf": 80} (percent), the
+	// converter moves it here as [80, "%"]
+	{"export_shares", "export_shares", .None},
 	{"organs", "organs", .None},
 }
 
@@ -848,6 +852,8 @@ OLD_NAMES_IN_PERCENT := [?]struct {
 	{.Automatic_Harvest, "min_percent_asw"},
 	{.Automatic_Harvest, "max-%-asw"},
 	{.Automatic_Harvest, "max_percent_asw"},
+	{.Cutting, "cut-max-assimilation-rate"},
+	{.Cutting, "cut_max_assimilation_rate_fraction"},
 	{.Auto_Irrigation, "set_to_%nFC"},
 	{.Auto_Irrigation, "percent_nfc"},
 	{.Auto_Irrigation, "trigger_if_nFC_below_%"},

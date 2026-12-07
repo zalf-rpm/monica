@@ -880,7 +880,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `organId2cuttingSpec` | `organ_id_2_cutting_spec` |
 | `organId2biomAfterCutting` | `organ_id_2_biom_after_cutting` |
 | `organId2exportFraction` | `organ_id_2_export_fraction` |
-| `cutMaxAssimilationRateFraction` | `cut_max_assimilation_rate_fraction` |
+| `cutMaxAssimilationRateFraction` | `max_assimilation_rate_after_cut` (a fraction) |
 
 ## `monica::NDemandFertilizationData` -> `run.N_Demand_Fertilization_Data` (odin/monica/run/workstep.odin)
 

@@ -27,6 +27,35 @@ import tl "../../support/tools"
 
 FORMAT2 :: "monica/2"
 
+// The structure's keys (format2_schema.odin writes the same)
+F2_TOP_KEYS :: []string {
+	"format", "include_base_path", "run", "climate", "site", "parameters", "library",
+	"rotation", "rotations", "modules", "output",
+}
+F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers"}
+F2_RUN_KEYS :: []string{"start", "end", "debug"}
+F2_CLIMATE_KEYS :: []string {
+	"files", "csv", "data", "text", "capnp", "annual_average_temperature",
+	"annual_temperature_amplitude",
+}
+F2_ROTATIONS_KEYS :: []string{"start", "end", "rotation"}
+F2_CROP_KEYS :: []string{"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial_phase"}
+F2_COLUMN_KEYS :: []string{"from", "unit", "calc", "pattern", "value"}
+F2_OUTPUT_KEYS :: []string{"write_file", "file", "file_per_event", "rows_as_objects", "csv", "events"}
+F2_EVENT_KEYS :: []string{"event", "columns", "file"}
+F2_PARAMS :: [?]struct {
+	key:  string,
+	kind: nm.Names_Kind,
+} {
+	{"simulation", .Simulation},
+	{"crop_module", .Crop_Module},
+	{"environment", .Environment},
+	{"soil_moisture", .Soil_Moisture},
+	{"soil_organic", .Soil_Organic},
+	{"soil_temperature", .Soil_Temperature},
+	{"soil_transport", .Soil_Transport},
+}
+
 @(private = "file")
 F2 :: struct {
 	errs:      ^tl.Errors,
@@ -71,11 +100,7 @@ format2_resolve :: proc(
 		return
 	}
 
-	TOP :: []string {
-		"format", "include_base_path", "run", "climate", "site", "parameters", "library",
-		"rotation", "rotations", "modules", "output",
-	}
-	check_keys(&f, doc, TOP, "")
+	check_keys(&f, doc, F2_TOP_KEYS, "")
 
 	out := make(jx.Object, 0, a)
 	jx.obj_put(&out, "format", jx.s(FORMAT2, a))
@@ -86,23 +111,19 @@ format2_resolve :: proc(
 
 	// the library first: the rest refers to it (only what is used is read)
 	library := section(&f, doc, "library")
-	check_keys(&f, library, {"crops", "mineral_fertilizers", "organic_fertilizers"}, "library")
+	check_keys(&f, library, F2_LIBRARY_KEYS, "library")
 	f.lib_crops = section(&f, library, "crops", "library.")
 	f.lib_min = section(&f, library, "mineral_fertilizers", "library.")
 	f.lib_org = section(&f, library, "organic_fertilizers", "library.")
 
 	// run
 	run_s := section(&f, doc, "run")
-	check_keys(&f, run_s, {"start", "end", "debug"}, "run")
+	check_keys(&f, run_s, F2_RUN_KEYS, "run")
 	jx.obj_put(&out, "run", without_x(&f, run_s))
 
 	// climate
 	climate := section(&f, doc, "climate")
-	CLIMATE_KEYS :: []string {
-		"files", "csv", "data", "text", "capnp", "annual_average_temperature",
-		"annual_temperature_amplitude",
-	}
-	check_keys(&f, climate, CLIMATE_KEYS, "climate")
+	check_keys(&f, climate, F2_CLIMATE_KEYS, "climate")
 	if !jx.is_null(jx.get(climate, "capnp")) {
 		tl.append_error(&errs, "format 2: climate \"capnp\" isn't supported yet - use \"files\"")
 	}
@@ -156,18 +177,7 @@ format2_resolve :: proc(
 
 	// parameters
 	params := section(&f, doc, "parameters")
-	PARAMS :: [?]struct {
-		key:  string,
-		kind: nm.Names_Kind,
-	} {
-		{"simulation", .Simulation},
-		{"crop_module", .Crop_Module},
-		{"environment", .Environment},
-		{"soil_moisture", .Soil_Moisture},
-		{"soil_organic", .Soil_Organic},
-		{"soil_temperature", .Soil_Temperature},
-		{"soil_transport", .Soil_Transport},
-	}
+	PARAMS := F2_PARAMS
 	{
 		known := make([dynamic]string, 0, len(PARAMS), context.temp_allocator)
 		for p in PARAMS {
@@ -213,7 +223,7 @@ format2_resolve :: proc(
 		list := make(jx.Array, 0, a)
 		for r, i in jx.array_items(rots) {
 			where_ := fmt.aprintf("rotations[%d]", i, allocator = a)
-			check_keys(&f, r, {"start", "end", "rotation"}, where_)
+			check_keys(&f, r, F2_ROTATIONS_KEYS, where_)
 			o := make(jx.Object, 0, a)
 			for k in ([]string{"start", "end"}) {
 				if v := jx.get(r, k); !jx.is_null(v) {
@@ -418,7 +428,11 @@ translate :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string, skip
 			tl.append_errorf(f.errs, "format 2: %s: '%s' given twice (new and old name)", where_, new)
 			continue
 		}
-		jx.obj_put(&out, new, nm.old_value(kind, m.key, sub_value(f, m.value, sub, where_, m.key), f.a))
+		val := nm.old_value(kind, m.key, sub_value(f, m.value, sub, where_, m.key), f.a)
+		if sub == .None {
+			val = check_value(kind, new, val, where_, f.errs, f.a)
+		}
+		jx.obj_put(&out, new, val)
 	}
 	return jx.Value(out)
 }
@@ -630,7 +644,12 @@ crop :: proc(f: ^F2, v: jx.Value, where_: string) -> jx.Value {
 		tl.append_errorf(f.errs, "format 2: %s: a crop is a library id or an object", where_)
 		return nil
 	}
-	check_keys(f, v, {"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial_phase", "perennial"}, where_)
+	{
+		known := make([dynamic]string, 0, context.temp_allocator)
+		append(&known, ..F2_CROP_KEYS)
+		append(&known, "perennial") // the old name of perennial_phase
+		check_keys(f, v, known[:], where_)
+	}
 	o := make(jx.Object, 0, f.a)
 	for k in ([]string{"is_winter_crop", "is_perennial_crop"}) {
 		if x := jx.get(v, k); !jx.is_null(x) {
@@ -706,6 +725,10 @@ workstep :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
 			jx.obj_put(&out, "type", jx.s(type, f.a))
 			continue
 		}
+		if kind == .Cutting && m.key == "export" && !jx.is_bool(m.value) {
+			tl.append_errorf(f.errs, "format 2: %s: a Cutting's \"export\" is true or false - the shares per organ are \"export_shares\" ({\"leaf\": 0.8})", where_)
+			continue
+		}
 		if workstep_is_crop(kind, m.key) {
 			jx.obj_put(&out, m.key, crop(f, m.value, fmt.aprintf("%s.%s", where_, m.key, allocator = f.a)))
 			continue
@@ -715,7 +738,11 @@ workstep :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
 		if new == "" {
 			continue
 		}
-		jx.obj_put(&out, new, sub_value(f, m.value, sub, where_, m.key))
+		val := sub_value(f, m.value, sub, where_, m.key)
+		if sub == .None {
+			val = check_value_in({kind, .Workstep}, new, val, where_, f.errs, f.a)
+		}
+		jx.obj_put(&out, new, val)
 	}
 	return jx.Value(out)
 }
@@ -738,7 +765,7 @@ climate_columns :: proc(f: ^F2, cols: jx.Value) -> jx.Value {
 		case jx.String:
 			header = string(v)
 		case jx.Object:
-			check_keys(f, m.value, {"from", "unit", "calc", "pattern", "value"}, where_)
+			check_keys(f, m.value, F2_COLUMN_KEYS, where_)
 			// a new column: a constant, or a calc with its start value first
 			// (["tmin", ["+", "tmax"]]); a calc of only [op, operand] steps
 			// converts the column of the same name (or "from")
@@ -801,7 +828,7 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	check_keys(
 		f,
 		out,
-		{"write_file", "file", "file_per_event", "rows_as_objects", "obj_outputs", "csv", "events"},
+		{"write_file", "file", "file_per_event", "rows_as_objects", "obj_outputs", "csv", "events"}, // F2_OUTPUT_KEYS and an old name
 		"output",
 	)
 	o := make(jx.Object, 0, f.a)
@@ -840,7 +867,7 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	evs := make(jx.Array, 0, f.a)
 	for e, i in jx.array_items(jx.get(out, "events")) {
 		where_ := fmt.aprintf("output.events[%d]", i, allocator = f.a)
-		check_keys(f, e, {"event", "columns", "file"}, where_)
+		check_keys(f, e, F2_EVENT_KEYS, where_)
 		if !jx.is_null(jx.get(e, "file")) {
 			tl.append_errorf(f.errs, "format 2: %s: a \"file\" per event isn't supported yet", where_)
 		}
@@ -853,5 +880,5 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 // x-* keys: for scripts; "//": a comment the converter keeps (in memory)
 @(private = "file")
 ignored_key :: proc(key: string) -> bool {
-	return strings.has_prefix(key, "x-") || key == jx.COMMENT_KEY
+	return strings.has_prefix(key, "x-") || key == jx.COMMENT_KEY || key == "$schema"
 }

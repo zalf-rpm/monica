@@ -217,6 +217,10 @@ Differences from the tables:
   `export_share`, AutomaticSowing/-Harvest `min-%-asw`/`max-%-asw` -> `min_asw`/`max_asw`,
   STICS `cmin_pdenit`/`cmax_pdenit` -> `organic_carbon_min_pdenit`/`organic_carbon_max_pdenit`
   (compared with the organic carbon as a fraction now). The suite stays byte-identical.
+- Found with step 4 (plan-format2.md): the Cutting's `cut-max-assimilation-rate` (always
+  percent) -> `max_assimilation_rate_after_cut` (a fraction), its per-organ `export`
+  (`{"leaf": 80}`, whole percent) -> `export_shares` (fractions); `export` is only
+  true/false.
 - Kc: two parameters, in the C++ too, with different values. Named for when they are used:
   the soil moisture's `KcFactor` (0.75 in monica-parameters; the Kc on days without a crop)
   is `kc_factor_without_crop`, the site's `Bare_soil_KC_factor` (0.4; the crop's Kc while

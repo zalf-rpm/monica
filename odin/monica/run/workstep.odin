@@ -164,7 +164,7 @@ Cutting_Data :: struct {
 	organ_id_2_cutting_spec:            map[int]core.Cutting_Value,
 	organ_id_2_biom_after_cutting:      map[int]f64,
 	organ_id_2_export_fraction:         map[int]f64,
-	cut_max_assimilation_rate_fraction: f64 `unit:"0-1" unit_guess:"high"`, // C++ default: 1.0
+	max_assimilation_rate_after_cut:    f64 `unit:"0-1" unit_guess:"high"`, // of the rate before the cut; the C++'s cut-max-assimilation-rate (in %, default 100)
 }
 
 // C++: struct MineralFertilizationData

@@ -3,6 +3,7 @@
 // through both in tests/format2_suite.sh.
 package tests
 
+import "core:os"
 import "core:strings"
 import "core:testing"
 import p "../monica/params"
@@ -445,4 +446,82 @@ test_renamed_names :: proc(t: ^testing.T) {
 	testing.expect_value(t, jx.string_value(ws, "type"), "MineralFertilization")
 	testing.expect_value(t, jx.int_value_of(jx.get(ws, "layer")), 2)
 	testing.expect_value(t, jx.double_value(jx.get(ws, "fertilizer"), "urea"), 1)
+}
+
+// Values checked against their fields (format2_check.odin): the type, the
+// unit - converted where it fits, an error where it doesn't.
+@(test)
+test_format2_value_checks :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	doc := parse(t, `{
+		"format": "monica/2",
+		"site": {"latitude": "52", "soil_profile": [{"thickness": [30, "cm"], "sand": [60, "%"], "ph": "7",
+			"bulk_density": [1.4, "g cm-3"], "organic_carbon": [1, "kg"], "ka5_texture_class": 3}]},
+		"parameters": {"simulation": {"use_automatic_irrigation": 1}},
+		"rotation": [{"worksteps": [
+			{"date": "1991-13-01", "type": "MineralFertilization", "amount": [40, "kg N"]},
+			{"date": "1991-04-01", "type": "MineralFertilization", "amount": [0.004, "kgN m-2"]},
+			{"date": "1991-05-01", "type": "Cutting", "export": {"leaf": 80}}]}]
+	}`)
+	env, errs := run.format2_resolve(doc, "")
+	for part in ([]string {
+			`site.latitude: a number or [value, "unit"], not "52"`,
+			`site.soil_profile[0].ph: a number`,
+			`site.soil_profile[0].ka5_texture_class: a text, not 3`,
+			`site.soil_profile[0].organic_carbon: 'kg' doesn't fit 'kg kg-1'`,
+			`parameters.simulation.use_automatic_irrigation: true or false, not 1`,
+			`rotation[0].worksteps[0].date: a date ("YYYY-MM-DD"), not "1991-13-01"`,
+			`rotation[0].worksteps[0].amount: 'kg N' doesn't fit 'kgN ha-1'`,
+			`a Cutting's "export" is true or false`,
+		}) {
+		testing.expectf(t, has_message(errs.errors, part), "missing error: %s in %v", part, errs.errors)
+	}
+	layer := jx.array_items(jx.get_path(env, "site", "soil_profile"))[0]
+	testing.expect_value(t, jx.double_value(layer, "thickness"), 0.3)
+	testing.expect_value(t, jx.double_value(layer, "sand"), 0.6)
+	testing.expect_value(t, jx.double_value(layer, "bulk_density"), 1400)
+	wss := jx.array_items(jx.get(jx.array_items(jx.get(env, "rotation"))[0], "worksteps"))
+	testing.expectf(t, abs(jx.double_value(wss[1], "amount") - 40) < 1e-9, "%v", jx.get(wss[1], "amount"))
+
+	// today's files: as MONICA 3 read them - a unit it ignored is left out (a
+	// warning), one its merge converted is kept for the reader; a text with a
+	// number is a number
+	sim := parse(t, `{"include-file-base-path": "odin/tests/format2_params/"}`)
+	crop := parse(t, `{"cropRotation": [{"worksteps": [
+		{"date": "1991-04-01", "type": "MineralFertiliserApplication", "amount": [40, "kg N"]},
+		{"date": "1991-05-01", "type": "Cutting", "export": {"leaf": 80}, "cut-max-assimilation-rate": 50}]}]}`)
+	site := parse(t, `{"SiteParameters": {"Latitude": "52", "HeightNN": [30, "cm"],
+		"SoilProfileParameters": [{"Thickness": [30, "cm"], "KA5TextureClass": "Sl2", "SoilOrganicCarbon": 0.8,
+			"SoilBulkDensity": 1400, "FieldCapacity": 0.3, "PoreVolume": 0.4, "PermanentWiltingPoint": 0.1}]}}`)
+	old_doc, cerrs := run.old_to_format2(sim, crop, site)
+	testing.expectf(t, tl.success(cerrs), "%v", cerrs.errors)
+	// [40, "kg N"]: today's files leave out the "per ha" - meant so, no warning
+	testing.expectf(t, !has_message(cerrs.warnings, ".amount"), "%v", cerrs.warnings)
+	testing.expectf(t, has_message(cerrs.warnings, "MONICA 3 ignored the unit and read the value in m"), "%v", cerrs.warnings)
+	env2, rerrs := run.format2_resolve(old_doc, "")
+	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
+	testing.expect_value(t, jx.double_value(jx.get(env2, "site"), "latitude"), 52)
+	testing.expect_value(t, jx.double_value(jx.get(env2, "site"), "elevation"), 30)
+	layer2 := jx.array_items(jx.get_path(env2, "site", "soil_profile"))[0]
+	testing.expect_value(t, jx.double_value(layer2, "thickness"), 0.3)
+	testing.expect_value(t, jx.double_value(layer2, "organic_carbon"), 0.008)
+	wss2 := jx.array_items(jx.get(jx.array_items(jx.get(env2, "rotation"))[0], "worksteps"))
+	testing.expect_value(t, jx.double_value(wss2[0], "amount"), 40)
+	testing.expect_value(t, jx.double_value(wss2[1], "max_assimilation_rate_after_cut"), 0.5)
+	cd: run.Cutting_Data
+	_ = run.cutting_merge(&cd, wss2[1])
+	testing.expect_value(t, cd.organ_id_2_export_fraction[1], 0.8)
+	testing.expect_value(t, cd.max_assimilation_rate_after_cut, 0.5)
+}
+
+// format2/monica-format2.schema.json is what monica-run --schema writes
+// (regenerate: build/monica-run --schema format2/monica-format2.schema.json)
+@(test)
+test_format2_schema_current :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	want := strings.concatenate({jx.dump_pretty(run.format2_schema()), "\n"})
+	have_bytes, rerr := os.read_entire_file("odin/format2/monica-format2.schema.json", context.allocator)
+	testing.expectf(t, rerr == nil, "odin/format2/monica-format2.schema.json: %v", rerr)
+	have, _ := strings.replace_all(string(have_bytes), "\r\n", "\n")
+	testing.expect(t, have == want, "odin/format2/monica-format2.schema.json isn't current - regenerate it: build/monica-run --schema format2/monica-format2.schema.json")
 }
