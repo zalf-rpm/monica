@@ -630,14 +630,16 @@ add_and_distribute_root_biomass_in_soil :: proc(
 // C++: double monica::cropmodule::getEffectiveRootingDepth(const CropModule*)
 get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
 	nols := len(cm.soil_column.layers)
+	// [dm] per layer: 1 for 10 cm layers (the C++)
+	layer_dm := cm.soil_column.layers[0].thickness * 10.0
 
 	for i_layer := 0; i_layer < nols; i_layer += 1 {
 		if cm.root_effectivity[i_layer] == 0.0 {
-			return f64(i_layer + 1) / 10.0
+			return f64(i_layer + 1) * layer_dm / 10.0
 		}
 	}
 
-	return f64(nols + 1) / 10.0
+	return f64(nols + 1) * layer_dm / 10.0
 }
 
 // ---------------------------------------------------------------------------

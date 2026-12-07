@@ -250,32 +250,33 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 			}
 		}
 
-		for i_layer := 0;
-		    i_layer < min(input.rooting_zone, groundwater_table_layer_idx + 1);
-		    i_layer += 1 {
+		// What a layer can't give goes to the deeper root layers (HERMES:
+		// wetter roots below compensate), except from the deepest 10 cm of
+		// the root zone: there it is lost - the water stress. (Only from the
+		// deepest layer would make the stress depend on the layer thickness:
+		// the thinner the layers, the less would be lost.)
+		root_layers := min(input.rooting_zone, groundwater_table_layer_idx + 1)
+		layers_in_last_10cm := max(1, int(libc.round(0.1 / layer_thickness)))
+		passing_layers := root_layers - layers_in_last_10cm // [0, passing_layers) pass down
+		for i_layer := 0; i_layer < root_layers; i_layer += 1 {
 			remaining_total_root_effectivity -=
 				w.root_effectivity[i_layer] * input.root_density[i_layer] // [m m-3]
 
 			if remaining_total_root_effectivity <= 0.0 {
 				remaining_total_root_effectivity = 0.00001
 			}
-			if ((w.transpiration[i_layer] / 1000.0) / layer_thickness) >
-			   (input.soil_layers[i_layer].moisture -
-					   input.soil_layers[i_layer].permanent_wilting_point) {
-				w.potential_transpiration_deficit =
-					(((w.transpiration[i_layer] / 1000.0) / layer_thickness) -
-						(input.soil_layers[i_layer].moisture -
-								input.soil_layers[i_layer].permanent_wilting_point)) *
-					layer_thickness *
-					1000.0 // [mm]
-				if w.potential_transpiration_deficit < 0.0 {
-					w.potential_transpiration_deficit = 0.0
-				}
-				if w.potential_transpiration_deficit > w.transpiration[i_layer] {
-					w.potential_transpiration_deficit = w.transpiration[i_layer] // [mm]
-				}
-			} else {
-				w.potential_transpiration_deficit = 0.0
+			// what the layer can't give: the planned uptake beyond the water
+			// above the wilting point (at most the planned uptake - the
+			// moisture may be below the wilting point)
+			layer := input.soil_layers[i_layer]
+			uptake := mm_to_moisture(w.transpiration[i_layer], layer_thickness) // [m3 m-3]
+			available := layer.moisture - layer.permanent_wilting_point // [m3 m-3]
+			w.potential_transpiration_deficit = 0.0 // [mm]
+			if uptake > available {
+				w.potential_transpiration_deficit = min(
+					moisture_to_mm(uptake - available, layer_thickness),
+					w.transpiration[i_layer],
+				)
 			}
 			w.transpiration_reduced =
 				w.transpiration[i_layer] * (1.0 - w.transpiration_reduction[i_layer])
@@ -285,17 +286,13 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 				w.transpiration_reduced,
 				w.potential_transpiration_deficit,
 			) // [mm]
-			if w.actual_transpiration_deficit > 0.0 {
-				if i_layer < min(input.rooting_zone, groundwater_table_layer_idx + 1) {
-					for i_layer2 := i_layer + 1;
-					    i_layer2 < min(input.rooting_zone, groundwater_table_layer_idx + 1);
-					    i_layer2 += 1 {
-						w.transpiration[i_layer2] +=
-							w.actual_transpiration_deficit *
-							(w.root_effectivity[i_layer2] *
-									input.root_density[i_layer2] /
-									remaining_total_root_effectivity)
-					}
+			if w.actual_transpiration_deficit > 0.0 && i_layer < passing_layers {
+				for i_layer2 := i_layer + 1; i_layer2 < root_layers; i_layer2 += 1 {
+					w.transpiration[i_layer2] +=
+						w.actual_transpiration_deficit *
+						(w.root_effectivity[i_layer2] *
+								input.root_density[i_layer2] /
+								remaining_total_root_effectivity)
 				}
 			}
 			w.transpiration[i_layer] = w.transpiration[i_layer] - w.actual_transpiration_deficit
