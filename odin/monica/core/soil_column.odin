@@ -91,6 +91,16 @@ Soil_Layer :: struct {
 }
 
 // C++ in-class initialisers
+// Water in a layer: an amount [mm] (l m-2) as a share of the layer's volume
+// [m3 m-3], and back.
+mm_to_moisture :: #force_inline proc "contextless" (mm, thickness: f64) -> f64 {
+	return mm / 1000.0 / thickness
+}
+
+moisture_to_mm :: #force_inline proc "contextless" (moisture, thickness: f64) -> f64 {
+	return moisture * thickness * 1000.0
+}
+
 make_default_soil_layer :: proc(allocator := context.allocator) -> Soil_Layer {
 	return Soil_Layer {
 		thickness = 0.1,

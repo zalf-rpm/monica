@@ -45,6 +45,7 @@ Water_Uptake_In :: struct {
 	reference_evapotranspiration:     f64 `unit:"mm" src:"Et0"`, // today's
 	root_density:                     []f64 `unit:"m m-3" src:"Root_System"`, // per layer
 	rooting_layers:                   int `unit:"layer#" src:"Root_System"`,
+	rooting_depth:                    f64 `unit:"m" src:"Root_System"`,
 	rooting_zone:                     int `unit:"layer#" src:"Root_System"`,
 	transplant_efficiency:            f64 `unit:"0-1" src:"Management"`,
 	water_deficit_response_on:        bool `unit:"" src:"simulation parameters"`,
@@ -70,6 +71,7 @@ water_uptake_in :: proc(cm: ^Crop_Module, gross_precipitation: f64) -> Water_Upt
 		reference_evapotranspiration = cm.reference_evapotranspiration,
 		root_density = cm.root_density[:],
 		rooting_layers = cm.rooting_layers,
+		rooting_depth = cm.rooting_depth,
 		rooting_zone = cm.rooting_zone,
 		transplant_efficiency = cm.transplant_efficiency,
 		water_deficit_response_on = cm.sim_params.water_deficit_response_on,
@@ -87,7 +89,130 @@ water_uptake_in :: proc(cm: ^Crop_Module, gross_precipitation: f64) -> Water_Upt
 // effectivity. The trailing two C++ parameters are unused in the C++ body
 // too (their names are commented out there) - kept for signature fidelity
 // with step()'s call site.
+//
+// The uptake is computed on blocks of about 10 cm (UPTAKE_BLOCK_THICKNESS):
+// what a layer can't give goes to the deeper root layers, and only the
+// deepest root layer's shortfall is lost (water stress). On thinner layers
+// that last layer is thinner, so the stress would shrink with the layer
+// thickness. Thinner layers are combined into blocks, the algorithm runs on
+// the blocks, and each block's uptake is split over its layers. Layers of
+// 10 cm (and thicker) are their own blocks: the algorithm as in the C++.
 water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
+	nols := len(input.soil_layers)
+	per_block := max(
+		1,
+		int(libc.round(UPTAKE_BLOCK_THICKNESS / input.soil_layers[0].thickness)),
+	)
+	if per_block == 1 {
+		water_uptake_on_layers(w, input)
+		return
+	}
+
+	// the blocks: the layers' averages; the rooting zone and depth in blocks
+	// from the rooting depth (as the root system would set them on layers
+	// of the block's thickness)
+	a := context.temp_allocator
+	nob := (nols + per_block - 1) / per_block
+	blocks := make([]Soil_Layer, nob, a)
+	block_root_density := make([]f64, nob, a)
+	for l, i in input.soil_layers {
+		b := &blocks[i / per_block]
+		b.thickness += l.thickness
+		b.moisture += l.moisture * l.thickness
+		b.field_capacity += l.field_capacity * l.thickness
+		b.permanent_wilting_point += l.permanent_wilting_point * l.thickness
+		block_root_density[i / per_block] += input.root_density[i] * l.thickness
+	}
+	for &b, i in blocks {
+		b.moisture /= b.thickness
+		b.field_capacity /= b.thickness
+		b.permanent_wilting_point /= b.thickness
+		block_root_density[i] /= b.thickness
+	}
+	block_thickness := blocks[0].thickness
+	block_input := input
+	block_input.soil_layers = blocks
+	block_input.root_density = block_root_density
+	block_input.rooting_layers = min(
+		int(libc.round(input.rooting_depth / block_thickness)),
+		nob,
+	)
+	block_input.rooting_zone = min(
+		int(libc.round(1.3 * input.rooting_depth / block_thickness)),
+		nob,
+	)
+	block_input.groundwater_table_layer = input.groundwater_table_layer / per_block
+
+	bw := w^
+	bw.transpiration = make([dynamic]f64, nob, a)
+	bw.transpiration_reduction = make([dynamic]f64, nob, a)
+	bw.root_effectivity = make([dynamic]f64, nob, a)
+	water_uptake_on_layers(&bw, block_input)
+	{
+		transpiration, reduction, effectivity :=
+			w.transpiration, w.transpiration_reduction, w.root_effectivity
+		w^ = bw
+		w.transpiration, w.transpiration_reduction, w.root_effectivity =
+			transpiration, reduction, effectivity
+	}
+
+	// each block's reduction and effectivity for its layers, its uptake
+	// split over them: by root density, at most a layer's water above the
+	// wilting point; what the rooted layers can't give from the block's
+	// other layers (the block as a whole has it, as a 10 cm layer would)
+	room := make([]f64, per_block, a)
+	for b in 0 ..< nob {
+		first := b * per_block
+		n := min(per_block, nols - first)
+		for j in 0 ..< n {
+			i := first + j
+			l := input.soil_layers[i]
+			room[j] = max(0.0, moisture_to_mm(l.moisture - l.permanent_wilting_point, l.thickness))
+			w.transpiration[i] = 0.0
+			w.transpiration_reduction[i] = bw.transpiration_reduction[b]
+			w.root_effectivity[i] = bw.root_effectivity[b]
+		}
+		left := bw.transpiration[b] // [mm]
+		for _ in 0 ..< n {
+			if left <= 0.0 do break
+			open_roots := 0.0
+			for j in 0 ..< n {
+				if room[j] > 0.0 do open_roots += input.root_density[first + j]
+			}
+			if open_roots <= 0.0 do break
+			given := 0.0
+			for j in 0 ..< n {
+				if room[j] <= 0.0 do continue
+				take := min(left * input.root_density[first + j] / open_roots, room[j])
+				w.transpiration[first + j] += take
+				room[j] -= take
+				given += take
+			}
+			left -= given
+		}
+		open_room := 0.0
+		for j in 0 ..< n do open_room += room[j]
+		if left > 0.0 && open_room > 0.0 {
+			for j in 0 ..< n {
+				take := min(left * room[j] / open_room, room[j])
+				w.transpiration[first + j] += take
+				room[j] -= take
+			}
+			left = max(0.0, left - open_room)
+		}
+		if left > 0.0 { 	// only rounding left: by thickness
+			for j in 0 ..< n {
+				w.transpiration[first + j] += left * input.soil_layers[first + j].thickness / blocks[b].thickness
+			}
+		}
+	}
+}
+
+UPTAKE_BLOCK_THICKNESS :: 0.1 // [m]
+
+// The uptake algorithm (the C++ fcCropWaterUptake) on the given layers.
+@(private = "file")
+water_uptake_on_layers :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 	groundwater_table_layer_idx := input.groundwater_table_layer
 	gross_precipitation := input.gross_precipitation
 	current_total_temperature_sum := input.current_total_temperature_sum
@@ -259,23 +384,18 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 			if remaining_total_root_effectivity <= 0.0 {
 				remaining_total_root_effectivity = 0.00001
 			}
-			if ((w.transpiration[i_layer] / 1000.0) / layer_thickness) >
-			   (input.soil_layers[i_layer].moisture -
-					   input.soil_layers[i_layer].permanent_wilting_point) {
-				w.potential_transpiration_deficit =
-					(((w.transpiration[i_layer] / 1000.0) / layer_thickness) -
-						(input.soil_layers[i_layer].moisture -
-								input.soil_layers[i_layer].permanent_wilting_point)) *
-					layer_thickness *
-					1000.0 // [mm]
-				if w.potential_transpiration_deficit < 0.0 {
-					w.potential_transpiration_deficit = 0.0
-				}
-				if w.potential_transpiration_deficit > w.transpiration[i_layer] {
-					w.potential_transpiration_deficit = w.transpiration[i_layer] // [mm]
-				}
-			} else {
-				w.potential_transpiration_deficit = 0.0
+			// what the layer can't give: the planned uptake beyond the water
+			// above the wilting point (at most the planned uptake - the
+			// moisture may be below the wilting point)
+			layer := input.soil_layers[i_layer]
+			uptake := mm_to_moisture(w.transpiration[i_layer], layer.thickness) // [m3 m-3]
+			available := layer.moisture - layer.permanent_wilting_point // [m3 m-3]
+			w.potential_transpiration_deficit = 0.0 // [mm]
+			if uptake > available {
+				w.potential_transpiration_deficit = min(
+					moisture_to_mm(uptake - available, layer.thickness),
+					w.transpiration[i_layer],
+				)
 			}
 			w.transpiration_reduced =
 				w.transpiration[i_layer] * (1.0 - w.transpiration_reduction[i_layer])
@@ -304,8 +424,7 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 			}
 			w.actual_transpiration += w.transpiration[i_layer]
 			if i_layer == groundwater_table_layer_idx {
-				crop_water_uptake_from_groundwater =
-					(w.transpiration[i_layer] / 1000.0) / layer_thickness // [m3 m-3]
+				crop_water_uptake_from_groundwater = mm_to_moisture(w.transpiration[i_layer], layer.thickness) // [m3 m-3]
 			}
 		}
 		if w.potential_transpiration > 0 {

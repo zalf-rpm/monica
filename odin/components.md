@@ -70,7 +70,7 @@ flowchart LR
     Root_System -.->|"rooting_layers"| O3
     Root_System -.->|"rooting_layers"| Photosynthesis
     Root_System -.->|"rooting_layers"| Stress
-    Root_System -->|"root_density, rooting_layers, rooting_zone"| Water_Uptake
+    Root_System -->|"4 values"| Water_Uptake
     Stress -->|"crop_heat_reduction, drought_impact_on_fertility"| Growth
     Stress -->|"oxygen_deficit"| Phenology
     Stress -->|"oxygen_deficit"| Photosynthesis
@@ -603,6 +603,7 @@ Input `Water_Uptake_In`:
 | `reference_evapotranspiration` | `f64` | mm | Et0 |  | today's |
 | `root_density` | `[]f64` | m m-3 | Root_System |  | per layer |
 | `rooting_layers` | `int` | layer# | Root_System |  |  |
+| `rooting_depth` | `f64` | m | Root_System |  |  |
 | `rooting_zone` | `int` | layer# | Root_System |  |  |
 | `transplant_efficiency` | `f64` | 0-1 | Management |  |  |
 | `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
