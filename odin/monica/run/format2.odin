@@ -15,8 +15,7 @@
 // other reference functions) are read as they are and renamed, without
 // warnings.
 //
-// Not yet (an error says so): climate "capnp", new climate columns ("value",
-// "calc" without "from"), per-event output files, "sha256".
+// Not yet (an error says so): climate "capnp", "sha256".
 package run
 
 import nm "../names"
@@ -766,23 +765,31 @@ climate_columns :: proc(f: ^F2, cols: jx.Value) -> jx.Value {
 			header = string(v)
 		case jx.Object:
 			check_keys(f, m.value, F2_COLUMN_KEYS, where_)
-			// a new column: a constant, or a calc with its start value first
-			// (["tmin", ["+", "tmax"]]); a calc of only [op, operand] steps
-			// converts the column of the same name (or "from")
-			calc := jx.array_items(jx.get(m.value, "calc"))
-			if !jx.is_null(jx.get(m.value, "value")) || (len(calc) > 0 && !jx.is_array(calc[0])) {
-				tl.append_errorf(f.errs, "format 2: %s: new columns (without \"from\") aren't supported yet", where_)
+			if is_new_column(m.value) {
+				// a new column: a constant, or a calc with its start value first
+				// (["tmin", ["+", "tmax"]])
+				for k in ([]string{"from", "unit", "pattern"}) {
+					if !jx.is_null(jx.get(m.value, k)) {
+						tl.append_errorf(f.errs, "format 2: %s: a new column (\"value\" or a \"calc\" with its start value) has no \"%s\"", where_, k)
+					}
+				}
+				if v := jx.get(m.value, "value"); !jx.is_null(v) {
+					if !jx.is_number(v) || !jx.is_null(jx.get(m.value, "calc")) {
+						tl.append_errorf(f.errs, "format 2: %s: \"value\" is a number (and no \"calc\")", where_)
+					}
+				}
+				jx.obj_put(&out, m.key, without_x(f, m.value))
 				continue
 			}
 			if from := jx.get(m.value, "from"); jx.is_string(from) {
 				header = jx.string_value_of(from)
 			}
+			if header in headers && (!jx.is_null(jx.get(m.value, "unit")) || !jx.is_null(jx.get(m.value, "pattern"))) {
+				tl.append_errorf(f.errs, "format 2: %s: the column '%s' feeds another element too - this one can't have its own \"unit\" or \"pattern\" (a \"calc\" it can)", where_, header)
+				continue
+			}
 		case:
 			tl.append_errorf(f.errs, "format 2: %s: a column is the file's header or an object", where_)
-			continue
-		}
-		if header in headers {
-			tl.append_errorf(f.errs, "format 2: %s: the column '%s' for two elements isn't supported yet", where_, header)
 			continue
 		}
 		headers[header] = true
@@ -791,29 +798,121 @@ climate_columns :: proc(f: ^F2, cols: jx.Value) -> jx.Value {
 	return jx.Value(out)
 }
 
-// columns (keyed by MONICA's element) -> header-to-acd-names (keyed by the
-// file's header), what the climate CSV reader reads
-climate_columns_to_header_names :: proc(cols: jx.Value, a: Allocator) -> jx.Value {
-	out := make(jx.Object, 0, a)
+// {"value": x} or {"calc": [start, steps...]}: an element not in the file
+is_new_column :: proc(spec: jx.Value) -> bool {
+	calc := jx.array_items(jx.get(spec, "calc"))
+	return !jx.is_null(jx.get(spec, "value")) || (len(calc) > 0 && !jx.is_array(calc[0]))
+}
+
+// columns (keyed by MONICA's element) -> what the climate CSV reader reads:
+// header-to-acd-names (keyed by the file's header) and new_columns (the
+// elements not in the file; also an element from a column that feeds
+// another one already). A calc's operand naming an element of the columns
+// becomes that element's header.
+climate_columns_to_reader :: proc(cols: jx.Value, a: Allocator) -> (header_names, new_columns: jx.Value) {
+	hn := make(jx.Object, 0, a)
+	nc := make(jx.Object, 0, a)
+	// element -> the file's header
+	header_of := make(map[string]string, allocator = context.temp_allocator)
 	for m in jx.object_items(cols) {
-		target := m.key
 		#partial switch v in m.value {
 		case jx.String:
-			jx.obj_put(&out, string(v), jx.s(target, a))
+			header_of[m.key] = string(v)
 		case jx.Object:
-			header := target
-			if from := jx.get(m.value, "from"); jx.is_string(from) {
-				header = jx.string_value_of(from)
+			if !is_new_column(m.value) {
+				from := jx.get(m.value, "from")
+				header_of[m.key] = jx.is_string(from) ? jx.string_value_of(from) : m.key
 			}
+		}
+	}
+	for m in jx.object_items(cols) {
+		target := m.key
+		header := header_of[target] or_else ""
+		if header == "" {
+			// a new column
+			spec := make(jx.Object, 0, a)
+			if v := jx.get(m.value, "value"); !jx.is_null(v) {
+				jx.obj_put(&spec, "value", v)
+			}
+			if c := jx.get(m.value, "calc"); !jx.is_null(c) {
+				jx.obj_put(&spec, "calc", calc_with_headers(c, header_of, true, a))
+			}
+			jx.obj_put(&nc, target, jx.Value(spec))
+			continue
+		}
+		if jx.obj_has(hn, header) {
+			// the column feeds an element already: this one starts from it
+			c := make(jx.Array, 0, a)
+			append(&c, jx.s(header, a))
+			for step in jx.array_items(calc_with_headers(jx.get(m.value, "calc"), header_of, false, a)) {
+				append(&c, step)
+			}
+			jx.obj_put(&nc, target, jx.obj(a, {"calc", jx.Value(c)}))
+			continue
+		}
+		#partial switch v in m.value {
+		case jx.String:
+			jx.obj_put(&hn, string(v), jx.s(target, a))
+		case jx.Object:
 			spec := make(jx.Object, 0, a)
 			pattern := jx.get(m.value, "pattern")
 			jx.obj_put(&spec, "name", jx.s(jx.is_null(pattern) ? target : "pattern-date", a))
 			for k in ([]string{"unit", "calc", "pattern"}) {
 				if x := jx.get(m.value, k); !jx.is_null(x) {
-					jx.obj_put(&spec, k, x)
+					jx.obj_put(&spec, k, k == "calc" ? calc_with_headers(x, header_of, false, a) : x)
 				}
 			}
-			jx.obj_put(&out, header, jx.Value(spec))
+			jx.obj_put(&hn, header, jx.Value(spec))
+		}
+	}
+	return jx.Value(hn), jx.Value(nc)
+}
+
+// a calc with its operands naming elements as the file's headers; `start`:
+// its first item is the start value (a new column's)
+@(private = "file")
+calc_with_headers :: proc(c: jx.Value, header_of: map[string]string, start: bool, a: Allocator) -> jx.Value {
+	operand :: proc(x: jx.Value, header_of: map[string]string, a: Allocator) -> jx.Value {
+		#partial switch v in x {
+		case jx.String:
+			if h, ok := header_of[string(v)]; ok {
+				return jx.s(h, a)
+			}
+		case jx.Object:
+			o := make(jx.Object, 0, a)
+			for m in v {
+				switch m.key {
+				case "column":
+					append(&o, jx.Member{m.key, operand(m.value, header_of, a)})
+				case "calc":
+					append(&o, jx.Member{m.key, calc_with_headers(m.value, header_of, false, a)})
+				case:
+					append(&o, m)
+				}
+			}
+			return jx.Value(o)
+		}
+		return x
+	}
+	items := jx.array_items(c)
+	if !jx.is_array(c) {
+		return c
+	}
+	if !start && len(items) > 0 && jx.is_string(items[0]) {
+		// a single step [op, operand]
+		items = []jx.Value{c}
+	}
+	out := make(jx.Array, 0, len(items), a)
+	for x, i in items {
+		if start && i == 0 {
+			append(&out, operand(x, header_of, a))
+			continue
+		}
+		step := jx.array_items(x)
+		if len(step) == 2 {
+			append(&out, jx.arr(a, step[0], operand(step[1], header_of, a)))
+		} else {
+			append(&out, x)
 		}
 	}
 	return jx.Value(out)
@@ -834,12 +933,21 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	o := make(jx.Object, 0, f.a)
 	file := jx.get(out, "file")
 	write_file := jx.get(out, "write_file")
-	jx.obj_put(&o, "write_file", jx.is_null(write_file) ? jx.b(jx.is_string(file)) : write_file)
+	// written when there is a file: output's or an event's
+	has_file := jx.is_string(file)
+	for e in jx.array_items(jx.get(out, "events")) {
+		has_file ||= jx.is_string(jx.get(e, "file"))
+	}
+	jx.obj_put(&o, "write_file", jx.is_null(write_file) ? jx.b(has_file) : write_file)
 	if jx.is_string(file) {
 		jx.obj_put(&o, "file", jx.s(relative_to(f, jx.string_value_of(file)), f.a))
 	}
-	if jx.bool_value_of(jx.get(out, "file_per_event")) {
-		tl.append_error(f.errs, "format 2: output.file_per_event isn't supported yet - use monica-run -m")
+	file_per_event := jx.bool_value_of(jx.get(out, "file_per_event"))
+	if file_per_event {
+		if !jx.is_string(file) {
+			tl.append_error(f.errs, "format 2: output.file_per_event: the events' files are named after output.file - give it")
+		}
+		jx.obj_put(&o, "file_per_event", jx.b(true))
 	}
 	rows := jx.get(out, "rows_as_objects")
 	if old := jx.get(out, "obj_outputs"); !jx.is_null(old) {
@@ -865,13 +973,31 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 		jx.obj_put(&o, "csv", jx.Value(c))
 	}
 	evs := make(jx.Array, 0, f.a)
+	files := make(map[string]string, allocator = context.temp_allocator) // file -> where
+	if jx.is_string(file) {
+		files[jx.string_value(o, "file")] = "output.file"
+	}
 	for e, i in jx.array_items(jx.get(out, "events")) {
 		where_ := fmt.aprintf("output.events[%d]", i, allocator = f.a)
 		check_keys(f, e, F2_EVENT_KEYS, where_)
-		if !jx.is_null(jx.get(e, "file")) {
-			tl.append_errorf(f.errs, "format 2: %s: a \"file\" per event isn't supported yet", where_)
+		ev := jx.get(e, "event")
+		if !jx.is_string(ev) && !jx.is_array(ev) && !jx.is_object(ev) {
+			tl.append_errorf(f.errs, "format 2: %s.event: an event (a name, a date pattern, [\"while\" ...], an object), not %s", where_, jx.dump(ev, context.temp_allocator))
 		}
-		append(&evs, jx.Value(jx.obj(f.a, {"event", jx.get(e, "event")}, {"columns", jx.get(e, "columns")})))
+		eo := jx.obj(f.a, {"event", ev}, {"columns", jx.get(e, "columns")}).(jx.Object)
+		if ef := jx.get(e, "file"); !jx.is_null(ef) {
+			if !jx.is_string(ef) || jx.string_value_of(ef) == "" {
+				tl.append_errorf(f.errs, "format 2: %s.file: a path, not %s", where_, jx.dump(ef, context.temp_allocator))
+			} else {
+				path := relative_to(f, jx.string_value_of(ef))
+				if other, dup := files[path]; dup {
+					tl.append_errorf(f.errs, "format 2: %s.file: '%s' is %s's file too", where_, jx.string_value_of(ef), other)
+				}
+				files[path] = where_
+				jx.obj_put(&eo, "file", jx.s(path, f.a))
+			}
+		}
+		append(&evs, jx.Value(eo))
 	}
 	jx.obj_put(&o, "events", jx.Value(evs))
 	return jx.Value(o)

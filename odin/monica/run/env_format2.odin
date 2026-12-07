@@ -197,7 +197,11 @@ climate_csv_options :: proc(doc: jx.Value, allocator := context.allocator) -> cl
 	o := make(jx.Object, 0, a)
 	for m in jx.object_items(csv) {
 		if m.key == "columns" {
-			jx.obj_put(&o, "header-to-acd-names", climate_columns_to_header_names(m.value, a))
+			hn, nc := climate_columns_to_reader(m.value, a)
+			jx.obj_put(&o, "header-to-acd-names", hn)
+			if len(nc.(jx.Object)) > 0 {
+				jx.obj_put(&o, "new_columns", nc)
+			}
 		} else {
 			jx.obj_put(&o, m.key, m.value)
 		}

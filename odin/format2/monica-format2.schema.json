@@ -30,14 +30,14 @@
               "type": "object",
               "properties": {
                 "column_names": {"type": "array", "items": {"type": "string"}},
-                "data_end_line": {},
-                "data_start_line": {},
+                "data_end_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
+                "data_start_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
                 "decimal_separator": {},
-                "header_line": {},
-                "header_lines": {},
+                "header_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
+                "header_lines": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
                 "missing_values": {},
                 "separator": {"type": "string"},
-                "units_line": {},
+                "units_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
                 "csv-separator": {"type": "string", "deprecated": true, "deprecationMessage": "the old name of 'separator'"},
                 "header": {
                   "type": "array",
@@ -45,16 +45,56 @@
                   "deprecated": true,
                   "deprecationMessage": "the old name of 'column_names'"
                 },
-                "line-no-of-data-start": {"deprecated": true, "deprecationMessage": "the old name of 'data_start_line'"},
-                "line_no_of_data_start": {"deprecated": true, "deprecationMessage": "the old name of 'data_start_line'"},
-                "no-of-climate-file-header-lines": {"deprecated": true, "deprecationMessage": "the old name of 'header_lines'"},
-                "no_of_header_lines": {"deprecated": true, "deprecationMessage": "the old name of 'header_lines'"},
-                "line-no-of-header-line": {"deprecated": true, "deprecationMessage": "the old name of 'header_line'"},
-                "line_no_of_header_line": {"deprecated": true, "deprecationMessage": "the old name of 'header_line'"},
-                "line-no-of-data-end": {"deprecated": true, "deprecationMessage": "the old name of 'data_end_line'"},
-                "line_no_of_data_end": {"deprecated": true, "deprecationMessage": "the old name of 'data_end_line'"},
-                "line-no-of-units-line": {"deprecated": true, "deprecationMessage": "the old name of 'units_line'"},
-                "line_no_of_units_line": {"deprecated": true, "deprecationMessage": "the old name of 'units_line'"},
+                "line-no-of-data-start": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'data_start_line'"
+                },
+                "line_no_of_data_start": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'data_start_line'"
+                },
+                "no-of-climate-file-header-lines": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'header_lines'"
+                },
+                "no_of_header_lines": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'header_lines'"
+                },
+                "line-no-of-header-line": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'header_line'"
+                },
+                "line_no_of_header_line": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'header_line'"
+                },
+                "line-no-of-data-end": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'data_end_line'"
+                },
+                "line_no_of_data_end": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'data_end_line'"
+                },
+                "line-no-of-units-line": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'units_line'"
+                },
+                "line_no_of_units_line": {
+                  "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                  "deprecated": true,
+                  "deprecationMessage": "the old name of 'units_line'"
+                },
                 "decimal-separator": {"deprecated": true, "deprecationMessage": "the old name of 'decimal_separator'"},
                 "missing-values": {"deprecated": true, "deprecationMessage": "the old name of 'missing_values'"},
                 "columns": {
@@ -1205,7 +1245,7 @@
     "Species": {
       "type": "object",
       "properties": {
-        "aboveground_organ": {},
+        "aboveground_organ": {"type": "array", "items": {"type": "boolean"}},
         "aekc": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: J mol-1"},
         "aeko": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: J mol-1"},
         "aevc": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: J mol-1"},
@@ -1278,7 +1318,7 @@
           "description": "unit: kgN kgDM-1 (a guess)"
         },
         "stage_mobilization_from_storage_coeff": {"anyOf": [{"type": "array"}, {"$ref": "#/definitions/numbers_with_unit"}], "description": "unit: 0-1 (a guess)"},
-        "storage_organ": {},
+        "storage_organ": {"type": "array", "items": {"type": "boolean"}},
         "target_n30": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kgN ha-1"},
         "target_n_sampling_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kgN ha-1"},
         "transition_stage_leaf_exp": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
@@ -1443,8 +1483,18 @@
           "deprecated": true,
           "deprecationMessage": "the old name of 'stage_mobilization_from_storage_coeff'"
         },
-        "AbovegroundOrgan": {"deprecated": true, "deprecationMessage": "the old name of 'aboveground_organ'"},
-        "StorageOrgan": {"deprecated": true, "deprecationMessage": "the old name of 'storage_organ'"},
+        "AbovegroundOrgan": {
+          "type": "array",
+          "items": {"type": "boolean"},
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'aboveground_organ'"
+        },
+        "StorageOrgan": {
+          "type": "array",
+          "items": {"type": "boolean"},
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'storage_organ'"
+        },
         "SamplingDepth": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: m",
@@ -3896,14 +3946,14 @@
       "type": "object",
       "properties": {
         "column_names": {"type": "array", "items": {"type": "string"}},
-        "data_end_line": {},
-        "data_start_line": {},
+        "data_end_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
+        "data_start_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
         "decimal_separator": {},
-        "header_line": {},
-        "header_lines": {},
+        "header_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
+        "header_lines": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
         "missing_values": {},
         "separator": {"type": "string"},
-        "units_line": {},
+        "units_line": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}]},
         "csv-separator": {"type": "string", "deprecated": true, "deprecationMessage": "the old name of 'separator'"},
         "header": {
           "type": "array",
@@ -3911,16 +3961,56 @@
           "deprecated": true,
           "deprecationMessage": "the old name of 'column_names'"
         },
-        "line-no-of-data-start": {"deprecated": true, "deprecationMessage": "the old name of 'data_start_line'"},
-        "line_no_of_data_start": {"deprecated": true, "deprecationMessage": "the old name of 'data_start_line'"},
-        "no-of-climate-file-header-lines": {"deprecated": true, "deprecationMessage": "the old name of 'header_lines'"},
-        "no_of_header_lines": {"deprecated": true, "deprecationMessage": "the old name of 'header_lines'"},
-        "line-no-of-header-line": {"deprecated": true, "deprecationMessage": "the old name of 'header_line'"},
-        "line_no_of_header_line": {"deprecated": true, "deprecationMessage": "the old name of 'header_line'"},
-        "line-no-of-data-end": {"deprecated": true, "deprecationMessage": "the old name of 'data_end_line'"},
-        "line_no_of_data_end": {"deprecated": true, "deprecationMessage": "the old name of 'data_end_line'"},
-        "line-no-of-units-line": {"deprecated": true, "deprecationMessage": "the old name of 'units_line'"},
-        "line_no_of_units_line": {"deprecated": true, "deprecationMessage": "the old name of 'units_line'"},
+        "line-no-of-data-start": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'data_start_line'"
+        },
+        "line_no_of_data_start": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'data_start_line'"
+        },
+        "no-of-climate-file-header-lines": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'header_lines'"
+        },
+        "no_of_header_lines": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'header_lines'"
+        },
+        "line-no-of-header-line": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'header_line'"
+        },
+        "line_no_of_header_line": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'header_line'"
+        },
+        "line-no-of-data-end": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'data_end_line'"
+        },
+        "line_no_of_data_end": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'data_end_line'"
+        },
+        "line-no-of-units-line": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'units_line'"
+        },
+        "line_no_of_units_line": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'units_line'"
+        },
         "decimal-separator": {"deprecated": true, "deprecationMessage": "the old name of 'decimal_separator'"},
         "missing-values": {"deprecated": true, "deprecationMessage": "the old name of 'missing_values'"}
       },
@@ -3943,11 +4033,11 @@
     "Serialized_Load": {
       "type": "object",
       "properties": {
-        "at_start": {},
-        "from_json": {},
-        "path": {},
-        "atStart": {"deprecated": true, "deprecationMessage": "the old name of 'at_start'"},
-        "fromJson": {"deprecated": true, "deprecationMessage": "the old name of 'from_json'"}
+        "at_start": {"type": "boolean"},
+        "from_json": {"type": "boolean"},
+        "path": {"type": "string"},
+        "atStart": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'at_start'"},
+        "fromJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'from_json'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -3955,13 +4045,18 @@
     "Serialized_Save": {
       "type": "object",
       "properties": {
-        "at_end": {},
-        "no_of_previous_days_serialized_climate_data": {},
-        "path": {},
-        "to_json": {},
-        "atEnd": {"deprecated": true, "deprecationMessage": "the old name of 'at_end'"},
-        "toJson": {"deprecated": true, "deprecationMessage": "the old name of 'to_json'"},
-        "noOfPreviousDaysSerializedClimateData": {"deprecated": true, "deprecationMessage": "the old name of 'no_of_previous_days_serialized_climate_data'"}
+        "at_end": {"type": "boolean"},
+        "no_of_previous_days_serialized_climate_data": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
+        "path": {"type": "string"},
+        "to_json": {"type": "boolean"},
+        "atEnd": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'at_end'"},
+        "toJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'to_json'"},
+        "noOfPreviousDaysSerializedClimateData": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: d",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'no_of_previous_days_serialized_climate_data'"
+        }
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -3969,11 +4064,21 @@
     "Avg_Soil_Temp": {
       "type": "object",
       "properties": {
-        "days": {},
-        "depth": {},
-        "min_temperature": {},
-        "Tavg": {"deprecated": true, "deprecationMessage": "the old name of 'min_temperature'"},
-        "tavg": {"deprecated": true, "deprecationMessage": "the old name of 'min_temperature'"}
+        "days": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
+        "depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m"},
+        "min_temperature": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
+        "Tavg": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: °C",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'min_temperature'"
+        },
+        "tavg": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: °C",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'min_temperature'"
+        }
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -4025,22 +4130,40 @@
     "Intercropping": {
       "type": "object",
       "properties": {
-        "auto_ph_reduction": {},
-        "dvs_ph_reduction": {},
-        "is_intercropping": {},
-        "k_s": {},
-        "k_t": {},
-        "ph_reduction": {},
-        "reader_sr": {},
-        "sequential_water_use": {},
-        "two_way_sync": {},
-        "writer_sr": {},
-        "PHredux": {"deprecated": true, "deprecationMessage": "the old name of 'ph_reduction'"},
-        "ph_redux": {"deprecated": true, "deprecationMessage": "the old name of 'ph_reduction'"},
-        "DVS_PHr": {"deprecated": true, "deprecationMessage": "the old name of 'dvs_ph_reduction'"},
-        "dvs_ph_redux": {"deprecated": true, "deprecationMessage": "the old name of 'dvs_ph_reduction'"},
-        "auto_PHredux": {"deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"},
-        "auto_ph_redux": {"deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"}
+        "auto_ph_reduction": {"type": "boolean"},
+        "dvs_ph_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}]},
+        "is_intercropping": {"type": "boolean"},
+        "k_s": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "k_t": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "ph_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
+        "reader_sr": {"type": "string"},
+        "sequential_water_use": {"type": "boolean"},
+        "two_way_sync": {"type": "boolean"},
+        "writer_sr": {"type": "string"},
+        "PHredux": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: 0-1 (a guess)",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'ph_reduction'"
+        },
+        "ph_redux": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: 0-1 (a guess)",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'ph_reduction'"
+        },
+        "DVS_PHr": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'dvs_ph_reduction'"
+        },
+        "dvs_ph_redux": {
+          "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'dvs_ph_reduction'"
+        },
+        "auto_PHredux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"},
+        "auto_ph_redux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}

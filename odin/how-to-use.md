@@ -165,6 +165,9 @@ checks while typing - put `"$schema": "monica-format2.schema.json"` (the path
 to it) at the top of a document, or map `*.jsonc` to it in the editor's
 settings.
 
+Every parameter, its value, its unit and its old names: `format2/reference.md`
+(written by `monica-run --reference FILE`, from the same tables).
+
 ### What runs: `--resolved`
 
     monica-run --resolved env.jsonc sim.json    # writes env.jsonc, runs nothing
@@ -283,6 +286,16 @@ column of the file by its header name (in MONICA's unit, if it is mapped to an
 element), or `{"column": "x", "calc": [...]}` for brackets. The order is: the
 file's number, its unit, the array form's arithmetic, `calc`.
 
+In format 2 the columns are `climate.csv.columns`, keyed by MONICA's element:
+`"tmax": "Tx"` (the file's column), `"globrad": {"from": "Rs", "unit": "J/cm2"}`,
+`"x2": {"from": "Tx", "calc": [["*", 2]]}`; an element whose column has its name
+needs no entry. One column may feed several elements (`"tmax": "Tx", "x1": "Tx"`;
+the second one can't have its own unit). Elements not in the file are new
+columns: a constant, `"co2": {"value": 400}`, or a calc that starts with its start
+value (a column or a number), `"wind": {"calc": ["tmax", ["-", "tmin"]]}`. In a
+format 2 calc an operand may also name an element of the columns (it means that
+element's column, in MONICA's unit).
+
 Errors name the line, the column and the value that can't be read, the
 required elements without a column (with how each column was mapped), names in
 `header-to-acd-names` MONICA doesn't know, and the first missing day. Warnings
@@ -290,6 +303,14 @@ required elements without a column (with how each column was mapped), names in
 `precip`, `globrad` beyond 0..50 MJ m-2, `relhumid` beyond 0..100 %.
 
 ## Getting the results out
+
+In format 2 the events go to `output.file`, each section under its name, or to
+stdout without one. An event with its own `"file"` (relative to the document)
+goes there, only its rows: `{"event": "crop", "file": "crops.csv", "columns":
+[...]}`. With `"file_per_event": true` every event without a file of its own
+gets one named after `output.file` and the event: `sim-out_daily.csv`,
+`sim-out_crop.csv`. (`monica-run -m` does that too, with a warning; it was
+`sim-out_section_daily.csv`.)
 
 Output columns can name any value by path (`plan-reflective-outputs.md`), with
 its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:

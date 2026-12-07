@@ -163,7 +163,7 @@ layer without `soil_sand_content` gets it from `soil_texture`, as the merge alre
   `{"calc": ["tmin", ["+", "tmax"], ["/", 2]]}` (from other columns). A calc that starts with
   its start value (a column or a number) makes a new column; one of only `[op, operand]`
   steps converts the column of the same name (or `from`) - the old `["globrad", "/", 100]`
-  is `"globrad": {"calc": [["/", 100]]}`. (New columns: not yet, step 5.)
+  is `"globrad": {"calc": [["/", 100]]}`. (New columns: done, step 5.)
 - the old names of the dates stay elements: `"de-date": "DE-date"`, `"iso-date": "Date"`
 
 The file's columns that already have MONICA's names need no entry (as now). One file column
@@ -321,8 +321,17 @@ already.
    `pixi run check-format2-schema` that the examples are valid under it; the suite's 68
    converted documents are). Also fixed on the way: a Cutting's shares were percent
    (`cut-max-assimilation-rate`, `export: {"leaf": 80}`): now `max_assimilation_rate_after_cut`
-   and `export_shares` (fractions; `export` is true/false only). Not done: the reference
-   documentation from the tags (the schema's descriptions have the units).
-5. Climate `columns` with new columns; per-event output files (then `-m` goes); the
-   40 × 5 cm check.
+   and `export_shares` (fractions; `export` is true/false only). The reference
+   documentation from the tags: `monica-run --reference FILE` writes
+   `odin/format2/reference.md` (every parameter set, its names, values, units, old names
+   and where it stands; a test checks it is current). On the way the keys read into a field
+   of another name (`FIELD_ALIASES`: intercropping, serialized state, the average soil
+   temperature of an automatic sowing, the CSV line numbers) and lists of true/false are
+   checked too.
+5. Climate `columns` with new columns - done 2026-12-07: a constant or a calc from its
+   start value, computed per day after the file's columns (the reader's `new_columns`); a
+   calc's operand may name an element (its column); one column may feed several elements.
+   Per-event output files - done 2026-12-07: an event's `"file"`, `file_per_event`
+   (`sim-out_daily.csv`); `-m` is `file_per_event` now, with a warning (its files were
+   `sim-out_section_daily.csv`) - to go with MONICA 4.0. The 40 × 5 cm check.
 6. Servers: format 2 natively, content hashes; zalfmas_common.

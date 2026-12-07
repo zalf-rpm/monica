@@ -105,7 +105,7 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 	climate := jx.get(env, "climate")
 	testing.expect_value(t, jx.string_value_of(jx.array_items(jx.get(climate, "files"))[0]), "dir/climate.csv")
 	testing.expect_value(t, jx.string_value(jx.get(climate, "csv"), "separator"), ";")
-	h2a := run.climate_columns_to_header_names(jx.get_path(climate, "csv", "columns"), context.temp_allocator)
+	h2a, _ := run.climate_columns_to_reader(jx.get_path(climate, "csv", "columns"), context.temp_allocator)
 	testing.expect_value(t, jx.string_value(h2a, "DE-date"), "de-date")
 	testing.expect_value(t, jx.string_value(jx.get(h2a, "Strahlung"), "name"), "globrad")
 	testing.expect_value(t, jx.string_value(jx.get(env, "run"), "start"), "1991-01-01")
@@ -457,7 +457,8 @@ test_format2_value_checks :: proc(t: ^testing.T) {
 		"format": "monica/2",
 		"site": {"latitude": "52", "soil_profile": [{"thickness": [30, "cm"], "sand": [60, "%"], "ph": "7",
 			"bulk_density": [1.4, "g cm-3"], "organic_carbon": [1, "kg"], "ka5_texture_class": 3}]},
-		"parameters": {"simulation": {"use_automatic_irrigation": 1}},
+		"parameters": {"simulation": {"use_automatic_irrigation": 1, "serialized_state": {"load": {"at_start": 1}}},
+			"crop_module": {"intercropping": {"k_s": "x"}}},
 		"rotation": [{"worksteps": [
 			{"date": "1991-13-01", "type": "MineralFertilization", "amount": [40, "kg N"]},
 			{"date": "1991-04-01", "type": "MineralFertilization", "amount": [0.004, "kgN m-2"]},
@@ -473,6 +474,9 @@ test_format2_value_checks :: proc(t: ^testing.T) {
 			`rotation[0].worksteps[0].date: a date ("YYYY-MM-DD"), not "1991-13-01"`,
 			`rotation[0].worksteps[0].amount: 'kg N' doesn't fit 'kgN ha-1'`,
 			`a Cutting's "export" is true or false`,
+			// keys whose field has another name (FIELD_ALIASES)
+			`serialized_state.load.at_start: true or false, not 1`,
+			`intercropping.k_s: a number`,
 		}) {
 		testing.expectf(t, has_message(errs.errors, part), "missing error: %s in %v", part, errs.errors)
 	}
@@ -524,4 +528,45 @@ test_format2_schema_current :: proc(t: ^testing.T) {
 	testing.expectf(t, rerr == nil, "odin/format2/monica-format2.schema.json: %v", rerr)
 	have, _ := strings.replace_all(string(have_bytes), "\r\n", "\n")
 	testing.expect(t, have == want, "odin/format2/monica-format2.schema.json isn't current - regenerate it: build/monica-run --schema format2/monica-format2.schema.json")
+}
+
+@(test)
+test_format2_reference_current :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	want := run.format2_reference()
+	have_bytes, rerr := os.read_entire_file("odin/format2/reference.md", context.allocator)
+	testing.expectf(t, rerr == nil, "odin/format2/reference.md: %v", rerr)
+	have, _ := strings.replace_all(string(have_bytes), "\r\n", "\n")
+	testing.expect(t, have == want, "odin/format2/reference.md isn't current - regenerate it: build/monica-run --reference format2/reference.md")
+}
+
+// output: an event's own "file" (relative to the document), file_per_event,
+// write_file's default, and the errors
+@(test)
+test_format2_output_files :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	env, errs := run.format2_resolve(parse(t, `{"format": "monica/2", "output": {"events": [
+		{"event": "daily", "columns": ["Date"]},
+		{"event": "crop", "file": "crops.csv", "columns": ["Yield"]}]}}`), "dir/")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	out := jx.get(env, "output")
+	testing.expect(t, jx.bool_value_of(jx.get(out, "write_file"))) // an event's file is a file
+	evs := jx.array_items(jx.get(out, "events"))
+	testing.expect_value(t, jx.string_value(evs[1], "file"), "dir/crops.csv")
+	testing.expect(t, jx.is_null(jx.get(evs[0], "file")))
+
+	_, errs = run.format2_resolve(parse(t, `{"format": "monica/2", "output": {"file": "out.csv", "file_per_event": true, "events": [
+		{"event": "daily", "file": "out.csv", "columns": ["Date"]},
+		{"event": "crop", "file": "c.csv", "columns": ["Yield"]},
+		{"event": "run", "file": "c.csv", "columns": ["Yield"]},
+		{"event": 3, "columns": ["Yield"]}]}}`), "")
+	for part in ([]string {
+			`output.events[0].file: 'out.csv' is output.file's file too`,
+			`output.events[2].file: 'c.csv' is output.events[1]'s file too`,
+			`output.events[3].event: an event`,
+		}) {
+		testing.expectf(t, has_message(errs.errors, part), "missing error: %s in %v", part, errs.errors)
+	}
+	_, errs = run.format2_resolve(parse(t, `{"format": "monica/2", "output": {"file_per_event": true}}`), "")
+	testing.expect(t, has_message(errs.errors, "output.file_per_event: the events' files are named after output.file"))
 }

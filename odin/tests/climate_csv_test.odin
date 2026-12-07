@@ -9,6 +9,7 @@ import clim "../support/climate"
 import d "../support/date"
 import jx "../support/jsonx"
 import tl "../support/tools"
+import run "../monica/run"
 
 // Reads `csv` with the options given as JSON.
 @(private = "file")
@@ -201,4 +202,63 @@ test_climate_csv_order_and_messages :: proc(t: ^testing.T) {
 	if !expect_ok(t, warn) {return}
 	testing.expect_value(t, len(warn.warnings), 1)
 	testing.expect(t, strings.contains(warn.warnings[0], "tmin > tmax on 1 day(s), the first on 2000-01-01"))
+}
+
+// "new_columns": elements not in the file - a constant, or a calc from a
+// start value (a column, in MONICA's unit) - and the errors
+@(test)
+test_csv_new_columns :: proc(t: ^testing.T) {
+	csv := "iso-date,tmin,tmax,precip,globrad\n1991-01-01,-2,4,1,3\n1991-01-02,0,6,0,4\n"
+	r := read(t, `{"new_columns": {
+		"co2": {"value": 400},
+		"wind": {"calc": ["tmax", ["-", "tmin"], ["/", 2]]},
+		"relhumid": {"calc": [70]}}}`, csv)
+	if expect_ok(t, r) {
+		da := r.result
+		testing.expect_value(t, values(&da, .co2)[1], 400)
+		testing.expect_value(t, values(&da, .wind)[0], 3)
+		testing.expect_value(t, values(&da, .wind)[1], 3)
+		testing.expect_value(t, values(&da, .relhumid)[0], 70)
+	}
+	// a start column in MONICA's unit: globrad J/cm2 -> MJ/m2
+	r = read(t, `{"header-to-acd-names": {"globrad": {"name": "globrad", "unit": "J/cm2"}},
+		"new_columns": {"x1": {"calc": ["globrad"]}}}`, "iso-date,tmin,tmax,precip,globrad\n1991-01-01,-2,4,1,300\n")
+	if expect_ok(t, r) {
+		da := r.result
+		testing.expect_value(t, values(&da, .x1)[0], 3)
+	}
+	for c in ([]struct {
+			options, msg: string,
+		} {
+			{`{"new_columns": {"tmax": {"value": 1}}}`, "the file's column 'tmax' is tmax too"},
+			{`{"new_columns": {"rain": {"value": 1}}}`, "new column 'rain': not a climate element"},
+			{`{"new_columns": {"iso-date": {"value": 1}}}`, "new column 'iso-date': not a climate element"},
+			{`{"new_columns": {"wind": {"calc": ["speed"]}}}`, "operand 'speed' is not a column of the file"},
+			{`{"new_columns": {"wind": {"calc": [["*", 2]]}}}`, "{\"calc\": [start, steps...]}"},
+		}) {
+		r = read(t, c.options, csv)
+		testing.expectf(t, strings.contains(errors_text(r), c.msg), "%s: %s", c.msg, errors_text(r))
+	}
+}
+
+// format 2's climate.csv.columns: new columns, operands by element, one
+// column feeding two elements
+@(test)
+test_csv_format2_columns :: proc(t: ^testing.T) {
+	doc := jx.parse_json_string(`{"climate": {"csv": {"separator": ";", "columns": {
+		"iso-date": "Datum", "tmin": "Tn", "tmax": "Tx", "precip": "RR", "globrad": "G",
+		"x1": "Tx",
+		"x2": {"from": "Tx", "calc": [["*", 2]]},
+		"co2": {"value": 400},
+		"wind": {"calc": ["tmax", ["-", "tmin"]]}}}}, "site": {"latitude": 52}}`, context.temp_allocator).result
+	o := run.climate_csv_options(doc, context.temp_allocator)
+	r := clim.read_climate_data_from_csv_string_via_headers("Datum;Tn;Tx;RR;G\n1991-01-01;-2;4;1;3\n", o, context.temp_allocator)
+	if expect_ok(t, r) {
+		da := r.result
+		testing.expect_value(t, values(&da, .tmax)[0], 4)
+		testing.expect_value(t, values(&da, .x1)[0], 4)
+		testing.expect_value(t, values(&da, .x2)[0], 8)
+		testing.expect_value(t, values(&da, .co2)[0], 400)
+		testing.expect_value(t, values(&da, .wind)[0], 6)
+	}
 }

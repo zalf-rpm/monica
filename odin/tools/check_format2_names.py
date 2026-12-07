@@ -72,7 +72,9 @@ NOT_NAMES = {
                     "name", "pattern", "unit", "calc", "csv-separator",
                     "line-no-of-data-start", "no-of-climate-file-header-lines",
                     "line-no-of-header-line", "line-no-of-data-end",
-                    "line-no-of-units-line", "decimal-separator", "missing-values"},
+                    "line-no-of-units-line", "decimal-separator", "missing-values",
+                    # climate.csv.columns' new columns, as the reader gets them
+                    "new_columns", "value"},
 }
 
 sig = re.compile(r'^(\w+)\s*::\s*proc\s*\(', re.M)

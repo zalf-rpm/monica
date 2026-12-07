@@ -45,7 +45,7 @@ print_help :: proc() {
 	fmt.println(
 		" -ed  | --end-date ISO-DATE (default: end of given climate data) ... date in iso-date-format yyyy-mm-dd",
 	)
-	fmt.println(" -m   | --write-multiple-output-files ... write one output file per output section ")
+	fmt.println(" -m   | --write-multiple-output-files ... (old) a file per event - \"file_per_event\": true in the output section")
 	fmt.println(" -op  | --path-to-output DIRECTORY (default: .) ... path to output directory")
 	fmt.println(" -o   | --path-to-output-file FILE ... path to output file")
 	fmt.println(" -c   | --path-to-crop FILE (default: ./crop.json) ... path to crop.json file")
@@ -54,6 +54,7 @@ print_help :: proc() {
 	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
 	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (plan-format2.md) to FILE and stop")
 	fmt.println("      --schema FILE ... write the JSON Schema of format 2 (for editors) to FILE and stop")
+	fmt.println("      --reference FILE ... write the reference of format 2's parameters (Markdown) to FILE and stop")
 	fmt.println()
 	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
 }
@@ -118,6 +119,13 @@ main :: proc() {
 			i += 1
 			schema := jx.dump_pretty(run.format2_schema(context.allocator), context.allocator)
 			if err := os.write_entire_file(args[i], transmute([]byte)strings.concatenate({schema, "\n"})); err != nil {
+				fmt.eprintfln("Error: couldn't write %s: %v", args[i], err)
+				os.exit(1)
+			}
+			os.exit(0)
+		case arg == "--reference" && i + 1 < len(args):
+			i += 1
+			if err := os.write_entire_file(args[i], transmute([]byte)run.format2_reference(context.allocator)); err != nil {
 				fmt.eprintfln("Error: couldn't write %s: %v", args[i], err)
 				os.exit(1)
 			}
@@ -251,110 +259,102 @@ main :: proc() {
 		precision = clamp(jx.int_value_of(pv), 1, 17)
 	}
 
+	// where each section (event) goes: its own "file", one of its own with
+	// file_per_event (named after the output file: sim-out_daily.csv), else
+	// the output file, or stdout
+	file_per_event := jx.bool_value_of(jx.get(output, "file_per_event"))
 	if write_multiple_output_files {
-		_, filename := tl.split_path_to_file(jx.string_value(output, "file"), a)
-		filename_without_ext := filename
-		if path_to_output_file != "" {
-			path, fn := tl.split_path_to_file(path_to_output_file, a)
-			if len(path) > 0 {
-				trimmed := strings.trim_suffix(path, "/")
-				trimmed = strings.trim_suffix(trimmed, "\\")
-				path_to_output_dir = strings.clone(trimmed, a)
-			}
-			filename = fn
+		fmt.eprintln("Warning: -m is the old way to write a file per event - set \"file_per_event\": true in the output section (format 2)")
+		file_per_event = true
+	}
+	write_file := jx.bool_value_of(jx.get(output, "write_file"))
+	events := jx.array_items(jx.get(output, "events"))
+	targets := make([]string, len(out.data), a)
+	for section, i in out.data {
+		ev_file := ""
+		if write_file && i < len(events) {
+			ev_file = jx.string_value(events[i], "file")
 		}
-		if dot := strings.last_index(filename, "."); dot != -1 {
-			filename_without_ext = filename[:dot]
+		switch {
+		case ev_file != "":
+			targets[i] = tl.fix_system_separator(ev_file, a)
+		case file_per_event:
+			base := path_to_output_file != "" ? path_to_output_file : jx.string_value(output, "file")
+			dir, filename := tl.split_path_to_file(base, a)
+			dir = strings.trim_right(dir, "/\\")
+			if dir == "" {
+				dir = path_to_output_dir
+			}
+			stem := filename
+			if dot := strings.last_index(filename, "."); dot != -1 {
+				stem = filename[:dot]
+			}
+			if stem == "" {
+				stem = "sim-out"
+			}
+			targets[i] = tl.fix_system_separator(
+				strings.concatenate({dir, "/", stem, "_", sanitize_section_filename(section.orig_spec, a), ".csv"}, a),
+				a,
+			)
+		case:
+			targets[i] = path_to_output_file // "" = stdout
 		}
+	}
 
-		write_output_file := true
-		if path_to_output_dir != "" && !tl.ensure_dir_exists(path_to_output_dir, a) {
-			fmt.eprintfln("Error failed to create path: '%s'.", path_to_output_dir)
-			write_output_file = false
+	written := make(map[string]bool, allocator = a)
+	for target, i in targets {
+		if target in written {
+			continue
 		}
+		written[target] = true
+		// the output file (or stdout) holds its sections each with its name;
+		// an event's own file only its rows
+		own_file := target != path_to_output_file
 
-		for section in out.data {
-			sanitized := sanitize_section_filename(section.orig_spec, a)
-
-			using_file := false
-			fout: ^os.File
-			if write_output_file {
-				section_path := tl.fix_system_separator(
-					strings.concatenate({path_to_output_dir, "/", filename_without_ext, "_section_", sanitized, ".csv"}, a),
-					a,
-				)
-				ferr: os.Error
-				fout, ferr = os.open(section_path, os.O_WRONLY | os.O_CREATE | os.O_TRUNC)
-				if ferr != nil {
-					fmt.eprintfln("Error while opening output file \"%s\"", section_path)
-				} else {
-					using_file = true
-				}
-			}
-
-			// buffered: sim-min-out_section_daily.csv alone is thousands of rows -
-			// unbuffered os.File writes were one write() syscall per cell.
-			bw: bufio.Writer
-			bufio.writer_init(&bw, using_file ? os.to_stream(fout) : os.to_stream(os.stdout), 1 << 16, a)
-			w := bufio.writer_to_stream(&bw)
-
-			if !using_file {
-				io.write_string(w, "\"")
-				io.write_string(w, sanitized)
-				io.write_string(w, "\"\r\n")
-			}
-
-			mio.write_output_header_rows(w, section.output_ids[:], csv_sep, include_header_row, include_units_row, include_agg_rows)
-			if return_obj_outputs {
-				mio.write_output_obj(w, section.output_ids[:], section.results_obj[:], csv_sep, precision)
-			} else {
-				mio.write_output(w, section.output_ids[:], section.results[:], csv_sep, precision)
-			}
-
-			bufio.writer_flush(&bw)
-			bufio.writer_destroy(&bw)
-			if using_file {
-				os.close(fout)
-			}
-		}
-	} else {
-		write_output_file := path_to_output_file != ""
 		fout: ^os.File
-		if write_output_file {
-			path, _ := tl.split_path_to_file(path_to_output_file, a)
-			if !tl.ensure_dir_exists(path, a) {
+		to_file := target != ""
+		if to_file {
+			path, _ := tl.split_path_to_file(target, a)
+			if path != "" && !tl.ensure_dir_exists(path, a) {
 				fmt.eprintfln("Error failed to create path: '%s'.", path)
 			}
 			ferr: os.Error
-			fout, ferr = os.open(path_to_output_file, os.O_WRONLY | os.O_CREATE | os.O_TRUNC)
+			fout, ferr = os.open(target, os.O_WRONLY | os.O_CREATE | os.O_TRUNC)
 			if ferr != nil {
-				fmt.eprintfln("Error while opening output file \"%s\"", path_to_output_file)
-				write_output_file = false
+				fmt.eprintfln("Error while opening output file \"%s\"", target)
+				to_file = false
 			}
 		}
 
 		// buffered: sim-min-out.csv alone is thousands of rows - unbuffered
 		// os.File writes were one write() syscall per cell.
 		bw: bufio.Writer
-		bufio.writer_init(&bw, write_output_file ? os.to_stream(fout) : os.to_stream(os.stdout), 1 << 16, a)
+		bufio.writer_init(&bw, to_file ? os.to_stream(fout) : os.to_stream(os.stdout), 1 << 16, a)
 		w := bufio.writer_to_stream(&bw)
 
-		for section in out.data {
-			io.write_string(w, "\"")
-			io.write_string(w, sanitize_section_filename(section.orig_spec, a))
-			io.write_string(w, "\"\r\n")
+		for section, j in out.data[i:] {
+			if targets[i + j] != target {
+				continue
+			}
+			if !own_file || !to_file {
+				io.write_string(w, "\"")
+				io.write_string(w, sanitize_section_filename(section.orig_spec, a))
+				io.write_string(w, "\"\r\n")
+			}
 			mio.write_output_header_rows(w, section.output_ids[:], csv_sep, include_header_row, include_units_row, include_agg_rows)
 			if return_obj_outputs {
 				mio.write_output_obj(w, section.output_ids[:], section.results_obj[:], csv_sep, precision)
 			} else {
 				mio.write_output(w, section.output_ids[:], section.results[:], csv_sep, precision)
 			}
-			io.write_string(w, "\r\n")
+			if !own_file {
+				io.write_string(w, "\r\n")
+			}
 		}
 
 		bufio.writer_flush(&bw)
 		bufio.writer_destroy(&bw)
-		if write_output_file {
+		if to_file {
 			os.close(fout)
 		}
 	}

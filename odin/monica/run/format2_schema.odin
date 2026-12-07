@@ -273,6 +273,9 @@ value_schema :: proc(s: ^Sch, o: ^jx.Object, kind: nm.Names_Kind, key: string) {
 	case .Texts:
 		jx.obj_put(o, "type", str(s, "array"))
 		jx.obj_put(o, "items", obj(s, {"type", str(s, "string")}))
+	case .Bools:
+		jx.obj_put(o, "type", str(s, "array"))
+		jx.obj_put(o, "items", obj(s, {"type", str(s, "boolean")}))
 	}
 	if desc != "" {
 		jx.obj_put(o, "description", jx.s(desc, s.a))

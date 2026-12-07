@@ -9,8 +9,9 @@
 //   (`unit_guess` not "high") takes only its own unit.
 // - a whole number, true/false, a text, a date (a text), a list of numbers
 //   (or [[numbers], "unit"]): checked the same way.
-// - a key without a field of its name (structure, nested parameter sets,
-//   a field read under another name) isn't checked here.
+// - a key read into a field of another name: FIELD_ALIASES.
+// - a key without a field (structure, nested parameter sets, values read
+//   another way) isn't checked here.
 //
 // The converter writes today's values as MONICA 3 read them (conv_value_for
 // below), so an old file gives the same results and its converted document
@@ -109,10 +110,45 @@ kind_structs :: proc(kind: nm.Names_Kind) -> [2]typeid {
 		return {Set_Value_Data, nil}
 	case .Csv_Options:
 		return {clim.Csv_Via_Header_Options, nil}
+	case .Intercropping:
+		return {p.Crop_Module_Parameters, nil}
+	case .Serialized_Load, .Serialized_Save:
+		return {p.Simulation_Parameters, nil}
+	case .Avg_Soil_Temp:
+		return {Automatic_Sowing_Data, nil}
 	case .Harvest_Organ:
 		return {core.Harvest_Spec_Value, nil}
 	}
 	return {}
+}
+
+// The keys whose field has another name (the merges read them so).
+@(rodata)
+FIELD_ALIASES := [?]struct {
+	kind:       nm.Names_Kind,
+	key, field: string,
+}{
+	{.Csv_Options, "header_lines", "no_of_header_lines"},
+	{.Csv_Options, "header_line", "line_no_of_header_line"},
+	{.Csv_Options, "data_start_line", "line_no_of_data_start"},
+	{.Csv_Options, "data_end_line", "line_no_of_data_end"},
+	{.Csv_Options, "units_line", "line_no_of_units_line"},
+	{.Intercropping, "k_s", "intercropping_k_s"},
+	{.Intercropping, "k_t", "intercropping_k_t"},
+	{.Intercropping, "ph_reduction", "intercropping_ph_reduction"},
+	{.Intercropping, "dvs_ph_reduction", "intercropping_dvs_ph_reduction"},
+	{.Intercropping, "auto_ph_reduction", "intercropping_auto_ph_reduction"},
+	{.Intercropping, "reader_sr", "intercropping_reader_sr"},
+	{.Intercropping, "writer_sr", "intercropping_writer_sr"},
+	{.Serialized_Load, "at_start", "load_serialized_monica_state_at_start"},
+	{.Serialized_Load, "from_json", "deserialized_monica_state_from_json"},
+	{.Serialized_Load, "path", "path_to_load_serialization_file"},
+	{.Serialized_Save, "at_end", "serialize_monica_state_at_end"},
+	{.Serialized_Save, "to_json", "serialize_monica_state_at_end_to_json"},
+	{.Serialized_Save, "path", "path_to_serialization_at_end_file"},
+	{.Avg_Soil_Temp, "depth", "soil_depth_for_averaging"},
+	{.Avg_Soil_Temp, "days", "days_in_soil_temp_window"},
+	{.Avg_Soil_Temp, "min_temperature", "sowing_if_above_avg_soil_temp"},
 }
 
 // What a key's field says about its value.
@@ -126,6 +162,13 @@ Field_Spec :: struct {
 // The field of `key` in a kind's structs: a field of that name, also in the
 // structs it embeds (`using`) and - if none - in its struct fields.
 field_spec :: proc(kind: nm.Names_Kind, key: string) -> (fs: Field_Spec, ok: bool) {
+	key := key
+	for al in FIELD_ALIASES {
+		if al.kind == kind && al.key == key {
+			key = al.field
+			break
+		}
+	}
 	for T in kind_structs(kind) {
 		if T == nil {
 			continue
@@ -192,6 +235,7 @@ Value_Shape :: enum u8 {
 	Date,
 	Numbers, // a list (of lists ...) of numbers
 	Texts,
+	Bools,
 }
 
 shape_of :: proc(ti: ^runtime.Type_Info) -> Value_Shape {
@@ -227,6 +271,8 @@ elems_shape :: proc(elem: ^runtime.Type_Info) -> Value_Shape {
 		return .Numbers
 	case .Text:
 		return .Texts
+	case .Bool:
+		return .Bools
 	}
 	return .Other
 }
@@ -277,6 +323,14 @@ check_value :: proc(
 		}
 		if !jx.is_array(v) {
 			err(errs, where_, key, fmt.tprintf("a list of texts, not %s", jx.dump(v, context.temp_allocator)))
+		}
+	case .Bools:
+		ok := jx.is_array(v)
+		for x in jx.array_items(v) {
+			ok = ok && jx.is_bool(x)
+		}
+		if !ok {
+			err(errs, where_, key, fmt.tprintf("a list of true/false, not %s", jx.dump(v, context.temp_allocator)))
 		}
 	case .Number, .Integer, .Numbers:
 		val, unit, has_unit := split_unit(v, shape == .Numbers)
@@ -462,6 +516,11 @@ conv_value_for :: proc(
 		}
 	case .Text:
 		if arr, is_arr := v.(jx.Array); is_arr && len(arr) > 0 && jx.is_string(arr[0]) {
+			return arr[0]
+		}
+	case .Bools:
+		// [[bools], "unit"]: MONICA 3 read the list
+		if arr, is_arr := v.(jx.Array); is_arr && len(arr) > 1 && jx.is_array(arr[0]) && jx.is_string(arr[1]) {
 			return arr[0]
 		}
 	case .Number, .Integer, .Numbers:

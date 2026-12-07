@@ -23,6 +23,11 @@
 // - "decimal-separator": "," - 1,5 instead of 1.5.
 // - "missing-values": ["NA", "", -9999] - such a field is no value: the day
 //   lacks the element (and a required one drops the day).
+// - "new_columns": elements not in the file, {"co2": {"value": 400}} (a
+//   constant) or {"tavg": {"calc": ["tmin", ["+", "tmax"], ["/", 2]]}} (a
+//   start value - a column of the file by its header, or a number - and calc
+//   steps). A column's value is in MONICA's unit if it is an element (its
+//   unit converted, not its calc). Also how one column feeds two elements.
 // - a "doy" column (day of year), with a "year" column.
 // - errors that say what is wrong (which column, line, value, missing date)
 //   and warnings about implausible values (tmin > tmax, ...).
@@ -94,6 +99,15 @@ Csv_Calc_Step :: struct {
 	sub:     []Csv_Calc_Step, // the operand column's own calc
 }
 
+// Not in the C++: an element not in the file ("new_columns"): the start value
+// (a column by its header, or a number) and the steps on it.
+Csv_New_Column :: struct {
+	name:         string, // the element
+	start_column: string, // "" = start_number
+	start_number: f64,
+	steps:        []Csv_Calc_Step,
+}
+
 // Not in the C++: the object form of a "header-to-acd-names" value.
 Csv_Column_Spec :: struct {
 	unit:  string,
@@ -127,6 +141,7 @@ Csv_Via_Header_Options :: struct {
 	supplementary: bool,
 	// NOT in the C++ (see the top of the file)
 	column_specs:          map[string]Csv_Column_Spec,
+	new_columns:           [dynamic]Csv_New_Column,
 	line_no_of_units_line: int, // -1 = none
 	whitespace_separated:  bool,
 	decimal_comma:         bool,
@@ -256,6 +271,40 @@ csv_via_header_options_merge :: proc(
 		}
 	}
 	o.header_name_to_acd_name = header_names
+
+	for m in jx.object_items(jx.get(j, "new_columns")) {
+		nc := Csv_New_Column {
+			name = strings.clone(m.key, allocator),
+		}
+		if v := jx.get(m.value, "value"); jx.is_number(v) {
+			nc.start_number = jx.number_value(v)
+		} else if c := jx.array_items(jx.get(m.value, "calc")); len(c) > 0 && !jx.is_array(c[0]) {
+			switch {
+			case jx.is_number(c[0]):
+				nc.start_number = jx.number_value(c[0])
+			case jx.is_string(c[0]):
+				nc.start_column = strings.clone(jx.string_value_of(c[0]), allocator)
+			case:
+				err(o, allocator, "climate.csv-options: new_columns: \"%s\": the calc starts with a column or a number, not %s", m.key, jx.dump(c[0], context.temp_allocator))
+				continue
+			}
+			if len(c) > 1 {
+				steps, msg := parse_csv_calc(jx.arr(context.temp_allocator, ..c[1:]), allocator)
+				if msg != "" {
+					err(o, allocator, "climate.csv-options: new_columns: \"%s\": %s", m.key, msg)
+					continue
+				}
+				nc.steps = steps
+			}
+		} else {
+			err(o, allocator, "climate.csv-options: new_columns: \"%s\": %s", m.key, `{"value": number} or {"calc": [start, steps...]}`)
+			continue
+		}
+		if o.new_columns == nil {
+			o.new_columns = make([dynamic]Csv_New_Column, allocator)
+		}
+		append(&o.new_columns, nc)
+	}
 	jx.set_string_value_d(&o.separator, j, "separator", ",")
 	o.whitespace_separated = o.separator == "whitespace"
 
@@ -536,6 +585,16 @@ Column_Plan :: struct {
 	steps:  []Calc_Step_Plan,
 }
 
+// An element not in the file: the start value (a column, or the number) and
+// the steps on it.
+@(private)
+New_Column_Plan :: struct {
+	acd:          ACD,
+	start_column: int, // -1 = start_number
+	start_number: f64,
+	steps:        []Calc_Step_Plan,
+}
+
 // A day as read.
 @(private)
 Row :: struct {
@@ -632,6 +691,8 @@ read_climate_data_from_csv_text_via_headers :: proc(
 	// --- the header: one plan per column
 	cols := make([dynamic]Column_Plan, 0, 16, allocator)
 	defer delete(cols)
+	new_cols := make([dynamic]New_Column_Plan, 0, len(options.new_columns), allocator)
+	defer delete(new_cols)
 	header_line := ""
 	if options.no_of_header_lines > 0 || len(options.column_names) > 0 {
 		header_line = line_at(text, options.line_no_of_header_line)
@@ -777,6 +838,46 @@ read_climate_data_from_csv_text_via_headers :: proc(
 			}
 			col.steps = steps
 		}
+
+		// the elements not in the file
+		for nc in options.new_columns {
+			NOT_ELEMENTS :: bit_set[ACD]{.day, .month, .year, .isoDate, .deDate, .skip, .patternDate}
+			acd, found := n2acd[nc.name]
+			if !found || acd in NOT_ELEMENTS {
+				tl.append_errorf(&res, "Climate data error: new column '%s': not a climate element (known: %s)", nc.name, known_element_names())
+				continue
+			}
+			from_file := ""
+			for c in cols {
+				if c.kind == .VALUE && c.acd == acd {
+					from_file = c.name
+				}
+			}
+			if from_file != "" {
+				tl.append_errorf(&res, "Climate data error: new column '%s': the file's column '%s' is %s too", nc.name, from_file, nc.name)
+				continue
+			}
+			plan := New_Column_Plan {
+				acd          = acd,
+				start_column = -1,
+				start_number = nc.start_number,
+			}
+			if nc.start_column != "" {
+				start, msg := plan_calc([]Csv_Calc_Step{{op = .ADD, column = nc.start_column}}, cols[:], allocator)
+				if msg != "" {
+					tl.append_errorf(&res, "Climate data error: new column '%s': %s", nc.name, msg)
+					continue
+				}
+				plan.start_column = start[0].column
+			}
+			steps, msg := plan_calc(nc.steps, cols[:], allocator)
+			if msg != "" {
+				tl.append_errorf(&res, "Climate data error: new column '%s': %s", nc.name, msg)
+				continue
+			}
+			plan.steps = steps
+			append(&new_cols, plan)
+		}
 		if tl.failure(res.errs) {
 			return fail(&res, allocator)
 		}
@@ -801,6 +902,9 @@ read_climate_data_from_csv_text_via_headers :: proc(
 			if c.kind == .VALUE {
 				elems += {c.acd}
 			}
+		}
+		for nc in new_cols {
+			elems += {nc.acd}
 		}
 		missing := make([dynamic]string, context.temp_allocator)
 		has_date :=
@@ -831,7 +935,7 @@ read_climate_data_from_csv_text_via_headers :: proc(
 		}
 	}
 
-	return read_rows(text, cols[:], options, strict_date_checking, allocator)
+	return read_rows(text, cols[:], new_cols[:], options, strict_date_checking, allocator)
 }
 
 // The names a header (or header-to-acd-names) can use.
@@ -990,6 +1094,7 @@ is_missing :: proc(field: string, options: ^Csv_Via_Header_Options) -> bool {
 read_rows :: proc(
 	text: string,
 	cols: []Column_Plan,
+	new_cols: []New_Column_Plan,
 	options_in: Csv_Via_Header_Options,
 	strict_date_checking: bool,
 	allocator: Allocator,
@@ -1197,6 +1302,20 @@ read_rows :: proc(
 			}
 			row.vals[col.acd] = v
 			row.present += {col.acd}
+		}
+		new_col: for nc in new_cols {
+			v := nc.start_number
+			if nc.start_column >= 0 {
+				if !have[nc.start_column] {
+					continue new_col
+				}
+				v = base[nc.start_column]
+			}
+			ok: bool
+			if v, ok = eval_calc(v, nc.steps, base, have); ok {
+				row.vals[nc.acd] = v
+				row.present += {nc.acd}
+			}
 		}
 
 		if is_start_date_valid && d.lt(date, start_date) {
