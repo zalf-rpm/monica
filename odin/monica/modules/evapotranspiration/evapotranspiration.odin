@@ -30,8 +30,8 @@ Allocator :: runtime.Allocator
 // down, one per MONICA layer.
 Input :: struct {
 	// site and parameters, constant over a run
-	latitude:                         f64 `unit:"deg"`,
-	height_nn:                        f64 `unit:"m"`,
+	latitude:                         f64 `unit:"°"`,
+	elevation:                        f64 `unit:"m"`,
 	reference_albedo:                 f64 `unit:"0-1"`, // MONICA's crop module parameter
 	evaporation_zeta:                 f64 `unit:"1"`, // MONICA's soil moisture parameters ...
 	maximum_evaporation_impact_depth: f64 `unit:"layer#"`,
@@ -40,22 +40,22 @@ Input :: struct {
 	stomata_conductance_alpha:        f64 `unit:"1"`, // MONICA's crop module parameters
 	saturation_beta:                  f64 `unit:"1"`,
 	// the FAO-56 ET0's λ, MONICA's crop module parameter; <= 0: MONICA's 0.408 = 1/2.45
-	latent_heat_of_vaporization:      f64 `unit:"MJ kg-1"`,
-	layer_thickness:                  []f64 `unit:"m"`,
+	latent_heat_of_vaporization: f64 `unit:"MJ kg-1"`,
+	layer_thickness:             []f64 `unit:"m"`,
 	// daily too: MONICA's own reads them from the soil column every day, and
 	// a SetValue workstep can change them
-	permanent_wilting_point:          []f64 `unit:"m3 m-3"`,
-	field_capacity:                   []f64 `unit:"m3 m-3"`,
+	permanent_wilting_point: []f64 `unit:"m3 m-3"`,
+	field_capacity:          []f64 `unit:"m3 m-3"`,
 
 	using daily:                      Daily,
-	soil_moisture:                    []f64 `unit:"m3 m-3"`, // per layer, before the step
-	crop_transpiration:               []f64 `unit:"mm"`, // per layer, the crop's
+	soil_moisture:      []f64 `unit:"m3 m-3"`, // per layer, before the step
+	crop_transpiration: []f64 `unit:"mm"`, // per layer, the crop's
 }
 
 // The daily part of Input: what MONICA's own evapotranspiration has when it
 // runs.
 Daily :: struct {
-	julian_day:                         int `unit:"d"`,
+	doy: int `unit:"d"`,
 	tmin, tavg, tmax:                   f64 `unit:"°C"`,
 	globrad:                            f64 `unit:"MJ m-2 d-1"`,
 	relative_humidity:                  f64 `unit:"0-1"`, // [0-1], <= 0 without one in the climate data
@@ -70,7 +70,7 @@ Daily :: struct {
 	carboxylation_pathway:              int `unit:""`, // the crop's
 	crop_remaining_evapotranspiration:  f64 `unit:"mm"`,
 	crop_evaporated_from_intercept:     f64 `unit:"mm"`,
-	gross_photosynthesis_reference_mol: f64 `unit:"µmol m-2 s-1"`,
+	gross_photosynthesis_reference_mol: f64 `unit:"umol m-2 s-1"`,
 	soil_coverage:                      f64 `unit:"0-1"`,
 	kc_factor:                          f64 `unit:"1"`, // MONICA's current Kc
 	snow_depth:                         f64 `unit:"mm"`,
@@ -78,10 +78,10 @@ Daily :: struct {
 	// the intermediates of MONICA's ET0 - the crop module's with a crop
 	// (developmental_stage > 0), soil moisture's without - which
 	// Monica_AMEI_potential_Evapotranspiration takes as inputs
-	vapor_pressure:                     f64 `unit:"kPa"`,
-	saturated_vapor_pressure:           f64 `unit:"kPa"`,
-	stomata_resistance:                 f64 `unit:"s m-1"`,
-	net_radiation:                      f64 `unit:"MJ m-2"`,
+	vapor_pressure:           f64 `unit:"kPa"`,
+	saturated_vapor_pressure: f64 `unit:"kPa"`,
+	stomata_resistance:       f64 `unit:"s m-1"`,
+	net_radiation:            f64 `unit:"MJ m-2"`,
 }
 
 // What MONICA's own evapotranspiration produces.

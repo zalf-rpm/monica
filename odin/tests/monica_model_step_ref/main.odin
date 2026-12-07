@@ -28,9 +28,9 @@ dump_cm_basic :: proc(t: ^tr.Tracer, path: string, cm: ^run.Cultivation_Method) 
 }
 
 dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumIrrigationWater"}),
@@ -51,7 +51,7 @@ dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) 
 		strings.concatenate({path, ".currentCropModule"}),
 		model.current_crop_module != nil ? "<ptr:set>" : "<ptr:nil>",
 	)
-	tr.dump(t, strings.concatenate({path, ".vs_GroundwaterDepth"}), model.groundwater_depth_m)
+	tr.dump(t, strings.concatenate({path, ".vs_GroundwaterDepth"}), model.groundwater_depth)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".vw_AtmosphericCO2Concentration"}),
@@ -63,19 +63,19 @@ dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) 
 		model.atmospheric_o3_concentration,
 	)
 	tr.dump(t, strings.concatenate({path, ".p_daysWithCrop"}), model.days_with_crop)
-	tr.dump(t, strings.concatenate({path, ".p_accuNStress"}), model.accu_n_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuWaterStress"}), model.accu_water_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuHeatStress"}), model.accu_heat_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuOxygenStress"}), model.accu_oxygen_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuNStress"}), model.accumulated_n_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuWaterStress"}), model.accumulated_water_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuHeatStress"}), model.accumulated_heat_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuOxygenStress"}), model.accumulated_oxygen_stress)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".soilColumn->layers[0].vs_SoilTemperature"}),
-		model.soil_column.layers[0].soil_temperature,
+		model.soil_column.layers[0].temperature,
 	)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".soilColumn->layers[0].vs_SoilMoisture_m3"}),
-		model.soil_column.layers[0].soil_moisture_m3,
+		model.soil_column.layers[0].moisture,
 	)
 	if model.current_crop_module != nil {
 		tr.dump(

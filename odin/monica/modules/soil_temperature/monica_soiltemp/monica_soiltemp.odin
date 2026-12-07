@@ -51,13 +51,13 @@ monica_soil_temp_init :: proc(b: ^Monica_Soil_Temp, in_: ^stm.Input, allocator :
 	mst.soil_temperature_comp_component_set_time_step(c, in_.time_step)
 	mst.soil_temperature_comp_component_set_base_temp(c, ps.base_temperature)
 	mst.soil_temperature_comp_component_set_initial_surface_temp(c, ps.initial_surface_temperature)
-	mst.soil_temperature_comp_component_set_density_air(c, ps.density_air)
+	mst.soil_temperature_comp_component_set_density_air(c, ps.air_density)
 	mst.soil_temperature_comp_component_set_specific_heat_capacity_air(c, ps.specific_heat_capacity_air)
-	mst.soil_temperature_comp_component_set_density_humus(c, ps.density_humus)
+	mst.soil_temperature_comp_component_set_density_humus(c, ps.humus_density)
 	mst.soil_temperature_comp_component_set_specific_heat_capacity_humus(c, ps.specific_heat_capacity_humus)
-	mst.soil_temperature_comp_component_set_density_water(c, ps.density_water)
+	mst.soil_temperature_comp_component_set_density_water(c, ps.water_density)
 	mst.soil_temperature_comp_component_set_specific_heat_capacity_water(c, ps.specific_heat_capacity_water)
-	mst.soil_temperature_comp_component_set_quartz_raw_density(c, ps.quartz_raw_density)
+	mst.soil_temperature_comp_component_set_quartz_raw_density(c, ps.quartz_density)
 	mst.soil_temperature_comp_component_set_specific_heat_capacity_quartz(c, ps.specific_heat_capacity_quartz)
 	mst.soil_temperature_comp_component_set_n_tau(c, ps.n_tau)
 	mst.soil_temperature_comp_component_set_damping_factor(c, 0.8)
@@ -77,7 +77,7 @@ monica_soil_temp_init :: proc(b: ^Monica_Soil_Temp, in_: ^stm.Input, allocator :
 	mst.soil_temperature_comp_component_set_layer_thickness(c, lts, allocator)
 	mst.soil_temperature_comp_component_set_soil_moisture_const(c, smcs, allocator)
 	mst.soil_temperature_comp_component_set_soil_bulk_density(c, in_.bulk_density, allocator)
-	mst.soil_temperature_comp_component_set_saturation(c, in_.saturation, allocator)
+	mst.soil_temperature_comp_component_set_saturation(c, in_.pore_volume, allocator)
 	mst.soil_temperature_comp_component_set_soil_organic_matter(c, in_.organic_matter, allocator)
 
 	monica_soil_temp_exogenous(b, in_)
@@ -93,7 +93,7 @@ monica_soil_temp_step :: proc(
 	monica_soil_temp_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	mst.soil_temperature_comp_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.soil_surface_temperature
+	out.surface_temperature = b.s.soil_surface_temperature
 	copy(out.layer_temperature, b.s.soil_temperature[:b.no_of_layers])
 }
 

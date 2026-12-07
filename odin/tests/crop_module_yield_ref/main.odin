@@ -114,7 +114,7 @@ dump_cutting_state :: proc(t: ^tr.Tracer, path: string, cm: ^core.Crop_Module) {
 	tr.dump(t, strings.concatenate({path, ".vc_OrganGreenBiomass"}), cm.organ_green_biomass)
 	tr.dump(t, strings.concatenate({path, ".vc_LeafAreaIndex"}), cm.leaf_area_index)
 	tr.dump(t, strings.concatenate({path, ".vc_DevelopmentalStage"}), cm.developmental_stage)
-	tr.dump(t, strings.concatenate({path, ".vc_CuttingDelayDays"}), cm.cutting_delay_days)
+	tr.dump(t, strings.concatenate({path, ".vc_CuttingDelayDays"}), cm.cutting_delay)
 	tr.dump(t, strings.concatenate({path, ".vc_exportedCutBiomass"}), cm.exported_cut_biomass)
 	tr.dump(
 		t,

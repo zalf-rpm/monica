@@ -28,7 +28,7 @@ import "core:sync"
 
 // Changed whenever Module_Info or the meaning of its procedures changes.
 // 2: path_compile, path_read (output paths into a module's state).
-ABI_VERSION :: 2
+ABI_VERSION :: 3
 
 // The name every plugin exports: monica_module_plugin(&n) -> n Module_Infos.
 ENTRY_SYMBOL :: "monica_module_plugin"
@@ -44,7 +44,7 @@ LIB_EXT :: ".dll" when ODIN_OS == .Windows else (".dylib" when ODIN_OS == .Darwi
 // One module of a plugin.
 Module_Info :: struct {
 	abi_version:  u32,
-	process:      cstring, // "SoilTemperature", "Evapotranspiration"
+	process:      cstring, // "soil_temperature", "evapotranspiration"
 	name:         cstring, // as in sim.json
 	input_hash:   u64, // layout_hash of the process's Input and Output
 	output_hash:  u64,
@@ -211,7 +211,7 @@ load :: proc(path: string, allocator := context.allocator) -> (errors: [dynamic]
 				append(
 					&errors,
 					fmt.aprintf(
-						"Error: module plugin %q: %q was loaded already from %q - drop one of the two (Modules.Plugins, %s)",
+						"Error: module plugin %q: %q was loaded already from %q - drop one of the two (modules.plugins, %s)",
 						path,
 						name,
 						m.library,

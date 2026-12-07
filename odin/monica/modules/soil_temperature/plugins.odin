@@ -17,7 +17,7 @@ import "base:runtime"
 import "core:mem"
 import "core:strings"
 
-PROCESS :: "SoilTemperature"
+PROCESS :: "soil_temperature"
 
 @(init, private = "file")
 register :: proc "contextless" () {

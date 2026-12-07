@@ -11,13 +11,13 @@ import "../../support/cr_math"
 // Radiation and day length (crop_radiation): a function of the day, latitude and the weather.
 Crop_Radiation :: struct {
 	declination:                f64 `unit:"°"`, //! old EFF0
-	astronomic_day_lenght:      f64 `unit:"h"`, //! old DL
+	astronomic_day_length:      f64 `unit:"h"`, //! old DL
 	effective_day_length:       f64 `unit:"h"`, //! old DLE
-	photoperiodic_daylength:    f64 `unit:"h"`, //! old DLP
+	photoperiodic_day_length:   f64 `unit:"h"`, //! old DLP
 	extraterrestrial_radiation: f64 `unit:"MJ m-2"`,
 	clear_day_radiation:        f64 `unit:"J m-2"`, //! old DRC
 	overcast_day_radiation:     f64 `unit:"J m-2"`, //! old DRO
-	phot_act_radiation_mean:    f64 `unit:"J m-2"`, //! old RDN
+	mean_par:                   f64 `unit:"J m-2"`, //! old RDN
 	global_radiation:           f64 `unit:"MJ m-2"`,
 }
 
@@ -58,7 +58,7 @@ crop_radiation :: proc(input: Radiation_In) -> (r: Crop_Radiation) {
 	// Calculation of the atmospheric day lenght - old DL
 	arg_astro_day_length := declination_sinus / declination_cosinus
 	arg_astro_day_length = tl.bound(-1.0, arg_astro_day_length, 1.0)
-	r.astronomic_day_lenght = 12.0 * (PI + 2.0 * cr_math.asin(arg_astro_day_length)) / PI
+	r.astronomic_day_length = 12.0 * (PI + 2.0 * cr_math.asin(arg_astro_day_length)) / PI
 
 	// Calculation of the effective day length - old DLE
 	edl_helper := (-cr_math.sin(f64(8.0 * PI / 180.0)) + declination_sinus) / declination_cosinus
@@ -73,7 +73,7 @@ crop_radiation :: proc(input: Radiation_In) -> (r: Crop_Radiation) {
 	arg_photo_day_length :=
 		(-cr_math.sin(f64(-6.0 * PI / 180.0)) + declination_sinus) / declination_cosinus
 	arg_photo_day_length = tl.bound(-1.0, arg_photo_day_length, 1.0)
-	r.photoperiodic_daylength = 12.0 * (PI + 2.0 * cr_math.asin(arg_photo_day_length)) / PI
+	r.photoperiodic_day_length = 12.0 * (PI + 2.0 * cr_math.asin(arg_photo_day_length)) / PI
 
 	// Calculation of the mean photosynthetically active radiation [J m-2] - old RDN
 	arg_phot_act := min(
@@ -81,18 +81,18 @@ crop_radiation :: proc(input: Radiation_In) -> (r: Crop_Radiation) {
 		(declination_sinus / declination_cosinus) *
 		(declination_sinus / declination_cosinus),
 	)
-	r.phot_act_radiation_mean =
+	r.mean_par =
 		3600.0 *
-		(declination_sinus * r.astronomic_day_lenght +
+		(declination_sinus * r.astronomic_day_length +
 				24.0 / PI * declination_cosinus * libc.sqrt(1.0 - arg_phot_act))
 
 	// Calculation of radiation on a clear day [J m-2] - old DRC
-	if r.phot_act_radiation_mean > 0 && r.astronomic_day_lenght > 0 {
+	if r.mean_par > 0 && r.astronomic_day_length > 0 {
 		r.clear_day_radiation =
 			0.5 *
 			1300.0 *
-			r.phot_act_radiation_mean *
-			cr_math.exp(-0.14 / (r.phot_act_radiation_mean / (r.astronomic_day_lenght * 3600.0)))
+			r.mean_par *
+			cr_math.exp(-0.14 / (r.mean_par / (r.astronomic_day_length * 3600.0)))
 	} else {
 		r.clear_day_radiation = 0
 	}
@@ -119,10 +119,10 @@ crop_radiation :: proc(input: Radiation_In) -> (r: Crop_Radiation) {
 
 	if global_radiation > 0.0 {
 		r.global_radiation = global_radiation
-	} else if r.astronomic_day_lenght > 0 {
+	} else if r.astronomic_day_length > 0 {
 		r.global_radiation =
 			r.extraterrestrial_radiation *
-			(0.19 + 0.55 * sunshine_hours / r.astronomic_day_lenght)
+			(0.19 + 0.55 * sunshine_hours / r.astronomic_day_length)
 	} else {
 		r.global_radiation = 0
 	}	return

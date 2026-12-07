@@ -60,7 +60,7 @@ test_soil_et0_extraterrestrial_radiation_is_the_crops :: proc(t: ^testing.T) {
 test_soil_et0_global_radiation_from_sunshine_hours :: proc(t: ^testing.T) {
 	site := p.Site_Parameters {
 		latitude  = 52.8,
-		height_nn = 50,
+		elevation = 50,
 	}
 	crop_ps := p.Crop_Module_Parameters {
 		reference_albedo = 0.23,

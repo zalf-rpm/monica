@@ -54,7 +54,7 @@
         "LAI",
         "Precip",
         {
-          "path": "soil_column.layers.soil_moisture_m3",
+          "path": "soil_column.layers.moisture",
           "name": "Mois",
           "unit": "m3 m-3",
           "round": 6,

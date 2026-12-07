@@ -76,13 +76,13 @@ dssat_st_step :: proc(b: ^Dssat_St, in_: ^stm.Input, out: ^stm.Output, allocator
 	dst.stemp_component_set_sw(&b.c, in_.soil_moisture, allocator)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	dst.stemp_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.srftemp
+	out.surface_temperature = b.s.srftemp
 	copy(out.layer_temperature, b.s.st[:b.no_of_layers])
 }
 
 @(private = "file")
 dssat_st_exogenous :: proc(b: ^Dssat_St, in_: ^stm.Input) {
-	b.ex.doy = in_.julian_day
+	b.ex.doy = in_.doy
 	b.ex.srad = in_.globrad
 	b.ex.tavg = in_.tavg
 	b.ex.tmax = in_.tmax

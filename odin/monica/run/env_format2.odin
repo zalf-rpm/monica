@@ -4,6 +4,7 @@
 // ("type": "Env") - is converted to it first.
 package run
 
+import "core:os"
 import "core:strings"
 import p "../params"
 import clim "../../support/climate"
@@ -136,7 +137,7 @@ env_merge_resolved :: proc(
 	env.params = p.make_central_parameter_provider(a)
 	cpp := &env.params
 	params := jx.get(doc, "parameters")
-	tl.append_errors(&res, p.crop_module_parameters_merge(&cpp.crop_params, jx.get(params, "crop")))
+	tl.append_errors(&res, p.crop_module_parameters_merge(&cpp.crop_params, jx.get(params, "crop_module")))
 	tl.append_errors(&res, p.environment_parameters_merge(&cpp.env_params, jx.get(params, "environment"), a))
 	tl.append_errors(&res, p.soil_moisture_module_parameters_merge(&cpp.soil_moisture_mod_params, jx.get(params, "soil_moisture")))
 	tl.append_errors(&res, p.soil_temperature_module_parameters_merge(&cpp.soil_temperature_mod_params, jx.get(params, "soil_temperature")))
@@ -168,8 +169,9 @@ env_merge_resolved :: proc(
 	}
 	env.events = jx.Value(events)
 	env.outputs = jx.Value(jx.obj(a,
-		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "obj_outputs")))},
-		{"use-legacy-output-fns?", jx.b(jx.bool_value_of(jx.get(output, "use_legacy_output_fns")))},
+		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "rows_as_objects")))},
+		// not in format 2: a debugging switch (plan-reflective-outputs.md §2.5)
+		{"use-legacy-output-fns?", jx.b(os.get_env("MONICA_LEGACY_OUTPUT_FNS", context.temp_allocator) == "1")},
 	))
 
 	tl.append_errors(&res, extract_and_store(jx.get(doc, "rotation"), &env.crop_rotation, a))
@@ -208,6 +210,14 @@ climate_csv_options :: proc(doc: jx.Value, allocator := context.allocator) -> cl
 		jx.obj_put(&o, "end-date", v)
 	}
 	jx.obj_put(&o, "latitude", jx.f(jx.double_value_key_d(jx.get(doc, "site"), "latitude", 0.0)))
+	// the climate's statistics (if not given: computed from the data)
+	climate := jx.get(doc, "climate")
+	if v := jx.get(climate, "annual_average_temperature"); !jx.is_null(v) {
+		jx.obj_put(&o, "tav", v)
+	}
+	if v := jx.get(climate, "annual_temperature_amplitude"); !jx.is_null(v) {
+		jx.obj_put(&o, "tamp", v)
+	}
 	opts := clim.make_csv_via_header_options()
 	_ = clim.csv_via_header_options_merge(&opts, jx.Value(o), a)
 	return opts

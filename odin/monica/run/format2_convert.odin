@@ -107,6 +107,11 @@ old_to_format2 :: proc(
 			switch m.key {
 			case "start-date", "end-date", "latitude":
 				continue
+			case "tav", "tamp":
+				// statistics of the climate, not reading options
+				k := m.key == "tav" ? "annual_average_temperature" : "annual_temperature_amplitude"
+				jx.obj_put(&climate, k, m.value)
+				continue
 			case "header-to-acd-names":
 				jx.obj_put(&csv, "columns", climate_columns_to_new(&c, m.value))
 				continue
@@ -145,8 +150,10 @@ old_to_format2 :: proc(
 			jx.obj_put(&so, new_k, sv)
 		}
 	}
-	if gwi := jx.get(site, "groundwaterInformation"); !jx.is_null(gwi) {
-		jx.obj_put(&so, "groundwater_information", gwi)
+	// {"groundwaterInformationAvailable": true, "groundwaterInfo": {date: depth}}
+	// -> {"depths": {date: depth}} (not available: left out)
+	if gwi := jx.get(site, "groundwaterInformation"); jx.bool_value_of(jx.get(gwi, "groundwaterInformationAvailable")) {
+		jx.obj_put(&so, "groundwater_information", jx.obj(c.a, {"depths", jx.get(gwi, "groundwaterInfo")}))
 	}
 	use(&used_site, "SiteParameters", "groundwaterInformation")
 	jx.obj_put(&out, "site", jx.Value(so))
@@ -169,7 +176,7 @@ old_to_format2 :: proc(
 		from_crop: bool,
 	}
 	for s in ([]Set_Src {
-			{"CropParameters", "crop", .Crop_Module, true},
+			{"CropParameters", "crop_module", .Crop_Module, true},
 			{"EnvironmentParameters", "environment", .Environment, false},
 			{"SoilMoistureParameters", "soil_moisture", .Soil_Moisture, false},
 			{"SoilOrganicParameters", "soil_organic", .Soil_Organic, false},
@@ -387,7 +394,7 @@ put_converted :: proc(c: ^Conv, to: ^jx.Object, key: string, v: jx.Value, kind: 
 			val = conv_set(c, v, sub, root_of(c, where_), sub_where)
 		}
 	} else {
-		val = conv_value(c, v, root_of(c, where_))
+		val = nm.old_value(kind, key, conv_value(c, v, root_of(c, where_)), c.a)
 	}
 	jx.obj_put(to, new, val)
 }
@@ -558,7 +565,7 @@ crop_to_new :: proc(c: ^Conv, v: jx.Value, where_: string) -> jx.Value {
 			jx.obj_put(&out, "species", conv_set(c, jx.get(m.value, "species"), .Species, c.crop_root, "species"))
 			jx.obj_put(&out, "cultivar", conv_set(c, jx.get(m.value, "cultivar"), .Cultivar, c.crop_root, "cultivar"))
 		case "perennialCropParams":
-			jx.obj_put(&out, "perennial", jx.obj(c.a,
+			jx.obj_put(&out, "perennial_phase", jx.obj(c.a,
 				{"species", conv_set(c, jx.get(m.value, "species"), .Species, c.crop_root, "species")},
 				{"cultivar", conv_set(c, jx.get(m.value, "cultivar"), .Cultivar, c.crop_root, "cultivar")},
 			))
@@ -601,13 +608,12 @@ rotation_to_new :: proc(c: ^Conv, rot: jx.Value, where_: string) -> jx.Value {
 
 @(private = "file")
 workstep_to_new :: proc(c: ^Conv, ws: jx.Value, where_: string) -> jx.Value {
-	type := jx.string_value_of(jx.get(ws, "type"))
-	kind := workstep_kind_of(type)
+	type, kind, _ := nm.workstep_type(jx.string_value_of(jx.get(ws, "type")))
 	out := make(jx.Object, 0, c.a)
 	for m in jx.object_items(ws) {
 		switch m.key {
 		case "type":
-			jx.obj_put(&out, "type", m.value)
+			jx.obj_put(&out, "type", jx.s(type, c.a))
 			continue
 		case "crop":
 			if kind == .Sowing || kind == .Transplant || kind == .Automatic_Sowing {
@@ -616,13 +622,13 @@ workstep_to_new :: proc(c: ^Conv, ws: jx.Value, where_: string) -> jx.Value {
 			}
 		case "partition":
 			if kind == .Mineral_Fertilization || kind == .N_Demand_Fertilization {
-				jx.obj_put(&out, "partition", fertilizer_to_new(c, &c.min_ferts, m.value, .Mineral_Fertilizer, where_))
+				jx.obj_put(&out, "fertilizer", fertilizer_to_new(c, &c.min_ferts, m.value, .Mineral_Fertilizer, where_))
 				continue
 			}
 		case "parameters":
 			#partial switch kind {
 			case .Organic_Fertilization:
-				jx.obj_put(&out, "parameters", fertilizer_to_new(c, &c.org_ferts, m.value, .Organic_Fertilizer, where_))
+				jx.obj_put(&out, "fertilizer", fertilizer_to_new(c, &c.org_ferts, m.value, .Organic_Fertilizer, where_))
 				continue
 			case .Irrigation_Workstep:
 				jx.obj_put(&out, "parameters", conv_set(c, m.value, .Irrigation, c.crop_root, where_))
@@ -657,39 +663,6 @@ fertilizer_to_new :: proc(c: ^Conv, lib: ^jx.Object, v: jx.Value, kind: nm.Names
 	return conv_set(c, v, kind, c.crop_root, where_)
 }
 
-// the same as format2.odin's (private there)
-@(private = "file")
-workstep_kind_of :: proc(type: string) -> nm.Names_Kind {
-	switch type {
-	case "Sowing", "Seed":
-		return .Sowing
-	case "Transplant":
-		return .Transplant
-	case "AutomaticSowing":
-		return .Automatic_Sowing
-	case "Harvest":
-		return .Harvest
-	case "AutomaticHarvest":
-		return .Automatic_Harvest
-	case "Cutting":
-		return .Cutting
-	case "MineralFertilization", "MineralFertiliserApplication":
-		return .Mineral_Fertilization
-	case "NDemandFertilization":
-		return .N_Demand_Fertilization
-	case "OrganicFertilization", "OrganicFertiliserApplication":
-		return .Organic_Fertilization
-	case "Tillage", "TillageApplication":
-		return .Tillage
-	case "Irrigation", "IrrigationApplication":
-		return .Irrigation_Workstep
-	case "AutomaticIrrigation":
-		return .Automatic_Irrigation
-	case "SetValue":
-		return .Set_Value
-	}
-	return .None
-}
 
 // ---------------------------------------------------------------------------
 // climate columns, output
@@ -757,10 +730,10 @@ output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 		jx.obj_put(&out, "write_file", jx.b(false))
 	}
 	if v := jx.get(o, "obj-outputs"); !jx.is_null(v) {
-		jx.obj_put(&out, "obj_outputs", v)
+		jx.obj_put(&out, "rows_as_objects", v)
 	}
-	if v := jx.get(o, "use-legacy-output-fns?"); !jx.is_null(v) {
-		jx.obj_put(&out, "use_legacy_output_fns", v)
+	if jx.bool_value_of(jx.get(o, "use-legacy-output-fns?")) {
+		tl.append_warning(c.errs, "convert: output: 'use-legacy-output-fns?' isn't in format 2 - set the environment variable MONICA_LEGACY_OUTPUT_FNS=1 instead")
 	}
 	// the CSV options always: format 2's defaults aren't today's
 	csvo := jx.get(o, "csv-options")

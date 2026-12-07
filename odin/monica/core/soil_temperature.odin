@@ -26,28 +26,28 @@ import "../../support/cr_math"
 
 // C++: struct monica::SoilTemperature
 Soil_Temperature :: struct {
-	soil_column:               ^Soil_Column,
-	soil_column_ground_layer:  Soil_Layer,
-	soil_column_bottom_layer:  Soil_Layer,
-	mod_params:                p.Soil_Temperature_Module_Parameters,
-	no_of_temp_layers:         int `unit:"layer#" unit_guess:"high"`,
-	no_of_soil_layers:         int `unit:"layer#" unit_guess:"high"`,
-	soil_temperature:          [dynamic]f64 `unit:"°C"`,
-	v:                         [dynamic]f64 `unit:"m" unit_guess:"medium"`,
-	volume_matrix:             [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	volume_matrix_old:         [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	b:                         [dynamic]f64 `unit:"m-1" unit_guess:"high"`,
-	matrix_primary_diagonal:   [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_secondary_diagonal: [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	heat_conductivity:         [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_conductivity_mean:    [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_capacity:             [dynamic]f64 `unit:"J m-3 K-1" unit_guess:"high"`,
-	damping_factor:            f64 `unit:"0-1" unit_guess:"high"`,
-	soil_surface_temperature:  f64 `unit:"°C"`,
-	solution:                  [dynamic]f64 `unit:"°C" unit_guess:"low"`,
-	matrix_diagonal:           [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_lower_triangle:     [dynamic]f64 `unit:"1" unit_guess:"medium"`,
-	heat_flow:                 [dynamic]f64 `unit:"J m-2" unit_guess:"medium"`,
+	soil_column:                  ^Soil_Column,
+	ground_layer:                 Soil_Layer,
+	bottom_layer:                 Soil_Layer,
+	mod_params:                   p.Soil_Temperature_Module_Parameters,
+	number_of_temperature_layers: int `unit:"layer#" unit_guess:"high"`,
+	no_of_soil_layers:            int `unit:"layer#" unit_guess:"high"`,
+	layer_temperature:            [dynamic]f64 `unit:"°C"`,
+	v:                            [dynamic]f64 `unit:"m" unit_guess:"medium"`,
+	volume_matrix:                [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	volume_matrix_old:            [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	b:                            [dynamic]f64 `unit:"m-1" unit_guess:"high"`,
+	matrix_primary_diagonal:      [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_secondary_diagonal:    [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	heat_conductivity:            [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_conductivity_mean:       [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_capacity:                [dynamic]f64 `unit:"J m-3 K-1" unit_guess:"high"`,
+	damping_factor:               f64 `unit:"0-1" unit_guess:"high"`,
+	surface_temperature:          f64 `unit:"°C"`,
+	solution:                     [dynamic]f64 `unit:"°C" unit_guess:"low"`,
+	matrix_diagonal:              [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_lower_triangle:        [dynamic]f64 `unit:"1" unit_guess:"medium"`,
+	heat_flow:                    [dynamic]f64 `unit:"J m-2" unit_guess:"medium"`,
 }
 
 // C++: (anonymous namespace) SoilLayer &soilTemperatureLayerAt(SoilTemperature*, size_t)
@@ -57,9 +57,9 @@ soil_temperature_layer_at :: proc(st: ^Soil_Temperature, i: int) -> ^Soil_Layer 
 		return &st.soil_column.layers[i]
 	}
 	if i < st.no_of_soil_layers + 1 {
-		return &st.soil_column_ground_layer
+		return &st.ground_layer
 	}
-	return &st.soil_column_bottom_layer
+	return &st.bottom_layer
 }
 
 // C++: kj::Own<SoilTemperature> monica::makeSoilTemperature(MonicaModel&,
@@ -78,30 +78,30 @@ make_soil_temperature :: proc(
 	st.damping_factor = 0.8 // C++ in-class initialiser: double damping_factor{0.8}
 	st.soil_column = soil_column
 	st.mod_params = params
-	st.no_of_temp_layers = len(st.soil_column.layers) + 2
+	st.number_of_temperature_layers = len(st.soil_column.layers) + 2
 	st.no_of_soil_layers = len(st.soil_column.layers)
-	resize(&st.soil_temperature, st.no_of_temp_layers)
-	resize(&st.v, st.no_of_temp_layers)
-	resize(&st.volume_matrix, st.no_of_temp_layers)
-	resize(&st.volume_matrix_old, st.no_of_temp_layers)
-	resize(&st.b, st.no_of_temp_layers)
-	resize(&st.matrix_primary_diagonal, st.no_of_temp_layers)
-	resize(&st.matrix_secondary_diagonal, st.no_of_temp_layers + 1)
-	resize(&st.heat_conductivity, st.no_of_temp_layers)
-	resize(&st.heat_conductivity_mean, st.no_of_temp_layers)
-	resize(&st.heat_capacity, st.no_of_temp_layers)
-	resize(&st.solution, st.no_of_temp_layers)
-	resize(&st.matrix_diagonal, st.no_of_temp_layers)
-	resize(&st.matrix_lower_triangle, st.no_of_temp_layers)
-	resize(&st.heat_flow, st.no_of_temp_layers)
+	resize(&st.layer_temperature, st.number_of_temperature_layers)
+	resize(&st.v, st.number_of_temperature_layers)
+	resize(&st.volume_matrix, st.number_of_temperature_layers)
+	resize(&st.volume_matrix_old, st.number_of_temperature_layers)
+	resize(&st.b, st.number_of_temperature_layers)
+	resize(&st.matrix_primary_diagonal, st.number_of_temperature_layers)
+	resize(&st.matrix_secondary_diagonal, st.number_of_temperature_layers + 1)
+	resize(&st.heat_conductivity, st.number_of_temperature_layers)
+	resize(&st.heat_conductivity_mean, st.number_of_temperature_layers)
+	resize(&st.heat_capacity, st.number_of_temperature_layers)
+	resize(&st.solution, st.number_of_temperature_layers)
+	resize(&st.matrix_diagonal, st.number_of_temperature_layers)
+	resize(&st.matrix_lower_triangle, st.number_of_temperature_layers)
+	resize(&st.heat_flow, st.number_of_temperature_layers)
 	for i in 0 ..< len(st.heat_flow) {
 		st.heat_flow[i] = 0.0
 	}
 
 	if len(st.soil_column.layers) > 0 {
 		last := st.soil_column.layers[len(st.soil_column.layers) - 1]
-		st.soil_column_ground_layer = last
-		st.soil_column_bottom_layer = last
+		st.ground_layer = last
+		st.bottom_layer = last
 	}
 
 	soil_moisture_const := st.mod_params.soil_moisture
@@ -111,37 +111,37 @@ make_soil_temperature :: proc(
 	soil_nols := st.no_of_soil_layers
 
 	for i in 0 ..< soil_nols {
-		st.soil_temperature[i] =
+		st.layer_temperature[i] =
 			((1.0 - (f64(i) / f64(soil_nols))) * initial_surface_temp) +
 			((f64(i) / f64(soil_nols)) * base_temp)
 	}
 
-	ground_layer := st.no_of_temp_layers - 2
-	bottom_layer := st.no_of_temp_layers - 1
-	soil_temperature_layer_at(&st, ground_layer).layer_thickness_m =
-		2.0 * soil_temperature_layer_at(&st, ground_layer - 1).layer_thickness_m
-	soil_temperature_layer_at(&st, bottom_layer).layer_thickness_m = 1.0
-	st.soil_temperature[ground_layer] = (st.soil_temperature[ground_layer - 1] + base_temp) * 0.5
-	st.soil_temperature[bottom_layer] = base_temp
+	ground_layer := st.number_of_temperature_layers - 2
+	bottom_layer := st.number_of_temperature_layers - 1
+	soil_temperature_layer_at(&st, ground_layer).thickness =
+		2.0 * soil_temperature_layer_at(&st, ground_layer - 1).thickness
+	soil_temperature_layer_at(&st, bottom_layer).thickness = 1.0
+	st.layer_temperature[ground_layer] = (st.layer_temperature[ground_layer - 1] + base_temp) * 0.5
+	st.layer_temperature[bottom_layer] = base_temp
 
-	st.v[0] = soil_temperature_layer_at(&st, 0).layer_thickness_m
-	st.b[0] = 2.0 / soil_temperature_layer_at(&st, 0).layer_thickness_m
+	st.v[0] = soil_temperature_layer_at(&st, 0).thickness
+	st.b[0] = 2.0 / soil_temperature_layer_at(&st, 0).thickness
 	ntau := st.mod_params.n_tau
-	for i in 1 ..< st.no_of_temp_layers {
-		lti_1 := soil_temperature_layer_at(&st, i - 1).layer_thickness_m
-		lti := soil_temperature_layer_at(&st, i).layer_thickness_m
+	for i in 1 ..< st.number_of_temperature_layers {
+		lti_1 := soil_temperature_layer_at(&st, i - 1).thickness
+		lti := soil_temperature_layer_at(&st, i).thickness
 		st.b[i] = 2.0 / (lti + lti_1)
 		st.v[i] = lti * ntau
 	}
 
 	ts := p_time_step
-	dw := st.mod_params.density_water
+	dw := st.mod_params.water_density
 	cw := st.mod_params.specific_heat_capacity_water
-	dq := st.mod_params.quartz_raw_density
+	dq := st.mod_params.quartz_density
 	cq := st.mod_params.specific_heat_capacity_quartz
-	da := st.mod_params.density_air
+	da := st.mod_params.air_density
 	ca := st.mod_params.specific_heat_capacity_air
-	dh := st.mod_params.density_humus
+	dh := st.mod_params.humus_density
 	ch := st.mod_params.specific_heat_capacity_humus
 
 	for i in 0 ..< st.no_of_soil_layers {
@@ -157,7 +157,7 @@ make_soil_temperature :: proc(
 			100.0 *
 			4.184
 
-		sati := soil_temperature_layer_at(&st, i).saturation
+		sati := soil_temperature_layer_at(&st, i).pore_volume
 		somi := soil_organic_matter(soil_temperature_layer_at(&st, i)) / da * sbdi
 		st.heat_capacity[i] =
 			(smi * dw * cw) +
@@ -170,18 +170,18 @@ make_soil_temperature :: proc(
 	st.heat_capacity[bottom_layer] = st.heat_capacity[ground_layer]
 	st.heat_conductivity[ground_layer] = st.heat_conductivity[ground_layer - 1]
 	st.heat_conductivity[bottom_layer] = st.heat_conductivity[ground_layer]
-	st.soil_surface_temperature = initial_surface_temp
+	st.surface_temperature = initial_surface_temp
 
 	st.heat_conductivity_mean[0] = st.heat_conductivity[0]
-	for i in 1 ..< st.no_of_temp_layers {
-		lti_1 := soil_temperature_layer_at(&st, i - 1).layer_thickness_m
-		lti := soil_temperature_layer_at(&st, i).layer_thickness_m
+	for i in 1 ..< st.number_of_temperature_layers {
+		lti_1 := soil_temperature_layer_at(&st, i - 1).thickness
+		lti := soil_temperature_layer_at(&st, i).thickness
 		hci_1 := st.heat_conductivity[i - 1]
 		hci := st.heat_conductivity[i]
 		st.heat_conductivity_mean[i] = ((lti_1 * hci_1) + (lti * hci)) / (lti + lti_1)
 	}
 
-	for i in 0 ..< st.no_of_temp_layers {
+	for i in 0 ..< st.number_of_temperature_layers {
 		st.volume_matrix[i] = st.v[i] * st.heat_capacity[i]
 		st.volume_matrix_old[i] = st.volume_matrix[i]
 		st.matrix_secondary_diagonal[i] = -st.b[i] * st.heat_conductivity_mean[i]
@@ -189,7 +189,7 @@ make_soil_temperature :: proc(
 
 	st.matrix_secondary_diagonal[bottom_layer + 1] = 0.0
 
-	for i in 0 ..< st.no_of_temp_layers {
+	for i in 0 ..< st.number_of_temperature_layers {
 		st.matrix_primary_diagonal[i] =
 			st.volume_matrix[i] -
 			st.matrix_secondary_diagonal[i] -
@@ -213,12 +213,12 @@ soil_temperature_step :: proc(
 	tmin, tmax, globrad: f64,
 	soil_coverage, snow_depth, temperature_under_snow: f64,
 ) {
-	ground_layer := st.no_of_temp_layers - 2
-	bottom_layer := st.no_of_temp_layers - 1
+	ground_layer := st.number_of_temperature_layers - 2
+	bottom_layer := st.number_of_temperature_layers - 1
 
-	st.soil_surface_temperature = calc_soil_surface_temperature(
+	st.surface_temperature = calc_soil_surface_temperature(
 		st,
-		st.soil_surface_temperature,
+		st.surface_temperature,
 		tmin,
 		tmax,
 		globrad,
@@ -226,27 +226,27 @@ soil_temperature_step :: proc(
 		snow_depth,
 		temperature_under_snow,
 	)
-	st.soil_column.soil_surface_temperature = st.soil_surface_temperature
-	st.heat_flow[0] = st.soil_surface_temperature * st.b[0] * st.heat_conductivity_mean[0]
+	st.soil_column.surface_temperature = st.surface_temperature
+	st.heat_flow[0] = st.surface_temperature * st.b[0] * st.heat_conductivity_mean[0]
 
-	for i in 0 ..< st.no_of_temp_layers {
+	for i in 0 ..< st.number_of_temperature_layers {
 		st.solution[i] =
 			(st.volume_matrix_old[i] +
 					(st.volume_matrix[i] - st.volume_matrix_old[i]) /
-						soil_temperature_layer_at(st, i).layer_thickness_m) *
-				st.soil_temperature[i] +
+						soil_temperature_layer_at(st, i).thickness) *
+				st.layer_temperature[i] +
 			st.heat_flow[i]
 	}
 
 	st.matrix_diagonal[0] = st.matrix_primary_diagonal[0]
-	for i in 1 ..< st.no_of_temp_layers {
+	for i in 1 ..< st.number_of_temperature_layers {
 		st.matrix_lower_triangle[i] = st.matrix_secondary_diagonal[i] / st.matrix_diagonal[i - 1]
 		st.matrix_diagonal[i] =
 			st.matrix_primary_diagonal[i] -
 			(st.matrix_lower_triangle[i] * st.matrix_secondary_diagonal[i])
 	}
 
-	for i in 1 ..< st.no_of_temp_layers {
+	for i in 1 ..< st.number_of_temperature_layers {
 		st.solution[i] = st.solution[i] - (st.matrix_lower_triangle[i] * st.solution[i - 1])
 	}
 
@@ -259,13 +259,13 @@ soil_temperature_step :: proc(
 			(st.matrix_lower_triangle[j_1] * st.solution[j_1])
 	}
 
-	for i in 0 ..< st.no_of_temp_layers {
-		st.soil_temperature[i] = st.solution[i]
+	for i in 0 ..< st.number_of_temperature_layers {
+		st.layer_temperature[i] = st.solution[i]
 	}
 
 	for i in 0 ..< st.no_of_soil_layers {
 		st.volume_matrix_old[i] = st.volume_matrix[i]
-		soil_temperature_layer_at(st, i).soil_temperature = st.soil_temperature[i]
+		soil_temperature_layer_at(st, i).temperature = st.layer_temperature[i]
 	}
 
 	st.volume_matrix_old[ground_layer] = st.volume_matrix[ground_layer]

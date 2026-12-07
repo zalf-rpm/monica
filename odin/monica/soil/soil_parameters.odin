@@ -66,10 +66,10 @@ Soil_Parameters :: struct {
 	pore_volume:             f64 `unit:"m3 m-3" unit_guess:"high"`, // [m3 m-3]
 	permanent_wilting_point: f64 `unit:"m3 m-3" unit_guess:"high"`, // [m3 m-3]
 	ka5_texture_class:       string,
-	ammonium:                f64 `unit:"kgN m-3" unit_guess:"high"`, // [kg NH4-N m-3]
-	nitrate:                 f64 `unit:"kgN m-3" unit_guess:"high"`, // [kg NO3-N m-3]
+	nh4:                     f64 `unit:"kgN m-3" unit_guess:"high"`, // [kg NH4-N m-3]
+	no3:                     f64 `unit:"kgN m-3" unit_guess:"high"`, // [kg NO3-N m-3]
 	cn_ratio:                f64 `unit:"1" unit_guess:"high"`,
-	moisture_percent_fc:     f64 `unit:"%" unit_guess:"high"`,
+	initial_moisture_of_fc:  f64 `unit:"1"`, // the initial moisture as a fraction of the FC (above 1 up to saturation)
 	thickness:               f64 `unit:"m" unit_guess:"high"`, // layer thickness in m
 
 	// Raw/override values; -1 means "unset" and the resolved value has to be
@@ -93,10 +93,10 @@ make_soil_parameters :: proc() -> Soil_Parameters {
 		field_capacity = -1.0,
 		pore_volume = -1.0,
 		permanent_wilting_point = -1.0,
-		ammonium = 0.0005,
-		nitrate = 0.005,
+		nh4 = 0.0005,
+		no3 = 0.005,
 		cn_ratio = 10.0,
-		moisture_percent_fc = 100.0,
+		initial_moisture_of_fc = 1.0,
 		raw_density = -1.0,
 		bulk_density = -1.0,
 		organic_carbon = -1.0,
@@ -231,14 +231,15 @@ soil_parameters_merge :: proc(
 		jx.transform_if_percent(j, "permanent_wilting_point"),
 	)
 	jx.set_string_value(&sp.ka5_texture_class, j, "ka5_texture_class")
-	jx.set_double_value(&sp.ammonium, j, "ammonium")
-	jx.set_double_value(&sp.nitrate, j, "nitrate")
+	jx.set_double_value(&sp.nh4, j, "nh4")
+	jx.set_double_value(&sp.no3, j, "no3")
 	jx.set_double_value(&sp.cn_ratio, j, "cn_ratio")
-	jx.set_double_value(&sp.moisture_percent_fc, j, "moisture_percent_fc")
+	jx.set_double_value(&sp.initial_moisture_of_fc, j, "initial_moisture_of_fc", jx.transform_if_percent(j, "initial_moisture_of_fc"))
 	jx.set_double_value(&sp.raw_density, j, "raw_density")
 	jx.set_double_value(&sp.bulk_density, j, "bulk_density")
-	// unconditional /100, unlike the transformIfPercent-guarded fields above
-	jx.set_double_value(&sp.organic_carbon, j, "organic_carbon", .PERCENT)
+	// a fraction like the others (the C++'s SoilOrganicCarbon, always in
+	// percent, is renamed to [value, "%"] - names.OLD_NAMES_IN_PERCENT)
+	jx.set_double_value(&sp.organic_carbon, j, "organic_carbon", jx.transform_if_percent(j, "organic_carbon"))
 	jx.set_double_value(
 		&sp.organic_matter,
 		j,
@@ -341,14 +342,14 @@ soil_parameters_merge :: proc(
 			sp.permanent_wilting_point,
 		)
 	}
-	// initial moisture may be above field capacity, up to saturation (= PoreVolume / FC * 100 %)
-	max_percent_fc := sp.field_capacity > 0 ? sp.pore_volume / sp.field_capacity * 100 : 100
-	if sp.moisture_percent_fc < 0 || sp.moisture_percent_fc > max_percent_fc {
+	// initial moisture may be above field capacity, up to saturation (= PoreVolume / FC)
+	max_of_fc := sp.field_capacity > 0 ? sp.pore_volume / sp.field_capacity : 1
+	if sp.initial_moisture_of_fc < 0 || sp.initial_moisture_of_fc > max_of_fc {
 		tl.append_errorf(
 			&es,
-			"SoilMoisturePercentFC (%g) is out of bounds [0, %g] (0 to saturation).",
-			sp.moisture_percent_fc,
-			max_percent_fc,
+			"initial_moisture_of_fc (%g) is out of bounds [0, %g] (0 to saturation).",
+			sp.initial_moisture_of_fc,
+			max_of_fc,
 		)
 	}
 	if sp.bulk_density < 0 && (sp.raw_density < 0 || sp.raw_density > 2000) {
@@ -368,7 +369,7 @@ soil_parameters_merge :: proc(
 	if sp.organic_matter < 0 && (sp.organic_carbon < 0 || sp.organic_carbon > 1.0) {
 		tl.append_errorf(
 			&es,
-			"SoilOrganicCarbon content (%g) is out of bounds [0, 1].",
+			"organic_carbon (%g) is out of bounds [0, 1].",
 			sp.organic_carbon,
 		)
 	}
@@ -397,14 +398,14 @@ soil_parameters_to_json :: proc(sp: ^Soil_Parameters, a: Allocator) -> jx.Value 
 		{"PoreVolume", jx.vu(sp.pore_volume, "vol% [0-1] (m3 m-3)", a)},
 		{"PermanentWiltingPoint", jx.vu(sp.permanent_wilting_point, "vol% [0-1] (m3 m-3)", a)},
 		{"KA5TextureClass", jx.s(sp.ka5_texture_class, a)},
-		{"SoilAmmonium", jx.vu(sp.ammonium, "kg NH4-N m-3", a)},
-		{"SoilNitrate", jx.vu(sp.nitrate, "kg NO3-N m-3", a)},
+		{"SoilAmmonium", jx.vu(sp.nh4, "kg NH4-N m-3", a)},
+		{"SoilNitrate", jx.vu(sp.no3, "kg NO3-N m-3", a)},
 		{"CN", jx.f(sp.cn_ratio)},
 		{"SoilRawDensity", jx.vu(sp.raw_density, "kg m-3", a)},
 		{"SoilBulkDensity", jx.vu(sp.bulk_density, "kg m-3", a)},
 		{"SoilOrganicCarbon", jx.vu(sp.organic_carbon * 100.0, "mass% [0-100]", a)},
 		{"SoilOrganicMatter", jx.vu(sp.organic_matter, "mass% [0-1]", a)},
-		{"SoilMoisturePercentFC", jx.vu(sp.moisture_percent_fc, "% [0-100]", a)},
+		{"SoilMoisturePercentFC", jx.vu(sp.initial_moisture_of_fc * 100.0, "% [0-100]", a)},
 	)
 }
 

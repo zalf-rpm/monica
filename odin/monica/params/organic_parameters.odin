@@ -13,9 +13,9 @@ import tl "../../support/tools"
 
 // C++: struct monica::YieldComponent
 Yield_Component :: struct {
-	organ_id:         int `unit:"" unit_guess:"high"`,
-	yield_percentage: f64 `unit:"0-1" unit_guess:"high"`,
-	yield_dry_matter: f64 `unit:"kg DM kg FM-1" unit_guess:"high"`,
+	organ_id:           int `unit:"" unit_guess:"high"`,
+	share:              f64 `unit:"0-1" unit_guess:"high"`,
+	dry_matter_content: f64 `unit:"kgDM kgFM-1" unit_guess:"high"`,
 }
 
 // C++ default: organId{-1}
@@ -30,8 +30,8 @@ make_yield_component :: proc() -> Yield_Component {
 yield_component_merge :: proc(yc: ^Yield_Component, j: jx.Value) -> tl.Errors {
 	j := names.to_new(.Yield_Component, j)
 	jx.set_int_value(&yc.organ_id, j, "organ_id")
-	jx.set_double_value(&yc.yield_percentage, j, "yield_percentage")
-	jx.set_double_value(&yc.yield_dry_matter, j, "yield_dry_matter")
+	jx.set_double_value(&yc.share, j, "share")
+	jx.set_double_value(&yc.dry_matter_content, j, "dry_matter_content")
 
 	res: tl.Errors
 	return res
@@ -43,8 +43,8 @@ yield_component_to_json :: proc(yc: ^Yield_Component, a: Allocator) -> jx.Value 
 		a,
 		{"type", jx.sl("YieldComponent")},
 		{"organId", jx.i(yc.organ_id)},
-		{"yieldPercentage", jx.f(yc.yield_percentage)},
-		{"yieldDryMatter", jx.f(yc.yield_dry_matter)},
+		{"yieldPercentage", jx.f(yc.share)},
+		{"yieldDryMatter", jx.f(yc.dry_matter_content)},
 	)
 }
 
@@ -113,8 +113,8 @@ automatic_harvest_parameters_to_json :: proc(
 // C++: struct monica::NMinCropParameters
 NMin_Crop_Parameters :: struct {
 	sampling_depth: f64 `unit:"m" unit_guess:"high"`,
-	n_target:       f64 `unit:"kg N ha-1" unit_guess:"high"`,
-	n_target30:     f64 `unit:"kg N ha-1" unit_guess:"high"`,
+	n_target:       f64 `unit:"kgN ha-1" unit_guess:"high"`,
+	n_target30:     f64 `unit:"kgN ha-1" unit_guess:"high"`,
 }
 
 // C++: Errors nmincropparameters::merge(...)
@@ -145,20 +145,20 @@ nmin_crop_parameters_to_json :: proc(ncp: ^NMin_Crop_Parameters, a: Allocator) -
 
 // C++: struct monica::OrganicMatterParameters
 Organic_Matter_Parameters :: struct {
-	aom_dry_matter_content:      f64 `unit:"kg DM kg FM-1"`,
-	aom_nh4_content:             f64 `unit:"kg N kg DM-1"`,
-	aom_no3_content:             f64 `unit:"kg N kg DM-1"`,
-	aom_carbamid_content:        f64 `unit:"kg N kg DM-1"`,
-	corg_content:                f64 `unit:"kg C kg DM-1"`,
-	aom_slow_dec_coeff_standard: f64 `unit:"d-1"`,
-	aom_fast_dec_coeff_standard: f64 `unit:"d-1"`,
-	part_aom_to_aom_slow:        f64 `unit:"kg kg-1"`,
-	part_aom_to_aom_fast:        f64 `unit:"kg kg-1"`,
-	cn_ratio_aom_slow:           f64 `unit:"1" unit_guess:"high"`,
-	cn_ratio_aom_fast:           f64 `unit:"1" unit_guess:"high"`,
-	part_aom_slow_to_smb_slow:   f64 `unit:"kg kg-1"`,
-	part_aom_slow_to_smb_fast:   f64 `unit:"kg kg-1"`,
-	n_concentration:             f64 `unit:"kg N kg DM-1"`,
+	aom_dry_matter_content:                f64 `unit:"kgDM kgFM-1"`,
+	aom_nh4_content:                       f64 `unit:"kgN kgDM-1"`,
+	aom_no3_content:                       f64 `unit:"kgN kgDM-1"`,
+	aom_urea_content:                      f64 `unit:"kgN kgDM-1"`,
+	organic_carbon_content:                f64 `unit:"kgC kgDM-1"`,
+	aom_slow_decomposition_coeff_standard: f64 `unit:"d-1"`,
+	aom_fast_decomposition_coeff_standard: f64 `unit:"d-1"`,
+	part_aom_to_aom_slow:                  f64 `unit:"kg kg-1"`,
+	part_aom_to_aom_fast:                  f64 `unit:"kg kg-1"`,
+	cn_ratio_aom_slow:                     f64 `unit:"1" unit_guess:"high"`,
+	cn_ratio_aom_fast:                     f64 `unit:"1" unit_guess:"high"`,
+	part_aom_slow_to_smb_slow:             f64 `unit:"kg kg-1"`,
+	part_aom_slow_to_smb_fast:             f64 `unit:"kg kg-1"`,
+	n_concentration:                       f64 `unit:"kgN kgDM-1"`,
 }
 // all C++ defaults are 0.0, so the Odin zero value matches
 
@@ -173,9 +173,9 @@ organic_matter_parameters_merge :: proc(
 	jx.set_double_value(&omp.aom_dry_matter_content, j, "aom_dry_matter_content")
 	jx.set_double_value(&omp.aom_nh4_content, j, "aom_nh4_content")
 	jx.set_double_value(&omp.aom_no3_content, j, "aom_no3_content")
-	jx.set_double_value(&omp.aom_carbamid_content, j, "aom_carbamid_content")
-	jx.set_double_value(&omp.aom_slow_dec_coeff_standard, j, "aom_slow_dec_coeff_standard")
-	jx.set_double_value(&omp.aom_fast_dec_coeff_standard, j, "aom_fast_dec_coeff_standard")
+	jx.set_double_value(&omp.aom_urea_content, j, "aom_urea_content")
+	jx.set_double_value(&omp.aom_slow_decomposition_coeff_standard, j, "aom_slow_decomposition_coeff_standard")
+	jx.set_double_value(&omp.aom_fast_decomposition_coeff_standard, j, "aom_fast_decomposition_coeff_standard")
 	jx.set_double_value(&omp.part_aom_to_aom_slow, j, "part_aom_to_aom_slow")
 	jx.set_double_value(&omp.part_aom_to_aom_fast, j, "part_aom_to_aom_fast")
 	jx.set_double_value(&omp.cn_ratio_aom_slow, j, "cn_ratio_aom_slow")
@@ -183,7 +183,7 @@ organic_matter_parameters_merge :: proc(
 	jx.set_double_value(&omp.part_aom_slow_to_smb_slow, j, "part_aom_slow_to_smb_slow")
 	jx.set_double_value(&omp.part_aom_slow_to_smb_fast, j, "part_aom_slow_to_smb_fast")
 	jx.set_double_value(&omp.n_concentration, j, "n_concentration")
-	jx.set_double_value(&omp.corg_content, j, "corg_content")
+	jx.set_double_value(&omp.organic_carbon_content, j, "organic_carbon_content")
 
 	return res
 }
@@ -233,7 +233,7 @@ organic_matter_parameters_to_json_object :: proc(
 	{
 		"AOM_SlowDecCoeffStandard",
 		vud(
-			omp.aom_slow_dec_coeff_standard,
+			omp.aom_slow_decomposition_coeff_standard,
 			"d-1",
 			"Decomposition rate coefficient of slow AOM at standard conditions",
 			a,
@@ -242,7 +242,7 @@ organic_matter_parameters_to_json_object :: proc(
 	{
 		"AOM_FastDecCoeffStandard",
 		vud(
-			omp.aom_fast_dec_coeff_standard,
+			omp.aom_fast_decomposition_coeff_standard,
 			"d-1",
 			"Decomposition rate coefficient of fast AOM at standard conditions",
 			a,
@@ -298,7 +298,7 @@ organic_matter_parameters_to_json_object :: proc(
 	},
 	{
 		"CorgContent",
-		vud(omp.corg_content, "kg C kg DM-1", "Carbon content in added organic matter", a),
+		vud(omp.organic_carbon_content, "kg C kg DM-1", "Carbon content in added organic matter", a),
 	},
 	)
 	return o.(jx.Object)

@@ -72,7 +72,7 @@ dssat_epicst_step :: proc(b: ^Dssat_Epicst, in_: ^stm.Input, out: ^stm.Output, a
 	epic.stemp_epic_component_set_sw(&b.c, in_.soil_moisture, allocator)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	epic.stemp_epic_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.srftemp
+	out.surface_temperature = b.s.srftemp
 	copy(out.layer_temperature, b.s.st[:b.no_of_layers])
 }
 
@@ -85,7 +85,7 @@ dssat_epicst_exogenous :: proc(b: ^Dssat_Epicst, in_: ^stm.Input) {
 	b.ex.snow = in_.snow_depth
 	b.ex.depir = in_.irrigation
 	b.ex.mulchmass = 0
-	b.ex.biomas = in_.above_ground_biomass
+	b.ex.biomas = in_.aboveground_biomass
 	b.ex.tav = in_.tav
 	b.ex.tamp = in_.tamp
 }

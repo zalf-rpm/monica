@@ -31,9 +31,9 @@ dump_cm_basic :: proc(t: ^tr.Tracer, path: string, cm: ^run.Cultivation_Method) 
 }
 
 dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumIrrigationWater"}),

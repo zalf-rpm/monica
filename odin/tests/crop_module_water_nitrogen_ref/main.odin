@@ -47,7 +47,7 @@ dump_crop_module_water_nitrogen :: proc(t: ^tr.Tracer, path: string, cm: ^core.C
 	tr.dump(t, jn(path, "vc_TranspirationReduced"), cm.transpiration_reduced)
 	tr.dump(t, jn(path, "vc_TranspirationDeficit"), cm.transpiration_deficit)
 	tr.dump(t, jn(path, "vc_Transpiration"), cm.transpiration)
-	tr.dump(t, jn(path, "vc_TranspirationRedux"), cm.transpiration_redux)
+	tr.dump(t, jn(path, "vc_TranspirationRedux"), cm.transpiration_reduction)
 	tr.dump(t, jn(path, "vc_RootEffectivity"), cm.root_effectivity)
 	tr.dump(t, jn(path, "getEffectiveRootingDepth"), core.get_effective_rooting_depth(cm))
 
@@ -84,11 +84,11 @@ day_step :: proc(
 	critical_oxygen_content := cm.crop_params.species_params.critical_oxygen_content
 	daylength_requirement := cm.crop_params.cultivar_params.daylength_requirement
 	max_crop_height := cm.crop_params.cultivar_params.max_crop_height
-	perennial := cm.crop_params.cultivar_params.perennial
+	perennial := cm.crop_params.cultivar_params.is_perennial_crop
 	specific_leaf_area := cm.crop_params.cultivar_params.specific_leaf_area
 	stage_kc_factor := cm.crop_params.cultivar_params.stage_kc_factor
 	stage_temperature_sum := cm.crop_params.cultivar_params.stage_temperature_sum
-	vernalisation_requirement := cm.crop_params.cultivar_params.vernalisation_requirement
+	vernalisation_requirement := cm.crop_params.cultivar_params.vernalization_requirement
 	species_ps := &cm.crop_params.species_params
 	soil_column := cm.soil_column
 
@@ -96,7 +96,7 @@ day_step :: proc(
 
 	cm.radiation = core.crop_radiation({f64(julian_day), cm.site_params.latitude, global_radiation, sunshine_hours})
 
-	core.stress_oxygen_deficiency(&cm.stress, {critical_oxygen_content = critical_oxygen_content[cm.developmental_stage], developmental_stage = cm.developmental_stage, rooting_depth = cm.rooting_depth, time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:], time_step = cm.time_step, soil_layers = cm.soil_column.layers[:]})
+	core.stress_oxygen_deficiency(&cm.stress, {critical_oxygen_content = critical_oxygen_content[cm.developmental_stage], developmental_stage = cm.developmental_stage, rooting_layers = cm.rooting_layers, time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:], time_step = cm.time_step, soil_layers = cm.soil_column.layers[:]})
 
 	old_developmental_stage := cm.developmental_stage
 
@@ -122,12 +122,12 @@ day_step :: proc(
 			reset_perennial, irregular := core.phenology_development(
 				&cm.phenology,
 				&cm.crop_params,
-				core.phenology_in(cm, mean_air_temperature, current_date, cm.transpiration_deficit, cm.crop_n_redux, cm.daylength_factor, cm.vernalisation_factor),
+				core.phenology_in(cm, mean_air_temperature, current_date, cm.transpiration_deficit, cm.crop_n_reduction, cm.day_length_factor, cm.vernalization_factor),
 			)
 			if irregular {cm.error_status = true; cm.error_message = "irregular developmental stage"}
 			if reset_perennial {
 				core.fc_update_crop_parameters_for_perennial(cm)
-				core.phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.no_of_dev_stages, current_date)
+				core.phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.number_of_developmental_stages, current_date)
 			}
 		}
 	}
@@ -139,9 +139,9 @@ day_step :: proc(
 		cm.maturity_reached = true
 	}
 
-	cm.daylength_factor = core.crop_daylength_factor({daylength_requirement = daylength_requirement[cm.developmental_stage], base_daylength = base_daylength[cm.developmental_stage], effective_day_length = cm.effective_day_length, photoperiodic_daylength = cm.photoperiodic_daylength})
+	cm.day_length_factor = core.crop_daylength_factor({daylength_requirement = daylength_requirement[cm.developmental_stage], base_daylength = base_daylength[cm.developmental_stage], effective_day_length = cm.effective_day_length, photoperiodic_day_length = cm.photoperiodic_day_length})
 
-	cm.vernalisation_factor, cm.vernalisation_days = core.crop_vernalisation_factor({mean_air_temperature = mean_air_temperature, vernalisation_requirement = vernalisation_requirement[cm.developmental_stage], vernalisation_days = cm.vernalisation_days, time_step = cm.time_step, enable_fix = core.vernalisation_factor_fix_enabled(cm)})
+	cm.vernalization_factor, cm.vernalization_days = core.crop_vernalisation_factor({mean_air_temperature = mean_air_temperature, vernalization_requirement = vernalisation_requirement[cm.developmental_stage], vernalization_days = cm.vernalization_days, time_step = cm.time_step, enable_fix = core.vernalisation_factor_fix_enabled(cm)})
 
 	if cm.total_temperature_sum == 0.0 {
 		cm.relative_total_development = 0.0
@@ -152,7 +152,7 @@ day_step :: proc(
 	core.canopy_kc_factor(
 		&cm.canopy,
 		&cm.crop_params,
-		{cm.developmental_stage, cm.current_temperature_sum[:], cm.site_params.bare_soil_kc_factor},
+		{cm.developmental_stage, cm.current_temperature_sum[:], cm.site_params.kc_factor_before_emergence},
 	)
 
 	if cm.developmental_stage > 0 {
@@ -174,7 +174,7 @@ day_step :: proc(
 			},
 		)
 
-		core.photosynthesis_step(&cm.photosynthesis, &cm.o3, &cm.voc, &cm.crop_params, cm.mod_params, core.photosynthesis_in(cm, mean_air_temperature, max_air_temperature, min_air_temperature, ATM_CO2, ATM_O3, current_date, cm.transpiration_deficit, cm.crop_n_redux, cm.crop_frost_redux, cm.rooting_depth, cm.reference_evapotranspiration))
+		core.photosynthesis_step(&cm.photosynthesis, &cm.o3, &cm.voc, &cm.crop_params, cm.mod_params, core.photosynthesis_in(cm, mean_air_temperature, max_air_temperature, min_air_temperature, ATM_CO2, ATM_O3, current_date, cm.transpiration_deficit, cm.crop_n_reduction, cm.crop_frost_reduction, cm.rooting_layers, cm.reference_evapotranspiration))
 
 		core.stress_heat(&cm.stress, &cm.crop_params, {max_air_temperature, min_air_temperature, cm.current_total_temperature_sum})
 
@@ -210,7 +210,7 @@ day_step :: proc(
 					n_concentration_root = cm.n_concentration_root,
 					water_stress = cm.transpiration_deficit,
 					developmental_stage = cm.developmental_stage,
-					no_of_dev_stages = cm.no_of_dev_stages,
+					number_of_developmental_stages = cm.number_of_developmental_stages,
 					mean_air_temperature = mean_air_temperature,
 					soil_layers = cm.soil_column.layers[:],
 					number_of_organic_layers = cm.soil_column.number_of_organic_layers,
@@ -322,7 +322,7 @@ main :: proc() {
 
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)

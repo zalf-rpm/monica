@@ -41,11 +41,9 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 	res: tl.Errors
 	s.crop_params = p.make_crop_parameters()
 
-	jx.set_iso_date_value(&s.sowing_date, j, "sowing_date")
-	jx.set_iso_date_value(&s.harvest_date, j, "harvest_date")
 
 	// the crop: format 2's {is_perennial_crop, species, cultivar, residue,
-	// perennial: {species, cultivar}}, or today's {is-perennial-crop,
+	// perennial_phase: {species, cultivar}}, or today's {is-perennial-crop,
 	// cropParams: {species, cultivar}, residueParams, perennialCropParams}
 	jc := jx.get(j, "crop")
 	if jx.is_object(jc) {
@@ -60,9 +58,9 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 			_ = p.crop_parameters_merge(&s.crop_params, cps)
 
 			if val, ok := s.is_perennial_crop.?; ok {
-				s.crop_params.cultivar_params.perennial = val
+				s.crop_params.cultivar_params.is_perennial_crop = val
 			} else {
-				s.is_perennial_crop = s.crop_params.cultivar_params.perennial
+				s.is_perennial_crop = s.crop_params.cultivar_params.is_perennial_crop
 			}
 
 			s.is_valid = true
@@ -78,7 +76,7 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 		}
 
 		if val, ok := s.is_perennial_crop.?; ok && val {
-			jcps := jx.get(jc, old_shape ? "perennialCropParams" : "perennial")
+			jcps := jx.get(jc, old_shape ? "perennialCropParams" : "perennial_phase")
 			if jx.has_object_shape(jcps, "species") && jx.has_object_shape(jcps, "cultivar") {
 				s.separate_perennial_crop_params = new(p.Crop_Parameters, allocator)
 				s.separate_perennial_crop_params^ = p.make_crop_parameters()
@@ -121,10 +119,10 @@ sowing_apply :: proc(
 	workstep_apply_common(ws, model)
 
 	model.days_with_crop = 0
-	model.accu_n_stress = 0.0
-	model.accu_water_stress = 0.0
-	model.accu_heat_stress = 0.0
-	model.accu_oxygen_stress = 0.0
+	model.accumulated_n_stress = 0.0
+	model.accumulated_water_stress = 0.0
+	model.accumulated_heat_stress = 0.0
+	model.accumulated_oxygen_stress = 0.0
 
 	if s.is_valid {
 		model.cultivation_method_count += 1
@@ -152,12 +150,12 @@ sowing_apply :: proc(
 			)
 		}
 
-		if model.sim_params.use_n_min_mineral_fertilizing_method &&
-		   !model.current_crop_module.crop_params.cultivar_params.winter_crop {
+		if model.sim_params.use_n_min_fertilizing &&
+		   !model.current_crop_module.crop_params.cultivar_params.is_winter_crop {
 			core.clear_top_dressing_params(&model.soil_column)
 			fert_amount := core.monica_model_apply_mineral_fertiliser_via_n_min_method(
 				model,
-				model.sim_params.n_min_fertiliser_partition,
+				model.sim_params.n_min_fertilizer,
 				p.NMin_Crop_Parameters {
 					sampling_depth = s.crop_params.species_params.sampling_depth,
 					n_target = s.crop_params.species_params.target_n_sampling_depth,
@@ -306,20 +304,20 @@ automatic_sowing_merge :: proc(
 
 	jx.set_iso_date_value(&as.earliest_date, j, "earliest_date")
 	jx.set_iso_date_value(&as.latest_date, j, "latest_date")
-	jx.set_double_value(&as.min_temp_threshold, j, "min_temp_threshold")
-	jx.set_int_value(&as.days_in_temp_window, j, "days_in_temp_window")
-	jx.set_double_value(&as.min_percent_asw, j, "min_percent_asw")
-	jx.set_double_value(&as.max_percent_asw, j, "max_percent_asw")
-	jx.set_double_value(&as.max_3day_precip_sum, j, "max_3day_precip_sum")
-	jx.set_double_value(&as.max_current_day_precip_sum, j, "max_current_day_precip_sum")
-	jx.set_double_value(&as.temp_sum_above_base_temp, j, "temp_sum_above_base_temp")
-	jx.set_double_value(&as.base_temp, j, "base_temp")
+	jx.set_double_value(&as.min_temperature, j, "min_temperature")
+	jx.set_int_value(&as.days_in_temperature_window, j, "days_in_temperature_window")
+	jx.set_double_value(&as.min_asw, j, "min_asw", jx.transform_if_percent(j, "min_asw"))
+	jx.set_double_value(&as.max_asw, j, "max_asw", jx.transform_if_percent(j, "max_asw"))
+	jx.set_double_value(&as.max_precip_3_days, j, "max_precip_3_days")
+	jx.set_double_value(&as.max_precip_current_day, j, "max_precip_current_day")
+	jx.set_double_value(&as.temperature_sum_above_base, j, "temperature_sum_above_base")
+	jx.set_double_value(&as.base_temperature, j, "base_temperature")
 
-	avg_soil_temp := names.to_new(.Avg_Soil_Temp, jx.get(j, "avg_soil_temp"))
+	avg_soil_temp := names.to_new(.Avg_Soil_Temp, jx.get(j, "avg_soil_temperature"))
 	if jx.is_object(avg_soil_temp) {
 		jx.set_double_value(&as.soil_depth_for_averaging, avg_soil_temp, "depth")
 		jx.set_int_value(&as.days_in_soil_temp_window, avg_soil_temp, "days")
-		jx.set_double_value(&as.sowing_if_above_avg_soil_temp, avg_soil_temp, "tavg")
+		jx.set_double_value(&as.sowing_if_above_avg_soil_temp, avg_soil_temp, "min_temperature")
 		as.check_for_soil_temperature =
 			as.soil_depth_for_averaging > 0 &&
 			as.days_in_soil_temp_window > 0 &&
@@ -372,7 +370,7 @@ automatic_sowing_avg_soil_temp_fn :: proc(model: ^core.Monica_Model) -> f64 {
 		// NOTE(deviation): read from the model's soil column, which is the
 		// same column - every soil temperature implementation writes there
 		// (plan-crop2ml-modules.md §1.2), so this doesn't depend on which runs.
-		avg_soil_temp += model.soil_column.layers[i].soil_temperature
+		avg_soil_temp += model.soil_column.layers[i].temperature
 	}
 	return avg_soil_temp / f64(i)
 }
@@ -439,13 +437,13 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 
 	// check temperature
 	tok := false
-	if as.crop_params.cultivar_params.winter_crop {
-		avg_tavg := avg(cd, model.climate_present, .tavg, as.days_in_temp_window)
-		tok = avg_tavg <= as.min_temp_threshold
+	if as.crop_params.cultivar_params.is_winter_crop {
+		avg_tavg := avg(cd, model.climate_present, .tavg, as.days_in_temperature_window)
+		tok = avg_tavg <= as.min_temperature
 	} else {
-		avg_tmin := avg(cd, model.climate_present, .tmin, as.days_in_temp_window)
-		avg_tmin_ok := avg_tmin >= as.min_temp_threshold
-		tmin_ok := current_cd[.tmin] >= as.min_temp_threshold
+		avg_tmin := avg(cd, model.climate_present, .tmin, as.days_in_temperature_window)
+		avg_tmin_ok := avg_tmin >= as.min_temperature
+		tmin_ok := current_cd[.tmin] >= as.min_temperature
 		tok = avg_tmin_ok && tmin_ok
 	}
 
@@ -454,17 +452,17 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 	}
 
 	// check soil moisture
-	if !is_soil_moisture_ok(model, as.min_percent_asw, as.max_percent_asw) {
+	if !is_soil_moisture_ok(model, as.min_asw, as.max_asw) {
 		return false
 	}
 
 	// check precipitation
-	if !is_precipitation_ok(cd, model.climate_present, as.max_3day_precip_sum, as.max_current_day_precip_sum) {
+	if !is_precipitation_ok(cd, model.climate_present, as.max_precip_3_days, as.max_precip_current_day) {
 		return false
 	}
 
 	// check temperature sum since the start of the sowing window (including today)
-	base_temp := as.base_temp
+	base_temp := as.base_temperature
 	days_in_window := min(
 		len(cd),
 		max(0, d.number_of_days_to(as.abs_earliest_date, current_date) + 1),
@@ -475,7 +473,7 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 			temp_sum += max(0.0, m[.tavg] - base_temp)
 		}
 	}
-	if temp_sum < as.temp_sum_above_base_temp {
+	if temp_sum < as.temperature_sum_above_base {
 		return false
 	}
 
@@ -524,7 +522,7 @@ make_automatic_sowing_workstep :: proc(j: jx.Value, allocator := context.allocat
 	ws := new_workstep(allocator)
 	ws.data = Automatic_Sowing_Data {
 		sowing = {plant_density = -1, initial_kcb = 0.15},
-		max_percent_asw = 100,
+		max_asw = 1,
 		soil_depth_for_averaging = 0.30,
 	}
 	res := workstep_merge_common(ws, j)
@@ -542,9 +540,9 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 	j := names.to_new(.Harvest, j)
 	res: tl.Errors
 
-	jx.set_int_value(&h.incorporate_into_layer_no, j, "incorporate_into_layer_no")
-	h.incorporate_into_layer_no = max(1, h.incorporate_into_layer_no)
-	jx.set_bool_value(&h.exported, j, "exported")
+	jx.set_int_value(&h.layer, j, "layer")
+	h.layer = max(1, h.layer)
+	jx.set_bool_value(&h.export, j, "export")
 	jx.set_bool_value(&h.opt_carb_mgmt_data.opt_carbon_conservation, j, "opt_carbon_conservation")
 	jx.set_double_value(
 		&h.opt_carb_mgmt_data.crop_impact_on_humus_balance,
@@ -570,11 +568,11 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 			k, v := _m.key, _m.value
 			if tl.to_lower(k, allocator) == organ_name && jx.is_object(v) {
 				sv := core.Harvest_Spec_Value {
-					export_percentage = 100.0,
-					incorporate       = true,
+					export_share = 1.0,
+					incorporate  = true,
 				}
 				organ := names.to_new(.Harvest_Organ, v, allocator)
-				jx.set_double_value(&sv.export_percentage, organ, "export_percentage")
+				jx.set_double_value(&sv.export_share, organ, "export_share", jx.transform_if_percent(organ, "export_share"))
 				if h.spec.organ_to_spec_val == nil {
 					h.spec.organ_to_spec_val = make(map[int]core.Harvest_Spec_Value, 0, allocator)
 				}
@@ -598,10 +596,10 @@ harvest_apply :: proc(
 	if model.current_crop_module != nil {
 		core.monica_model_harvest_current_crop(
 			model,
-			h.exported,
+			h.export,
 			h.spec,
 			h.opt_carb_mgmt_data,
-			h.incorporate_into_layer_no - 1,
+			h.layer - 1,
 			allocator,
 		)
 		model.current_events["Harvest"] = true
@@ -614,8 +612,8 @@ harvest_apply :: proc(
 make_harvest_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep {
 	ws := new_workstep(allocator)
 	ws.data = Harvest_Data {
-		exported = true,
-		incorporate_into_layer_no = 1,
+		export = true,
+		layer = 1,
 		opt_carb_mgmt_data = {max_residue_recover_fraction = 1, crop_usage = .Biomass_Production},
 	}
 	res := workstep_merge_common(ws, j)
@@ -638,10 +636,10 @@ automatic_harvest_merge :: proc(
 	res := harvest_merge(&ah.harvest, j, allocator)
 
 	jx.set_iso_date_value(&ah.latest_date, j, "latest_date")
-	jx.set_double_value(&ah.min_percent_asw, j, "min_percent_asw")
-	jx.set_double_value(&ah.max_percent_asw, j, "max_percent_asw")
-	jx.set_double_value(&ah.max_3day_precip_sum, j, "max_3day_precip_sum")
-	jx.set_double_value(&ah.max_current_day_precip_sum, j, "max_current_day_precip_sum")
+	jx.set_double_value(&ah.min_asw, j, "min_asw", jx.transform_if_percent(j, "min_asw"))
+	jx.set_double_value(&ah.max_asw, j, "max_asw", jx.transform_if_percent(j, "max_asw"))
+	jx.set_double_value(&ah.max_precip_3_days, j, "max_precip_3_days")
+	jx.set_double_value(&ah.max_precip_current_day, j, "max_precip_current_day")
 	jx.set_string_value(&ah.harvest_time, j, "harvest_time")
 
 	return res
@@ -676,12 +674,12 @@ automatic_harvest_condition :: proc(
 			d.ge(model.current_step_date, ah.abs_latest_date) ||
 			(ah.harvest_time == "maturity" &&
 					core.maturity_reached(cg) &&
-					is_soil_moisture_ok(model, ah.min_percent_asw, ah.max_percent_asw) &&
+					is_soil_moisture_ok(model, ah.min_asw, ah.max_asw) &&
 					is_precipitation_ok(
 						model.climate_data, // harvest after or at latest date
 						model.climate_present,// has maturity been reached// check soil moisture
-						ah.max_3day_precip_sum,
-						ah.max_current_day_precip_sum,
+						ah.max_precip_3_days,
+						ah.max_precip_current_day,
 					)) // check precipitation
 	}
 
@@ -717,14 +715,14 @@ make_automatic_harvest_workstep :: proc(j: jx.Value, allocator := context.alloca
 	ws := new_workstep(allocator)
 	ws.data = Automatic_Harvest_Data {
 		harvest_time               = "maturity",
-		max_percent_asw            = 999,
-		max_3day_precip_sum        = 9999,
-		max_current_day_precip_sum = 9999,
+		max_asw            = 9.99,
+		max_precip_3_days        = 9999,
+		max_precip_current_day = 9999,
 	}
 	{
 		ahd := &ws.data.(Automatic_Harvest_Data)
-		ahd.harvest.exported = true
-		ahd.harvest.incorporate_into_layer_no = 1
+		ahd.harvest.export = true
+		ahd.harvest.layer = 1
 		ahd.harvest.opt_carb_mgmt_data = {
 			max_residue_recover_fraction = 1,
 			crop_usage                   = .Biomass_Production,
@@ -870,11 +868,11 @@ make_cutting_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^W
 mineral_fertilization_merge :: proc(mf: ^Mineral_Fertilization_Data, j: jx.Value) -> tl.Errors {
 	j := names.to_new(.Mineral_Fertilization, j)
 	res: tl.Errors
-	if jx.has_object_shape(j, "partition") {
-		_ = p.mineral_fertilizer_parameters_merge(&mf.partition, jx.get(j, "partition"))
+	if jx.has_object_shape(j, "fertilizer") {
+		_ = p.mineral_fertilizer_parameters_merge(&mf.fertilizer, jx.get(j, "fertilizer"))
 	}
 	jx.set_double_value(&mf.amount, j, "amount")
-	jx.set_int_value(&mf.at_layer, j, "at_layer")
+	jx.set_int_value(&mf.layer, j, "layer")
 	jx.set_double_value(&mf.depth, j, "depth")
 	return res
 }
@@ -887,12 +885,12 @@ mineral_fertilization_apply :: proc(
 ) -> bool {
 	workstep_apply_common(ws, model)
 	// NOTE(deviation): atLayer/depth (not in the C++), see Mineral_Fertilization_Data
-	layer := mf.at_layer - 1
+	layer := mf.layer - 1
 	if layer < 0 && mf.depth > 0 {
 		layer = core.get_layer_number_for_depth(&model.soil_column, mf.depth)
 	}
 	layer = clamp(layer, 0, len(model.soil_column.layers) - 1)
-	core.monica_model_apply_mineral_fertiliser(model, mf.partition, mf.amount, layer)
+	core.monica_model_apply_mineral_fertiliser(model, mf.fertilizer, mf.amount, layer)
 	model.current_events["MineralFertilization"] = true
 	return true
 }
@@ -927,8 +925,8 @@ n_demand_fertilization_merge :: proc(
 	res: tl.Errors
 	nd.initial_date = ws.date
 	jx.set_double_value(&nd.n_demand, j, "n_demand")
-	if jx.has_object_shape(j, "partition") {
-		_ = p.mineral_fertilizer_parameters_merge(&nd.partition, jx.get(j, "partition"))
+	if jx.has_object_shape(j, "fertilizer") {
+		_ = p.mineral_fertilizer_parameters_merge(&nd.fertilizer, jx.get(j, "fertilizer"))
 	}
 	jx.set_double_value(&nd.depth, j, "depth")
 	jx.set_int_value(&nd.stage, j, "stage")
@@ -944,10 +942,10 @@ n_demand_fertilization_apply :: proc(
 ) -> bool {
 	workstep_apply_common(ws, model)
 
-	rd := model.current_crop_module.rooting_depth_m
+	rd := model.current_crop_module.rooting_depth
 	applied_amount := core.apply_mineral_fertiliser_via_n_demand(
 		&model.soil_column,
-		nd.partition,
+		nd.fertilizer,
 		rd < nd.depth ? rd : nd.depth,
 		nd.n_demand,
 	)
@@ -1022,10 +1020,10 @@ make_n_demand_fertilization_workstep :: proc(
 organic_fertilization_merge :: proc(of: ^Organic_Fertilization_Data, j: jx.Value) -> tl.Errors {
 	j := names.to_new(.Organic_Fertilization, j)
 	res: tl.Errors
-	_ = p.organic_matter_parameters_merge(&of.params, jx.get(j, "parameters"))
+	_ = p.organic_matter_parameters_merge(&of.fertilizer, jx.get(j, "fertilizer"))
 	jx.set_double_value(&of.amount, j, "amount")
-	jx.set_int_value(&of.incorporate_into_layer_no, j, "incorporate_into_layer_no")
-	of.incorporate_into_layer_no = max(1, of.incorporate_into_layer_no)
+	jx.set_int_value(&of.layer, j, "layer")
+	of.layer = max(1, of.layer)
 	jx.set_bool_value(&of.incorporation, j, "incorporation")
 	return res
 }
@@ -1039,10 +1037,10 @@ organic_fertilization_apply :: proc(
 	workstep_apply_common(ws, model)
 	core.monica_model_apply_organic_fertiliser(
 		model,
-		&of.params,
+		&of.fertilizer,
 		of.amount,
 		of.incorporation,
-		of.incorporate_into_layer_no - 1,
+		of.layer - 1,
 	)
 	model.current_events["OrganicFertilization"] = true
 	return true
@@ -1055,7 +1053,7 @@ make_organic_fertilization_workstep :: proc(
 ) -> ^Workstep {
 	ws := new_workstep(allocator)
 	ws.data = Organic_Fertilization_Data {
-		incorporate_into_layer_no = 1,
+		layer = 1,
 	}
 	res := workstep_merge_common(ws, j)
 	tl.append_errors(&res, organic_fertilization_merge(&ws.data.(Organic_Fertilization_Data), j))
@@ -1104,7 +1102,7 @@ irrigation_merge :: proc(i: ^Irrigation_Data, j: jx.Value) -> tl.Errors {
 	j := names.to_new(.Irrigation_Workstep, j)
 	res: tl.Errors
 	jx.set_double_value(&i.amount, j, "amount")
-	jx.set_int_value(&i.at_layer, j, "at_layer")
+	jx.set_int_value(&i.layer, j, "layer")
 	jx.set_double_value(&i.depth, j, "depth")
 	if jx.is_object(jx.get(j, "parameters")) {
 		_ = p.irrigation_parameters_merge(&i.params, jx.get(j, "parameters"))
@@ -1116,7 +1114,7 @@ irrigation_merge :: proc(i: ^Irrigation_Data, j: jx.Value) -> tl.Errors {
 irrigation_apply :: proc(i: ^Irrigation_Data, ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 	workstep_apply_common(ws, model)
 
-	layer := i.at_layer - 1
+	layer := i.layer - 1
 	if layer < 0 && i.depth > 0 {
 		layer = core.get_layer_number_for_depth(&model.soil_column, i.depth)
 	}
@@ -1135,8 +1133,8 @@ irrigation_apply :: proc(i: ^Irrigation_Data, ws: ^Workstep, model: ^core.Monica
 	// today's ET calculation. LIMITATION: Auto-irrigation uses sim.json params
 	// or defaults (fw=1.0, isDrip=false).
 	if model.sim_params.dual_kc_method {
-		model.soil_moisture.irrig_fw_event = i.params.fw
-		model.soil_moisture.irrig_is_drip_event = i.params.is_drip_irrigation
+		model.soil_moisture.irrigation_wetted_fraction = i.params.fw
+		model.soil_moisture.irrigation_is_drip = i.params.is_drip_irrigation
 	}
 	model.current_events["Irrigation"] = true
 
@@ -1364,7 +1362,7 @@ set_value_merge :: proc(
 	j := names.to_new(.Set_Value, j)
 	res: tl.Errors
 
-	oids := mio.parse_output_ids([]jx.Value{jx.get(j, "var")}, allocator = allocator)
+	oids := mio.parse_output_ids([]jx.Value{jx.get(j, "output_id")}, allocator = allocator)
 	if len(oids) > 0 {
 		s.oid = oids[0]
 	} else {

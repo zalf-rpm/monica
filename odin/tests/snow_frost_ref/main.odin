@@ -87,7 +87,7 @@ main :: proc() {
 	// initializeFromParams (soilmoisture.cpp:88-92) ---
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)
@@ -98,7 +98,7 @@ main :: proc() {
 	core.initialize_frost_component(
 		&frost,
 		&sc,
-		cpp.soil_moisture_mod_params.hydraulic_conductivity_redux,
+		cpp.soil_moisture_mod_params.hydraulic_conductivity_reduction,
 		cpp.env_params.time_step,
 		a,
 	)

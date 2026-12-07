@@ -76,11 +76,11 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 			`"sand": 0.4`,
 			`"layer_thickness": 0.05`,
 			`"crop": "WW"`,
-			`"partition": "AN"`,
+			`"fertilizer": "AN"`,
 			`"mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}`,
 			`"override": {"begin_sensitive_phase_heat_stress": 600}`,
 			`"override": {"leaching_depth": 2}`,
-			`"enable_vernalisation_factor_fix": true`,
+			`"enable_vernalization_factor_fix": true`,
 			`"globrad": {"from": "Strahlung", "calc": [["/", 100]]}`,
 			`"file": "./out.csv"`,
 			`{"event": "crop", "columns": [["Yield", "LAST"]]}`,
@@ -120,13 +120,13 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 	// winter-wheat.json (old names) renamed, the override applied on top
 	testing.expect_value(t, jx.int_value_of(jx.get(cultivar, "begin_sensitive_phase_heat_stress")), 600)
 	testing.expect(t, jx.is_null(jx.get(cultivar, "BeginSensitivePhaseHeatStress")))
-	testing.expect_value(t, jx.string_value(cultivar, "cultivar_name"), "winter wheat")
+	testing.expect_value(t, jx.string_value(cultivar, "name"), "winter wheat")
 	// its "=" (base.json): applied
 	testing.expect_value(t, jx.double_value(cultivar, "crop_specific_max_rooting_depth"), 1.3)
-	testing.expect_value(t, jx.string_value(jx.get(sowing_crop, "species"), "species_name"), "wheat")
+	testing.expect_value(t, jx.string_value(jx.get(sowing_crop, "species"), "name"), "wheat")
 	testing.expect(t, jx.is_object(jx.get(sowing_crop, "residue")))
-	testing.expect(t, jx.is_object(jx.get(ws[1], "partition"))) // AN.json, from the library
-	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "crop", "enable_vernalisation_factor_fix")))
+	testing.expect(t, jx.is_object(jx.get(ws[1], "fertilizer"))) // AN.json, from the library
+	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "crop_module", "enable_vernalization_factor_fix")))
 	env_params := jx.get_path(env, "parameters", "environment")
 	testing.expect_value(t, jx.int_value_of(jx.get(env_params, "leaching_depth")), 2)
 	testing.expect_value(t, jx.double_value(env_params, "albedo"), 0.23) // from general/environment.json
@@ -188,6 +188,36 @@ test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
 	// both names: the new one's value
 	_ = p.environment_parameters_merge(&ep, parse(t, `{"LeachingDepth": 3, "leaching_depth": 4}`), a)
 	testing.expect_value(t, ep.leaching_depth, 4)
+
+	// the irrigation trigger: a fraction; today's "trigger_if_nFC_below_%" in
+	// percent (3c0dd383 read every name of it as percent: 0.4 -> 0.004)
+	for text in ([]string {
+			`{"threshold": 0.4}`,
+			`{"trigger_if_nFC_below_%": 40}`,
+			`{"trigger_below_nfc": 0.4}`,
+			`{"trigger_below_nfc": [40, "%"]}`,
+		}) {
+		aip := p.make_automatic_irrigation_parameters()
+		_ = p.automatic_irrigation_parameters_merge(&aip, parse(t, text))
+		testing.expectf(t, abs(aip.trigger_below_nfc - 0.4) < 1e-12, "%s: %v", text, aip.trigger_below_nfc)
+	}
+	doc, _ := run.old_to_format2(parse(t, `{"AutoIrrigationParams": {"trigger_if_nFC_below_%": 40}}`), parse(t, `{}`), parse(t, `{}`))
+	env, _ := run.format2_resolve(doc, "")
+	aip := p.make_automatic_irrigation_parameters()
+	_ = p.automatic_irrigation_parameters_merge(&aip, jx.get_path(env, "parameters", "simulation", "automatic_irrigation_parameters"))
+	testing.expectf(t, abs(aip.trigger_below_nfc - 0.4) < 1e-12, "converted: %v", aip.trigger_below_nfc)
+
+	// the level irrigation fills to: a fraction too; the old names in percent
+	for text in ([]string {
+			`{"set_to_%nFC": 80}`,
+			`{"percent_nfc": 80}`,
+			`{"fill_to_nfc": 0.8}`,
+			`{"fill_to_nfc": [80, "%"]}`,
+		}) {
+		aip := p.make_automatic_irrigation_parameters()
+		_ = p.automatic_irrigation_parameters_merge(&aip, parse(t, text))
+		testing.expectf(t, abs(aip.fill_to_nfc - 0.8) < 1e-12, "%s: %v", text, aip.fill_to_nfc)
+	}
 }
 
 // Nested objects with names of their own (intercropping, a Harvest's organs):
@@ -204,15 +234,20 @@ test_nested_names :: proc(t: ^testing.T) {
 		_ = p.crop_module_parameters_merge(&cmp, parse(t, text))
 		testing.expectf(t, cmp.is_intercropping, "%s", text)
 		testing.expect_value(t, cmp.intercropping_k_s, 0.5)
-		testing.expect_value(t, cmp.intercropping_ph_redux, 0.3)
-		testing.expect_value(t, cmp.intercropping_dvs_phr, 1.2)
+		testing.expect_value(t, cmp.intercropping_ph_reduction, 0.3)
+		testing.expect_value(t, cmp.intercropping_dvs_ph_reduction, 1.2)
 	}
-	for text in ([]string{`{"Leaf": {"export": 80}}`, `{"leaf": {"export_percentage": 80}}`}) {
+	for text in ([]string {
+			`{"Leaf": {"export": 80}}`,
+			`{"leaf": {"export_percentage": 80}}`,
+			`{"leaf": {"export_share": 0.8}}`,
+			`{"leaf": {"export_share": [80, "%"]}}`,
+		}) {
 		h: run.Harvest_Data
 		_ = run.harvest_merge(&h, parse(t, text))
 		testing.expectf(t, len(h.spec.organ_to_spec_val) == 1, "%s", text)
 		for _, sv in h.spec.organ_to_spec_val {
-			testing.expect_value(t, sv.export_percentage, 80)
+			testing.expectf(t, abs(sv.export_share - 0.8) < 1e-12, "%s: %v", text, sv.export_share)
 		}
 	}
 
@@ -227,9 +262,187 @@ test_nested_names :: proc(t: ^testing.T) {
 	testing.expectf(t, len(cerrs.warnings) == 0, "%v", cerrs.warnings)
 	env, rerrs := run.format2_resolve(doc, "")
 	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
-	ic := jx.get_path(env, "parameters", "crop", "intercropping")
+	ic := jx.get_path(env, "parameters", "crop_module", "intercropping")
 	testing.expect_value(t, jx.double_value(ic, "k_s"), 0.5)
-	testing.expect_value(t, jx.double_value(ic, "ph_redux"), 0.3)
+	testing.expect_value(t, jx.double_value(ic, "ph_reduction"), 0.3)
 	harvest := jx.array_items(jx.get(jx.array_items(jx.get(env, "rotation"))[0], "worksteps"))[0]
-	testing.expect_value(t, jx.double_value(jx.get(harvest, "leaf"), "export_percentage"), 80)
+	// the old percent as [80, "%"]
+	hd: run.Harvest_Data
+	_ = run.harvest_merge(&hd, harvest)
+	for _, sv in hd.spec.organ_to_spec_val {
+		testing.expectf(t, abs(sv.export_share - 0.8) < 1e-12, "converted: %v", sv.export_share)
+	}
+}
+
+// The names renamed before format 2 is used (plan-names.md): today's files'
+// names and format 2's earlier ones are converted / read as the new ones,
+// and the merges read those.
+@(test)
+test_renamed_names :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	a := context.temp_allocator
+	sim := parse(t, `{
+		"climate.csv-options": {"start-date": "1991-01-01", "end-date": "1991-12-31", "tav": 8.5, "tamp": 18,
+			"no-of-climate-file-header-lines": 2, "header": ["a", "b"]},
+		"include-file-base-path": "odin/tests/format2_params/",
+		"UseAutomaticIrrigation": true,
+		"AutoIrrigationParams": {"amount": 10, "set_to_%nFC": 80, "threshold": 0.4},
+		"UseNMinMineralFertilisingMethod": true,
+		"NMinUserParams": {"min": 20, "max": 100, "delayInDays": 7},
+		"NMinFertiliserPartition": {"id": "U", "name": "urea", "Carbamid": 1, "NH4": 0, "NO3": 0},
+		"JulianDayAutomaticFertilising": 89,
+		"Modules": {"SoilTemperature": {"impl": "internal", "mode": "integrated"}},
+		"output": {"obj-outputs": true}
+	}`)
+	crop := parse(t, `{
+		"cropRotation": [{"worksteps": [
+			{"date": "1991-04-01", "type": "MineralFertiliserApplication", "amount": 40, "atLayer": 2,
+			 "partition": {"id": "U", "name": "urea", "Carbamid": 1, "NH4": 0, "NO3": 0}},
+			{"date": "1991-05-01", "type": "OrganicFertiliserApplication", "amount": 30000, "incorporateIntoLayerNo": 3,
+			 "parameters": {"id": "CM", "name": "manure", "AOM_CarbamidContent": 0.1, "CorgContent": 0.4}},
+			{"date": "1991-08-01", "type": "Harvest", "exported": false, "incorporateIntoLayerNo": 2},
+			{"type": "AutomaticSowing", "earliest-date": "1991-09-01", "latest-date": "1991-10-01", "min-temp": 5,
+			 "days-in-temp-window": 3, "min-%-asw": 10, "max-%-asw": 90, "max-3d-precip": 5, "base-temp": 0,
+			 "temp-sum-above-base-temp": 100, "avg-soil-temp": {"depth": 0.3, "days": 3, "Tavg": 8},
+			 "crop": {"cropParams": {"species": ["include-from-file", "crops/wheat.json"],
+				"cultivar": ["include-from-file", "crops/wheat/winter-wheat.json"]},
+				"residueParams": ["include-from-file", "crop-residues/wheat.json"]}},
+			{"date": "1991-10-01", "type": "SetValue", "var": "Mois", "value": 0.3}]}],
+		"CropParameters": {"GrowthRespirationRedux": 0.5}
+	}`)
+	site := parse(t, `{
+		"SiteParameters": {"Latitude": 52, "HeightNN": 30,
+			"SoilProfileParameters": [{"Thickness": 2, "KA5TextureClass": "Sl2", "SoilAmmonium": 0.0002, "SoilNitrate": 0.003,
+				"SoilOrganicCarbon": [0.8, "%"], "SoilBulkDensity": 1400, "Sand": 0.6, "Clay": 0.1,
+				"FieldCapacity": 0.3, "PoreVolume": 0.4, "PermanentWiltingPoint": 0.1}]},
+		"EnvironmentParameters": {"AtmosphericCO2s": {"1991": 360}},
+		"SoilTemperatureParameters": {"QuartzRawDensity": 2650},
+		"SoilOrganicParameters": {"QTenFactor": 2.5},
+		"groundwaterInformation": {"groundwaterInformationAvailable": true, "groundwaterInfo": {"1991-01-01": 1.5}}
+	}`)
+
+	doc, cerrs := run.old_to_format2(sim, crop, site)
+	testing.expectf(t, tl.success(cerrs), "%v", cerrs.errors)
+	text := jx.dump_pretty(doc, a)
+	for part in ([]string {
+			`"annual_average_temperature": 8.5`,
+			`"header_lines": 2`,
+			`"column_names": ["a", "b"]`,
+			`"elevation": 30`,
+			`"nh4": 0.0002`,
+			`"no3": 0.003`,
+			`"groundwater_information": {"depths": {"1991-01-01": 1.5}}`,
+			`"automatic_irrigation_parameters": {"amount": 10, "fill_to_nfc": [80, "%"], "trigger_below_nfc": 0.4}`,
+			`"n_min_parameters": {"min": 20, "max": 100, "delay": 7}`,
+			`"use_n_min_fertilizing": true`,
+			`"n_min_fertilizing_doy": 89`,
+			`"crop_module": {"growth_respiration_reduction": 0.5}`,
+			`"atmospheric_co2_by_year": {"1991": 360}`,
+			`"quartz_density": 2650`,
+			`"q10_factor": 2.5`,
+			`"module": "internal"`,
+			`"rows_as_objects": true`,
+			`"type": "MineralFertilization"`,
+			`"type": "OrganicFertilization"`,
+			`"layer": 2`,
+			`"layer": 3`,
+			`"export": false`,
+			`"min_temperature": 5`,
+			`"days_in_temperature_window": 3`,
+			`"min_asw": [10, "%"]`,
+			`"max_precip_3_days": 5`,
+			`"temperature_sum_above_base": 100`,
+			`"base_temperature": 0`,
+			`"avg_soil_temperature": {"depth": 0.3, "days": 3, "min_temperature": 8}`,
+			`"output_id": "Mois"`,
+		}) {
+		testing.expectf(t, strings.contains(text, part), "missing %s in\n%s", part, text)
+	}
+	for old in ([]string{`"partition"`, `"parameters": "CM"`, `"carbamid"`, `"tav"`, `"mode"`, `"obj_outputs"`}) {
+		testing.expectf(t, !strings.contains(text, old), "%s in\n%s", old, text)
+	}
+
+	env_doc, rerrs := run.format2_resolve(parse(t, text), "")
+	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
+	testing.expectf(t, len(rerrs.warnings) == 0, "%v", rerrs.warnings)
+	env: run.Env
+	merrs := run.env_merge_resolved(&env, env_doc, "")
+	testing.expectf(t, tl.success(merrs), "%v", merrs.errors)
+	cpp := &env.params
+	testing.expect_value(t, cpp.site_params.elevation, 30)
+	testing.expect_value(t, len(cpp.site_params.soil_parameters), 20)
+	testing.expect_value(t, cpp.site_params.soil_parameters[0].nh4, 0.0002)
+	testing.expect_value(t, cpp.site_params.soil_parameters[0].no3, 0.003)
+	testing.expect_value(t, cpp.groundwater_information.groundwater_info["1991-01-01"], 1.5)
+	testing.expect(t, cpp.groundwater_information.groundwater_information_available)
+	aip := cpp.sim_params.automatic_irrigation_parameters
+	testing.expect_value(t, aip.fill_to_nfc, 0.8)
+	testing.expect_value(t, aip.trigger_below_nfc, 0.4)
+	testing.expect_value(t, cpp.sim_params.n_min_parameters.delay, 7)
+	testing.expect_value(t, cpp.sim_params.n_min_fertilizer.urea, 1)
+	testing.expect(t, cpp.sim_params.use_n_min_fertilizing)
+	testing.expect_value(t, cpp.sim_params.n_min_fertilizing_doy, 89)
+	testing.expect_value(t, cpp.crop_params.growth_respiration_reduction, 0.5)
+	testing.expect_value(t, cpp.env_params.atmospheric_co2_by_year[1991], 360)
+	testing.expect_value(t, cpp.soil_temperature_mod_params.quartz_density, 2650)
+	testing.expect_value(t, cpp.soil_organic_mod_params.q10_factor, 2.5)
+	testing.expect_value(t, cpp.sim_params.modules.soil_temperature.module, "internal")
+	testing.expect(t, run.env_return_obj_outputs(&env))
+	opts := run.climate_csv_options(env_doc)
+	testing.expect_value(t, opts.tav, 8.5)
+	testing.expect_value(t, opts.tamp, 18)
+	testing.expect_value(t, len(opts.column_names), 2)
+
+	wss := env.crop_rotation[0].all_worksteps
+	testing.expect_value(t, len(wss), 5)
+	if len(wss) == 5 {
+		mf := wss[0].data.(run.Mineral_Fertilization_Data)
+		testing.expect_value(t, mf.fertilizer.urea, 1)
+		testing.expect_value(t, mf.layer, 2)
+		of := wss[1].data.(run.Organic_Fertilization_Data)
+		testing.expect_value(t, of.fertilizer.aom_urea_content, 0.1)
+		testing.expect_value(t, of.fertilizer.organic_carbon_content, 0.4)
+		testing.expect_value(t, of.layer, 3)
+		h := wss[2].data.(run.Harvest_Data)
+		testing.expect(t, !h.export)
+		testing.expect_value(t, h.layer, 2)
+		as := wss[3].data.(run.Automatic_Sowing_Data)
+		testing.expect_value(t, as.min_temperature, 5)
+		testing.expect_value(t, as.days_in_temperature_window, 3)
+		testing.expectf(t, abs(as.min_asw - 0.1) < 1e-12, "%v", as.min_asw)
+		testing.expectf(t, abs(as.max_asw - 0.9) < 1e-12, "%v", as.max_asw)
+		testing.expect_value(t, as.max_precip_3_days, 5)
+		testing.expect_value(t, as.temperature_sum_above_base, 100)
+		testing.expect(t, as.check_for_soil_temperature)
+		testing.expect_value(t, as.days_in_soil_temp_window, 3)
+		testing.expect(t, as.is_valid)
+	}
+
+	// format 2's earlier names: read, with a warning naming the new one
+	old_f2 := parse(t, `{"format": "monica/2",
+		"site": {"latitude": 52, "height_nn": 30},
+		"parameters": {"crop": {"growth_respiration_redux": 0.5}},
+		"output": {"obj_outputs": true},
+		"library": {"mineral_fertilizers": {"U": {"id": "U", "name": "urea", "carbamid": 1, "nh4": 0, "no3": 0}}},
+		"rotation": [{"worksteps": [
+			{"date": "1991-04-01", "type": "MineralFertiliserApplication", "amount": 40, "at_layer": 2, "partition": "U"}]}]}`)
+	env2, errs2 := run.format2_resolve(old_f2, "")
+	testing.expectf(t, tl.success(errs2), "%v", errs2.errors)
+	for w in ([]string {
+			"'height_nn' is the old name of 'elevation'",
+			"'crop' is the old name of 'crop_module'",
+			"'growth_respiration_redux' is the old name of 'growth_respiration_reduction'",
+			"'obj_outputs' is the old name of 'rows_as_objects'",
+			"'carbamid' is the old name of 'urea'",
+			"'MineralFertiliserApplication' is the old name of the type 'MineralFertilization'",
+			"'at_layer' is the old name of 'layer'",
+			"'partition' is the old name of 'fertilizer'",
+		}) {
+		testing.expectf(t, has_message(errs2.warnings, w), "no warning %s in %v", w, errs2.warnings)
+	}
+	testing.expect_value(t, jx.double_value(jx.get(env2, "site"), "elevation"), 30)
+	ws := jx.array_items(jx.get(jx.array_items(jx.get(env2, "rotation"))[0], "worksteps"))[0]
+	testing.expect_value(t, jx.string_value(ws, "type"), "MineralFertilization")
+	testing.expect_value(t, jx.int_value_of(jx.get(ws, "layer")), 2)
+	testing.expect_value(t, jx.double_value(jx.get(ws, "fertilizer"), "urea"), 1)
 }

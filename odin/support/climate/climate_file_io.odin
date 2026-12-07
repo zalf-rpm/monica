@@ -110,7 +110,7 @@ Csv_Via_Header_Options :: struct {
 	line_no_of_data_start:   int,
 	line_no_of_data_end:     int,
 	latitude:                f64,
-	header:                  [dynamic]string,
+	column_names:            [dynamic]string,
 	header_name_to_acd_name: map[string]string,
 	convert:                 map[string]Header_Convert_Spec,
 	date_pattern:            string,
@@ -118,23 +118,23 @@ Csv_Via_Header_Options :: struct {
 	// averages [°C], -9999 = not given. Set on the read Data_Accessor (its tav/tamp), so
 	// data_accessor_get_tamp_and_tav returns them instead of calculating them from the data,
 	// which can't work for less than a year of data (a season's soil temperature modules).
-	tav:                     f64,
-	tamp:                    f64,
+	tav:  f64,
+	tamp: f64,
 	// not part of the JSON: the file only supplements data it is merged into
 	// (all but the first file in read_climate_data_from_csv_files_via_headers),
 	// so it doesn't need the otherwise required tmin, tmax, precip and
 	// globrad/sunhours
-	supplementary:           bool,
+	supplementary: bool,
 	// NOT in the C++ (see the top of the file)
-	column_specs:            map[string]Csv_Column_Spec,
-	line_no_of_units_line:   int, // -1 = none
-	whitespace_separated:    bool,
-	decimal_comma:           bool,
-	missing_strings:         [dynamic]string,
-	missing_numbers:         [dynamic]f64,
+	column_specs:          map[string]Csv_Column_Spec,
+	line_no_of_units_line: int, // -1 = none
+	whitespace_separated:  bool,
+	decimal_comma:         bool,
+	missing_strings:       [dynamic]string,
+	missing_numbers:       [dynamic]f64,
 	// errors in the options, reported by the reader (merge's own result is
 	// ignored by its callers, as in the C++)
-	errors:                  [dynamic]string,
+	errors: [dynamic]string,
 }
 
 // C++ in-class initialisers: separator(","), noOfHeaderLines{1},
@@ -163,13 +163,14 @@ make_csv_via_header_options :: proc() -> Csv_Via_Header_Options {
 @(private = "file")
 CSV_OPTIONS_OLD_NAMES := [?][2]string {
 	{"csv-separator", "separator"},
-	{"line-no-of-data-start", "line_no_of_data_start"},
-	{"no-of-climate-file-header-lines", "no_of_header_lines"},
-	{"line-no-of-header-line", "line_no_of_header_line"},
-	{"line-no-of-data-end", "line_no_of_data_end"},
-	{"line-no-of-units-line", "line_no_of_units_line"},
+	{"line-no-of-data-start", "data_start_line"},
+	{"no-of-climate-file-header-lines", "header_lines"},
+	{"line-no-of-header-line", "header_line"},
+	{"line-no-of-data-end", "data_end_line"},
+	{"line-no-of-units-line", "units_line"},
 	{"decimal-separator", "decimal_separator"},
 	{"missing-values", "missing_values"},
+	{"header", "column_names"},
 }
 
 @(private = "file")
@@ -267,20 +268,20 @@ csv_via_header_options_merge :: proc(
 
 	o.line_no_of_data_start = jx.int_value_key_d(
 		j,
-		"line_no_of_data_start",
+		"data_start_line",
 		o.line_no_of_data_start,
 	)
 
-	jx.set_string_vector(&o.header, j, "header")
-	if len(o.header) == 0 {
+	jx.set_string_vector(&o.column_names, j, "column_names")
+	if len(o.column_names) == 0 {
 		o.no_of_header_lines = jx.int_value_key_d(
 			j,
-			"no_of_header_lines",
+			"header_lines",
 			o.no_of_header_lines,
 		)
 		o.line_no_of_header_line = jx.int_value_key_d(
 			j,
-			"line_no_of_header_line",
+			"header_line",
 			o.line_no_of_header_line,
 		)
 		if o.line_no_of_header_line < 0 {
@@ -296,12 +297,12 @@ csv_via_header_options_merge :: proc(
 		}
 	}
 
-	o.line_no_of_data_end = jx.int_value_key_d(j, "line_no_of_data_end", o.line_no_of_data_end)
+	o.line_no_of_data_end = jx.int_value_key_d(j, "data_end_line", o.line_no_of_data_end)
 	if o.line_no_of_data_end > 0 && o.line_no_of_data_end < o.line_no_of_data_start {
 		o.line_no_of_data_end = -1
 	}
 
-	o.line_no_of_units_line = jx.int_value_key_d(j, "line_no_of_units_line", o.line_no_of_units_line)
+	o.line_no_of_units_line = jx.int_value_key_d(j, "units_line", o.line_no_of_units_line)
 
 	if ds := jx.get(j, "decimal_separator"); ds != nil {
 		switch jx.string_value_of(ds) {
@@ -434,7 +435,7 @@ csv_via_header_options_to_json :: proc(o: ^Csv_Via_Header_Options, a: Allocator)
 		{"line-no-of-data-end", jx.i(o.line_no_of_data_end)},
 		{"header-to-acd-names", jx.Value(header_names)},
 		{"latitude", jx.f(o.latitude)},
-		{"header", prim_arr_string(o.header[:], a)},
+		{"header", prim_arr_string(o.column_names[:], a)},
 	)
 	// only if given, so that the JSON stays the C++'s otherwise
 	obj := j.(jx.Object)
@@ -632,15 +633,15 @@ read_climate_data_from_csv_text_via_headers :: proc(
 	cols := make([dynamic]Column_Plan, 0, 16, allocator)
 	defer delete(cols)
 	header_line := ""
-	if options.no_of_header_lines > 0 || len(options.header) > 0 {
+	if options.no_of_header_lines > 0 || len(options.column_names) > 0 {
 		header_line = line_at(text, options.line_no_of_header_line)
 
 		r: [dynamic]string
-		if len(options.header) == 0 {
+		if len(options.column_names) == 0 {
 			r = split_fields(header_line, &options, true, allocator)
 		} else {
-			r = make([dynamic]string, 0, len(options.header), allocator)
-			append(&r, ..options.header[:])
+			r = make([dynamic]string, 0, len(options.column_names), allocator)
+			append(&r, ..options.column_names[:])
 		}
 
 		// C++: if (r.back().empty()) r.pop_back(); - guarded here against an

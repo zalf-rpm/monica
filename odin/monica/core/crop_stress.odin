@@ -15,19 +15,19 @@ Crop_Stress :: struct {
 	oxygen_deficit:                      f64 `unit:"0-1"`, //! old LURED
 	time_under_anoxia:                   int `unit:"d"`,
 	time_under_anoxia_threshold_default: int `unit:"d" unit_guess:"high"`,
-	crop_heat_redux:                     f64 `unit:"0-1"`,
+	crop_heat_reduction:                 f64 `unit:"0-1"`,
 	days_after_begin_flowering:          int `unit:"d" unit_guess:"high"`,
 	total_crop_heat_impact:              f64 `unit:"0-1" unit_guess:"medium"`,
-	crop_frost_redux:                    f64 `unit:"0-1"`,
+	crop_frost_reduction:                f64 `unit:"0-1"`,
 	lt50:                                f64 `unit:"°C"`,
-	lt50_m:                              f64 `unit:"°C" unit_guess:"high"`,
+	lt50_min:                            f64 `unit:"°C" unit_guess:"high"`,
 	drought_impact_on_fertility:         f64 `unit:"0-1" unit_guess:"high"`,
 }
 
 Oxygen_Deficiency_In :: struct {
 	critical_oxygen_content:     f64 `unit:"m3 m-3" src:"species" lag:"1d"`, // at yesterday's stage
 	developmental_stage:         int `unit:"" src:"Phenology" lag:"1d"`,
-	rooting_depth:               int `unit:"layer#" src:"Root_System" lag:"1d"`,
+	rooting_layers:              int `unit:"layer#" src:"Root_System" lag:"1d"`,
 	time_under_anoxia_threshold: []int `unit:"d" src:"crop module parameters"`, // per stage
 	time_step:                   f64 `unit:"d"`,
 	soil_layers:                 []Soil_Layer `src:"soil"`, // saturation, soil moisture
@@ -37,7 +37,7 @@ Oxygen_Deficiency_In :: struct {
 stress_oxygen_deficiency :: proc(s: ^Crop_Stress, input: Oxygen_Deficiency_In) {
 	critical_oxygen_content := input.critical_oxygen_content
 	developmental_stage := input.developmental_stage
-	rooting_depth := input.rooting_depth
+	rooting_depth := input.rooting_layers
 	time_under_anoxia_threshold_at_stage := s.time_under_anoxia_threshold_default
 	if developmental_stage < len(input.time_under_anoxia_threshold) {
 		time_under_anoxia_threshold_at_stage =
@@ -51,8 +51,8 @@ stress_oxygen_deficiency :: proc(s: ^Crop_Stress, input: Oxygen_Deficiency_In) {
 	// MP: changed to consider at least first 30 cm and then rooting depth
 	nols := min(max(3, rooting_depth), len(input.soil_layers))
 	for i := 0; i < nols; i += 1 {
-		sum_saturation += input.soil_layers[i].saturation
-		sum_soil_moisture += input.soil_layers[i].soil_moisture_m3
+		sum_saturation += input.soil_layers[i].pore_volume
+		sum_soil_moisture += input.soil_layers[i].moisture
 		sum_layers += 1
 	}
 	avg_air_filled_pore_volume := (sum_saturation - sum_soil_moisture) / f64(sum_layers)
@@ -140,22 +140,22 @@ stress_heat :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Heat_Stress_
 
 	if input.current_total_temperature_sum >= cultivar_ps.end_sensitive_phase_heat_stress ||
 	   fraction_open_flowers > 0.999999 {
-		if s.total_crop_heat_impact < s.crop_heat_redux {
-			s.crop_heat_redux = s.total_crop_heat_impact
+		if s.total_crop_heat_impact < s.crop_heat_reduction {
+			s.crop_heat_reduction = s.total_crop_heat_impact
 		}
 	}
 }
 
 Frost_Kill_In :: struct {
-	max_air_temperature:      f64 `unit:"°C" src:"weather"`,
-	min_air_temperature:      f64 `unit:"°C" src:"weather"`,
-	snow:                     Snow_For_Crop `src:"soil moisture"`,
-	snow_depth_mm:            f64 `unit:"mm" src:"soil"`, // for the respiratory stress
-	soil_surface_temperature: f64 `unit:"°C" src:"soil"`,
-	top_soil_temperature:     f64 `unit:"°C" src:"soil"`, // layer 0
-	developmental_stage:      int `unit:"" src:"Phenology"`,
-	vernalisation_factor:     f64 `unit:"0-1" src:"Phenology"`,
-	current_temperature_sum:  []f64 `unit:"°C d" src:"Phenology"`, // per stage
+	max_air_temperature:     f64 `unit:"°C" src:"weather"`,
+	min_air_temperature:     f64 `unit:"°C" src:"weather"`,
+	snow:                    Snow_For_Crop `src:"soil moisture"`,
+	snow_depth:              f64 `unit:"mm" src:"soil"`, // for the respiratory stress
+	surface_temperature:     f64 `unit:"°C" src:"soil"`,
+	top_soil_temperature:    f64 `unit:"°C" src:"soil"`, // layer 0
+	developmental_stage:     int `unit:"" src:"Phenology"`,
+	vernalization_factor:    f64 `unit:"0-1" src:"Phenology"`,
+	current_temperature_sum: []f64 `unit:"°C d" src:"Phenology"`, // per stage
 }
 
 // C++: void monica::cropmodule::fcFrostKill(CropModule*, double maxAirTemp, double minAirTemp)
@@ -168,7 +168,7 @@ stress_frost_kill :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Frost_
 	cultivar_ps := &ps.cultivar_params
 
 	lt50_old := s.lt50
-	s.lt50_m = min(s.lt50, s.lt50_m)
+	s.lt50_min = min(s.lt50, s.lt50_min)
 
 	night_temperature := min_air_temp + ((max_air_temp - min_air_temp) / 4.0)
 	crown_temperature := night_temperature * 0.8
@@ -176,7 +176,7 @@ stress_frost_kill :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Frost_
 	temp_under_snow := temperature_under_snow(crown_temperature, snow_depth, input.snow.frost_depth)
 	if input.developmental_stage <= 1 {
 		crown_temperature =
-			(3.0 * input.soil_surface_temperature +
+			(3.0 * input.surface_temperature +
 				2.0 * input.top_soil_temperature) /
 			5.0
 	} else if snow_depth > 0.0 {
@@ -184,12 +184,12 @@ stress_frost_kill :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Frost_
 	}
 
 	frost_hardening := 0.0
-	threshold_induction_temperature := 3.72135 - 0.401124 * cultivar_ps.lt50_cultivar
-	if input.vernalisation_factor < 1.0 && crown_temperature < threshold_induction_temperature {
+	threshold_induction_temperature := 3.72135 - 0.401124 * cultivar_ps.lt50
+	if input.vernalization_factor < 1.0 && crown_temperature < threshold_induction_temperature {
 		frost_hardening =
 			cultivar_ps.frost_hardening *
 			(threshold_induction_temperature - crown_temperature) *
-			(lt50_old - cultivar_ps.lt50_cultivar)
+			(lt50_old - cultivar_ps.lt50)
 	}
 
 	frost_dehardening := 0.0
@@ -209,8 +209,8 @@ stress_frost_kill :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Frost_
 	}
 
 	snow_depth_factor := 1.0
-	if input.snow_depth_mm <= 125.0 {
-		snow_depth_factor = input.snow_depth_mm / 125.0
+	if input.snow_depth <= 125.0 {
+		snow_depth_factor = input.snow_depth / 125.0
 	}
 	respiration_factor := (cr_math.exp(0.84 + 0.051 * crown_temperature) - 2.0) / 1.85
 	respiratory_stress := cultivar_ps.respiratory_stress * respiration_factor * snow_depth_factor
@@ -220,8 +220,8 @@ stress_frost_kill :: proc(s: ^Crop_Stress, ps: ^p.Crop_Parameters, input: Frost_
 	if s.lt50 > -3.0 {
 		s.lt50 = -3.0
 	}
-	if crown_temperature < s.lt50_m {
-		s.crop_frost_redux *= 0.5
+	if crown_temperature < s.lt50_min {
+		s.crop_frost_reduction *= 0.5
 	}
 }
 

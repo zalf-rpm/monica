@@ -24,25 +24,25 @@ package core
 //   dynamic array's memory, a deep copy allocate).
 Crop_Carry_Over :: struct {
 	// phenology, read by oxygen deficiency (and its parameter index)
-	developmental_stage:                 int `unit:"" unit_guess:"high"`,
+	developmental_stage: int `unit:"" unit_guess:"high"`,
 	// water uptake's transpiration_deficit, read by development and photosynthesis
-	water_stress:                        f64 `unit:"0-1"`,
-	// crop N status's crop_n_redux, read by development and photosynthesis
-	n_stress:                            f64 `unit:"0-1"`,
-	// frost kill's crop_frost_redux, read by photosynthesis
-	frost_redux:                         f64 `unit:"0-1"`,
+	water_stress: f64 `unit:"0-1"`,
+	// crop N status's crop_n_reduction, read by development and photosynthesis
+	n_stress: f64 `unit:"0-1"`,
+	// frost kill's crop_frost_reduction, read by photosynthesis
+	frost_redux: f64 `unit:"0-1"`,
 	// read by development; computed later in the step, after the stage
-	daylength_factor:                    f64 `unit:"0-1"`,
-	vernalisation_factor:                f64 `unit:"0-1"`,
+	day_length_factor:    f64 `unit:"0-1"`,
+	vernalization_factor: f64 `unit:"0-1"`,
 	// the root system's (dry matter), read by oxygen deficiency and photosynthesis
-	rooting_depth:                       int `unit:"layer#"`,
+	rooting_layers: int `unit:"layer#"`,
 	// growth's leaf increments, read by the green area
-	leaf_growth_increment:               f64 `unit:"kgDM ha-1"`,
-	leaf_senescence_increment:           f64 `unit:"kgDM ha-1" unit_guess:"high"`,
+	leaf_growth_increment:     f64 `unit:"kgDM ha-1"`,
+	leaf_senescence_increment: f64 `unit:"kgDM ha-1" unit_guess:"high"`,
 	// the crop's ET0, read by photosynthesis (O3 uptake)
-	reference_evapotranspiration:        f64 `unit:"mm"`,
+	reference_evapotranspiration: f64 `unit:"mm"`,
 	// the crop size's, read for the intercropping height reduction
-	crop_height:                         f64 `unit:"m"`,
+	crop_height: f64 `unit:"m"`,
 	// growth's and N uptake's, read by crop N status (and root N by growth)
 	aboveground_biomass:                 f64 `unit:"kgDM ha-1"`,
 	belowground_biomass:                 f64 `unit:"kgDM ha-1" unit_guess:"high"`,
@@ -61,11 +61,11 @@ crop_carry_over_of :: proc(cm: ^Crop_Module) -> Crop_Carry_Over {
 	return {
 		developmental_stage = cm.developmental_stage,
 		water_stress = cm.transpiration_deficit,
-		n_stress = cm.crop_n_redux,
-		frost_redux = cm.crop_frost_redux,
-		daylength_factor = cm.daylength_factor,
-		vernalisation_factor = cm.vernalisation_factor,
-		rooting_depth = cm.rooting_depth,
+		n_stress = cm.crop_n_reduction,
+		frost_redux = cm.crop_frost_reduction,
+		day_length_factor = cm.day_length_factor,
+		vernalization_factor = cm.vernalization_factor,
+		rooting_layers = cm.rooting_layers,
 		leaf_growth_increment = leaf_growth,
 		leaf_senescence_increment = leaf_senescence,
 		reference_evapotranspiration = cm.reference_evapotranspiration,

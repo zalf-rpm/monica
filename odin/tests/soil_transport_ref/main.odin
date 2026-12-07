@@ -88,7 +88,7 @@ main :: proc() {
 	// soiltransport doesn't need ---
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)

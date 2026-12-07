@@ -43,7 +43,7 @@ make_evapotranspiration_modules :: proc(
 	allocator := context.allocator,
 ) {
 	mc := &model.sim_params.modules
-	impl := mc.evapotranspiration.impl
+	impl := mc.evapotranspiration.module
 	integrated := impl != "" && impl != p.MODULE_IMPL_INTERNAL
 	if !integrated && len(mc.evapotranspiration_drivers) == 0 {
 		return
@@ -80,7 +80,7 @@ make_evapotranspiration_module :: proc(
 	m.module = etm.make_module(entry, allocator)
 	in_ := &m.input
 	in_.latitude = model.site_params.latitude
-	in_.height_nn = model.site_params.height_nn
+	in_.elevation = model.site_params.elevation
 	in_.reference_albedo = model.crop_mod_params.reference_albedo
 	smp := &cpp.soil_moisture_mod_params
 	in_.evaporation_zeta = smp.evaporation_zeta
@@ -95,7 +95,7 @@ make_evapotranspiration_module :: proc(
 	in_.permanent_wilting_point = make([]f64, n, allocator)
 	in_.field_capacity = make([]f64, n, allocator)
 	for &l, i in model.soil_column.layers {
-		in_.layer_thickness[i] = l.layer_thickness_m
+		in_.layer_thickness[i] = l.thickness
 		in_.permanent_wilting_point[i] = l.permanent_wilting_point
 		in_.field_capacity[i] = l.field_capacity
 	}
@@ -123,7 +123,7 @@ evapotranspiration_with_modules :: proc(
 
 	// what MONICA's own would get, before anything changes it
 	day: etm.Daily
-	day.julian_day = julian_day
+	day.doy = julian_day
 	day.tmin, day.tavg, day.tmax = min_air_temp, avg_air_temp, max_air_temp
 	day.globrad = global_radiation
 	day.relative_humidity = relative_humidity
@@ -137,7 +137,7 @@ evapotranspiration_with_modules :: proc(
 	}
 	day.co2 = model.atmospheric_co2_concentration
 	day.kc_factor = sm.kc_factor
-	day.soil_coverage = sm.soil_coverage_percent
+	day.soil_coverage = sm.soil_coverage
 	day.snow_depth = sm.snow_component.snow_depth
 	day.surface_water_storage = sc.surface_water_storage
 	// The whole crop, not only Crop_To_Soil: the module inputs and the crop's
@@ -194,7 +194,7 @@ evapotranspiration_with_modules :: proc(
 	gather :: proc(m: ^Evapotranspiration_Module, day: ^etm.Daily, sc: ^Soil_Column, cm: ^Crop_Module) {
 		m.input.daily = day^
 		for &l, i in sc.layers {
-			m.input.soil_moisture[i] = l.soil_moisture_m3
+			m.input.soil_moisture[i] = l.moisture
 			m.input.permanent_wilting_point[i] = l.permanent_wilting_point
 			m.input.field_capacity[i] = l.field_capacity
 		}
@@ -216,7 +216,7 @@ evapotranspiration_with_modules :: proc(
 		// the module's results are MONICA's
 		o := &m.output
 		for &l, i in sc.layers {
-			l.soil_moisture_m3 = o.soil_moisture[i]
+			l.moisture = o.soil_moisture[i]
 			sm.evaporation[i] = o.evaporation[i]
 			sm.transpiration[i] = o.transpiration[i]
 			sm.evapotranspiration[i] = o.evapotranspiration[i]
@@ -274,13 +274,13 @@ check_evapotranspiration_config :: proc(
 	allocator := context.allocator,
 ) {
 	names := etm.module_names(context.temp_allocator)
-	impl := mc.evapotranspiration.impl
+	impl := mc.evapotranspiration.module
 	if impl != "" && impl != p.MODULE_IMPL_INTERNAL {
 		if e, ok := etm.find_module(impl); !ok {
 			append(
 				errs,
 				fmt.aprintf(
-					"Error: Modules.Evapotranspiration: unknown impl %q (known: %v)",
+					"Error: modules.evapotranspiration: unknown module %q (known: %v)",
 					impl,
 					names[:],
 					allocator = allocator,
@@ -290,7 +290,7 @@ check_evapotranspiration_config :: proc(
 			append(
 				errs,
 				fmt.aprintf(
-					"Error: Modules.Evapotranspiration: %q can only run as a driver",
+					"Error: modules.evapotranspiration: %q can only run as a driver",
 					impl,
 					allocator = allocator,
 				),
@@ -299,7 +299,7 @@ check_evapotranspiration_config :: proc(
 			append(
 				errs,
 				fmt.aprintf(
-					"Error: Modules.Evapotranspiration: %q has no FAO-56 dual Kc (evapotranspiration-method)",
+					"Error: modules.evapotranspiration: %q has no FAO-56 dual Kc (evapotranspiration-method)",
 					impl,
 					allocator = allocator,
 				),
@@ -311,7 +311,7 @@ check_evapotranspiration_config :: proc(
 			append(
 				errs,
 				fmt.aprintf(
-					"Error: Modules.EvapotranspirationDrivers: unknown module %q (known: %v)",
+					"Error: modules.evapotranspiration_drivers: unknown module %q (known: %v)",
 					name,
 					names[:],
 					allocator = allocator,
@@ -323,7 +323,7 @@ check_evapotranspiration_config :: proc(
 				append(
 					errs,
 					fmt.aprintf(
-						"Error: Modules.EvapotranspirationDrivers: %q is listed twice",
+						"Error: modules.evapotranspiration_drivers: %q is listed twice",
 						name,
 						allocator = allocator,
 					),

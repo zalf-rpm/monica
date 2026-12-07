@@ -322,12 +322,12 @@ main :: proc() {
 		spec: core.Harvest_Spec
 		spec.organ_to_spec_val = make(map[int]core.Harvest_Spec_Value, 0, a)
 		spec.organ_to_spec_val[1] = core.Harvest_Spec_Value {
-			export_percentage = 70.0,
-			incorporate      = true,
+			export_share = 0.7,
+			incorporate  = true,
 		}
 		spec.organ_to_spec_val[3] = core.Harvest_Spec_Value {
-			export_percentage = 90.0,
-			incorporate      = false,
+			export_share = 0.9,
+			incorporate  = false,
 		}
 		ocmd := core.Harvest_Opt_Carbon_Management_Data {
 			max_residue_recover_fraction = 1,

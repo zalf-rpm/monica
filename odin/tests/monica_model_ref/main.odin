@@ -18,13 +18,13 @@ import "core:slice"
 import "core:strings"
 
 dump_model :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumOrgFertiliser"}),
-		model.daily_sum_org_fertiliser,
+		model.daily_sum_organic_fertilizer,
 	)
 	tr.dump(
 		t,
@@ -65,12 +65,12 @@ dump_soil_column_top3 :: proc(t: ^tr.Tracer, path: string, sc: ^core.Soil_Column
 	for i in 0 ..< 3 {
 		p2 := fmt.tprintf("%s[%d]", path, i)
 		li := &sc.layers[i]
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilNO3"}), li.soil_no3)
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilNH4"}), li.soil_nh4)
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilCarbamid"}), li.soil_carbamid)
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilTemperature"}), li.soil_temperature)
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilMoisture_m3"}), li.soil_moisture_m3)
-		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilOrganicCarbon"}), li.soil_organic_carbon)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilNO3"}), li.no3)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilNH4"}), li.nh4)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilCarbamid"}), li.urea)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilTemperature"}), li.temperature)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilMoisture_m3"}), li.moisture)
+		tr.dump(&(t^), strings.concatenate({p2, ".vs_SoilOrganicCarbon"}), li.organic_carbon)
 		tr.dump(&(t^), strings.concatenate({p2, ".vo_AOM_Pool.size"}), len(li.aom_pool))
 	}
 }
@@ -159,7 +159,7 @@ main :: proc() {
 	mfp := p.Mineral_Fertilizer_Parameters {
 		no3      = 50.0,
 		nh4      = 30.0,
-		carbamid = 20.0,
+		urea = 20.0,
 	}
 	core.monica_model_apply_mineral_fertiliser(model, mfp, 40.0)
 	dump_model(&t, "model", model)
@@ -171,7 +171,7 @@ main :: proc() {
 		aom_dry_matter_content = 0.35,
 		aom_nh4_content        = 0.002,
 		aom_no3_content        = 0.0005,
-		aom_carbamid_content   = 0.0,
+		aom_urea_content   = 0.0,
 		part_aom_to_aom_slow   = 0.5,
 		part_aom_to_aom_fast   = 0.3,
 		cn_ratio_aom_slow      = 20.0,
@@ -184,7 +184,7 @@ main :: proc() {
 
 	// scenario 3: applyMineralFertiliserViaNMinMethod, soil too wet -> delayed
 	tr.set_day(&t, 3)
-	model.soil_column.layers[0].soil_moisture_m3 =
+	model.soil_column.layers[0].moisture =
 		model.soil_column.layers[0].field_capacity + 0.01
 	fert_amount1 := core.monica_model_apply_mineral_fertiliser_via_n_min_method(
 		model,
@@ -202,7 +202,7 @@ main :: proc() {
 
 	// scenario 4: applyMineralFertiliserViaNMinMethod, soil dry -> immediate + top-dressing split
 	tr.set_day(&t, 4)
-	model.soil_column.layers[0].soil_moisture_m3 =
+	model.soil_column.layers[0].moisture =
 		model.soil_column.layers[0].field_capacity - 0.05
 	fert_amount2 := core.monica_model_apply_mineral_fertiliser_via_n_min_method(
 		model,
@@ -233,7 +233,7 @@ main :: proc() {
 	core.monica_model_apply_irrigation(model, 20.0, 5.0)
 	dump_model(&t, "model", model)
 	tr.dump(&t, "sc.vs_SurfaceWaterStorage", model.soil_column.surface_water_storage)
-	tr.dump(&t, "sc.layers[0].vs_SoilNO3", model.soil_column.layers[0].soil_no3)
+	tr.dump(&t, "sc.layers[0].vs_SoilNO3", model.soil_column.layers[0].no3)
 	tr.dump(&t, "so.irrigationAmount", model.soil_organic.irrigation_amount)
 
 	// scenario 7: applyIrrigationViaTrigger - needs a live cropModule
@@ -271,7 +271,7 @@ main :: proc() {
 	aip := p.Automatic_Irrigation_Parameters {
 		base = p.Irrigation_Parameters{nitrate_concentration = 3.0, fw = 1.0},
 		amount = 15.0,
-		threshold = 0.99,
+		trigger_below_nfc = 0.99,
 		critical_moisture_depth = 0.3,
 	}
 	triggered, triggered_amount := core.apply_irrigation_via_trigger(&model.soil_column, &aip, core.irrigation_crop_window(&cm))
@@ -282,9 +282,9 @@ main :: proc() {
 	// scenario 8: applyTillage
 	tr.set_day(&t, 8)
 	for i in 0 ..< 3 {
-		model.soil_column.layers[i].soil_no3 = 0.001 * f64(i + 1)
-		model.soil_column.layers[i].soil_temperature = 5.0 + f64(i)
-		model.soil_column.layers[i].soil_moisture_m3 = 0.2 + 0.01 * f64(i)
+		model.soil_column.layers[i].no3 = 0.001 * f64(i + 1)
+		model.soil_column.layers[i].temperature = 5.0 + f64(i)
+		model.soil_column.layers[i].moisture = 0.2 + 0.01 * f64(i)
 	}
 	core.monica_model_apply_tillage(model, 0.25)
 	dump_soil_column_top3(&t, "sc", &model.soil_column)

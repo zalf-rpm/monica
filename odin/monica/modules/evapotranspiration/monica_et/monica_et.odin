@@ -51,7 +51,7 @@ monica_et_init :: proc(b: ^Monica_Et, in_: ^etm.Input, allocator := context.allo
 	b.no_of_layers = n
 	c := &b.c
 	et.et_component_set_latitude(c, in_.latitude)
-	et.et_component_set_height_nn(c, in_.height_nn)
+	et.et_component_set_height_nn(c, in_.elevation)
 	et.et_component_set_latent_heat_of_vaporization(c, max(in_.latent_heat_of_vaporization, 0)) // <= 0: MONICA's constants
 	et.et_component_set_reference_albedo(c, in_.reference_albedo)
 	et.et_component_set_evaporation_zeta(c, in_.evaporation_zeta)
@@ -114,7 +114,7 @@ monica_et_inputs :: proc(b: ^Monica_Et, in_: ^etm.Input) {
 	et.et_component_set_carboxylation_pathway(c, in_.carboxylation_pathway)
 	ex := &b.ex
 	ex.global_radiation = in_.globrad
-	ex.julian_day = in_.julian_day
+	ex.julian_day = in_.doy
 	ex.max_air_temperature = in_.tmax
 	ex.min_air_temperature = in_.tmin
 	ex.mean_air_temperature = in_.tavg

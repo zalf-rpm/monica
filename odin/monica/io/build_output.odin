@@ -48,6 +48,7 @@ import core "../core"
 import p "../params"
 import "core:fmt"
 import "core:strings"
+import "core:sync"
 
 // C++: struct monica::OutputMetadata
 OutputMetadata :: struct {
@@ -621,7 +622,7 @@ of_lai :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 mois_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_column.layers[i].soil_moisture_m3
+	return model.soil_column.layers[i].moisture
 }
 
 @(private)
@@ -632,7 +633,7 @@ of_mois :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 @(private)
 mois_set_value :: proc(model: ^core.Monica_Model, i: int, value: jx.Value) {
 	if jx.is_number(value) {
-		model.soil_column.layers[i].soil_moisture_m3 = jx.number_value(value)
+		model.soil_column.layers[i].moisture = jx.number_value(value)
 	}
 }
 
@@ -648,7 +649,7 @@ of_irrig :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_runoff :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_moisture.surface_run_off, 1))
+	return jx.f(tl.round(model.soil_moisture.surface_runoff, 1))
 }
 
 @(private)
@@ -944,7 +945,7 @@ of_act_nup_layer :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actammoxrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_ammonia_oxidation_rate[i]
+	return model.soil_organic.actual_ammonia_oxidation_rate[i]
 }
 
 @(private)
@@ -959,7 +960,7 @@ of_actammoxrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actdenitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_denitrification_rate[i]
+	return model.soil_organic.actual_denitrification_rate[i]
 }
 
 @(private)
@@ -974,7 +975,7 @@ of_actdenitrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actnitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_nitrification_rate[i]
+	return model.soil_organic.actual_nitrification_rate[i]
 }
 
 @(private)
@@ -1130,7 +1131,7 @@ of_awc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 @(private)
 pasw_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 	return(
-		model.soil_moisture.soil_column.layers[i].soil_moisture_m3 -
+		model.soil_moisture.soil_column.layers[i].moisture -
 		model.soil_column.layers[i].permanent_wilting_point \
 	)
 }
@@ -1142,7 +1143,7 @@ of_pasw :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 water_content_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	smm3 := model.soil_moisture.soil_column.layers[i].soil_moisture_m3
+	smm3 := model.soil_moisture.soil_column.layers[i].moisture
 	fc := model.soil_column.layers[i].field_capacity
 	pwp := model.soil_column.layers[i].permanent_wilting_point
 	return (smm3 - pwp) / (fc - pwp) //[%nFK]
@@ -1169,7 +1170,7 @@ soc_x_y_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 	return(
 		core.soil_organic_carbon(layer) *
 		core.soil_bulk_density(layer) *
-		layer.layer_thickness_m *
+		layer.thickness *
 		1000 \
 	)
 }
@@ -1452,9 +1453,17 @@ BOT_Res :: struct {
 g_output_table: BOT_Res
 @(private)
 g_output_table_built: bool
+// build_output_table and legacy_aliases build their tables on first use, from
+// whichever thread comes first (a server's workers): one at a time
+@(private)
+g_output_tables_lock: sync.Mutex
 
 // C++: BOTRes& monica::buildOutputTable()
 build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
+	if sync.atomic_load(&g_output_table_built) {
+		return &g_output_table
+	}
+	sync.guard(&g_output_tables_lock)
 	if g_output_table_built {
 		return &g_output_table
 	}
@@ -1615,7 +1624,7 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 		of_pot_et,
 	)
 
-	g_output_table_built = true
+	sync.atomic_store(&g_output_table_built, true)
 	return &g_output_table
 }
 

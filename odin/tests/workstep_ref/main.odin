@@ -39,9 +39,9 @@ dump_ws_common :: proc(t: ^tr.Tracer, path: string, ws: ^run.Workstep) {
 }
 
 dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumIrrigationWater"}),
@@ -310,7 +310,7 @@ main :: proc() {
 	dump_ws_common(&t, "wsIrrig", ws_irrig)
 	{
 		sd := &ws_sow.data.(run.Sowing_Data)
-		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.species_name)
+		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.name)
 		tr.dump(&t, "wsSow.initialKcb", sd.initial_kcb)
 		tr.dump(&t, "wsSow.isValid", sd.is_valid)
 	}
@@ -335,7 +335,7 @@ main :: proc() {
 		tr.dump(&t, "wsAI.endStage", aid.end_stage)
 		tr.dump(&t, "wsAI.irrigateWhenCrop", aid.irrigate_when_crop)
 		tr.dump(&t, "wsAI.params.amount", aid.params.amount)
-		tr.dump(&t, "wsAI.params.threshold", aid.params.threshold)
+		tr.dump(&t, "wsAI.params.threshold", aid.params.trigger_below_nfc)
 	}
 	{
 		nd := &ws_nd1.data.(run.N_Demand_Fertilization_Data)
@@ -520,7 +520,7 @@ main :: proc() {
 	tr.set_day(&t, 9002)
 	dump_model_bits(&t, "model", model)
 	tr.dump(&t, "sc.vs_SurfaceWaterStorage", model.soil_column.surface_water_storage)
-	tr.dump(&t, "sc.layers0.vs_SoilNO3", model.soil_column.layers[0].soil_no3)
+	tr.dump(&t, "sc.layers0.vs_SoilNO3", model.soil_column.layers[0].no3)
 
 	// Harvest - dump then apply on whatever crop module is currently present
 	// (the fixture's own crop, possibly already automatic-harvested above -

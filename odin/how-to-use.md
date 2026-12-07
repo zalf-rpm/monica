@@ -93,7 +93,7 @@ Docker image load by default.
 
 ```json
 "Modules": {
-  "SoilTemperature": {"impl": "DSSAT_ST_standalone", "mode": "integrated"},
+  "SoilTemperature": {"impl": "DSSAT_ST_standalone"},
   "SoilTemperatureDrivers": ["Monica_SoilTemp", "ApsimCampbell"],
   "Evapotranspiration": {"impl": "internal"},
   "EvapotranspirationDrivers": ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration",
@@ -101,8 +101,11 @@ Docker image load by default.
 }
 ```
 
-- `impl`: `"internal"` (or no entry) for MONICA's own, or a module name;
-  `"mode"` is optional, `"integrated"` is the only one.
+- `impl`: `"internal"` (or no entry) for MONICA's own, or a module name. (In
+  format 2: `"modules": {"soil_temperature": {"module": "DSSAT_ST_standalone"},
+  "soil_temperature_drivers": [...], "evapotranspiration": {...},
+  "evapotranspiration_drivers": [...], "plugins": [...]}`; the messages use
+  these names. `"mode"` - only `"integrated"` existed - is gone.)
 - `...Drivers`: the modules to run alongside, in this order.
 - A wrong name, an integrated module that can't be integrated, or a module
   listed twice stops the run before it starts, with a message.
@@ -164,7 +167,11 @@ so it runs from any directory. Only what is used is in it: crops of the
 library that no rotation uses aren't.
 
 A script can change the file and run it again - the output is the same as
-from the sim.json (checked for Hohenfinow2). monica-run also runs today's env
+from the sim.json (checked for Hohenfinow2). The paths into the model
+(`soil_column.layers.moisture`, `current_crop_module.crop_n_reduction`, ...)
+have the same names as the parameters (`plan-names.md`); the output ids
+(`Mois`, `NDef`, ...) are unchanged. `output."use-legacy-output-fns?"` (a
+debugging switch) isn't in format 2: `MONICA_LEGACY_OUTPUT_FNS=1` instead. monica-run also runs today's env
 files (a server request saved as a file); relative climate paths in them are
 relative to the file.
 
@@ -273,15 +280,15 @@ its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
 
 | What | Path |
 |---|---|
-| MONICA's values (also with an integrated module) | e.g. `soil_column.layers.soil_temperature`, `soil_moisture.reference_evapotranspiration` |
+| MONICA's values (also with an integrated module) | e.g. `soil_column.layers.temperature`, `soil_moisture.reference_evapotranspiration` |
 | a driver's outputs | `modules.soil_temperature_drivers.<name>.output.layer_temperature`, `modules.evapotranspiration_drivers.<name>.output.reference_evapotranspiration` |
 | the inputs a driver got | `modules.<process>_drivers.<name>.input.<field>` (daily ones under `input.daily.<field>`) |
 | a driver's own internal state | e.g. `modules.soil_temperature_drivers.DSSAT_ST_standalone.module.Dssat_St.s.srftemp` |
 
 ```json
-{"path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.soil_surface_temperature",
+{"path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.surface_temperature",
  "name": "DSSAT-Monica.Surf", "unit": "K",
- "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.soil_surface_temperature"]}
+ "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.surface_temperature"]}
 ```
 
 ## Which one do I want?

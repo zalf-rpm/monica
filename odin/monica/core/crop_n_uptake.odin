@@ -25,7 +25,7 @@ Crop_N_Uptake :: struct {
 
 // What n_uptake_step reads on a day.
 N_Uptake_In :: struct {
-	groundwater_table_layer_idx:             int `unit:"layer#" src:"soil"`,
+	groundwater_table_layer:                 int `unit:"layer#" src:"soil"`,
 	soil_layers:                             []Soil_Layer `src:"soil"`, // NO3, moisture
 	transpiration:                           []f64 `unit:"mm" src:"Water_Uptake"`, // per layer, today's
 	crop_n_demand:                           f64 `unit:"kgN m-2" src:"Growth"`,
@@ -52,7 +52,7 @@ N_Uptake_In :: struct {
 // the test drivers).
 n_uptake_in :: proc(cm: ^Crop_Module) -> N_Uptake_In {
 	return {
-		groundwater_table_layer_idx = cm.soil_column.groundwater_table_layer_idx,
+		groundwater_table_layer = cm.soil_column.groundwater_table_layer,
 		soil_layers = cm.soil_column.layers[:],
 		transpiration = cm.transpiration[:],
 		crop_n_demand = cm.crop_n_demand / 10000.0, // Crop_Growth keeps kgN ha-1, the N uptake works per m2
@@ -85,7 +85,7 @@ n_uptake_step :: proc(n: ^Crop_N_Uptake, ps: ^p.Crop_Parameters, input: N_Uptake
 	tortuosity := input.tortuosity
 
 	nols := len(input.soil_layers)
-	layer_thickness := input.soil_layers[0].layer_thickness_m
+	layer_thickness := input.soil_layers[0].thickness
 
 	convective_n_uptake := 0.0 // old TRNSUM
 	diffusive_n_uptake := 0.0 // old SUMDIFF
@@ -110,33 +110,33 @@ n_uptake_step :: proc(n: ^Crop_N_Uptake, ps: ^p.Crop_Parameters, input: N_Uptake
 
 	// if the plant has matured, no N uptake occurs!
 	if input.developmental_stage < input.final_developmental_stage {
-		for i_layer := 0; i_layer < min(input.rooting_zone, input.groundwater_table_layer_idx); i_layer += 1 {
-			soil_mineral_n_content_i := input.soil_layers[i_layer].soil_no3 // [kg m-3]
+		for i_layer := 0; i_layer < min(input.rooting_zone, input.groundwater_table_layer); i_layer += 1 {
+			soil_mineral_n_content_i := input.soil_layers[i_layer].no3 // [kg m-3]
 
 			// Convective N uptake per layer
 			// ([mm -> m]) * ([kg m-3] / old WG [m3 m-3]) -> [kg m-2]
 			convective_n_uptake_from_layer[i_layer] =
 				(input.transpiration[i_layer] / 1000.0) *
-				(soil_mineral_n_content_i / input.soil_layers[i_layer].soil_moisture_m3) *
+				(soil_mineral_n_content_i / input.soil_layers[i_layer].moisture) *
 				input.time_step
 
 			convective_n_uptake += convective_n_uptake_from_layer[i_layer] // [kg m-2]
 
 			diffusion_coeff[i_layer] =
 				0.000214 *
-				(tortuosity * cr_math.exp(input.soil_layers[i_layer].soil_moisture_m3 * 10)) /
-				input.soil_layers[i_layer].soil_moisture_m3 // [m2 d-1]
+				(tortuosity * cr_math.exp(input.soil_layers[i_layer].moisture * 10)) /
+				input.soil_layers[i_layer].moisture // [m2 d-1]
 
 			// ([m2 d-1] * [m3 m-3] * [m] * ([kg m-3])=[m3 m-3])=[m m-3] -> [kg m-2]
 			diffusive_n_uptake_from_layer[i_layer] =
 				(diffusion_coeff[i_layer] *
-					input.soil_layers[i_layer].soil_moisture_m3 *
+					input.soil_layers[i_layer].moisture *
 					2.0 *
 					PI *
 					input.root_diameter[i_layer] *
 					(soil_mineral_n_content_i /
 								1000.0 /
-								input.soil_layers[i_layer].soil_moisture_m3 -
+								input.soil_layers[i_layer].moisture -
 							0.000014) *
 					libc.sqrt(PI * input.root_density[i_layer])) *
 				input.root_density[i_layer] *
@@ -150,7 +150,7 @@ n_uptake_step :: proc(n: ^Crop_N_Uptake, ps: ^p.Crop_Parameters, input: N_Uptake
 			diffusive_n_uptake += diffusive_n_uptake_from_layer[i_layer] // [kg m-2]
 		}
 
-		for i_layer := 0; i_layer < min(input.rooting_zone, input.groundwater_table_layer_idx); i_layer += 1 {
+		for i_layer := 0; i_layer < min(input.rooting_zone, input.groundwater_table_layer); i_layer += 1 {
 			if input.crop_n_demand > 0.0 {
 				if convective_n_uptake >= input.crop_n_demand {
 					// convective N uptake is sufficient
@@ -176,7 +176,7 @@ n_uptake_step :: proc(n: ^Crop_N_Uptake, ps: ^p.Crop_Parameters, input: N_Uptake
 				convective_n_uptake_1 += convective_n_uptake_from_layer[i_layer]
 				diffusive_n_uptake_1 += diffusive_n_uptake_from_layer[i_layer]
 
-				soil_mineral_n_content_i := input.soil_layers[i_layer].soil_no3 // [kg m-3]
+				soil_mineral_n_content_i := input.soil_layers[i_layer].no3 // [kg m-3]
 				if n.n_uptake_from_layer[i_layer] >
 				   ((soil_mineral_n_content_i * layer_thickness) - minimum_available_n) {
 					n.n_uptake_from_layer[i_layer] =

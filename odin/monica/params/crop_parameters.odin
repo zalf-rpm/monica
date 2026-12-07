@@ -13,40 +13,40 @@ import "core:strings"
 
 // C++: struct monica::SpeciesParameters
 Species_Parameters :: struct {
-	species_name:                                string,
+	name:                                        string,
 	carboxylation_pathway:                       int `unit:"" unit_guess:"high"`, // old TEMPTYP
-	default_radiation_use_efficiency:            f64 `unit:"kg CO2 ha-1 h-1 (J m-2 s-1)-1" unit_guess:"low"`,
+	default_radiation_use_efficiency:            f64 `unit:"kgCO2 ha-1 h-1 J-1 m2 s" unit_guess:"low"`,
 	part_biological_n_fixation:                  f64 `unit:"0-1" unit_guess:"high"`,
 	initial_kc_factor:                           f64 `unit:"1" unit_guess:"high"`, // old Kcini
 	luxury_n_coeff:                              f64 `unit:"1" unit_guess:"medium"`,
 	max_crop_diameter:                           f64 `unit:"m" unit_guess:"high"`,
 	stage_at_max_height:                         f64 `unit:"" unit_guess:"high"`,
 	stage_at_max_diameter:                       f64 `unit:"" unit_guess:"high"`,
-	minimum_n_concentration:                     f64 `unit:"kg N kg DM-1" unit_guess:"medium"`,
+	minimum_n_concentration:                     f64 `unit:"kgN kgDM-1" unit_guess:"medium"`,
 	minimum_temperature_for_assimilation:        f64 `unit:"°C" unit_guess:"high"`, // old MINTMP
 	optimum_temperature_for_assimilation:        f64 `unit:"°C" unit_guess:"high"`,
 	maximum_temperature_for_assimilation:        f64 `unit:"°C" unit_guess:"high"`,
-	n_concentration_aboveground_biomass:         f64 `unit:"kg N kg DM-1" unit_guess:"high"`, // initial value of old GEHOB
+	n_concentration_aboveground_biomass:         f64 `unit:"kgN kgDM-1" unit_guess:"high"`, // initial value of old GEHOB
 	n_concentration_b0:                          f64 `unit:"1" unit_guess:"medium"`,
 	n_concentration_pn:                          f64 `unit:"1" unit_guess:"medium"`,
-	n_concentration_root:                        f64 `unit:"kg N kg DM-1" unit_guess:"high"`, // initial value to WUGEH
+	n_concentration_root:                        f64 `unit:"kgN kgDM-1" unit_guess:"high"`, // initial value to WUGEH
 	development_acceleration_by_nitrogen_stress: int `unit:"" unit_guess:"high"`,
 	field_condition_modifier:                    f64 `unit:"1" unit_guess:"high"`,
 	assimilate_reallocation:                     f64 `unit:"0-1" unit_guess:"medium"`,
 	base_temperature:                            [dynamic]f64 `unit:"°C" unit_guess:"high"`, // old BAS
-	organ_maintenance_respiration:               [dynamic]f64 `unit:"kg CH2O kg DM-1 d-1" unit_guess:"medium"`, // old MAIRT
-	organ_growth_respiration:                    [dynamic]f64 `unit:"kg CH2O kg DM-1" unit_guess:"medium"`, // old MAIRT
-	stage_max_root_n_concentration:              [dynamic]f64 `unit:"kg N kg DM-1" unit_guess:"medium"`, // old WGMAX
-	initial_organ_biomass:                       [dynamic]f64 `unit:"kg DM ha-1" unit_guess:"high"`,
+	organ_maintenance_respiration:               [dynamic]f64 `unit:"kgCH2O kgDM-1 d-1" unit_guess:"medium"`, // old MAIRT
+	organ_growth_respiration:                    [dynamic]f64 `unit:"kgCH2O kgDM-1" unit_guess:"medium"`, // old MAIRT
+	stage_max_root_n_concentration:              [dynamic]f64 `unit:"kgN kgDM-1" unit_guess:"medium"`, // old WGMAX
+	initial_organ_biomass:                       [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`,
 	critical_oxygen_content:                     [dynamic]f64 `unit:"m3 m-3" unit_guess:"medium"`, // old LUKRIT
-	stage_mobil_from_storage_coeff:              [dynamic]f64 `unit:"0-1" unit_guess:"medium"`,
+	stage_mobilization_from_storage_coeff:       [dynamic]f64 `unit:"0-1" unit_guess:"medium"`,
 	aboveground_organ:                           [dynamic]bool, // old KOMP
 	storage_organ:                               [dynamic]bool,
 	sampling_depth:                              f64 `unit:"m" unit_guess:"high"`,
-	target_n_sampling_depth:                     f64 `unit:"kg N ha-1" unit_guess:"high"`,
-	target_n30:                                  f64 `unit:"kg N ha-1" unit_guess:"high"`,
-	max_n_uptake_param:                          f64 `unit:"kg N m-1 d-1" unit_guess:"medium"`,
-	root_distribution_param:                     f64 `unit:"1" unit_guess:"low"`,
+	target_n_sampling_depth:                     f64 `unit:"kgN ha-1" unit_guess:"high"`,
+	target_n30:                                  f64 `unit:"kgN ha-1" unit_guess:"high"`,
+	max_n_uptake_parameter:                      f64 `unit:"kgN m-1 d-1" unit_guess:"medium"`,
+	root_distribution_parameter:                 f64 `unit:"1" unit_guess:"low"`,
 	plant_density:                               int `unit:"plants m-2"`,
 	root_growth_lag:                             f64 `unit:"°C d" unit_guess:"medium"`,
 	minimum_temperature_root_growth:             f64 `unit:"°C" unit_guess:"high"`,
@@ -56,7 +56,7 @@ Species_Parameters :: struct {
 	specific_root_length:                        f64 `unit:"m g-1" unit_guess:"medium"`,
 	stage_after_cut:                             int `unit:"" unit_guess:"high"`, // stage number is zero-based
 	limiting_temperature_heat_stress:            f64 `unit:"°C" unit_guess:"high"`,
-	cutting_delay_days:                          int `unit:"d" unit_guess:"high"`,
+	cutting_delay:                               int `unit:"d" unit_guess:"high"`,
 	drought_impact_on_fertility_factor:          f64 `unit:"1" unit_guess:"medium"`,
 	ef_mono:                                     f64 `unit:"ug gDW-1 h-1" unit_guess:"high"`, // [ug gDW-1 h-1] Monoterpenes emitted right after synthesis
 	ef_monos:                                    f64 `unit:"ug gDW-1 h-1" unit_guess:"high"`, // [ug gDW-1 h-1] Monoterpenes stored then emitted
@@ -92,7 +92,7 @@ species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Err
 	j := names.to_new(.Species, j)
 	res := default_merge(sp, j, species_parameters_merge)
 
-	jx.set_string_value(&sp.species_name, j, "species_name")
+	jx.set_string_value(&sp.name, j, "name")
 	jx.set_int_value(&sp.carboxylation_pathway, j, "carboxylation_pathway")
 	jx.set_double_value(&sp.default_radiation_use_efficiency, j, "default_radiation_use_efficiency")
 	jx.set_double_value(&sp.part_biological_n_fixation, j, "part_biological_n_fixation")
@@ -139,9 +139,9 @@ species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Err
 	jx.set_double_vector(&sp.initial_organ_biomass, j, "initial_organ_biomass")
 	jx.set_double_vector(&sp.critical_oxygen_content, j, "critical_oxygen_content")
 
-	jx.set_double_vector(&sp.stage_mobil_from_storage_coeff, j, "stage_mobil_from_storage_coeff")
-	if len(sp.stage_mobil_from_storage_coeff) == 0 {
-		resize(&sp.stage_mobil_from_storage_coeff, len(sp.critical_oxygen_content))
+	jx.set_double_vector(&sp.stage_mobilization_from_storage_coeff, j, "stage_mobilization_from_storage_coeff")
+	if len(sp.stage_mobilization_from_storage_coeff) == 0 {
+		resize(&sp.stage_mobilization_from_storage_coeff, len(sp.critical_oxygen_content))
 	}
 
 	jx.set_bool_vector(&sp.aboveground_organ, j, "aboveground_organ")
@@ -149,8 +149,8 @@ species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Err
 	jx.set_double_value(&sp.sampling_depth, j, "sampling_depth")
 	jx.set_double_value(&sp.target_n_sampling_depth, j, "target_n_sampling_depth")
 	jx.set_double_value(&sp.target_n30, j, "target_n30")
-	jx.set_double_value(&sp.max_n_uptake_param, j, "max_n_uptake_param")
-	jx.set_double_value(&sp.root_distribution_param, j, "root_distribution_param")
+	jx.set_double_value(&sp.max_n_uptake_parameter, j, "max_n_uptake_parameter")
+	jx.set_double_value(&sp.root_distribution_parameter, j, "root_distribution_parameter")
 	jx.set_int_value(&sp.plant_density, j, "plant_density")
 	jx.set_double_value(&sp.root_growth_lag, j, "root_growth_lag")
 	jx.set_double_value(&sp.minimum_temperature_root_growth, j, "minimum_temperature_root_growth")
@@ -163,7 +163,7 @@ species_parameters_merge :: proc(sp: ^Species_Parameters, j: jx.Value) -> tl.Err
 		sp.stage_after_cut -= 1
 	}
 	jx.set_double_value(&sp.limiting_temperature_heat_stress, j, "limiting_temperature_heat_stress")
-	jx.set_int_value(&sp.cutting_delay_days, j, "cutting_delay_days")
+	jx.set_int_value(&sp.cutting_delay, j, "cutting_delay")
 	jx.set_double_value(
 		&sp.drought_impact_on_fertility_factor,
 		j,
@@ -192,7 +192,7 @@ species_parameters_to_json :: proc(sp: ^Species_Parameters, a: Allocator) -> jx.
 	return jx.obj(
 		a,
 		{"type", jx.sl("SpeciesParameters")},
-		{"SpeciesName", jx.s(sp.species_name, a)},
+		{"SpeciesName", jx.s(sp.name, a)},
 		{"CarboxylationPathway", jx.i(sp.carboxylation_pathway)},
 		{"DefaultRadiationUseEfficiency", jx.f(sp.default_radiation_use_efficiency)},
 		{"PartBiologicalNFixation", jx.f(sp.part_biological_n_fixation)},
@@ -221,14 +221,14 @@ species_parameters_to_json :: proc(sp: ^Species_Parameters, a: Allocator) -> jx.
 		{"StageMaxRootNConcentration", prim_arr_f64(sp.stage_max_root_n_concentration[:], a)},
 		{"InitialOrganBiomass", prim_arr_f64(sp.initial_organ_biomass[:], a)},
 		{"CriticalOxygenContent", prim_arr_f64(sp.critical_oxygen_content[:], a)},
-		{"StageMobilFromStorageCoeff", prim_arr_f64(sp.stage_mobil_from_storage_coeff[:], a)},
+		{"StageMobilFromStorageCoeff", prim_arr_f64(sp.stage_mobilization_from_storage_coeff[:], a)},
 		{"AbovegroundOrgan", prim_arr_bool(sp.aboveground_organ[:], a)},
 		{"StorageOrgan", prim_arr_bool(sp.storage_organ[:], a)},
 		{"SamplingDepth", jx.f(sp.sampling_depth)},
 		{"TargetNSamplingDepth", jx.f(sp.target_n_sampling_depth)},
 		{"TargetN30", jx.f(sp.target_n30)},
-		{"MaxNUptakeParam", jx.f(sp.max_n_uptake_param)},
-		{"RootDistributionParam", jx.f(sp.root_distribution_param)},
+		{"MaxNUptakeParam", jx.f(sp.max_n_uptake_parameter)},
+		{"RootDistributionParam", jx.f(sp.root_distribution_parameter)},
 		{"PlantDensity", jx.vu_int(sp.plant_density, "plants m-2", a)},
 		{"RootGrowthLag", jx.f(sp.root_growth_lag)},
 		{"MinimumTemperatureRootGrowth", jx.f(sp.minimum_temperature_root_growth)},
@@ -238,7 +238,7 @@ species_parameters_to_json :: proc(sp: ^Species_Parameters, a: Allocator) -> jx.
 		{"SpecificRootLength", jx.f(sp.specific_root_length)},
 		{"StageAfterCut", jx.i(sp.stage_after_cut)},
 		{"LimitingTemperatureHeatStress", jx.f(sp.limiting_temperature_heat_stress)},
-		{"CuttingDelayDays", jx.i(sp.cutting_delay_days)},
+		{"CuttingDelayDays", jx.i(sp.cutting_delay)},
 		{"DroughtImpactOnFertilityFactor", jx.f(sp.drought_impact_on_fertility_factor)},
 		{"EF_MONO", jx.vu(sp.ef_mono, "ug gDW-1 h-1", a)},
 		{"EF_MONOS", jx.vu(sp.ef_monos, "ug gDW-1 h-1", a)},
@@ -271,46 +271,46 @@ species_parameters_number_of_organs :: proc(sp: ^Species_Parameters) -> int {
 
 // C++: struct monica::CultivarParameters
 Cultivar_Parameters :: struct {
-	cultivar_name:                     string,
-	description:                       string,
-	perennial:                         bool,
-	max_assimilation_rate:             f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`, // old MAXAMAX
-	light_extinction_coefficient:      f64 `unit:"1" unit_guess:"high"`,
-	max_crop_height:                   f64 `unit:"m"`,
-	residue_n_ratio:                   f64 `unit:"1" unit_guess:"medium"`,
-	lt50_cultivar:                     f64 `unit:"°C" unit_guess:"high"`,
-	crop_height_p1:                    f64 `unit:"1" unit_guess:"medium"`,
-	crop_height_p2:                    f64 `unit:"1" unit_guess:"medium"`,
-	crop_specific_max_rooting_depth:   f64 `unit:"m"`, // old WUMAXPF
-	assimilate_partitioning_coeff:     [dynamic][dynamic]f64 `unit:"0-1" unit_guess:"high"`, // old PRO
-	organ_senescence_rate:             [dynamic][dynamic]f64 `unit:"d-1" unit_guess:"medium"`, // old DEAD
-	base_daylength:                    [dynamic]f64 `unit:"h"`, // old DLBAS
-	optimum_temperature:               [dynamic]f64 `unit:"°C"`,
-	daylength_requirement:             [dynamic]f64 `unit:"h"`, // old DEC
-	drought_stress_threshold:          [dynamic]f64 `unit:"0-1" unit_guess:"high"`, // old DRYswell
-	specific_leaf_area:                [dynamic]f64 `unit:"ha kg-1"`, // old LAIFKT
-	stage_kc_factor:                   [dynamic]f64 `unit:"1"`, // old Kc
-	stage_temperature_sum:             [dynamic]f64 `unit:"°C d"`, // old TSUM
-	vernalisation_requirement:         [dynamic]f64 `unit:"d" unit_guess:"high"`, // old VSCHWELL
-	heat_sum_irrigation_start:         f64 `unit:"°C d" unit_guess:"high"`,
-	heat_sum_irrigation_end:           f64 `unit:"°C d" unit_guess:"high"`,
-	critical_temperature_heat_stress:  f64 `unit:"°C"`,
-	begin_sensitive_phase_heat_stress: f64 `unit:"°C d"`,
-	end_sensitive_phase_heat_stress:   f64 `unit:"°C d"`,
-	frost_hardening:                   f64 `unit:"1" unit_guess:"low"`,
-	frost_dehardening:                 f64 `unit:"1" unit_guess:"low"`,
-	low_temperature_exposure:          f64 `unit:"1" unit_guess:"low"`,
-	respiratory_stress:                f64 `unit:"1" unit_guess:"low"`,
-	latest_harvest_doy:                int `unit:"" unit_guess:"high"`,
-	organ_ids_for_primary_yield:       [dynamic]Yield_Component,
-	organ_ids_for_secondary_yield:     [dynamic]Yield_Component,
-	organ_ids_for_cutting:             [dynamic]Yield_Component,
-	early_ref_leaf_exp:                f64 `unit:"°C" unit_guess:"medium"`, // 12 = wheat (first guess)
-	ref_leaf_exp:                      f64 `unit:"°C" unit_guess:"medium"`, // 20 = wheat, 22 = maize (first guess)
-	min_temp_dev_we:                   f64 `unit:"°C" unit_guess:"high"`,
-	opt_temp_dev_we:                   f64 `unit:"°C" unit_guess:"high"`,
-	max_temp_dev_we:                   f64 `unit:"°C" unit_guess:"high"`,
-	winter_crop:                       bool,
+	name:                                   string,
+	description:                            string,
+	is_perennial_crop:                      bool,
+	max_assimilation_rate:                  f64 `unit:"kgCO2 ha-1 h-1" unit_guess:"high"`, // old MAXAMAX
+	light_extinction_coefficient:           f64 `unit:"1" unit_guess:"high"`,
+	max_crop_height:                        f64 `unit:"m"`,
+	residue_n_ratio:                        f64 `unit:"1" unit_guess:"medium"`,
+	lt50:                                   f64 `unit:"°C" unit_guess:"high"`,
+	crop_height_p1:                         f64 `unit:"1" unit_guess:"medium"`,
+	crop_height_p2:                         f64 `unit:"1" unit_guess:"medium"`,
+	crop_specific_max_rooting_depth:        f64 `unit:"m"`, // old WUMAXPF
+	assimilate_partitioning_coeff:          [dynamic][dynamic]f64 `unit:"0-1" unit_guess:"high"`, // old PRO
+	organ_senescence_rate:                  [dynamic][dynamic]f64 `unit:"d-1" unit_guess:"medium"`, // old DEAD
+	base_daylength:                         [dynamic]f64 `unit:"h"`, // old DLBAS
+	optimum_temperature:                    [dynamic]f64 `unit:"°C"`,
+	daylength_requirement:                  [dynamic]f64 `unit:"h"`, // old DEC
+	drought_stress_threshold:               [dynamic]f64 `unit:"0-1" unit_guess:"high"`, // old DRYswell
+	specific_leaf_area:                     [dynamic]f64 `unit:"ha kg-1"`, // old LAIFKT
+	stage_kc_factor:                        [dynamic]f64 `unit:"1"`, // old Kc
+	stage_temperature_sum:                  [dynamic]f64 `unit:"°C d"`, // old TSUM
+	vernalization_requirement:              [dynamic]f64 `unit:"d" unit_guess:"high"`, // old VSCHWELL
+	heat_sum_irrigation_start:              f64 `unit:"°C d" unit_guess:"high"`,
+	heat_sum_irrigation_end:                f64 `unit:"°C d" unit_guess:"high"`,
+	critical_temperature_heat_stress:       f64 `unit:"°C"`,
+	begin_sensitive_phase_heat_stress:      f64 `unit:"°C d"`,
+	end_sensitive_phase_heat_stress:        f64 `unit:"°C d"`,
+	frost_hardening:                        f64 `unit:"1" unit_guess:"low"`,
+	frost_dehardening:                      f64 `unit:"1" unit_guess:"low"`,
+	low_temperature_exposure:               f64 `unit:"1" unit_guess:"low"`,
+	respiratory_stress:                     f64 `unit:"1" unit_guess:"low"`,
+	latest_harvest_doy:                     int `unit:"" unit_guess:"high"`,
+	primary_yield_components:               [dynamic]Yield_Component,
+	secondary_yield_components:             [dynamic]Yield_Component,
+	cutting_components:                     [dynamic]Yield_Component,
+	early_ref_leaf_exp:                     f64 `unit:"°C" unit_guess:"medium"`, // 12 = wheat (first guess)
+	ref_leaf_exp:                           f64 `unit:"°C" unit_guess:"medium"`, // 20 = wheat, 22 = maize (first guess)
+	min_development_temperature_wang_engel: f64 `unit:"°C" unit_guess:"high"`,
+	opt_development_temperature_wang_engel: f64 `unit:"°C" unit_guess:"high"`,
+	max_development_temperature_wang_engel: f64 `unit:"°C" unit_guess:"high"`,
+	is_winter_crop:                         bool,
 }
 
 // C++ in-class initialisers
@@ -338,9 +338,9 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		return ycs
 	}
 
-	if jx.is_array(jx.get(j, "organ_ids_for_primary_yield")) {
-		cp.organ_ids_for_primary_yield = merge_yield_components(
-			jx.get(j, "organ_ids_for_primary_yield"),
+	if jx.is_array(jx.get(j, "primary_yield_components")) {
+		cp.primary_yield_components = merge_yield_components(
+			jx.get(j, "primary_yield_components"),
 		)
 	} else {
 		tl.append_errorf(
@@ -350,9 +350,9 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	if jx.is_array(jx.get(j, "organ_ids_for_secondary_yield")) {
-		cp.organ_ids_for_secondary_yield = merge_yield_components(
-			jx.get(j, "organ_ids_for_secondary_yield"),
+	if jx.is_array(jx.get(j, "secondary_yield_components")) {
+		cp.secondary_yield_components = merge_yield_components(
+			jx.get(j, "secondary_yield_components"),
 		)
 	} else {
 		tl.append_errorf(
@@ -362,8 +362,8 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	if jx.is_array(jx.get(j, "organ_ids_for_cutting")) {
-		cp.organ_ids_for_cutting = merge_yield_components(jx.get(j, "organ_ids_for_cutting"))
+	if jx.is_array(jx.get(j, "cutting_components")) {
+		cp.cutting_components = merge_yield_components(jx.get(j, "cutting_components"))
 	} else {
 		tl.append_warningf(
 			&res,
@@ -372,14 +372,14 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 		)
 	}
 
-	jx.set_string_value(&cp.cultivar_name, j, "cultivar_name")
+	jx.set_string_value(&cp.name, j, "name")
 	jx.set_string_value(&cp.description, j, "description")
-	jx.set_bool_value(&cp.perennial, j, "perennial")
+	jx.set_bool_value(&cp.is_perennial_crop, j, "is_perennial_crop")
 	jx.set_double_value(&cp.max_assimilation_rate, j, "max_assimilation_rate")
 	jx.set_double_value(&cp.light_extinction_coefficient, j, "light_extinction_coefficient")
 	jx.set_double_value(&cp.max_crop_height, j, "max_crop_height")
 	jx.set_double_value(&cp.residue_n_ratio, j, "residue_n_ratio")
-	jx.set_double_value(&cp.lt50_cultivar, j, "lt50_cultivar")
+	jx.set_double_value(&cp.lt50, j, "lt50")
 	jx.set_double_value(&cp.crop_height_p1, j, "crop_height_p1")
 	jx.set_double_value(&cp.crop_height_p2, j, "crop_height_p2")
 	jx.set_double_value(&cp.crop_specific_max_rooting_depth, j, "crop_specific_max_rooting_depth")
@@ -390,7 +390,7 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 	jx.set_double_vector(&cp.specific_leaf_area, j, "specific_leaf_area")
 	jx.set_double_vector(&cp.stage_kc_factor, j, "stage_kc_factor")
 	jx.set_double_vector(&cp.stage_temperature_sum, j, "stage_temperature_sum")
-	jx.set_double_vector(&cp.vernalisation_requirement, j, "vernalisation_requirement")
+	jx.set_double_vector(&cp.vernalization_requirement, j, "vernalization_requirement")
 	jx.set_double_value(&cp.heat_sum_irrigation_start, j, "heat_sum_irrigation_start")
 	jx.set_double_value(&cp.heat_sum_irrigation_end, j, "heat_sum_irrigation_end")
 	jx.set_double_value(&cp.critical_temperature_heat_stress, j, "critical_temperature_heat_stress")
@@ -401,7 +401,7 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 	jx.set_double_value(&cp.low_temperature_exposure, j, "low_temperature_exposure")
 	jx.set_double_value(&cp.respiratory_stress, j, "respiratory_stress")
 	jx.set_int_value(&cp.latest_harvest_doy, j, "latest_harvest_doy")
-	jx.set_bool_value(&cp.winter_crop, j, "winter_crop")
+	jx.set_bool_value(&cp.is_winter_crop, j, "is_winter_crop")
 
 	if jx.is_array(jx.get(j, "assimilate_partitioning_coeff")) {
 		apcs := jx.array_items(jx.get(j, "assimilate_partitioning_coeff"))
@@ -421,9 +421,9 @@ cultivar_parameters_merge :: proc(cp: ^Cultivar_Parameters, j: jx.Value) -> tl.E
 	jx.set_double_value(&cp.early_ref_leaf_exp, j, "early_ref_leaf_exp")
 	jx.set_double_value(&cp.ref_leaf_exp, j, "ref_leaf_exp")
 
-	jx.set_double_value(&cp.min_temp_dev_we, j, "min_temp_dev_we")
-	jx.set_double_value(&cp.opt_temp_dev_we, j, "opt_temp_dev_we")
-	jx.set_double_value(&cp.max_temp_dev_we, j, "max_temp_dev_we")
+	jx.set_double_value(&cp.min_development_temperature_wang_engel, j, "min_development_temperature_wang_engel")
+	jx.set_double_value(&cp.opt_development_temperature_wang_engel, j, "opt_development_temperature_wang_engel")
+	jx.set_double_value(&cp.max_development_temperature_wang_engel, j, "max_development_temperature_wang_engel")
 
 	return res
 }
@@ -452,14 +452,14 @@ cultivar_parameters_to_json :: proc(cp: ^Cultivar_Parameters, a: Allocator) -> j
 	return jx.obj(
 		a,
 		{"type", jx.sl("CultivarParameters")},
-		{"CultivarName", jx.s(cp.cultivar_name, a)},
+		{"CultivarName", jx.s(cp.name, a)},
 		{"Description", jx.s(cp.description, a)},
-		{"Perennial", jx.b(cp.perennial)},
+		{"Perennial", jx.b(cp.is_perennial_crop)},
 		{"MaxAssimilationRate", jx.f(cp.max_assimilation_rate)},
 		{"LightExtinctionCoefficient", jx.f(cp.light_extinction_coefficient)},
 		{"MaxCropHeight", jx.vu(cp.max_crop_height, "m", a)},
 		{"ResidueNRatio", jx.f(cp.residue_n_ratio)},
-		{"LT50cultivar", jx.f(cp.lt50_cultivar)},
+		{"LT50cultivar", jx.f(cp.lt50)},
 		{"CropHeightP1", jx.f(cp.crop_height_p1)},
 		{"CropHeightP2", jx.f(cp.crop_height_p2)},
 		{"CropSpecificMaxRootingDepth", jx.f(cp.crop_specific_max_rooting_depth)},
@@ -484,7 +484,7 @@ cultivar_parameters_to_json :: proc(cp: ^Cultivar_Parameters, a: Allocator) -> j
 			"StageTemperatureSum",
 			jx.arr(a, prim_arr_f64(cp.stage_temperature_sum[:], a), jx.sl("°C d")),
 		},
-		{"VernalisationRequirement", prim_arr_f64(cp.vernalisation_requirement[:], a)},
+		{"VernalisationRequirement", prim_arr_f64(cp.vernalization_requirement[:], a)},
 		{"HeatSumIrrigationStart", jx.f(cp.heat_sum_irrigation_start)},
 		{"HeatSumIrrigationEnd", jx.f(cp.heat_sum_irrigation_end)},
 		{"CriticalTemperatureHeatStress", jx.vu(cp.critical_temperature_heat_stress, "°C", a)},
@@ -497,19 +497,19 @@ cultivar_parameters_to_json :: proc(cp: ^Cultivar_Parameters, a: Allocator) -> j
 		{"LatestHarvestDoy", jx.i(cp.latest_harvest_doy)},
 		{
 			"OrganIdsForPrimaryYield",
-			yield_components_to_json(cp.organ_ids_for_primary_yield[:], a),
+			yield_components_to_json(cp.primary_yield_components[:], a),
 		},
 		{
 			"OrganIdsForSecondaryYield",
-			yield_components_to_json(cp.organ_ids_for_secondary_yield[:], a),
+			yield_components_to_json(cp.secondary_yield_components[:], a),
 		},
-		{"OrganIdsForCutting", yield_components_to_json(cp.organ_ids_for_cutting[:], a)},
+		{"OrganIdsForCutting", yield_components_to_json(cp.cutting_components[:], a)},
 		{"EarlyRefLeafExp", jx.f(cp.early_ref_leaf_exp)},
 		{"RefLeafExp", jx.f(cp.ref_leaf_exp)},
-		{"MinTempDev_WE", jx.f(cp.min_temp_dev_we)},
-		{"OptTempDev_WE", jx.f(cp.opt_temp_dev_we)},
-		{"MaxTempDev_WE", jx.f(cp.max_temp_dev_we)},
-		{"WinterCrop", jx.b(cp.winter_crop)},
+		{"MinTempDev_WE", jx.f(cp.min_development_temperature_wang_engel)},
+		{"OptTempDev_WE", jx.f(cp.opt_development_temperature_wang_engel)},
+		{"MaxTempDev_WE", jx.f(cp.max_development_temperature_wang_engel)},
+		{"WinterCrop", jx.b(cp.is_winter_crop)},
 	)
 }
 
@@ -528,7 +528,7 @@ Crop_Parameters :: struct {
 	cultivar_params: Cultivar_Parameters,
 	// Maybe, because unset should fall back to CropModuleParameters'
 	// __enable_vernalisation_factor_fix__ default, not to false.
-	enable_vernalisation_factor_fix: Maybe(bool),
+	enable_vernalization_factor_fix: Maybe(bool),
 }
 
 make_crop_parameters :: proc() -> Crop_Parameters {
@@ -542,7 +542,7 @@ make_crop_parameters :: proc() -> Crop_Parameters {
 crop_parameters_merge :: proc(cp: ^Crop_Parameters, j: jx.Value) -> tl.Errors {
 	evff := jx.get(j, "__enable_vernalisation_factor_fix__")
 	if !jx.is_null(evff) && jx.is_bool(evff) {
-		cp.enable_vernalisation_factor_fix = jx.bool_value_of(evff)
+		cp.enable_vernalization_factor_fix = jx.bool_value_of(evff)
 	}
 	return crop_parameters_merge_sj_cj(cp, jx.get(j, "species"), jx.get(j, "cultivar"))
 }
@@ -572,7 +572,7 @@ crop_parameters_to_json :: proc(cp: ^Crop_Parameters, a: Allocator) -> jx.Value 
 // C++: inline string cropparameters::cropName(const CropParameters*) - old FRUCHT$(AKF)
 crop_name :: proc(cp: ^Crop_Parameters, a: Allocator) -> string {
 	return strings.concatenate(
-		{cp.species_params.species_name, "/", cp.cultivar_params.cultivar_name},
+		{cp.species_params.name, "/", cp.cultivar_params.name},
 		a,
 	)
 }

@@ -42,7 +42,7 @@ dump_state :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
 		tr.dump(
 			t,
 			fmt.tprintf("%s.soilColumn.vs_SoilMoisture_m3[%d]", path, i),
-			model.soil_column.layers[i].soil_moisture_m3,
+			model.soil_column.layers[i].moisture,
 		)
 	}
 	_, has_set_value := model.current_events["SetValue"]

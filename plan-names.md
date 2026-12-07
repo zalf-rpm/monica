@@ -2,9 +2,9 @@
 
 An audit of every name that is, or becomes, an interface: the model state reachable by path
 (output specs, `SetValue`), the format 2 keys and structure, workstep types, the module and
-plugin interfaces, units. Nothing is renamed yet. **Decided** (2026-12-04, see "Decisions"
-at the end): everything below as proposed, with the changes listed there; then everything is
-renamed in one go: the compiler finds the uses of a field, the
+plugin interfaces, units. **Decided** (2026-12-04, see "Decisions" at the end), **done**
+2026-12-07 (see "Done" at the end): everything below as proposed, with the changes listed
+there, renamed in one go: the compiler finds the uses of a field, the
 alias table (`g_alias_table`, via `NAME_MAP.md` + `tools/gen_output_aliases.py`) gets the
 new paths, the old *output ids* (`Clay`, `Mois`, `pH`, ...) stay, format 2 keeps reading the
 old names (with a warning), the suite must stay byte-identical.
@@ -197,3 +197,51 @@ Answers 1-4, 6, 8, 11 as **R**; further:
   is read but unused (C++ and Odin take `site.n_deposition`) - dropped from format 2.
 - `partition`/`parameters` -> `fertilizer` in the three fertilization worksteps: the converter
   writes it, the reader accepts the old keys with a warning naming `fertilizer`.
+
+## Done (2026-12-07)
+
+Renamed in one go, as above and decided; the suite byte-identical (plain and through the
+converter), the zmq reply the same but for five `outputIds` paths (the state's new names),
+the plugin and module checks pass (plugins rebuilt for ABI 3). New tests: every renamed key
+from today's names through the converter, the resolver and the merges, and format 2's
+earlier names (read with a warning).
+
+Differences from the tables:
+
+- `fill_to_nfc` is a fraction, like `trigger_below_nfc` (one rule: a plain number is a
+  fraction, `[80, "%"]` is percent). The old names in percent (`set_to_%nFC`, `percent_nfc`,
+  `trigger_if_nFC_below_%`) are converted to `[value, "%"]` (names.OLD_NAMES_IN_PERCENT).
+- Every share is a fraction now (the old names in percent are converted to `[value, "%"]`):
+  the soil layer's `SoilMoisturePercentFC` -> `initial_moisture_of_fc`, `SoilOrganicCarbon`
+  -> `organic_carbon` (the C++ always read it as percent), a Harvest organ's `export` ->
+  `export_share`, AutomaticSowing/-Harvest `min-%-asw`/`max-%-asw` -> `min_asw`/`max_asw`,
+  STICS `cmin_pdenit`/`cmax_pdenit` -> `organic_carbon_min_pdenit`/`organic_carbon_max_pdenit`
+  (compared with the organic carbon as a fraction now). The suite stays byte-identical.
+- Kc: two parameters, in the C++ too, with different values. Named for when they are used:
+  the soil moisture's `KcFactor` (0.75 in monica-parameters; the Kc on days without a crop)
+  is `kc_factor_without_crop`, the site's `Bare_soil_KC_factor` (0.4; the crop's Kc while
+  sown but not emerged, stage 0) is `kc_factor_before_emergence`. Whether they should be one
+  parameter is open (to ask Claas). The soil temperature modules' input (= the first one)
+  is `bare_soil_kc_factor` (the module's view: Kc of bare soil).
+- `MONICA_LEGACY_OUTPUT_FNS` and the hand-written output procedures: to be removed at the
+  latest with MONICA 4.0 (Odin the main version).
+- Cultivar `min/opt/max_temp_dev_we` -> `min/opt/max_development_temperature_wang_engel`.
+- `output.use_legacy_output_fns` -> the environment variable `MONICA_LEGACY_OUTPUT_FNS=1`.
+- Also renamed: the soil organic `som_*_dec_coeff_standard` (as the AOM's), the soil
+  temperature modules' output `soil_surface_temperature` -> `surface_temperature`,
+  `Soil_Column.top_dressing_partition` -> `top_dressing_fertilizer`, the `_In` structs'
+  copies of renamed state (`snow_depth`, `surface_temperature`, `groundwater_table_layer`).
+- Not renamed: locals and procedure parameters, `support/climate`'s
+  `Csv_Via_Header_Options` fields (`line_no_of_*`; its JSON keys are renamed), what
+  `*_to_json` writes (the C++'s keys).
+
+Found on the way:
+
+- **Bug** (since 3c0dd383): an automatic irrigation's `threshold` was always divided by 100
+  (0.4 -> 0.004) - both of its old names had become one key, and the second read was the
+  percent one. Now `trigger_if_nFC_below_%` (percent) is renamed to `[value, "%"]`
+  (`names.old_value`), the merge reads `trigger_below_nfc` once.
+- **Race**: `build_output_table` and `legacy_aliases` built their global tables on first use
+  without a lock - two server workers (or two tests) could build them at once. Now under a
+  mutex.
+

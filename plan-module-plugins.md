@@ -134,6 +134,10 @@ process and name) and `layout_hash`. It imports no process package; the process 
      module, in the plugin for a plugin's (ABI 2: `path_compile`, `path_read`; both use
      `plugin.compile_module_path`). Read-only; unit and layer dimension come from the module's
      types. Only through a driver (the integrated module has no name in the path).
+   - **ABI 3** (plan-names.md): the processes are `"soil_temperature"` and
+     `"evapotranspiration"`, the interfaces' fields the parameters' names (`pore_volume`,
+     `stone_content`, `doy`, `reference_evapotranspiration`, `aboveground_biomass`, `elevation`,
+     `bare_soil_kc_factor`; the output `surface_temperature`). Plugins are rebuilt.
    - **Paths of libraries**: `${VAR}`s replaced, the platform's extension added when there is
      none (one sim.json for Linux and Windows). The same library under two paths is loaded once;
      two libraries with a module of the same name are refused.

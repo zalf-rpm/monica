@@ -8,20 +8,20 @@ package core
 
 // O3 impact (computed in fc_crop_photosynthesis, o3_impact.odin).
 Crop_O3 :: struct {
-	o3_short_term_damage:  f64 `unit:"0-1"`,
-	o3_long_term_damage:   f64 `unit:"0-1"`,
-	o3_senescence:         f64 `unit:"0-1" unit_guess:"high"`,
-	o3_sum_uptake:         f64 `unit:"µmol m-2"`,
-	o3_w_stomatal_closure: f64 `unit:"0-1"`,
+	o3_short_term_damage:             f64 `unit:"0-1"`,
+	o3_long_term_damage:              f64 `unit:"0-1"`,
+	o3_senescence:                    f64 `unit:"0-1" unit_guess:"high"`,
+	o3_sum_uptake:                    f64 `unit:"umol m-2"`,
+	o3_water_stress_stomatal_closure: f64 `unit:"0-1"`,
 }
 
 // What o3_hourly_step reads in an hour.
 O3_Hourly_In :: struct {
-	hour:                         int `unit:"h"`,
+	hour: int `unit:"h"`,
 	// this hour's leaf fractions (LAI, stomatal conductance)
 	sunlit:                       Fvcb_Leaf_Fraction `src:"Photosynthesis"`,
 	shaded:                       Fvcb_Leaf_Fraction `src:"Photosynthesis"`,
-	rooting_depth:                int `unit:"layer#" src:"Root_System" lag:"1d"`,
+	rooting_layers:               int `unit:"layer#" src:"Root_System" lag:"1d"`,
 	soil_layers:                  []Soil_Layer `src:"soil"`, // FC, PWP, soil moisture in the rooted zone
 	reference_et0:                f64 `unit:"mm" src:"Et0" lag:"1d"`,
 	atmospheric_o3_concentration: f64 `unit:"ppb" src:"weather"`,
@@ -37,7 +37,7 @@ o3_hourly_step :: proc(o: ^Crop_O3, input: O3_Hourly_In) {
 	o3_par.gamma3 = 0.05 // TODO: calibrate and add to crop params
 	o3_par.gamma1 = 0.025 // TODO: calibrate and add to crop params
 
-	root_depth := input.rooting_depth
+	root_depth := input.rooting_layers
 	if root_depth >= 1 { 	// the crop has emerged
 		fc := 0.0
 		wp := 0.0
@@ -45,7 +45,7 @@ o3_hourly_step :: proc(o: ^Crop_O3, input: O3_Hourly_In) {
 		for i := 0; i < root_depth; i += 1 {
 			fc += input.soil_layers[i].field_capacity
 			wp += input.soil_layers[i].permanent_wilting_point
-			swc += input.soil_layers[i].soil_moisture_m3
+			swc += input.soil_layers[i].moisture
 		}
 
 		// weighted average gs and conversion from unit ground area
@@ -77,6 +77,6 @@ o3_hourly_step :: proc(o: ^Crop_O3, input: O3_Hourly_In) {
 		o.o3_long_term_damage = o3_res.f_o3l
 		o.o3_senescence = o3_res.f_ls
 		o.o3_sum_uptake += o3_res.hourly_o3_up
-		o.o3_w_stomatal_closure = o3_res.ws_st_clos
+		o.o3_water_stress_stomatal_closure = o3_res.ws_st_clos
 	}
 }

@@ -19,9 +19,9 @@ Crop_Phenology :: struct {
 	total_temperature_sum:                   f64 `unit:"°C d" unit_guess:"high"`,
 	temperature_sum_to_flowering:            f64 `unit:"°C d" unit_guess:"high"`,
 	relative_total_development:              f64 `unit:"0-1"`,
-	daylength_factor:                        f64 `unit:"0-1"`, //! old DAYL
-	vernalisation_factor:                    f64 `unit:"0-1"`, //! old FV
-	vernalisation_days:                      f64 `unit:"d" unit_guess:"high"`,
+	day_length_factor:                       f64 `unit:"0-1"`, //! old DAYL
+	vernalization_factor:                    f64 `unit:"0-1"`, //! old FV
+	vernalization_days:                      f64 `unit:"d" unit_guess:"high"`,
 	growth_cycle_ended:                      bool,
 	perennial_crop_dormancy_period_end_date: d.Date,
 	no_of_crop_steps:                        int `unit:"d" unit_guess:"medium"`,
@@ -34,21 +34,21 @@ Crop_Phenology :: struct {
 
 // What phenology_development reads on a day.
 Phenology_In :: struct {
-	mean_air_temperature:                   f64 `unit:"°C" src:"weather"`,
-	current_date:                           d.Date,
-	soil_temperature_top:                   f64 `unit:"°C" src:"soil"`, // layer 0
-	soil_moisture_top:                      f64 `unit:"m3 m-3" src:"soil"`,
-	field_capacity_top:                     f64 `unit:"m3 m-3" src:"soil"`,
-	permanent_wilting_point_top:            f64 `unit:"m3 m-3" src:"soil"`,
-	surface_water_storage:                  f64 `unit:"mm" src:"soil"`,
-	water_stress:                           f64 `unit:"0-1" src:"Water_Uptake" lag:"1d"`,
-	n_stress:                               f64 `unit:"0-1" src:"N_Status" lag:"1d"`,
+	mean_air_temperature:        f64 `unit:"°C" src:"weather"`,
+	current_date:                d.Date,
+	soil_temperature_top:        f64 `unit:"°C" src:"soil"`, // layer 0
+	soil_moisture_top:           f64 `unit:"m3 m-3" src:"soil"`,
+	field_capacity_top:          f64 `unit:"m3 m-3" src:"soil"`,
+	permanent_wilting_point_top: f64 `unit:"m3 m-3" src:"soil"`,
+	surface_water_storage:       f64 `unit:"mm" src:"soil"`,
+	water_stress:                f64 `unit:"0-1" src:"Water_Uptake" lag:"1d"`,
+	n_stress:                    f64 `unit:"0-1" src:"N_Status" lag:"1d"`,
 	// computed after the stage, so yesterday's (Crop_Carry_Over; the C++ order)
-	daylength_factor:                       f64 `unit:"0-1" src:"Phenology" lag:"1d"`,
-	vernalisation_factor:                   f64 `unit:"0-1" src:"Phenology" lag:"1d"`,
+	day_length_factor:                      f64 `unit:"0-1" src:"Phenology" lag:"1d"`,
+	vernalization_factor:                   f64 `unit:"0-1" src:"Phenology" lag:"1d"`,
 	oxygen_deficit:                         f64 `unit:"0-1" src:"Stress"`,
 	storage_organ:                          int `unit:"" src:"crop parameters"`,
-	no_of_dev_stages:                       int `unit:"" src:"crop parameters"`,
+	number_of_developmental_stages:         int `unit:"" src:"crop parameters"`,
 	time_step:                              f64 `unit:"d"`,
 	emergence_moisture_control_on:          bool `unit:"" src:"simulation parameters"`,
 	emergence_flooding_control_on:          bool `unit:"" src:"simulation parameters"`,
@@ -67,18 +67,18 @@ phenology_in :: proc(
 	return {
 		mean_air_temperature = mean_air_temperature,
 		current_date = current_date,
-		soil_temperature_top = top.soil_temperature,
-		soil_moisture_top = top.soil_moisture_m3,
+		soil_temperature_top = top.temperature,
+		soil_moisture_top = top.moisture,
 		field_capacity_top = top.field_capacity,
 		permanent_wilting_point_top = top.permanent_wilting_point,
 		surface_water_storage = cm.soil_column.surface_water_storage,
 		water_stress = water_stress,
 		n_stress = n_stress,
-		daylength_factor = daylength_factor,
-		vernalisation_factor = vernalisation_factor,
+		day_length_factor = daylength_factor,
+		vernalization_factor = vernalisation_factor,
 		oxygen_deficit = cm.oxygen_deficit,
 		storage_organ = cm.storage_organ,
-		no_of_dev_stages = cm.no_of_dev_stages,
+		number_of_developmental_stages = cm.number_of_developmental_stages,
 		time_step = cm.time_step,
 		emergence_moisture_control_on = cm.sim_params.emergence_moisture_control_on,
 		emergence_flooding_control_on = cm.sim_params.emergence_flooding_control_on,
@@ -131,15 +131,15 @@ phenology_development :: proc(
 	current_date := input.current_date
 	water_stress := input.water_stress
 	n_stress := input.n_stress
-	daylength_factor := input.daylength_factor
-	vernalisation_factor := input.vernalisation_factor
+	daylength_factor := input.day_length_factor
+	vernalisation_factor := input.vernalization_factor
 	cultivar_ps := &ps.cultivar_params
 	species_ps := &ps.species_params
 	base_temperature := species_ps.base_temperature
 	stage_temperature_sum := cultivar_ps.stage_temperature_sum
 
 	if ph.developmental_stage == 0 {
-		if cultivar_ps.perennial {
+		if cultivar_ps.is_perennial_crop {
 			if mean_air_temperature > base_temperature[ph.developmental_stage] {
 				temp_incr :=
 					(min(mean_air_temperature, cultivar_ps.optimum_temperature[ph.developmental_stage]) -
@@ -155,7 +155,7 @@ phenology_development :: proc(
 			// excess temperature like further below?
 			if ph.current_temperature_sum[ph.developmental_stage] >=
 			   stage_temperature_sum[ph.developmental_stage] {
-				if ph.developmental_stage < input.no_of_dev_stages - 1 {
+				if ph.developmental_stage < input.number_of_developmental_stages - 1 {
 					ph.developmental_stage += 1
 				}
 			}
@@ -188,7 +188,7 @@ phenology_development :: proc(
 						stage_excess_temperature_sum :=
 							ph.current_temperature_sum[ph.developmental_stage] -
 							stage_temperature_sum[ph.developmental_stage]
-						if ph.developmental_stage < input.no_of_dev_stages - 1 {
+						if ph.developmental_stage < input.number_of_developmental_stages - 1 {
 							ph.developmental_stage += 1
 							ph.current_temperature_sum[ph.developmental_stage] +=
 								stage_excess_temperature_sum
@@ -231,9 +231,9 @@ phenology_development :: proc(
 				0.0,
 				wang_engel_temperature_response(
 					mean_air_temperature,
-					cultivar_ps.min_temp_dev_we,
-					cultivar_ps.opt_temp_dev_we,
-					cultivar_ps.max_temp_dev_we,
+					cultivar_ps.min_development_temperature_wang_engel,
+					cultivar_ps.opt_development_temperature_wang_engel,
+					cultivar_ps.max_development_temperature_wang_engel,
 					1.0,
 				), // MP: warum steht hier 1?
 			)
@@ -261,19 +261,19 @@ phenology_development :: proc(
 		}
 
 		do_reset_perennial_crop :=
-			cultivar_ps.perennial &&
+			cultivar_ps.is_perennial_crop &&
 			species_ps.dormancy_start_doy > 0 &&
 			int(d.day_of_year(current_date)) >= species_ps.dormancy_start_doy
 		if ph.current_temperature_sum[ph.developmental_stage] >=
 		   stage_temperature_sum[ph.developmental_stage] {
-			if ph.developmental_stage < input.no_of_dev_stages - 1 {
+			if ph.developmental_stage < input.number_of_developmental_stages - 1 {
 				stage_excess_temperature_sum :=
 					ph.current_temperature_sum[ph.developmental_stage] -
 					stage_temperature_sum[ph.developmental_stage]
 				ph.developmental_stage += 1
 				ph.current_temperature_sum[ph.developmental_stage] += stage_excess_temperature_sum
-			} else if ph.developmental_stage == input.no_of_dev_stages - 1 { 	// MP: Frucht ist reif
-				if cultivar_ps.perennial && ph.growth_cycle_ended {
+			} else if ph.developmental_stage == input.number_of_developmental_stages - 1 { 	// MP: Frucht ist reif
+				if cultivar_ps.is_perennial_crop && ph.growth_cycle_ended {
 					do_reset_perennial_crop = true
 				}
 			}
@@ -324,9 +324,9 @@ phenology_reset_perennial :: proc(
 
 // What phenology_events reads.
 Phenology_Events_In :: struct {
-	old_developmental_stage: int `unit:""`, // before today's development
-	julian_day:              int `unit:"d"`,
-	no_of_dev_stages:        int `unit:"" src:"crop parameters"`,
+	old_developmental_stage:        int `unit:""`, // before today's development
+	julian_day:                     int `unit:"d"`,
+	number_of_developmental_stages: int `unit:"" src:"crop parameters"`,
 }
 
 // The day's events, anthesis and maturity days, stem elongation (part of the
@@ -341,10 +341,10 @@ phenology_events :: proc(
 	old_developmental_stage := input.old_developmental_stage
 	if old_developmental_stage == 0 && ph.developmental_stage == 1 {
 		events.emergence = true
-	} else if is_anthesis_stage_change(input.no_of_dev_stages, old_developmental_stage, ph.developmental_stage) {
+	} else if is_anthesis_stage_change(input.number_of_developmental_stages, old_developmental_stage, ph.developmental_stage) {
 		ph.anthesis_day = input.julian_day
 		events.anthesis = true
-	} else if is_maturity_stage_change(input.no_of_dev_stages, old_developmental_stage, ph.developmental_stage) {
+	} else if is_maturity_stage_change(input.number_of_developmental_stages, old_developmental_stage, ph.developmental_stage) {
 		ph.maturity_day = input.julian_day
 		ph.maturity_reached = true
 		events.maturity = true
@@ -410,10 +410,10 @@ wang_engel_temperature_response :: proc(t, tmin, topt, tmax, betacoeff: f64) -> 
 // What crop_daylength_factor needs (plan-component-interfaces.md D2).
 Daylength_Factor_In :: struct {
 	// > 0: long-day plant; < 0: short-day plant, the critical day length
-	daylength_requirement:   f64 `unit:"h" src:"cultivar"`,
-	base_daylength:          f64 `unit:"h" src:"cultivar"`,
-	effective_day_length:    f64 `unit:"h" src:"Radiation"`,
-	photoperiodic_daylength: f64 `unit:"h" src:"Radiation"`,
+	daylength_requirement:    f64 `unit:"h" src:"cultivar"`,
+	base_daylength:           f64 `unit:"h" src:"cultivar"`,
+	effective_day_length:     f64 `unit:"h" src:"Radiation"`,
+	photoperiodic_day_length: f64 `unit:"h" src:"Radiation"`,
 }
 
 // C++: double monica::cropmodule::fcDaylengthFactor(CropModule*, double
@@ -422,7 +422,7 @@ Daylength_Factor_In :: struct {
 crop_daylength_factor :: proc(input: Daylength_Factor_In) -> (factor: f64) {
 	daylength_requirement := input.daylength_requirement
 	effective_day_length := input.effective_day_length
-	photoperiodic_day_length := input.photoperiodic_daylength
+	photoperiodic_day_length := input.photoperiodic_day_length
 	base_daylength := input.base_daylength
 
 	if daylength_requirement > 0.0 {
@@ -454,8 +454,8 @@ crop_daylength_factor :: proc(input: Daylength_Factor_In) -> (factor: f64) {
 // What crop_vernalisation_factor needs (plan-component-interfaces.md D2).
 Vernalisation_In :: struct {
 	mean_air_temperature:      f64 `unit:"°C" src:"weather"`,
-	vernalisation_requirement: f64 `unit:"d" src:"cultivar"`,
-	vernalisation_days:        f64 `unit:"d" src:"Phenology" cat:"state"`, // so far
+	vernalization_requirement: f64 `unit:"d" src:"cultivar"`,
+	vernalization_days:        f64 `unit:"d" src:"Phenology" cat:"state"`, // so far
 	time_step:                 f64 `unit:"d"`,
 	enable_fix:                bool `unit:"" src:"crop parameters"`, // vernalisation_factor_fix_enabled
 }
@@ -463,9 +463,9 @@ Vernalisation_In :: struct {
 // The crop's own `__enable_vernalisation_factor_fix__`, else the crop module
 // parameters' (the C++ reads it inside fcVernalisationFactor).
 vernalisation_factor_fix_enabled :: proc(cm: ^Crop_Module) -> bool {
-	enable, ok := cm.crop_params.enable_vernalisation_factor_fix.?
+	enable, ok := cm.crop_params.enable_vernalization_factor_fix.?
 	if !ok {
-		enable = cm.mod_params.enable_vernalisation_factor_fix
+		enable = cm.mod_params.enable_vernalization_factor_fix
 	}
 	return enable
 }
@@ -479,8 +479,8 @@ crop_vernalisation_factor :: proc(
 	vernalisation_days: f64,
 ) {
 	mean_air_temperature := input.mean_air_temperature
-	vernalisation_requirement := input.vernalisation_requirement
-	vernalisation_days = input.vernalisation_days
+	vernalisation_requirement := input.vernalization_requirement
+	vernalisation_days = input.vernalization_days
 	enable_vernalisation_factor_fix := input.enable_fix
 	effective_vernalisation: f64
 

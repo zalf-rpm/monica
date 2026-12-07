@@ -19,60 +19,60 @@ Soil_Organic :: struct {
 	// Per-layer work arrays of one step's procedures (urea, MIT,
 	// nitrification, denitrification), handed out zeroed by work_arrays - as
 	// the C++'s local vectors, without an allocation per day (PERFORMANCE.md O3).
-	scratch:                      [dynamic]f64,
-	soil_column:                  ^Soil_Column,
-	mod_params:                   p.Soil_Organic_Module_Parameters,
-	added_organic_matter:         bool,
-	irrigation_amount:            f64 `unit:"mm" unit_guess:"high"`,
-	act_ammonia_oxidation_rate:   [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	act_nitrification_rate:       [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	act_denitrification_rate:     [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	aom_fast_delta_sum:           [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	aom_fast_input:               [dynamic]f64 `unit:"kgC m-3"`,
-	aom_fast_sum:                 [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	aom_slow_delta_sum:           [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	aom_slow_input:               [dynamic]f64 `unit:"kgC m-3"`,
-	aom_slow_sum:                 [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	c_balance:                    [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	decomposer_respiration:       f64 `unit:"kgC m-2" unit_guess:"high"`,
-	error_message:                string,
-	inert_soil_organic_c:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	inert_soil_organic_c_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	n2o_produced:                 f64 `unit:"kgN ha-1"`,
-	n2o_produced_nit:             f64 `unit:"kgN ha-1"`,
-	n2o_produced_denit:           f64 `unit:"kgN ha-1"`,
-	net_ecosystem_exchange:       f64 `unit:"kgC ha-1"`,
-	net_ecosystem_production:     f64 `unit:"kgC ha-1"`,
-	net_n_mineralisation:         f64 `unit:"kgN m-2" unit_guess:"high"`,
-	net_n_mineralisation_rate:    [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
-	total_nh3_volatilised:        f64 `unit:"kgN m-2" unit_guess:"high"`,
-	nh3_volatilised:              f64 `unit:"kgN m-2" unit_guess:"high"`,
-	smb_co2_evolution_rate:       [dynamic]f64 `unit:"kgC m-3 d-1" unit_guess:"high"`,
-	smb_fast_delta:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	smb_slow_delta:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	scratch:                                 [dynamic]f64,
+	soil_column:                             ^Soil_Column,
+	mod_params:                              p.Soil_Organic_Module_Parameters,
+	added_organic_matter:                    bool,
+	irrigation_amount:                       f64 `unit:"mm" unit_guess:"high"`,
+	actual_ammonia_oxidation_rate:           [dynamic]f64 `unit:"kgN m-3 d-1"`,
+	actual_nitrification_rate:               [dynamic]f64 `unit:"kgN m-3 d-1"`,
+	actual_denitrification_rate:             [dynamic]f64 `unit:"kgN m-3 d-1"`,
+	aom_fast_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	aom_fast_input:                          [dynamic]f64 `unit:"kgC m-3"`,
+	aom_fast_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	aom_slow_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	aom_slow_input:                          [dynamic]f64 `unit:"kgC m-3"`,
+	aom_slow_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	c_balance:                               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	decomposer_respiration:                  f64 `unit:"kgC m-2" unit_guess:"high"`,
+	error_message:                           string,
+	inert_organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	inert_organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	n2o_produced:                            f64 `unit:"kgN ha-1"`,
+	n2o_produced_nitrification:              f64 `unit:"kgN ha-1"`,
+	n2o_produced_denitrification:            f64 `unit:"kgN ha-1"`,
+	net_ecosystem_exchange:                  f64 `unit:"kgC ha-1"`,
+	net_ecosystem_production:                f64 `unit:"kgC ha-1"`,
+	net_n_mineralization:                    f64 `unit:"kgN m-2" unit_guess:"high"`,
+	net_n_mineralization_rate:               [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
+	total_nh3_volatilized:                   f64 `unit:"kgN m-2" unit_guess:"high"`,
+	nh3_volatilized:                         f64 `unit:"kgN m-2" unit_guess:"high"`,
+	smb_co2_evolution_rate:                  [dynamic]f64 `unit:"kgC m-3 d-1" unit_guess:"high"`,
+	smb_fast_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	smb_slow_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	// vs_SoilMineralNContent:       [dynamic]f64,
-	soil_organic_c:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	soil_organic_c_high_cn:       [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	som_fast_delta:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	som_fast_input:               [dynamic]f64 `unit:"kgC m-3"`,
-	som_slow_delta:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	sum_denitrification:          f64 `unit:"kgN m-2" unit_guess:"high"`, // kg-N/m2
-	sum_net_n_mineralisation:     f64 `unit:"kgN m-2" unit_guess:"high"`,
-	sum_n2o_produced:             f64 `unit:"kgN ha-1" unit_guess:"high"`,
-	sum_nh3_volatilised:          f64 `unit:"kgN m-2" unit_guess:"high"`,
-	total_denitrification:        f64 `unit:"kgN m-2" unit_guess:"high"`,
+	organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	som_fast_delta:                    [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	som_fast_input:                    [dynamic]f64 `unit:"kgC m-3"`,
+	som_slow_delta:                    [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	sum_denitrification:               f64 `unit:"kgN m-2" unit_guess:"high"`, // kg-N/m2
+	sum_net_n_mineralization:          f64 `unit:"kgN m-2" unit_guess:"high"`,
+	sum_n2o_produced:                  f64 `unit:"kgN ha-1" unit_guess:"high"`,
+	sum_nh3_volatilized:               f64 `unit:"kgN m-2" unit_guess:"high"`,
+	total_denitrification:             f64 `unit:"kgN m-2" unit_guess:"high"`,
 
 	// True if organic fertilizer has been added with a following
 	// incorporation. Automatically set to false if carbamid amount falls
 	// below 0.001.
-	incorporation:                bool,
+	incorporation: bool,
 
 	// mineral_n_as_rates (soil_mineral_n.odin): the processes' demands and
 	// the actual rates after limiting, per layer of the whole column, and the
 	// day's largest mass-balance error [kg N m-3].
-	mineral_n_demand:             Mineral_N_Rates,
-	mineral_n_actual:             Mineral_N_Rates,
-	mineral_n_balance_error:      f64,
+	mineral_n_demand:        Mineral_N_Rates,
+	mineral_n_actual:        Mineral_N_Rates,
+	mineral_n_balance_error: f64,
 }
 
 // C++: kj::Own<SoilOrganic> monica::makeSoilOrganic(SoilColumn&,
@@ -91,9 +91,9 @@ make_soil_organic :: proc(
 
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers
-	resize(&so.act_ammonia_oxidation_rate, nools)
-	resize(&so.act_nitrification_rate, nools)
-	resize(&so.act_denitrification_rate, nools)
+	resize(&so.actual_ammonia_oxidation_rate, nools)
+	resize(&so.actual_nitrification_rate, nools)
+	resize(&so.actual_denitrification_rate, nools)
 	resize(&so.aom_fast_delta_sum, nools)
 	resize(&so.aom_fast_input, nools)
 	resize(&so.aom_fast_sum, nools)
@@ -101,14 +101,14 @@ make_soil_organic :: proc(
 	resize(&so.aom_slow_input, nools)
 	resize(&so.aom_slow_sum, nools)
 	resize(&so.c_balance, nools)
-	resize(&so.inert_soil_organic_c, nools)
-	resize(&so.inert_soil_organic_c_high_cn, nools)
-	resize(&so.net_n_mineralisation_rate, nools)
+	resize(&so.inert_organic_carbon_per_volume, nools)
+	resize(&so.inert_organic_carbon_per_volume_high_cn, nools)
+	resize(&so.net_n_mineralization_rate, nools)
 	resize(&so.smb_co2_evolution_rate, nools)
 	resize(&so.smb_fast_delta, nools)
 	resize(&so.smb_slow_delta, nools)
-	resize(&so.soil_organic_c, nools)
-	resize(&so.soil_organic_c_high_cn, nools)
+	resize(&so.organic_carbon_per_volume, nools)
+	resize(&so.organic_carbon_per_volume_high_cn, nools)
 	resize(&so.som_fast_input, nools)
 	resize(&so.som_fast_delta, nools)
 	resize(&so.som_slow_delta, nools)
@@ -119,8 +119,8 @@ make_soil_organic :: proc(
 
 	part_som_to_smb_slow := so.mod_params.part_som_to_smb_slow
 	part_som_to_smb_fast := so.mod_params.part_som_to_smb_fast
-	som_slow_dec_coeff_standard := so.mod_params.som_slow_dec_coeff_standard
-	som_fast_dec_coeff_standard := so.mod_params.som_fast_dec_coeff_standard
+	som_slow_dec_coeff_standard := so.mod_params.som_slow_decomposition_coeff_standard
+	som_fast_dec_coeff_standard := so.mod_params.som_fast_decomposition_coeff_standard
 	part_som_fast_to_som_slow := so.mod_params.part_som_fast_to_som_slow
 	inert_cn_lower_limit := 11.0
 	inert_cn_upper_limit := 350.0
@@ -129,61 +129,61 @@ make_soil_organic :: proc(
 		layer := &sc.layers[i]
 		layi := &sc.layers[i]
 
-		so.soil_organic_c[i] = soil_organic_carbon(layer) * soil_bulk_density(layer)
+		so.organic_carbon_per_volume[i] = soil_organic_carbon(layer) * soil_bulk_density(layer)
 
-		if layi.soil_cn_ratio > 100 {
-			so.inert_soil_organic_c_high_cn[i] =
-				(so.soil_organic_c[i] * layer.layer_thickness_m / 1000 * 10000.0) /
-				layi.soil_cn_ratio *
-				(inert_cn_lower_limit - layi.soil_cn_ratio) /
+		if layi.cn_ratio > 100 {
+			so.inert_organic_carbon_per_volume_high_cn[i] =
+				(so.organic_carbon_per_volume[i] * layer.thickness / 1000 * 10000.0) /
+				layi.cn_ratio *
+				(inert_cn_lower_limit - layi.cn_ratio) /
 				(inert_cn_lower_limit / inert_cn_upper_limit - 1) /
 				10000.0 *
 				1000.0 /
-				layer.layer_thickness_m
+				layer.thickness
 
-			so.soil_organic_c_high_cn[i] =
-				so.soil_organic_c[i] - so.inert_soil_organic_c_high_cn[i]
+			so.organic_carbon_per_volume_high_cn[i] =
+				so.organic_carbon_per_volume[i] - so.inert_organic_carbon_per_volume_high_cn[i]
 
-			so.inert_soil_organic_c[i] =
+			so.inert_organic_carbon_per_volume[i] =
 				(0.049 *
 					cr_math.pow(
-						so.soil_organic_c_high_cn[i] * layer.layer_thickness_m / 1000 * 10000.0,
+						so.organic_carbon_per_volume_high_cn[i] * layer.thickness / 1000 * 10000.0,
 						1.139,
 					)) /
 				10000.0 *
 				1000.0 /
-				layer.layer_thickness_m
+				layer.thickness
 
-			so.inert_soil_organic_c[i] =
-				so.inert_soil_organic_c[i] + so.inert_soil_organic_c_high_cn[i]
+			so.inert_organic_carbon_per_volume[i] =
+				so.inert_organic_carbon_per_volume[i] + so.inert_organic_carbon_per_volume_high_cn[i]
 		} else {
-			so.inert_soil_organic_c[i] =
+			so.inert_organic_carbon_per_volume[i] =
 				(0.049 *
 					cr_math.pow(
-						so.soil_organic_c[i] * layer.layer_thickness_m / 1000 * 10000.0,
+						so.organic_carbon_per_volume[i] * layer.thickness / 1000 * 10000.0,
 						1.139,
 					)) /
 				10000.0 *
 				1000.0 /
-				layer.layer_thickness_m
+				layer.thickness
 		}
-		so.soil_organic_c[i] -= so.inert_soil_organic_c[i]
+		so.organic_carbon_per_volume[i] -= so.inert_organic_carbon_per_volume[i]
 
-		layer.smb_slow = part_som_to_smb_slow * so.soil_organic_c[i]
-		layer.smb_fast = part_som_to_smb_fast * so.soil_organic_c[i]
+		layer.smb_slow = part_som_to_smb_slow * so.organic_carbon_per_volume[i]
+		layer.smb_fast = part_som_to_smb_fast * so.organic_carbon_per_volume[i]
 
 		layer.som_slow =
-			so.soil_organic_c[i] /
+			so.organic_carbon_per_volume[i] /
 			(1.0 +
 					som_slow_dec_coeff_standard /
 						(som_fast_dec_coeff_standard * part_som_fast_to_som_slow))
-		layer.som_fast = so.soil_organic_c[i] - layer.som_slow
-		so.soil_organic_c[i] -= layer.smb_slow + layer.smb_fast
+		layer.som_fast = so.organic_carbon_per_volume[i] - layer.som_slow
+		so.organic_carbon_per_volume[i] -= layer.smb_slow + layer.smb_fast
 
-		layer.soil_organic_carbon =
-			(so.soil_organic_c[i] + so.inert_soil_organic_c[i]) / soil_bulk_density(layer)
+		layer.organic_carbon =
+			(so.organic_carbon_per_volume[i] + so.inert_organic_carbon_per_volume[i]) / soil_bulk_density(layer)
 
-		so.act_denitrification_rate[i] = 0.0
+		so.actual_denitrification_rate[i] = 0.0
 	}
 
 	return so
@@ -228,26 +228,26 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	hydrolysis_p2 := so.mod_params.hydrolysis_p2
 	activation_energy := so.mod_params.activation_energy
 
-	so.nh3_volatilised = 0.0
+	so.nh3_volatilized = 0.0
 
 	for i in 0 ..< nools {
 		layer := &sc.layers[i]
 
 		// kmol urea m-3 soil
 		soil_carbamid_solid[i] =
-			layer.soil_carbamid / soil.UREA_MOLECULAR_WEIGHT / soil.UREA_TO_N / 1000.0
+			layer.urea / soil.UREA_MOLECULAR_WEIGHT / soil.UREA_TO_N / 1000.0
 
 		// mol urea kg Solution-1
 		soil_carbamid_aq[i] =
 			(-1258.9 +
-				13.2843 * (layer.soil_temperature + 273.15) -
+				13.2843 * (layer.temperature + 273.15) -
 				0.047381 *
-					((layer.soil_temperature + 273.15) * (layer.soil_temperature + 273.15)) +
-				5.77264e-5 * cr_math.pow(layer.soil_temperature + 273.15, 3.0))
+					((layer.temperature + 273.15) * (layer.temperature + 273.15)) +
+				5.77264e-5 * cr_math.pow(layer.temperature + 273.15, 3.0))
 
 		// kmol urea m-3 soil
 		soil_carbamid_aq[i] =
-			(soil_carbamid_aq[i] / (1.0 + (soil_carbamid_aq[i] * 0.0453))) * layer.soil_moisture_m3
+			(soil_carbamid_aq[i] / (1.0 + (soil_carbamid_aq[i] * 0.0453))) * layer.moisture
 
 		if soil_carbamid_aq[i] >= soil_carbamid_solid[i] {
 			soil_carbamid_aq[i] = soil_carbamid_solid[i]
@@ -267,10 +267,10 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 
 		hydrolysis_rate_max[i] =
 			hydrolysis_rate2[i] *
-			cr_math.exp(-activation_energy / (8.314 * (layer.soil_temperature + 273.15)))
+			cr_math.exp(-activation_energy / (8.314 * (layer.temperature + 273.15)))
 
 		hydrolysis_ph_effect[i] = cr_math.exp(
-			-0.064 * ((layer.soil_ph - 6.5) * (layer.soil_ph - 6.5)),
+			-0.064 * ((layer.ph - 6.5) * (layer.ph - 6.5)),
 		)
 
 		// kmol urea kg soil-1 s-1
@@ -286,21 +286,21 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 
 		if rates != nil {
 			if hydrolysis_rate[i] >= soil_carbamid_aq[i] {
-				rates.hydrolysis[i] = layer.soil_carbamid
+				rates.hydrolysis[i] = layer.urea
 			} else {
 				rates.hydrolysis[i] =
 					hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
 			}
 		} else if hydrolysis_rate[i] >= soil_carbamid_aq[i] {
-			layer.soil_nh4 += layer.soil_carbamid
-			layer.soil_carbamid = 0.0
+			layer.nh4 += layer.urea
+			layer.urea = 0.0
 		} else {
 			// kg N m soil-3
-			layer.soil_carbamid -=
+			layer.urea -=
 				hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
 
 			// kg N m soil-3
-			layer.soil_nh4 +=
+			layer.nh4 +=
 				hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
 		}
 
@@ -308,20 +308,20 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		if i == 0 {
 			layer0 := &sc.layers[0]
 
-			h3o_ion_concentration = cr_math.pow(10.0, -layer0.soil_ph) // kmol m-3
+			h3o_ion_concentration = cr_math.pow(10.0, -layer0.ph) // kmol m-3
 			nh3_aq_equilibrium_const = cr_math.pow(
 				10.0,
-				(-2728.3 / (layer0.soil_temperature + 273.15)) - 0.094219,
+				(-2728.3 / (layer0.temperature + 273.15)) - 0.094219,
 			) // K2 in Sadeghi's program
 
 			nh3_equilibrium_const = cr_math.pow(
 				10.0,
-				(1630.5 / (layer0.soil_temperature + 273.15)) - 2.301,
+				(1630.5 / (layer0.temperature + 273.15)) - 2.301,
 			) // K1 in Sadeghi's program
 			_ = nh3_equilibrium_const
 
 			// kmol m-3, assuming that all NH4 is solved
-			soil_nh4_aq = layer0.soil_nh4 / (soil.NH4_MOLECULAR_WEIGHT * 1000.0)
+			soil_nh4_aq = layer0.nh4 / (soil.NH4_MOLECULAR_WEIGHT * 1000.0)
 
 			// kmol m-3
 			nh3_aq = soil_nh4_aq / (1.0 + (h3o_ion_concentration / nh3_aq_equilibrium_const))
@@ -332,17 +332,17 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 			nh3_volatilising = nh3_gas * soil.NH3_MOLECULAR_WEIGHT * 1000.0
 
 			if rates != nil {
-				nh3_volatilising = min(nh3_volatilising, layer0.soil_nh4)
-				rates.volatilisation_urea[0] = nh3_volatilising
-			} else if nh3_volatilising >= layer0.soil_nh4 {
-				nh3_volatilising = layer0.soil_nh4
-				layer0.soil_nh4 = 0.0
+				nh3_volatilising = min(nh3_volatilising, layer0.nh4)
+				rates.volatilization_urea[0] = nh3_volatilising
+			} else if nh3_volatilising >= layer0.nh4 {
+				nh3_volatilising = layer0.nh4
+				layer0.nh4 = 0.0
 			} else {
-				layer0.soil_nh4 -= nh3_volatilising
+				layer0.nh4 -= nh3_volatilising
 			}
 
 			// kg N m-2 d-1
-			so.nh3_volatilised = nh3_volatilising * layer0.layer_thickness_m
+			so.nh3_volatilized = nh3_volatilising * layer0.thickness
 		}
 	}
 
@@ -373,8 +373,8 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	params := &so.mod_params
 
 	nools := sc.number_of_organic_layers
-	som_slow_dec_coeff_standard := params.som_slow_dec_coeff_standard
-	som_fast_dec_coeff_standard := params.som_fast_dec_coeff_standard
+	som_slow_dec_coeff_standard := params.som_slow_decomposition_coeff_standard
+	som_fast_dec_coeff_standard := params.som_fast_decomposition_coeff_standard
 	smb_slow_death_rate_standard := params.smb_slow_death_rate_standard
 	smb_slow_maint_rate_standard := params.smb_slow_maint_rate_standard
 	smb_fast_death_rate_standard := params.smb_fast_death_rate_standard
@@ -388,8 +388,8 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	cn_ratio_smb := params.cn_ratio_smb
 	aom_slow_utilization_efficiency := params.aom_slow_utilization_efficiency
 	aom_fast_utilization_efficiency := params.aom_fast_utilization_efficiency
-	immobilisation_rate_coeff_nh4 := params.immobilisation_rate_coeff_nh4
-	immobilisation_rate_coeff_no3 := params.immobilisation_rate_coeff_no3
+	immobilisation_rate_coeff_nh4 := params.immobilization_rate_coeff_nh4
+	immobilisation_rate_coeff_no3 := params.immobilization_rate_coeff_no3
 
 	ao_mslow_to_sm_bfast, ao_mslow_to_sm_bslow, ao_mfast_to_sm_bfast, aom_fast_dec_rate_sum,
 	aom_fast_delta_sum, aom_slow_dec_rate_sum, aom_slow_delta_sum, n_balance,
@@ -431,13 +431,13 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
 		tod :=
-			params.enable_kaiteew_temp_on_decompostion ? soil_organic_temp_on_decompostion_kaiteew(so, layi.soil_temperature, params.q_ten_factor, params.temp_dec_optimal) : soil_organic_temp_on_decompostion(so, layi.soil_temperature) // prev code
+			params.enable_kaiteew_temperature_on_decomposition ? soil_organic_temp_on_decompostion_kaiteew(so, layi.temperature, params.q10_factor, params.temperature_decomposition_optimal) : soil_organic_temp_on_decompostion(so, layi.temperature) // prev code
 
 		mod_ :=
-			params.enable_kaiteew_moist_on_decompostion ? soil_organic_moist_on_decompostion_kaiteew(so, layi.soil_moisture_m3, layi.saturation, params.moisture_dec_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
+			params.enable_kaiteew_moisture_on_decomposition ? soil_organic_moist_on_decompostion_kaiteew(so, layi.moisture, layi.pore_volume, params.moisture_decomposition_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
 
 		cod :=
-			params.enable_kaiteew_clay_on_decompostion ? soil_organic_clay_on_decompostion_kaiteew(so, layi.soil_clay_content, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.soil_clay_content, params.limit_clay_effect) // prev code
+			params.enable_kaiteew_clay_on_decomposition ? soil_organic_clay_on_decompostion_kaiteew(so, layi.clay, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.clay, params.limit_clay_effect) // prev code
 
 		som_slow_dec_coeff[i] = som_slow_dec_coeff_standard * tod * mod_
 		som_fast_dec_coeff[i] = som_fast_dec_coeff_standard * tod * mod_
@@ -458,8 +458,8 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		smb_fast_dec_rate[i] = smb_fast_death_rate[i] + smb_fast_maint_rate[i]
 
 		for &aom_pool in layi.aom_pool {
-			aom_pool.aom_slow_dec_coeff = aom_pool.aom_slow_dec_coeff_standard * tod * mod_
-			aom_pool.aom_fast_dec_coeff = aom_pool.aom_fast_dec_coeff_standard * tod * mod_
+			aom_pool.aom_slow_decomposition_coeff = aom_pool.aom_slow_decomposition_coeff_standard * tod * mod_
+			aom_pool.aom_fast_decomposition_coeff = aom_pool.aom_fast_decomposition_coeff_standard * tod * mod_
 		}
 	}
 
@@ -469,11 +469,11 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 
 		for &props in layi.aom_pool {
 			// Eq.6-5 and 6-6 in the DAISY manual
-			props.aom_slow_delta = -(props.aom_slow_dec_coeff * props.aom_slow)
+			props.aom_slow_delta = -(props.aom_slow_decomposition_coeff * props.aom_slow)
 			if -props.aom_slow_delta > props.aom_slow {
 				props.aom_slow_delta = -props.aom_slow
 			}
-			props.aom_fast_delta = -(props.aom_fast_dec_coeff * props.aom_fast)
+			props.aom_fast_delta = -(props.aom_fast_decomposition_coeff * props.aom_fast)
 			if -props.aom_fast_delta > props.aom_fast {
 				props.aom_fast_delta = -props.aom_fast
 			}
@@ -483,16 +483,16 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		aom_slow_dec_rate_sum[i] = 0.0
 
 		for &props in layi.aom_pool {
-			props.aom_slow_dec_rate_to_smb_slow =
-				props.part_aom_slow_to_smb_slow * props.aom_slow_dec_coeff * props.aom_slow
-			props.aom_slow_dec_rate_to_smb_fast =
-				props.part_aom_slow_to_smb_fast * props.aom_slow_dec_coeff * props.aom_slow
+			props.aom_slow_decomposition_rate_to_smb_slow =
+				props.part_aom_slow_to_smb_slow * props.aom_slow_decomposition_coeff * props.aom_slow
+			props.aom_slow_decomposition_rate_to_smb_fast =
+				props.part_aom_slow_to_smb_fast * props.aom_slow_decomposition_coeff * props.aom_slow
 
 			aom_slow_dec_rate_sum[i] +=
-				props.aom_slow_dec_rate_to_smb_slow + props.aom_slow_dec_rate_to_smb_fast
+				props.aom_slow_decomposition_rate_to_smb_slow + props.aom_slow_decomposition_rate_to_smb_fast
 
-			ao_mslow_to_sm_bfast[i] += props.aom_slow_dec_rate_to_smb_fast
-			ao_mslow_to_sm_bslow[i] += props.aom_slow_dec_rate_to_smb_slow
+			ao_mslow_to_sm_bfast[i] += props.aom_slow_decomposition_rate_to_smb_fast
+			ao_mslow_to_sm_bslow[i] += props.aom_slow_decomposition_rate_to_smb_slow
 		}
 
 		// Eq.6-8 in the DAISY manual
@@ -500,9 +500,9 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		ao_mfast_to_sm_bfast[i] = 0.0
 
 		for &props in layi.aom_pool {
-			props.aom_fast_dec_rate_to_smb_fast = props.aom_fast_dec_coeff * props.aom_fast
-			aom_fast_dec_rate_sum[i] += props.aom_fast_dec_rate_to_smb_fast
-			ao_mfast_to_sm_bfast[i] += props.aom_fast_dec_rate_to_smb_fast
+			props.aom_fast_decomposition_rate_to_smb_fast = props.aom_fast_decomposition_coeff * props.aom_fast
+			aom_fast_dec_rate_sum[i] += props.aom_fast_decomposition_rate_to_smb_fast
+			ao_mfast_to_sm_bfast[i] += props.aom_fast_decomposition_rate_to_smb_fast
 		}
 
 		so.smb_slow_delta[i] =
@@ -552,7 +552,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
 
-		cn_ratio_som_slow := layi.soil_cn_ratio
+		cn_ratio_som_slow := layi.cn_ratio
 		cn_ratio_som_fast := cn_ratio_som_slow
 
 		n_balance[i] =
@@ -572,18 +572,18 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	}
 
 	// Check for Nmin availablity in case of immobilisation
-	so.net_n_mineralisation = 0.0
+	so.net_n_mineralization = 0.0
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
 
-		cn_ratio_som_slow := layi.soil_cn_ratio
+		cn_ratio_som_slow := layi.cn_ratio
 		cn_ratio_som_fast := cn_ratio_som_slow
 
 		if n_balance[i] < 0.0 {
 			if libc.fabs(n_balance[i]) >=
-			   ((layi.soil_nh4 * immobilisation_rate_coeff_nh4) +
-					   (layi.soil_no3 * immobilisation_rate_coeff_no3)) {
+			   ((layi.nh4 * immobilisation_rate_coeff_nh4) +
+					   (layi.no3 * immobilisation_rate_coeff_no3)) {
 				aom_slow_delta_sum[i] = 0.0
 				aom_fast_delta_sum[i] = 0.0
 
@@ -592,15 +592,15 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 					   (cn_ratio_smb / aom_slow_utilization_efficiency) {
 						props.aom_slow_delta = 0.0
 						// correction of the fluxes across pools
-						ao_mslow_to_sm_bfast[i] -= props.aom_slow_dec_rate_to_smb_fast
-						ao_mslow_to_sm_bslow[i] -= props.aom_slow_dec_rate_to_smb_slow
+						ao_mslow_to_sm_bfast[i] -= props.aom_slow_decomposition_rate_to_smb_fast
+						ao_mslow_to_sm_bslow[i] -= props.aom_slow_decomposition_rate_to_smb_slow
 					}
 
 					if props.cn_ratio_aom_fast >=
 					   (cn_ratio_smb / aom_fast_utilization_efficiency) {
 						props.aom_fast_delta = 0.0
 						// correction of the fluxes across pools
-						ao_mfast_to_sm_bfast[i] -= props.aom_fast_dec_rate_to_smb_fast
+						ao_mfast_to_sm_bfast[i] -= props.aom_fast_decomposition_rate_to_smb_fast
 					}
 
 					aom_slow_delta_sum[i] += props.aom_slow_delta
@@ -661,40 +661,40 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 				// balance is still negative (immobilisation). Kept in both
 				// paths, so the rate/state change stays separate from it.
 				if rates != nil {
-					rates.mineralisation[i] = libc.fabs(n_balance[i])
+					rates.mineralization[i] = libc.fabs(n_balance[i])
 				} else {
-					layi.soil_nh4 += libc.fabs(n_balance[i])
+					layi.nh4 += libc.fabs(n_balance[i])
 				}
 			} else {
 				// Bedarf kann durch Ammonium-Pool nicht gedeckt werden --> Nitrat wird verwendet
-				if libc.fabs(n_balance[i]) >= (layi.soil_nh4 * immobilisation_rate_coeff_nh4) {
+				if libc.fabs(n_balance[i]) >= (layi.nh4 * immobilisation_rate_coeff_nh4) {
 					if rates != nil {
-						rates.immobilisation_no3[i] =
+						rates.immobilization_no3[i] =
 							libc.fabs(n_balance[i]) -
-							(layi.soil_nh4 * immobilisation_rate_coeff_nh4)
-						rates.immobilisation_nh4[i] = layi.soil_nh4 * immobilisation_rate_coeff_nh4
+							(layi.nh4 * immobilisation_rate_coeff_nh4)
+						rates.immobilization_nh4[i] = layi.nh4 * immobilisation_rate_coeff_nh4
 					} else {
-						layi.soil_no3 -=
+						layi.no3 -=
 							libc.fabs(n_balance[i]) -
-							(layi.soil_nh4 * immobilisation_rate_coeff_nh4)
-						layi.soil_nh4 -= layi.soil_nh4 * immobilisation_rate_coeff_nh4
+							(layi.nh4 * immobilisation_rate_coeff_nh4)
+						layi.nh4 -= layi.nh4 * immobilisation_rate_coeff_nh4
 					}
 				} else if rates != nil {
-					rates.immobilisation_nh4[i] = libc.fabs(n_balance[i])
+					rates.immobilization_nh4[i] = libc.fabs(n_balance[i])
 				} else {
-					layi.soil_nh4 -= libc.fabs(n_balance[i])
+					layi.nh4 -= libc.fabs(n_balance[i])
 				}
 			}
 		} else if rates != nil {
-			rates.mineralisation[i] = libc.fabs(n_balance[i])
+			rates.mineralization[i] = libc.fabs(n_balance[i])
 		} else {
-			layi.soil_nh4 += libc.fabs(n_balance[i])
+			layi.nh4 += libc.fabs(n_balance[i])
 		}
 
 		lay0 := &sc.layers[0]
-		so.net_n_mineralisation_rate[i] = libc.fabs(n_balance[i]) * lay0.layer_thickness_m // [kg m-3] --> [kg m-2]
-		so.net_n_mineralisation += libc.fabs(n_balance[i]) * lay0.layer_thickness_m // [kg m-3] --> [kg m-2]
-		so.sum_net_n_mineralisation += libc.fabs(n_balance[i]) * lay0.layer_thickness_m // [kg m-3] --> [kg m-2]
+		so.net_n_mineralization_rate[i] = libc.fabs(n_balance[i]) * lay0.thickness // [kg m-3] --> [kg m-2]
+		so.net_n_mineralization += libc.fabs(n_balance[i]) * lay0.thickness // [kg m-3] --> [kg m-2]
+		so.sum_net_n_mineralization += libc.fabs(n_balance[i]) * lay0.thickness // [kg m-3] --> [kg m-2]
 	}
 
 	so.decomposer_respiration = 0.0
@@ -720,7 +720,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		so.smb_co2_evolution_rate[i] =
 			smb_slow_co2_evolution_rate[i] + smb_fast_co2_evolution_rate[i]
 
-		so.decomposer_respiration += so.smb_co2_evolution_rate[i] * sc.layers[i].layer_thickness_m // [kg C m-3] -> [kg C m-2]
+		so.decomposer_respiration += so.smb_co2_evolution_rate[i] * sc.layers[i].thickness // [kg C m-3] -> [kg C m-2]
 	}
 }
 
@@ -999,7 +999,7 @@ soil_organic_volatilisation :: proc(
 				cr_math.pow(1.1750, props.aom_dry_matter_content) *
 				cr_math.pow(1.1060, aom_tan_content) *
 				cr_math.pow(f64(1.0000), props.incorporation ? 1.0 : 0.0) *
-				(18869.3 * cr_math.exp(-lay0.soil_ph / 0.63321) + 0.70165)
+				(18869.3 * cr_math.exp(-lay0.ph / 0.63321) + 0.70165)
 
 			volatilisation_rate :=
 				max_volatilisation *
@@ -1019,10 +1019,10 @@ soil_organic_volatilisation :: proc(
 			n_pot_volatilised_sum += n_pot_volatilised
 		}
 
-		if lay0.soil_nh4 > n_pot_volatilised_sum {
+		if lay0.nh4 > n_pot_volatilised_sum {
 			n_act_volatilised = n_pot_volatilised_sum
 		} else {
-			n_act_volatilised = lay0.soil_nh4
+			n_act_volatilised = lay0.nh4
 		}
 
 		// update NH4 content of top soil layer with volatilisation balance
@@ -1030,16 +1030,16 @@ soil_organic_volatilisation :: proc(
 		// which also keeps NH4 from going negative - the cap above compares
 		// kg m-3 with kg m-2)
 		if rates != nil {
-			rates.volatilisation_manure[0] = n_act_volatilised / lay0.layer_thickness_m
+			rates.volatilization_manure[0] = n_act_volatilised / lay0.thickness
 		} else {
-			lay0.soil_nh4 -= (n_act_volatilised / lay0.layer_thickness_m)
+			lay0.nh4 -= (n_act_volatilised / lay0.thickness)
 		}
 	} else {
 		n_act_volatilised = 0.0
 	}
 
 	// NH3 volatilised from top layer NH4 pool. See Urea section
-	so.total_nh3_volatilised = n_act_volatilised + so.nh3_volatilised // [kg N m-2]
+	so.total_nh3_volatilized = n_act_volatilised + so.nh3_volatilized // [kg N m-2]
 
 	for &props in aom_pool {
 		if props.days_after_application > 0 && !aom_addition {
@@ -1061,45 +1061,45 @@ soil_organic_nitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = 
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		nh4_i := layi.soil_nh4
+		nh4_i := layi.nh4
 
 		ammonia_oxidation_rate_coeff[i] =
 			ammonia_oxidation_rate_coeff_standard *
-			soil_organic_temp_on_nitrification(so, layi.soil_temperature) *
+			soil_organic_temp_on_nitrification(so, layi.temperature) *
 			soil_organic_moist_on_nitrification(so, soil_moisture_pf(layi))
 
-		so.act_ammonia_oxidation_rate[i] = ammonia_oxidation_rate_coeff[i] * nh4_i
+		so.actual_ammonia_oxidation_rate[i] = ammonia_oxidation_rate_coeff[i] * nh4_i
 
 		nitrite_oxidation_rate_coeff[i] =
 			nitrite_oxidation_rate_coeff_standard *
-			soil_organic_temp_on_nitrification(so, layi.soil_temperature) *
+			soil_organic_temp_on_nitrification(so, layi.temperature) *
 			soil_organic_moist_on_nitrification(so, soil_moisture_pf(layi)) *
-			soil_organic_nh3_on_nitrite_oxidation(so, nh4_i, layi.soil_ph)
+			soil_organic_nh3_on_nitrite_oxidation(so, nh4_i, layi.ph)
 
-		so.act_nitrification_rate[i] = nitrite_oxidation_rate_coeff[i] * layi.soil_no2
+		so.actual_nitrification_rate[i] = nitrite_oxidation_rate_coeff[i] * layi.no2
 
 		if rates != nil {
-			rates.ammonia_oxidation[i] = so.act_ammonia_oxidation_rate[i]
-			rates.nitrite_oxidation[i] = so.act_nitrification_rate[i]
+			rates.ammonia_oxidation[i] = so.actual_ammonia_oxidation_rate[i]
+			rates.nitrite_oxidation[i] = so.actual_nitrification_rate[i]
 			continue
 		}
 
 		// Update NH4, NO2 and NO3 content with nitrification balance
 		// Stange, F., C. Nendel (2014): N.N., in preparation
-		if nh4_i > so.act_ammonia_oxidation_rate[i] {
-			layi.soil_nh4 -= so.act_ammonia_oxidation_rate[i]
-			layi.soil_no2 += so.act_ammonia_oxidation_rate[i]
+		if nh4_i > so.actual_ammonia_oxidation_rate[i] {
+			layi.nh4 -= so.actual_ammonia_oxidation_rate[i]
+			layi.no2 += so.actual_ammonia_oxidation_rate[i]
 		} else {
-			layi.soil_no2 += nh4_i
-			layi.soil_nh4 = 0.0
+			layi.no2 += nh4_i
+			layi.nh4 = 0.0
 		}
 
-		if layi.soil_no2 > so.act_nitrification_rate[i] {
-			layi.soil_no2 -= so.act_nitrification_rate[i]
-			layi.soil_no3 += so.act_nitrification_rate[i]
+		if layi.no2 > so.actual_nitrification_rate[i] {
+			layi.no2 -= so.actual_nitrification_rate[i]
+			layi.no3 += so.actual_nitrification_rate[i]
 		} else {
-			layi.soil_no3 += layi.soil_no2
-			layi.soil_no2 = 0.0
+			layi.no3 += layi.no2
+			layi.no2 = 0.0
 		}
 	}
 }
@@ -1113,32 +1113,32 @@ soil_organic_stics_nitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Ra
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		smi := layi.soil_moisture_m3 // m3-water/m3-soil
+		smi := layi.moisture // m3-water/m3-soil
 		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		nh4_i := layi.soil_nh4
+		nh4_i := layi.nh4
 
 		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
 		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
 
-		so.act_nitrification_rate[i] = stics_vnit(
+		so.actual_nitrification_rate[i] = stics_vnit(
 				stics_params,
 				nh4_i * kg_n_per_m3_to_mg_n_per_kg, // kg-NH4-N/m3-soil -> mg-NH4-N/kg-soil
-				layi.soil_ph,
-				layi.soil_temperature,
-				smi / layi.saturation, // soil water-filled pore space []
+				layi.ph,
+				layi.temperature,
+				smi / layi.pore_volume, // soil water-filled pore space []
 				smi * 1000 / sbdi, // gravimetric soil water content kg-water/kg-soil
 				layi.field_capacity,
-				layi.saturation,
+				layi.pore_volume,
 			) * mg_n_per_kg_to_kg_n_per_m3 // mg-N -> kg-N
 
 		if rates != nil {
-			rates.nitrification_direct[i] = so.act_nitrification_rate[i]
-		} else if nh4_i > so.act_nitrification_rate[i] {
-			layi.soil_nh4 -= so.act_nitrification_rate[i]
-			layi.soil_no3 += so.act_nitrification_rate[i]
+			rates.nitrification_direct[i] = so.actual_nitrification_rate[i]
+		} else if nh4_i > so.actual_nitrification_rate[i] {
+			layi.nh4 -= so.actual_nitrification_rate[i]
+			layi.no3 += so.actual_nitrification_rate[i]
 		} else {
-			layi.soil_no3 += nh4_i
-			layi.soil_nh4 = 0.0
+			layi.no3 += nh4_i
+			layi.nh4 = 0.0
 		}
 	}
 }
@@ -1150,37 +1150,37 @@ soil_organic_denitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates 
 
 	nools := sc.number_of_organic_layers
 	pot_denitrification_rate := expand_values(work_arrays(so, 1, nools))
-	spec_anaerob_denitrification := params.spec_anaerob_denitrification
+	spec_anaerob_denitrification := params.specific_anaerobic_denitrification
 	transport_rate_coeff := params.transport_rate_coeff
 	so.total_denitrification = 0.0
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		no3_i := layi.soil_no3
+		no3_i := layi.no3
 
 		// Temperature function is the same as in Nitrification subroutine
 		pot_denitrification_rate[i] =
 			spec_anaerob_denitrification *
 			so.smb_co2_evolution_rate[i] *
-			soil_organic_temp_on_nitrification(so, layi.soil_temperature)
+			soil_organic_temp_on_nitrification(so, layi.temperature)
 
-		so.act_denitrification_rate[i] = min(
+		so.actual_denitrification_rate[i] = min(
 			pot_denitrification_rate[i] *
-			soil_organic_moist_on_denitrification(so, layi.soil_moisture_m3, layi.saturation),
+			soil_organic_moist_on_denitrification(so, layi.moisture, layi.pore_volume),
 			transport_rate_coeff * no3_i,
 		)
 
 		// update NO3 content of soil layer with denitrification balance [kg N m-3]
 		if rates != nil {
-			rates.denitrification[i] = so.act_denitrification_rate[i]
-		} else if no3_i > so.act_denitrification_rate[i] {
-			layi.soil_no3 -= so.act_denitrification_rate[i]
+			rates.denitrification[i] = so.actual_denitrification_rate[i]
+		} else if no3_i > so.actual_denitrification_rate[i] {
+			layi.no3 -= so.actual_denitrification_rate[i]
 		} else {
-			so.act_denitrification_rate[i] = no3_i
-			layi.soil_no3 = 0.0
+			so.actual_denitrification_rate[i] = no3_i
+			layi.no3 = 0.0
 		}
 
-		so.total_denitrification += so.act_denitrification_rate[i] * layi.layer_thickness_m // [kg m-3] --> [kg m-2]
+		so.total_denitrification += so.actual_denitrification_rate[i] * layi.thickness // [kg m-3] --> [kg m-2]
 	}
 
 	so.sum_denitrification += so.total_denitrification // [kg N m-2]
@@ -1196,33 +1196,33 @@ soil_organic_stics_denitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		smi := layi.soil_moisture_m3 // m3-water/m3-soil
+		smi := layi.moisture // m3-water/m3-soil
 		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		lti := layi.layer_thickness_m
-		no3_i := layi.soil_no3
+		lti := layi.thickness
+		no3_i := layi.no3
 
 		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
 		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
 
-		so.act_denitrification_rate[i] = stics_vdenit(
+		so.actual_denitrification_rate[i] = stics_vdenit(
 				stics_params,
-				soil_organic_carbon(layi) * 100.0, // kg-C/kg-soil = % [0-1] -> % [0-100]
+				soil_organic_carbon(layi), // kg-C/kg-soil
 				no3_i * kg_n_per_m3_to_mg_n_per_kg, // kg-NO3-N/m3-soil -> mg-NO3-N/kg-soil
-				layi.soil_temperature,
-				smi / layi.saturation, // soil water-filled pore space []
+				layi.temperature,
+				smi / layi.pore_volume, // soil water-filled pore space []
 				smi * 1000 / sbdi, // gravimetric soil water content kg-water/kg-soil
 			) * mg_n_per_kg_to_kg_n_per_m3 // mg-N -> kg-N
 
 		// update NO3 content of soil layer with denitrification balance [kg N m-3]
 		if rates != nil {
-			rates.denitrification[i] = so.act_denitrification_rate[i]
-		} else if no3_i > so.act_denitrification_rate[i] {
-			layi.soil_no3 -= so.act_denitrification_rate[i]
+			rates.denitrification[i] = so.actual_denitrification_rate[i]
+		} else if no3_i > so.actual_denitrification_rate[i] {
+			layi.no3 -= so.actual_denitrification_rate[i]
 		} else {
-			so.act_denitrification_rate[i] = no3_i
-			layi.soil_no3 = 0.0
+			so.actual_denitrification_rate[i] = no3_i
+			layi.no3 = 0.0
 		}
-		so.total_denitrification += so.act_denitrification_rate[i] * lti // [kg m-3] --> [kg m-2]
+		so.total_denitrification += so.actual_denitrification_rate[i] * lti // [kg m-3] --> [kg m-2]
 	}
 
 	so.sum_denitrification += so.total_denitrification // [kg N m-2]
@@ -1240,10 +1240,10 @@ soil_organic_n2o_production :: proc(so: ^Soil_Organic) -> f64 {
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		ph_i := layi.soil_ph
-		no2_i := layi.soil_no2
-		lti := layi.layer_thickness_m
-		tempi := layi.soil_temperature
+		ph_i := layi.ph
+		no2_i := layi.no2
+		lti := layi.thickness
+		tempi := layi.temperature
 
 		// pKaHNO2 original concept pow10. We used pow2 to allow reactive HNO2
 		// being available at higher pH values
@@ -1276,9 +1276,9 @@ soil_organic_stics_n2o_production :: proc(so: ^Soil_Organic) -> (f64, f64) {
 
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
-		smi := layi.soil_moisture_m3 // m3-water/m3-soil
+		smi := layi.moisture // m3-water/m3-soil
 		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		lti := layi.layer_thickness_m
+		lti := layi.thickness
 
 		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
 		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
@@ -1287,11 +1287,11 @@ soil_organic_stics_n2o_production :: proc(so: ^Soil_Organic) -> (f64, f64) {
 
 		n2o_nit, n2o_denit := stics_n2o(
 			stics_params,
-			layi.soil_no3 * kg_n_per_m3_to_mg_n_per_kg, // kg-NO3-N/m3-soil -> mg-NO3-N/kg-soil
-			smi / layi.saturation, // soil water-filled pore space []
-			layi.soil_ph,
-			so.act_nitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // nitrification rate [mg-N/kg-soil/day]
-			so.act_denitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // denitrification rate [mg-N/kg-soil/day]
+			layi.no3 * kg_n_per_m3_to_mg_n_per_kg, // kg-NO3-N/m3-soil -> mg-NO3-N/kg-soil
+			smi / layi.pore_volume, // soil water-filled pore space []
+			layi.ph,
+			so.actual_nitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // nitrification rate [mg-N/kg-soil/day]
+			so.actual_denitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // denitrification rate [mg-N/kg-soil/day]
 		)
 
 		sum_n2o_produced_nit += n2o_nit * stics_to_monica_units
@@ -1342,13 +1342,13 @@ soil_organic_pool_update :: proc(so: ^Soil_Organic) {
 			so.som_fast_input[i]
 
 		// ([kg C kg-1] * [kg m-3]) - [kg C m-3]
-		so.soil_organic_c[i] =
-			(soil_organic_carbon(layi) * soil_bulk_density(layi)) - so.inert_soil_organic_c[i]
-		so.soil_organic_c[i] += so.c_balance[i]
+		so.organic_carbon_per_volume[i] =
+			(soil_organic_carbon(layi) * soil_bulk_density(layi)) - so.inert_organic_carbon_per_volume[i]
+		so.organic_carbon_per_volume[i] += so.c_balance[i]
 
 		// [kg C m-3] / [kg m-3] --> [kg C kg-1]
-		layi.soil_organic_carbon =
-			(so.soil_organic_c[i] + so.inert_soil_organic_c[i]) / soil_bulk_density(layi)
+		layi.organic_carbon =
+			(so.organic_carbon_per_volume[i] + so.inert_organic_carbon_per_volume[i]) / soil_bulk_density(layi)
 	}
 }
 
@@ -1370,7 +1370,7 @@ soil_organic_add_organic_matter :: proc(
 ) {
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers
-	layer_thickness := sc.layers[0].layer_thickness_m
+	layer_thickness := sc.layers[0].thickness
 
 	are_crop_residue_params := int(params.cn_ratio_aom_fast * 10000.0) == 0
 
@@ -1385,7 +1385,7 @@ soil_organic_add_organic_matter :: proc(
 		added_norg_amount: f64,
 	) {
 		added_corg_amount =
-			(params.corg_content <= 0.0 ? soil.AOM_TO_C : params.corg_content) *
+			(params.organic_carbon_content <= 0.0 ? soil.AOM_TO_C : params.organic_carbon_content) *
 			added_organic_matter_amount *
 			params.aom_dry_matter_content /
 			10000.0 /
@@ -1408,11 +1408,11 @@ soil_organic_add_organic_matter :: proc(
 	}
 
 	rounded_aom_slow_dec_coeff_standard := tl.round_shifted_int(
-		params.aom_slow_dec_coeff_standard,
+		params.aom_slow_decomposition_coeff_standard,
 		4,
 	)
 	rounded_aom_fast_dec_coeff_standard := tl.round_shifted_int(
-		params.aom_fast_dec_coeff_standard,
+		params.aom_fast_decomposition_coeff_standard,
 		4,
 	)
 	rounded_part_aom_slow_to_smb_slow := tl.round_shifted_int(params.part_aom_slow_to_smb_slow, 4)
@@ -1428,9 +1428,9 @@ soil_organic_add_organic_matter :: proc(
 		rounded_cn_ratio_aom_slow: int,
 	) -> bool {
 		return(
-			tl.round_shifted_int(props.aom_slow_dec_coeff_standard, 4) ==
+			tl.round_shifted_int(props.aom_slow_decomposition_coeff_standard, 4) ==
 				rounded_aom_slow_dec_coeff_standard &&
-			tl.round_shifted_int(props.aom_fast_dec_coeff_standard, 4) ==
+			tl.round_shifted_int(props.aom_fast_decomposition_coeff_standard, 4) ==
 				rounded_aom_fast_dec_coeff_standard &&
 			tl.round_shifted_int(props.part_aom_slow_to_smb_slow, 4) ==
 				rounded_part_aom_slow_to_smb_slow &&
@@ -1460,10 +1460,10 @@ soil_organic_add_organic_matter :: proc(
 		for k in keys {
 			v := layer_to_added_organic_matter_amount[k]
 			if k < nools {
-				sc.layers[k].soil_carbamid +=
+				sc.layers[k].urea +=
 					v *
 					params.aom_dry_matter_content *
-					params.aom_carbamid_content /
+					params.aom_urea_content /
 					10000.0 /
 					layer_thickness
 			}
@@ -1510,8 +1510,8 @@ soil_organic_add_organic_matter :: proc(
 
 		if pool_set_index < 0 {
 			pool: Aom_Properties
-			pool.aom_slow_dec_coeff_standard = params.aom_slow_dec_coeff_standard
-			pool.aom_fast_dec_coeff_standard = params.aom_fast_dec_coeff_standard
+			pool.aom_slow_decomposition_coeff_standard = params.aom_slow_decomposition_coeff_standard
+			pool.aom_fast_decomposition_coeff_standard = params.aom_fast_decomposition_coeff_standard
 			pool.cn_ratio_aom_slow = params.cn_ratio_aom_slow
 			pool.cn_ratio_aom_fast =
 				are_crop_residue_params ? calced_cn_ratio_aom_fast : params.cn_ratio_aom_fast
@@ -1569,8 +1569,8 @@ soil_organic_add_organic_matter :: proc(
 			max(0.0, (1.0 - (params.part_aom_to_aom_slow + params.part_aom_to_aom_fast))) *
 			added_corg_amount
 
-		into_layer.soil_nh4 += soil_nh4_input
-		into_layer.soil_no3 += soil_no3_input
+		into_layer.nh4 += soil_nh4_input
+		into_layer.no3 += soil_no3_input
 		into_layer.som_fast += som_fast_input
 
 		so.aom_slow_input[into_layer_index] += aom_slow_input
@@ -1603,7 +1603,7 @@ soil_organic_get_organic_n :: proc(so: ^Soil_Organic, i: int) -> f64 {
 	org_n += so.soil_column.layers[i].smb_fast / so.mod_params.cn_ratio_smb
 	org_n += so.soil_column.layers[i].smb_slow / so.mod_params.cn_ratio_smb
 
-	cn := so.soil_column.layers[i].soil_cn_ratio
+	cn := so.soil_column.layers[i].cn_ratio
 	org_n += so.soil_column.layers[i].som_fast / cn
 	org_n += so.soil_column.layers[i].som_slow / cn
 
@@ -1617,22 +1617,22 @@ soil_organic_get_organic_n :: proc(so: ^Soil_Organic, i: int) -> f64 {
 
 // C++: double monica::soilorganic::getSoilOrganicC(const SoilOrganic*, int)
 soil_organic_get_soil_organic_c :: proc(so: ^Soil_Organic, i_layer: int) -> f64 {
-	return so.soil_organic_c[i_layer] / soil_bulk_density(&so.soil_column.layers[i_layer])
+	return so.organic_carbon_per_volume[i_layer] / soil_bulk_density(&so.soil_column.layers[i_layer])
 }
 
 // C++: double monica::soilorganic::getNetNMineralisationRate(const SoilOrganic*, int)
 soil_organic_get_net_n_mineralisation_rate :: proc(so: ^Soil_Organic, i_layer: int) -> f64 {
-	return so.net_n_mineralisation_rate[i_layer] * 10000.0
+	return so.net_n_mineralization_rate[i_layer] * 10000.0
 }
 
 // C++: double monica::soilorganic::getNH3_Volatilised(const SoilOrganic*)
 soil_organic_get_nh3_volatilised :: proc(so: ^Soil_Organic) -> f64 {
-	return so.total_nh3_volatilised * 10000.0
+	return so.total_nh3_volatilized * 10000.0
 }
 
 // C++: double monica::soilorganic::getSumNH3_Volatilised(const SoilOrganic*)
 soil_organic_get_sum_nh3_volatilised :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_nh3_volatilised * 10000.0
+	return so.sum_nh3_volatilized * 10000.0
 }
 
 // C++: double monica::soilorganic::getSumN2O_Produced(const SoilOrganic*)
@@ -1642,12 +1642,12 @@ soil_organic_get_sum_n2o_produced :: proc(so: ^Soil_Organic) -> f64 {
 
 // C++: double monica::soilorganic::getNetNMineralisation(const SoilOrganic*)
 soil_organic_get_net_n_mineralisation :: proc(so: ^Soil_Organic) -> f64 {
-	return so.net_n_mineralisation * 10000.0
+	return so.net_n_mineralization * 10000.0
 }
 
 // C++: double monica::soilorganic::getSumNetNMineralisation(const SoilOrganic*)
 soil_organic_get_sum_net_n_mineralisation :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_net_n_mineralisation * 10000.0
+	return so.sum_net_n_mineralization * 10000.0
 }
 
 // C++: double monica::soilorganic::getSumDenitrification(const SoilOrganic*)
@@ -1744,19 +1744,19 @@ soil_organic_take_actual_rates :: proc(so: ^Soil_Organic, actual: ^Mineral_N_Rat
 	so.total_denitrification = 0.0
 	for i in 0 ..< nools {
 		if so.mod_params.stics_params.use_nit {
-			so.act_nitrification_rate[i] = actual.nitrification_direct[i]
+			so.actual_nitrification_rate[i] = actual.nitrification_direct[i]
 		} else {
-			so.act_ammonia_oxidation_rate[i] = actual.ammonia_oxidation[i]
-			so.act_nitrification_rate[i] = actual.nitrite_oxidation[i]
+			so.actual_ammonia_oxidation_rate[i] = actual.ammonia_oxidation[i]
+			so.actual_nitrification_rate[i] = actual.nitrite_oxidation[i]
 		}
-		so.act_denitrification_rate[i] = actual.denitrification[i]
-		so.total_denitrification += actual.denitrification[i] * sc.layers[i].layer_thickness_m // [kg m-3] --> [kg m-2]
+		so.actual_denitrification_rate[i] = actual.denitrification[i]
+		so.total_denitrification += actual.denitrification[i] * sc.layers[i].thickness // [kg m-3] --> [kg m-2]
 	}
 	so.sum_denitrification += so.total_denitrification // [kg N m-2]
 
-	lt0 := sc.layers[0].layer_thickness_m
-	so.nh3_volatilised = actual.volatilisation_urea[0] * lt0 // [kg N m-2]
-	so.total_nh3_volatilised = actual.volatilisation_manure[0] * lt0 + so.nh3_volatilised // [kg N m-2]
+	lt0 := sc.layers[0].thickness
+	so.nh3_volatilized = actual.volatilization_urea[0] * lt0 // [kg N m-2]
+	so.total_nh3_volatilized = actual.volatilization_manure[0] * lt0 + so.nh3_volatilized // [kg N m-2]
 }
 
 // N2O, the C pool update, NEP/NEE, the sums and the daily resets.
@@ -1769,9 +1769,9 @@ soil_organic_finish :: proc(so: ^Soil_Organic, crop: Crop_To_Soil) {
 	} else {
 		n2o_nit, n2o_denit = soil_organic_n2o_production(so), 0.0
 	}
-	so.n2o_produced_nit = n2o_nit
-	so.n2o_produced_denit = n2o_denit
-	so.n2o_produced = so.n2o_produced_nit + so.n2o_produced_denit
+	so.n2o_produced_nitrification = n2o_nit
+	so.n2o_produced_denitrification = n2o_denit
+	so.n2o_produced = so.n2o_produced_nitrification + so.n2o_produced_denitrification
 
 	soil_organic_pool_update(so)
 
@@ -1786,7 +1786,7 @@ soil_organic_finish :: proc(so: ^Soil_Organic, crop: Crop_To_Soil) {
 		so.decomposer_respiration,
 	)
 
-	so.sum_nh3_volatilised += so.nh3_volatilised
+	so.sum_nh3_volatilized += so.nh3_volatilized
 	so.sum_n2o_produced += so.n2o_produced
 
 	so.irrigation_amount = 0.0

@@ -3,7 +3,7 @@
 // selected its modules through an if/else chain on customData instead.
 //
 //   "Modules": {
-//     "SoilTemperature": {"impl": "internal", "mode": "integrated"},
+//     "SoilTemperature": {"impl": "internal"},
 //     "SoilTemperatureDrivers": [],
 //     "Evapotranspiration": {"impl": "internal"},
 //     "EvapotranspirationDrivers": [],
@@ -26,10 +26,10 @@ import "../names"
 import tl "../../support/tools"
 
 // What a sim.json selects for one process. Empty strings are the defaults:
-// impl "" is the same as "internal", mode "" the same as "integrated".
+// module "" is the same as "internal". (Format 1's "mode" - only
+// "integrated" existed - is gone until there is a second one.)
 Module_Config :: struct {
-	impl: string,
-	mode: string,
+	module: string,
 }
 
 Modules_Config :: struct {
@@ -41,19 +41,17 @@ Modules_Config :: struct {
 	plugins:                    [dynamic]string, // module plugin libraries to load
 }
 
-// The names every process's table accepts for MONICA's own implementation and
-// for the only mode that exists so far.
+// The name every process's table accepts for MONICA's own implementation.
 MODULE_IMPL_INTERNAL :: "internal"
-MODULE_MODE_INTEGRATED :: "integrated"
 
 // True if nothing but MONICA's own implementations is configured, the
 // situation in which "Modules" must not change a single output byte (R1).
 modules_config_is_default :: proc(mc: ^Modules_Config) -> bool {
 	internal :: proc(impl: string) -> bool {return impl == "" || impl == MODULE_IMPL_INTERNAL}
 	return(
-		internal(mc.soil_temperature.impl) &&
+		internal(mc.soil_temperature.module) &&
 		len(mc.soil_temperature_drivers) == 0 &&
-		internal(mc.evapotranspiration.impl) &&
+		internal(mc.evapotranspiration.module) &&
 		len(mc.evapotranspiration_drivers) == 0
 	)
 }
@@ -103,20 +101,10 @@ module_config_merge :: proc(mc: ^Module_Config, j: jx.Value, process: string) ->
 		return res
 	}
 	if !jx.is_object(j) {
-		tl.append_errorf(&res, "Modules.%s: expected an object like {{\"impl\": \"internal\"}}", process)
+		tl.append_errorf(&res, "Modules.%s: expected an object like {{\"module\": \"internal\"}}", process)
 		return res
 	}
-	jx.set_string_value(&mc.impl, j, "impl")
-	jx.set_string_value(&mc.mode, j, "mode")
-	if mc.mode != "" && mc.mode != MODULE_MODE_INTEGRATED {
-		tl.append_errorf(
-			&res,
-			"Modules.%s: unknown mode %q (only %q is supported)",
-			process,
-			mc.mode,
-			MODULE_MODE_INTEGRATED,
-		)
-	}
+	jx.set_string_value(&mc.module, j, "module")
 	return res
 }
 
@@ -138,7 +126,7 @@ modules_config_to_json :: proc(mc: ^Modules_Config, a: Allocator) -> (jx.Value, 
 		return jx.arr(a, ..vs[:])
 	}
 	config :: proc(c: Module_Config, a: Allocator) -> jx.Value {
-		return jx.obj(a, {"impl", jx.s(c.impl, a)}, {"mode", jx.s(c.mode, a)})
+		return jx.obj(a, {"impl", jx.s(c.module, a)})
 	}
 	return jx.obj(
 			a,

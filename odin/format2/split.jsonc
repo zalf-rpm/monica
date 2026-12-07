@@ -7,7 +7,7 @@
   "run": {"start": "1991-01-01", "end": "1997-12-31"},
   "climate": {
     "files": ["../../installer/Hohenfinow2/climate.csv"],
-    "csv": {"no_of_header_lines": 2, "separator": ";", "line_no_of_units_line": 2,
+    "csv": {"header_lines": 2, "separator": ";", "units_line": 2,
             "columns": {"date": {"from": "DE-date", "pattern": "DD.MM.YYYY"}}}
   },
   "site": {"include": "site.jsonc"},
@@ -25,10 +25,10 @@
       "rotation": [
         {"worksteps": [
           {"type": "AutomaticSowing", "crop": "WW", "earliest_date": "0000-02-11", "latest_date": "0000-11-08",
-           "min_temp_threshold": 18.5, "days_in_temp_window": 14, "min_percent_asw": 0, "max_percent_asw": 100,
-           "max_3day_precip_sum": 2, "max_current_day_precip_sum": 0.1, "temp_sum_above_base_temp": 0, "base_temp": 0},
-          {"type": "AutomaticHarvest", "latest_date": "0001-10-03", "min_percent_asw": 0, "max_percent_asw": 150,
-           "max_3day_precip_sum": 999, "max_current_day_precip_sum": 999, "harvest_time": "maturity"}
+           "min_temperature": 18.5, "days_in_temperature_window": 14, "min_asw": 0, "max_asw": 1,
+           "max_precip_3_days": 2, "max_precip_current_day": 0.1, "temperature_sum_above_base": 0, "base_temperature": 0},
+          {"type": "AutomaticHarvest", "latest_date": "0001-10-03", "min_asw": 0, "max_asw": 1.5,
+           "max_precip_3_days": 999, "max_precip_current_day": 999, "harvest_time": "maturity"}
         ]}
       ]
     },
@@ -38,7 +38,7 @@
       "rotation": [
         {"worksteps": [
           {"date": "0000-09-23", "type": "Sowing", "crop": "WR"},
-          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kg N"], "partition": "AN"},
+          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
           {"date": "0001-07-27", "type": "Harvest"}
         ]}
       ]

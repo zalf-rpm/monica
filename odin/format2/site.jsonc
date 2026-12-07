@@ -3,8 +3,8 @@
 {
   "latitude": 52.80939865112305,
   "slope": 0,
-  "height_nn": [0, "m"],
-  "n_deposition": [30, "kg N ha-1 y-1"],
+  "elevation": [0, "m"],
+  "n_deposition": [30, "kgN ha-1 y-1"],
   // 40 layers of 5 cm instead of the default 20 of 10 cm
   "layer_thickness": [0.05, "m"],
   "number_of_layers": 40,

@@ -27,13 +27,13 @@ A proposal - nothing reads format 2 yet. Examples in `odin/format2/`:
 | `format` | `"monica/2"` | - |
 | `include_base_path` | base of relative `include`s in parameter sets, default `${MONICA_PARAMETERS}/` | `include-file-base-path` |
 | `run` | `start`, `end`, `debug` | `climate.csv-options.start-date/end-date`, `debugMode` |
-| `climate` | `files` (relative to the file) or `data` or `text` (the CSV itself) or `capnp`; `csv`: the reading options with `columns` | `pathToClimateCSV`, `csvViaHeaderOptions`, `climateData`, `climateCSV` |
+| `climate` | `files` (relative to the file) or `data` or `text` (the CSV itself) or `capnp`; `csv`: the reading options with `columns`; `annual_average_temperature`, `annual_temperature_amplitude` (today's `tav`, `tamp`) | `pathToClimateCSV`, `csvViaHeaderOptions`, `climateData`, `climateCSV` |
 | `site` | the site parameters, also `layer_thickness`, `number_of_layers`, `soil_profile` | `params.siteParameters` |
-| `parameters` | `simulation`, `crop`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport` - parameter sets | `params.simulationParameters` (was all of sim.json), `params.user*Parameters` |
+| `parameters` | `simulation`, `crop_module`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport` - parameter sets | `params.simulationParameters` (was all of sim.json), `params.user*Parameters` |
 | `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` - by id | `crop.json` `crops`/`fert-params` via `ref` |
 | `rotation` / `rotations` | worksteps; several with `start`/`end` | `cropRotation` / `cropRotations` |
 | `modules` | as `Modules` now | `simulationParameters.Modules` |
-| `output` | `write_file`, `file`, `file_per_event`, `obj_outputs`, `csv`, `events` | `output.*`, `events`, `outputs` |
+| `output` | `write_file`, `file`, `file_per_event`, `rows_as_objects`, `csv`, `events` | `output.*`, `events`, `outputs` |
 | `x-*` | anything, at any level: ignored by MONICA, for scripts | - |
 
 ## Names
@@ -63,7 +63,7 @@ names. The new name is the field's name, except:
 | `UseNMinMineralFertilisingMethod`, `JulianDayAutomaticFertilising`, `NMinFertiliserPartition` | `..._fertilizing_...`, `..._fertilizer_...` | `..._fertilis..._` | spelling |
 | a soil layer's `Sand`, `Clay`, `pH`, `CN`, `SoilRawDensity`, `SoilOrganicCarbon`, ... | `sand`, `clay`, `ph`, `cn_ratio`, `raw_density`, `organic_carbon`, ... | `soil_sand_content`, ... | no `soil_` inside `soil_profile` |
 | `KA5TextureClass`, `PoreVolume`, `Sceleton` | `ka5_texture_class`, `pore_volume`, `stone_content` | `soil_texture`, `saturation`, `soil_stone_content` | the meaning (KA5), the typo |
-| `SpeciesName`, `CultivarName` | `species_name`, `cultivar_name` | `species_id`, `cultivar_id` | they are names |
+| `SpeciesName`, `CultivarName` | `name` (in `species`, `cultivar`) | `species_id`, `cultivar_id` | they are names |
 | a workstep's `days`, `after`; Transplant's `initialTemperatureSum`, `initialRootBiomass`, `initialLAI`, ... | `days`, `after`, `initial_temperature_sum`, `initial_root_biomass`, `initial_lai`, ... | `apply_no_of_days_after_event`, `after_event`, `initial_gdd`, `init_root_mass`, `init_lai`, ... | the field is a C++ abbreviation |
 | `no-of-climate-file-header-lines` | `no_of_header_lines` | `no_of_header_lines` | (no field read it) |
 | `__enable_hourly_FvCB_photosynthesis__` (and the other `__enable_...__` switches) | `enable_hourly_fvcb_photosynthesis`, ... | the same | they are switches, not comments |
@@ -71,7 +71,7 @@ names. The new name is the field's name, except:
 Kept from the field, though the old name says something else: `min-temp` ->
 `min_temp_threshold`, AutomaticSowing's `max-3d-precip` and AutomaticHarvest's
 `max-3d-precip-sum` -> both `max_3day_precip_sum`, `cut-max-assimilation-rate` ->
-`cut_max_assimilation_rate_fraction`, Harvest's `export` -> `export_percentage`.
+`cut_max_assimilation_rate_fraction`, Harvest's `export` -> `export_percentage` (now `export_share`, a fraction - plan-names.md).
 
 Found on the way (C++ and Odin alike, not changed): AutomaticSowing reads
 `"max-3d-precip"` but writes `"max-3d-precip-sum"` (cultivation-method.cpp:255/284), and
@@ -103,18 +103,31 @@ Not renamed: the model's own state (`Soil_Layer.soil_sand_content` - the output 
 `at_start` is `load_serialized_monica_state_at_start`, AutomaticSowing's `avg_soil_temp`),
 and what `*_to_json` writes (the C++'s keys, for the reference tests).
 
+**The names reviewed** - done 2026-12-07 (`plan-names.md`): before anybody uses format 2,
+every name that is an interface was checked once more and renamed in one go - the model's
+state (`soil_column.layers.soil_moisture_m3` -> `.moisture`, `soil_nh4` -> `nh4`,
+`crop_n_redux` -> `crop_n_reduction`, ...; the output ids stay), about 90 keys (`height_nn` ->
+`elevation`, `carbamid` -> `urea`, `partition`/`parameters` -> `fertilizer`, `-isation` ->
+`-ization`, `_redux` -> `_reduction`, ...), the structure (`parameters.crop_module`, the
+crop's `perennial_phase`, `climate.annual_*`, `output.rows_as_objects`, one table of workstep
+types, `site.groundwater_information: {"depths": {...}}`), the module interfaces (plugin ABI
+3) and the units' spelling. Format 2's earlier names are old names now: read, with a
+warning. Some keys are gone (MONICA never read them): a Sowing's `sowing_date`/
+`harvest_date`, `start_pv_index`, the soil transport's `n_deposition` (the site's is used),
+`modules.*.mode`.
+
 ## Rules
 
 - **Parameter sets** (`parameters.*`, the parts of a library crop, fertilizers, also
-  `n_min_fertilizer_partition`) are one of:
+  `n_min_fertilizer`) are one of:
   - an object: the parameters
   - `{"include": "path"}`: from a file (relative to `include_base_path`)
   - `{"include": "path", "override": {...}}`: the file with these values changed (the old
     `"="`); `override` also works with `sha256`
   - `{"sha256": "..."}`: a set the server has (requests only, see below)
   - a string: an id in the library section of the kind the slot expects (`"crop": "WW"` in a
-    Sowing -> `library.crops`, `"partition": "AN"` -> `library.mineral_fertilizers`,
-    `"parameters": "CADLM"` in an OrganicFertilization -> `library.organic_fertilizers`)
+    Sowing -> `library.crops`, `"fertilizer": "AN"` -> `library.mineral_fertilizers`,
+    `"fertilizer": "CADLM"` in an OrganicFertilization -> `library.organic_fertilizers`)
 - **Crops in worksteps**: a string is a library id, an object is the crop itself
   (`{"is_winter_crop", "species", "cultivar", "residue"}`). No generated ids: a script
   that makes many crops puts them inline; one that only wants library crops checks for a
@@ -248,7 +261,7 @@ left for the reference tests, whose envs `env_merge` converts.
 | `csv-options.header-to-acd-names` | `climate.csv.columns`, keyed the other way round |
 | site.json `SiteParameters` | `site` (`SoilProfileParameters` -> `soil_profile`) |
 | site.json `EnvironmentParameters` ... | `parameters.environment` ... |
-| crop.json `CropParameters` | `parameters.crop` |
+| crop.json `CropParameters` | `parameters.crop_module` |
 | crop.json `cropRotation` / `cropRotations` | `rotation` / `rotations` (`cropRotation` inside -> `rotation`) |
 | `["include-from-file", p]` | `{"include": p}` |
 | `{"=": X, k: v}` | `{"include": ..., "override": {k: v}}` |
@@ -290,7 +303,8 @@ already.
    through the converter - done 2026-12-03. monica-run runs format 2 (`"format":
    "monica/2"`). The merges read the new names - done 2026-12-03. Format 2 is the structure
    MONICA reads (the env is the resolved document, old files and env requests are
-   converted) - done 2026-12-03. The fields renamed, strict `.json` - done 2026-12-04. `monica-parameters`
+   converted) - done 2026-12-03. The fields renamed, strict `.json` - done 2026-12-04. The
+   names reviewed and renamed in one go (`plan-names.md`) - done 2026-12-07. `monica-parameters`
    stays as it is for now (C++ MONICA reads it too); converted later, in a copy or a branch
    of its repository.
 4. Strict checking from the field tags; JSON Schema.

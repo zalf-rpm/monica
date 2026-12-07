@@ -13,7 +13,7 @@ import "../../support/cr_math"
 // C++: struct monica::SnowComponent
 Snow_Component :: struct {
 	soil_column:                             ^Soil_Column,
-	snow_density:                            f64 `unit:"kg dm-3"`,
+	snow_density:                            f64 `unit:"kg L-1"`,
 	snow_depth:                              f64 `unit:"mm"`,
 	frozen_water_in_snow:                    f64 `unit:"mm"`,
 	liquid_water_in_snow:                    f64 `unit:"mm"`,
@@ -28,8 +28,8 @@ Snow_Component :: struct {
 	refreeze_temperature:                    f64 `unit:"°C"`,
 	refreeze_p1:                             f64 `unit:"1" unit_guess:"low"`,
 	refreeze_p2:                             f64 `unit:"1" unit_guess:"high"`,
-	new_snow_density_min:                    f64 `unit:"kg dm-3" unit_guess:"medium"`,
-	snow_max_additional_density:             f64 `unit:"kg dm-3" unit_guess:"medium"`,
+	new_snow_density_min:                    f64 `unit:"kg L-1" unit_guess:"medium"`,
+	snow_max_additional_density:             f64 `unit:"kg L-1" unit_guess:"medium"`,
 	snow_packing:                            f64 `unit:"1" unit_guess:"medium"`,
 	snow_retention_capacity_min:             f64 `unit:"0-1" unit_guess:"medium"`,
 	snow_retention_capacity_max:             f64 `unit:"0-1" unit_guess:"medium"`,
@@ -302,7 +302,7 @@ calc_snow_depth :: proc(sc: ^Snow_Component, snow_water_equivalent: f64) {
 	}
 
 	if sc.soil_column != nil {
-		sc.soil_column.snow_depth_mm = sc.snow_depth
+		sc.soil_column.snow_depth = sc.snow_depth
 	}
 	sc.accumulated_snow_depth += sc.snow_depth
 }

@@ -84,7 +84,7 @@ apsim_campbell_init :: proc(b: ^Apsim_Campbell, in_: ^stm.Input, allocator := co
 		ex.physical_particle_size_sand[i] = in_.sand[i] * 100.0 // %
 		ex.physical_particle_size_silt[i] = in_.silt[i] * 100.0
 		ex.physical_particle_size_clay[i] = in_.clay[i] * 100.0
-		ex.physical_rocks[i] = in_.stones[i] * 100.0
+		ex.physical_rocks[i] = in_.stone_content[i] * 100.0
 		ex.organic_carbon[i] = in_.organic_carbon[i] * 100.0
 	}
 	apsim_campbell_exogenous(b, in_)
@@ -95,7 +95,7 @@ apsim_campbell_step :: proc(b: ^Apsim_Campbell, in_: ^stm.Input, out: ^stm.Outpu
 	apsim_campbell_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	apsim.soiltemp_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.ave_soil_temp[1]
+	out.surface_temperature = b.s.ave_soil_temp[1]
 	copy(out.layer_temperature, b.s.ave_soil_temp[2:2 + b.no_of_layers])
 }
 
@@ -106,10 +106,10 @@ apsim_campbell_exogenous :: proc(b: ^Apsim_Campbell, in_: ^stm.Input) {
 	ex.weather_max_t = in_.tmax
 	ex.weather_mean_t = in_.tavg
 	ex.weather_radn = in_.globrad
-	ex.clock_today_day_of_year = in_.julian_day
+	ex.clock_today_day_of_year = in_.doy
 	ex.weather_wind = in_.wind
 	ex.weather_air_pressure = in_.air_pressure
-	potential_et := in_.et0 * in_.kc_factor
+	potential_et := in_.reference_evapotranspiration * in_.kc_factor
 	ex.water_balance_eo = potential_et
 	ex.water_balance_eos = potential_et
 	ex.water_balance_es = in_.actual_evaporation

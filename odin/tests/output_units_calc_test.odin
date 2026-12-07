@@ -87,14 +87,14 @@ test_output_units :: proc(t: ^testing.T) {
 		unit: string,
 	} {
 		{`"soil_moisture.actual_evapotranspiration"`, "mm"},
-		{`["soil_column.layers.soil_temperature", [1, 3]]`, "°C"},
+		{`["soil_column.layers.temperature", [1, 3]]`, "°C"},
 		{`"climate_data.#last.tavg"`, "°C"},
 		{`"climate_data.#last.globrad"`, "MJ m-2"},
 		{`"soil_column.layers.#len"`, "1"},
 		{`"soil_moisture.groundwater_added"`, "mm"}, // a guessed unit (unit_guess) is printed like any other
 		{`"soil_moisture.last_wetting_was_rain"`, ""}, // no tag
 		// parameters: units from monica-parameters and the C++ header
-		{`"site_params.n_deposition"`, "kg N ha-1 y-1"},
+		{`"site_params.n_deposition"`, "kgN ha-1 y-1"},
 		{`"crop_mod_params.minimum_available_n"`, "kg m-2"},
 		// legacy names keep the output table's unit (byte-identical output)
 		{`"Mois"`, "m3 m-3"},
@@ -233,8 +233,8 @@ test_calc_errors_drop_the_column :: proc(t: ^testing.T) {
 		`{"path": "soil_moisture.actual_evaporation", "calc": "x"}`,
 		`{"path": "soil_moisture.actual_evaporation", "calc": ["+", "no_such_thing"]}`,
 		// 3 layers and 2 layers
-		`{"path": "soil_column.layers.soil_temperature", "layers": [1, 3],
-		  "calc": ["-", ["soil_column.layers.soil_temperature", [1, 2]]]}`,
+		`{"path": "soil_column.layers.temperature", "layers": [1, 3],
+		  "calc": ["-", ["soil_column.layers.temperature", [1, 2]]]}`,
 	}
 	for spec in bad {
 		testing.expectf(t, len(parse_spec(t, tprint_array(spec))) == 0, "accepted: %s", spec)
@@ -250,7 +250,7 @@ test_model :: proc() -> ^mcore.Monica_Model {
 	m.soil_moisture.reference_evapotranspiration = 4
 	m.soil_moisture.actual_evaporation = 0.5
 	for temp in ([]f64{10, 12, 14}) {
-		append(&m.soil_column.layers, mcore.Soil_Layer{soil_temperature = temp})
+		append(&m.soil_column.layers, mcore.Soil_Layer{temperature = temp})
 	}
 	return m
 }
@@ -273,14 +273,14 @@ test_calc_values :: proc(t: ^testing.T) {
 		{`{"path": "soil_moisture.actual_evapotranspiration",
 		   "calc": [["+", "soil_moisture.actual_evaporation"],
 		            ["/", {"path": "soil_moisture.reference_evapotranspiration", "calc": ["-", 1]}]]}`, {2.5 / 3}},
-		{`{"path": "soil_column.layers.soil_temperature", "layers": [1, 3], "calc": ["-", 10]}`, {0, 2, 4}},
-		{`{"path": "soil_column.layers.soil_temperature", "layers": [1, 3],
-		   "calc": ["-", ["soil_column.layers.soil_temperature", [1, 3]]]}`, {0, 0, 0}},
+		{`{"path": "soil_column.layers.temperature", "layers": [1, 3], "calc": ["-", 10]}`, {0, 2, 4}},
+		{`{"path": "soil_column.layers.temperature", "layers": [1, 3],
+		   "calc": ["-", ["soil_column.layers.temperature", [1, 3]]]}`, {0, 0, 0}},
 		{`{"path": "soil_moisture.reference_evapotranspiration",
-		   "calc": ["-", ["soil_column.layers.soil_temperature", [1, 3]]]}`, {-6, -8, -10}},
+		   "calc": ["-", ["soil_column.layers.temperature", [1, 3]]]}`, {-6, -8, -10}},
 		// layer aggregation first, then the calc
-		{`{"path": "soil_column.layers.soil_temperature", "layers": [1, 3, "AVG"], "calc": ["*", 2]}`, {24}},
-		{`{"path": "soil_column.layers.soil_temperature", "layers": [1, 3], "calc": [">=", 12]}`, {0, 1, 1}},
+		{`{"path": "soil_column.layers.temperature", "layers": [1, 3, "AVG"], "calc": ["*", 2]}`, {24}},
+		{`{"path": "soil_column.layers.temperature", "layers": [1, 3], "calc": [">=", 12]}`, {0, 1, 1}},
 		// rounding after the calc
 		{`{"path": "soil_moisture.actual_evapotranspiration", "calc": ["/", 3], "round": 2}`, {0.67}},
 		{`{"path": "soil_moisture.actual_evapotranspiration", "calc": [["^", 3], ["sqrt"], ["neg"]]}`, {-math.sqrt(f64(8))}},

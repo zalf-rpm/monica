@@ -21,7 +21,7 @@ Et0_In :: struct {
 	mean_air_temperature:       f64 `unit:"°C" src:"weather"`,
 	wind_speed:                 f64 `unit:"m s-1" src:"weather"`,
 	wind_speed_height:          f64 `unit:"m" src:"site"`,
-	height_nn:                  f64 `unit:"m" src:"site"`,
+	elevation:                  f64 `unit:"m" src:"site"`,
 	extraterrestrial_radiation: f64 `unit:"MJ m-2" src:"Radiation"`,
 	global_radiation:           f64 `unit:"MJ m-2" src:"weather"`,
 	reference_albedo:           f64 `unit:"0-1" src:"crop module parameters"`,
@@ -73,7 +73,7 @@ fao56_et0 :: proc(input: Et0_In, stomata_resistance: f64) -> (et0: f64, terms: E
 
 	// Calculation of atmospheric pressure
 	atmospheric_pressure :=
-		101.3 * cr_math.pow((293.0 - (0.0065 * input.height_nn)) / 293.0, 5.26)
+		101.3 * cr_math.pow((293.0 - (0.0065 * input.elevation)) / 293.0, 5.26)
 
 	// Calculation of psychrometer constant: FAO-56 eq. 8 with λ, MONICA's
 	// simplification (λ = 2.45) without
@@ -103,7 +103,7 @@ fao56_et0 :: proc(input: Et0_In, stomata_resistance: f64) -> (et0: f64, terms: E
 	surface_resistance := stomata_resistance / 1.44
 
 	clear_sky_shortwave_radiation :=
-		(0.75 + 0.00002 * input.height_nn) * input.extraterrestrial_radiation
+		(0.75 + 0.00002 * input.elevation) * input.extraterrestrial_radiation
 
 	// C++: capped at 1.0, as FAO-56 has it
 	relative_shortwave_radiation :=

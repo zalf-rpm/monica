@@ -16,14 +16,14 @@ import "../../support/cr_math"
 // Photosynthesis and respiration (fc_crop_photosynthesis, classic or FvCB).
 Crop_Photosynthesis :: struct {
 	co2_method:                         int `unit:"" unit_guess:"high"`,
-	assimilation_rate:                  f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`, //! old AMAX
+	assimilation_rate:                  f64 `unit:"kgCO2 ha-1 h-1" unit_guess:"high"`, //! old AMAX
 	gross_photosynthesis:               f64 `unit:"kgCH2O ha-1"`, //! old GPHOT
 	gross_photosynthesis_mol:           f64 `unit:"mol m-2 s-1" unit_guess:"medium"`,
 	gross_photosynthesis_reference_mol: f64 `unit:"mol m-2 s-1" unit_guess:"medium"`,
 	gross_assimilates:                  f64 `unit:"kgCH2O ha-1" unit_guess:"high"`,
 	assimilates:                        f64 `unit:"kgCH2O ha-1"`,
-	growth_respiration_as:              f64 `unit:"kgCH2O ha-1"`,
-	maintenance_respiration_as:         f64 `unit:"kgCH2O ha-1"`,
+	growth_respiration:                 f64 `unit:"kgCH2O ha-1"`,
+	maintenance_respiration:            f64 `unit:"kgCH2O ha-1"`,
 	net_maintenance_respiration:        f64 `unit:"kgCH2O ha-1" unit_guess:"high"`, //! old MAINT
 	total_respired:                     f64 `unit:"kgCH2O ha-1" unit_guess:"high"`,
 	sunlit_leaf_area_index:             [dynamic]f64 `unit:"m2 m-2" unit_guess:"high"`,
@@ -35,7 +35,7 @@ Crop_Photosynthesis :: struct {
 	// the cultivar's MaxAssimilationRate, reduced by each cutting (photosynthesis_cut)
 	// and reset when a perennial's parameters are replaced - the C++ multiplies the
 	// parameter itself
-	max_assimilation_rate:              f64 `unit:"kg CO2 ha-1 h-1" unit_guess:"high"`,
+	max_assimilation_rate: f64 `unit:"kgCO2 ha-1 h-1" unit_guess:"high"`,
 }
 
 // What photosynthesis_step reads on a day.
@@ -50,23 +50,23 @@ Photosynthesis_In :: struct {
 	radiation:                     Crop_Radiation `src:"Radiation"`, // today's
 	// yesterday's (Crop_Carry_Over): water uptake, crop N status, frost kill,
 	// the root system and the crop's ET0 (for the O3 uptake) run later
-	water_stress:                  f64 `unit:"0-1" src:"Water_Uptake" lag:"1d"`,
-	n_stress:                      f64 `unit:"0-1" src:"N_Status" lag:"1d"`,
-	frost_redux:                   f64 `unit:"0-1" src:"Stress" lag:"1d"`,
-	rooting_depth:                 int `unit:"layer#" src:"Root_System" lag:"1d"`,
-	reference_et0:                 f64 `unit:"mm" src:"Et0" lag:"1d"`,
-	organ_green_biomass:           []f64 `unit:"kgDM ha-1" src:"Growth" lag:"1d"`, // per organ
-	developmental_stage:           int `unit:"" src:"Phenology"`,
-	relative_total_development:    f64 `unit:"0-1" src:"Phenology"`,
-	temperature_sum_to_flowering:  f64 `unit:"°C d" src:"Phenology"`,
-	total_temperature_sum:         f64 `unit:"°C d" src:"Phenology"`,
-	leaf_area_index:               f64 `unit:"m2 m-2" src:"Canopy"`,
-	oxygen_deficit:                f64 `unit:"0-1" src:"Stress"`,
-	cutting_delay_days:            int `unit:"d" src:"Management"`,
-	transplant_efficiency:         f64 `unit:"0-1" src:"Management"`,
-	no_of_organs:                  int `unit:"" src:"crop parameters"`,
-	water_deficit_response_on:     bool `unit:"" src:"simulation parameters"`,
-	soil_layers:                   []Soil_Layer `src:"soil"`, // for the O3 uptake
+	water_stress:                 f64 `unit:"0-1" src:"Water_Uptake" lag:"1d"`,
+	n_stress:                     f64 `unit:"0-1" src:"N_Status" lag:"1d"`,
+	frost_redux:                  f64 `unit:"0-1" src:"Stress" lag:"1d"`,
+	rooting_layers:               int `unit:"layer#" src:"Root_System" lag:"1d"`,
+	reference_et0:                f64 `unit:"mm" src:"Et0" lag:"1d"`,
+	organ_green_biomass:          []f64 `unit:"kgDM ha-1" src:"Growth" lag:"1d"`, // per organ
+	developmental_stage:          int `unit:"" src:"Phenology"`,
+	relative_total_development:   f64 `unit:"0-1" src:"Phenology"`,
+	temperature_sum_to_flowering: f64 `unit:"°C d" src:"Phenology"`,
+	total_temperature_sum:        f64 `unit:"°C d" src:"Phenology"`,
+	leaf_area_index:              f64 `unit:"m2 m-2" src:"Canopy"`,
+	oxygen_deficit:               f64 `unit:"0-1" src:"Stress"`,
+	cutting_delay:                int `unit:"d" src:"Management"`,
+	transplant_efficiency:        f64 `unit:"0-1" src:"Management"`,
+	no_of_organs:                 int `unit:"" src:"crop parameters"`,
+	water_deficit_response_on:    bool `unit:"" src:"simulation parameters"`,
+	soil_layers:                  []Soil_Layer `src:"soil"`, // for the O3 uptake
 }
 
 // Fills Photosynthesis_In from the crop (crop_module_step and the test
@@ -92,7 +92,7 @@ photosynthesis_in :: proc(
 		water_stress = water_stress,
 		n_stress = n_stress,
 		frost_redux = frost_redux,
-		rooting_depth = rooting_depth,
+		rooting_layers = rooting_depth,
 		reference_et0 = reference_et0,
 		organ_green_biomass = cm.organ_green_biomass[:],
 		developmental_stage = cm.developmental_stage,
@@ -101,7 +101,7 @@ photosynthesis_in :: proc(
 		total_temperature_sum = cm.total_temperature_sum,
 		leaf_area_index = cm.leaf_area_index,
 		oxygen_deficit = cm.oxygen_deficit,
-		cutting_delay_days = cm.cutting_delay_days,
+		cutting_delay = cm.cutting_delay,
 		transplant_efficiency = cm.transplant_efficiency,
 		no_of_organs = cm.no_of_organs,
 		water_deficit_response_on = cm.sim_params.water_deficit_response_on,
@@ -151,7 +151,7 @@ photosynthesis_step :: proc(
 	water_stress := input.water_stress
 	n_stress := input.n_stress
 	frost_redux := input.frost_redux
-	rooting_depth := input.rooting_depth
+	rooting_depth := input.rooting_layers
 	reference_et0 := input.reference_et0
 	crop_ps := mps
 	species_ps := &ps.species_params
@@ -338,7 +338,7 @@ photosynthesis_step :: proc(
 		assimilation_rate_reference = crop_ps.reference_max_assimilation_rate * t_response
 	}
 
-	if input.cutting_delay_days > 0 {
+	if input.cutting_delay > 0 {
 		ph.assimilation_rate = 0.1
 	}
 
@@ -440,9 +440,9 @@ photosynthesis_step :: proc(
 		phch_reference *
 		(1.0 - cr_math.exp(-cultivar_ps.light_extinction_coefficient * crop_ps.reference_leaf_area_index))
 
-	phc4 := input.radiation.astronomic_day_lenght * lai * ph.assimilation_rate
+	phc4 := input.radiation.astronomic_day_length * lai * ph.assimilation_rate
 	phc4_reference :=
-		input.radiation.astronomic_day_lenght * crop_ps.reference_leaf_area_index * assimilation_rate_reference
+		input.radiation.astronomic_day_length * crop_ps.reference_leaf_area_index * assimilation_rate_reference
 
 	phcl :=
 		phc3 < phc4 ? phc3 * (1.0 - cr_math.exp(-phc4 / phc3)) : phc4 * (1.0 - cr_math.exp(-phc3 / phc4))
@@ -557,7 +557,7 @@ photosynthesis_step :: proc(
 					hour = h,
 					sunlit = fvcb_res.sunlit,
 					shaded = fvcb_res.shaded,
-					rooting_depth = rooting_depth,
+					rooting_layers = rooting_depth,
 					soil_layers = input.soil_layers[:],
 					reference_et0 = reference_et0,
 					atmospheric_o3_concentration = atmospheric_o3_concentration,
@@ -644,7 +644,7 @@ photosynthesis_step :: proc(
 			input.organ_green_biomass[i_organ] * organ_maintenance_respiration[i_organ] // [kg CH2O ha-1]
 	}
 
-	normalised_day_length := 2.0 - (input.radiation.photoperiodic_daylength / 12.0)
+	normalised_day_length := 2.0 - (input.radiation.photoperiodic_day_length / 12.0)
 
 	photo_maintenance_respiration :=
 		maintenance_respiration_sum *
@@ -664,7 +664,7 @@ photosynthesis_step :: proc(
 		) *
 		normalised_day_length // @todo: [g m-2] --> [kg ha-1]
 
-	ph.maintenance_respiration_as = photo_maintenance_respiration + dark_maintenance_respiration // [kg CH2O ha-1]
+	ph.maintenance_respiration = photo_maintenance_respiration + dark_maintenance_respiration // [kg CH2O ha-1]
 
 	ph.assimilates -= photo_maintenance_respiration + dark_maintenance_respiration // [kg CH2O ha-1]
 
@@ -719,7 +719,7 @@ photosynthesis_step :: proc(
 			ph.assimilates = 0.0
 		}
 	}
-	ph.growth_respiration_as = photo_growth_respiration + dark_growth_respiration // [kg CH2O ha-1]
+	ph.growth_respiration = photo_growth_respiration + dark_growth_respiration // [kg CH2O ha-1]
 	ph.total_respired = ph.gross_assimilates - ph.assimilates // [kg CH2O ha-1]
 
 	// ---------------------------------------------------------------------

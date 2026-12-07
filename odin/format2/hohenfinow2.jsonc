@@ -25,7 +25,7 @@
   "climate": {
     "files": ["../../installer/Hohenfinow2/climate.csv"],
     "csv": {
-      "no_of_header_lines": 2,
+      "header_lines": 2,
       "separator": ";",
       // MONICA's climate elements (the keys) and where they come from (was
       // "header-to-acd-names", the other way round). The file's columns that
@@ -47,8 +47,8 @@
   "site": {
     "latitude": 52.80939865112305,
     "slope": 0,
-    "height_nn": [0, "m"],
-    "n_deposition": [30, "kg N ha-1 y-1"],
+    "elevation": [0, "m"],
+    "n_deposition": [30, "kgN ha-1 y-1"],
 
     // the simulation's soil layers (the defaults: 20 layers of 0.1 m); e.g. 40 of 5 cm:
     // "layer_thickness": [0.05, "m"], "number_of_layers": 40,
@@ -89,26 +89,26 @@
 
       // MONICA's automatic irrigation
       "use_automatic_irrigation": false,
-      "auto_irrigation_params": {
+      "automatic_irrigation_parameters": {
         "irrigation_parameters": {
           "nitrate_concentration": [0, "mg dm-3"],
           "sulfate_concentration": [0, "mg dm-3"]
         },
         "amount": [17, "mm"],
-        "threshold": 0.35
+        "trigger_below_nfc": 0.35
       },
 
       // automatic fertilizing via the NMin method
-      "use_n_min_mineral_fertilizing_method": false,
-      "n_min_user_params": {"min": 40, "max": 120, "delay_in_days": 10},
-      "n_min_fertilizer_partition": "AN", // an id in library.mineral_fertilizers
+      "use_n_min_fertilizing": false,
+      "n_min_parameters": {"min": 40, "max": 120, "delay": 10},
+      "n_min_fertilizer": "AN", // an id in library.mineral_fertilizers
       // or inline instead:
-      // "n_min_fertilizer_partition": {"id": "my AN", "name": "my very own ammonium nitrate variant",
-      //                                "carbamid": 0, "nh4": 0.5, "no3": 0.5},
-      "julian_day_automatic_fertilizing": 89
+      // "n_min_fertilizer": {"id": "my AN", "name": "my very own ammonium nitrate variant",
+      //                                "urea": 0, "nh4": 0.5, "no3": 0.5},
+      "n_min_fertilizing_doy": 89
     },
     // all but "environment" could be left out: they are the defaults
-    "crop": {"include": "general/crop.json"},
+    "crop_module": {"include": "general/crop.json"},
     "environment": {
       "include": "general/environment.json",
       "override": {"leaching_depth": [2.0, "m"], "wind_speed_height": [2.5, "m"], "rcp": "rcp85"}
@@ -120,7 +120,7 @@
   },
 
   // ---------------------------------------------------------------------------
-  // the things referred to by id (worksteps, n_min_fertilizer_partition). Only
+  // the things referred to by id (worksteps, n_min_fertilizer). Only
   // what's referred to is read when MONICA runs on its own.
   "library": {
     "crops": {
@@ -200,26 +200,26 @@
         {"date": "1991-09-23", "type": "Sowing", "crop": "WR"},
         {"date": "1992-05-05", "type": "Irrigation", "amount": [1.0, "mm"],
          "parameters": {"nitrate_concentration": [0.0, "mg dm-3"], "sulfate_concentration": [334, "mg dm-3"]}},
-        {"date": "1992-04-03", "type": "MineralFertilization", "amount": [40.0, "kg N"], "partition": "AN"},
-        {"date": "1992-05-07", "type": "MineralFertilization", "amount": [40.0, "kg N"], "partition": "AN"},
+        {"date": "1992-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1992-05-07", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1992-07-27", "type": "Harvest"}
       ]
     },
     {
       "worksteps": [
-        {"date": "1993-04-23", "type": "MineralFertilization", "amount": [125, "kg N"], "partition": "AN"},
+        {"date": "1993-04-23", "type": "MineralFertilization", "amount": [125, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1993-04-27", "type": "Tillage", "depth": [0.15, "m"]},
         {"date": "1993-05-04", "type": "Sowing", "crop": "SM"},
-        {"date": "1993-05-10", "type": "MineralFertilization", "amount": [60, "kg N"], "partition": "AN"},
+        {"date": "1993-05-10", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1993-09-23", "type": "Harvest"},
-        {"date": "1993-12-16", "type": "OrganicFertilization", "amount": [30000, "kg"], "parameters": "CADLM", "incorporation": true},
+        {"date": "1993-12-16", "type": "OrganicFertilization", "amount": [30000, "kgFM ha-1"], "fertilizer": "CADLM", "incorporation": true},
         {"date": "1993-12-22", "type": "Tillage", "depth": [0.1, "m"]}
       ]
     },
     {
       "worksteps": [
         {"date": "1994-04-25", "type": "Sowing", "crop": "MEP"},
-        {"date": "1994-05-04", "type": "MineralFertilization", "amount": [90, "kg N"], "partition": "AN"},
+        {"date": "1994-05-04", "type": "MineralFertilization", "amount": [90, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1994-09-06", "type": "Harvest"},
         {"date": "1994-09-29", "type": "Tillage", "depth": [0.15, "m"]}
       ]
@@ -227,9 +227,9 @@
     {
       "worksteps": [
         {"date": "1994-10-11", "type": "Sowing", "crop": "WW"},
-        {"date": "1995-03-24", "type": "MineralFertilization", "amount": [60, "kg N"], "partition": "AN"},
-        {"date": "1995-04-27", "type": "MineralFertilization", "amount": [40, "kg N"], "partition": "AN"},
-        {"date": "1995-05-12", "type": "MineralFertilization", "amount": [60, "kg N"], "partition": "AN"},
+        {"date": "1995-03-24", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1995-04-27", "type": "MineralFertilization", "amount": [40, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1995-05-12", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1995-08-02", "type": "Harvest"},
         {"date": "1995-08-03", "type": "Tillage", "depth": [0.15, "m"]}
       ]
@@ -237,7 +237,7 @@
     {
       "worksteps": [
         {"date": "1995-09-07", "type": "Sowing", "crop": "WG"},
-        {"date": "1996-03-21", "type": "MineralFertilization", "amount": [60, "kg N"], "partition": "AN"},
+        {"date": "1996-03-21", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1996-04-13", "type": "Harvest"},
         {"date": "1996-04-14", "type": "Tillage", "depth": [0.10, "m"]}
       ]
@@ -252,7 +252,7 @@
     {
       "worksteps": [
         {"date": "1997-04-04", "type": "Sowing", "crop": "SC"},
-        {"date": "1997-04-10", "type": "MineralFertilization", "amount": [80, "kg N"], "partition": "AN"},
+        {"date": "1997-04-10", "type": "MineralFertilization", "amount": [80, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1997-07-08", "type": "Harvest"},
         {"date": "1997-07-09", "type": "Tillage", "depth": [0.10, "m"]}
       ]
@@ -268,7 +268,7 @@
     // true: each event without its own "file" in a file of its own, named
     // after the event (sim-out_daily.csv, ...) - what "-m" did
     "file_per_event": false,
-    "obj_outputs": false,
+    "rows_as_objects": false,
     "csv": {
       "include_header_row": true,
       "include_units_row": true,
@@ -335,8 +335,8 @@
           {"date": "0000-09-23", "type": "Sowing", "crop": "WR"},
           {"date": "0001-05-05", "type": "Irrigation", "amount": [1.0, "mm"],
            "parameters": {"nitrate_concentration": [0.0, "mg dm-3"], "sulfate_concentration": [334, "mg dm-3"]}},
-          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kg N"], "partition": "AN"},
-          {"date": "0001-05-07", "type": "MineralFertilization", "amount": [40.0, "kg N"], "partition": "AN"},
+          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+          {"date": "0001-05-07", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
           {"date": "0001-07-27", "type": "Harvest"}
         ]
       }
@@ -346,13 +346,13 @@
         "worksteps": [
           {"type": "AutomaticSowing", "crop": "WW",
            "earliest_date": "0000-02-11", "latest_date": "0000-11-08",
-           "min_temp_threshold": 18.5, "days_in_temp_window": 14,
-           "min_percent_asw": 0, "max_percent_asw": 100,
-           "max_3day_precip_sum": 2, "max_current_day_precip_sum": 0.1,
-           "temp_sum_above_base_temp": 0, "base_temp": 0},
+           "min_temperature": 18.5, "days_in_temperature_window": 14,
+           "min_asw": 0, "max_asw": 1,
+           "max_precip_3_days": 2, "max_precip_current_day": 0.1,
+           "temperature_sum_above_base": 0, "base_temperature": 0},
           {"type": "AutomaticHarvest", "latest_date": "0001-10-03",
-           "min_percent_asw": 0, "max_percent_asw": 150,
-           "max_3day_precip_sum": 999, "max_current_day_precip_sum": 999,
+           "min_asw": 0, "max_asw": 1.5,
+           "max_precip_3_days": 999, "max_precip_current_day": 999,
            "harvest_time": "maturity"}
         ]
       }

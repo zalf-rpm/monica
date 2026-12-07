@@ -65,7 +65,8 @@ Name :: struct {
 NAMES_SITE := [?]Name{
 	{"latitude", "Latitude", .None},
 	{"slope", "Slope", .None},
-	{"height_nn", "HeightNN", .None},
+	{"elevation", "HeightNN", .None},
+	{"elevation", "height_nn", .None},
 	{"groundwater_depth", "GroundwaterDepth", .None},
 	{"soil_cn_ratio", "Soil_CN_Ratio", .None},
 	{"drainage_coeff", "DrainageCoeff", .None},
@@ -73,7 +74,8 @@ NAMES_SITE := [?]Name{
 	{"max_effective_rooting_depth", "MaxEffectiveRootingDepth", .None},
 	{"impenetrable_layer_depth", "ImpenetrableLayerDepth", .None},
 	{"soil_specific_humus_balance_correction", "SoilSpecificHumusBalanceCorrection", .None},
-	{"bare_soil_kc_factor", "Bare_soil_KC_factor", .None},
+	{"kc_factor_before_emergence", "Bare_soil_KC_factor", .None},
+	{"kc_factor_before_emergence", "bare_soil_kc_factor", .None},
 	{"pwp_fc_sat_function", "pwpFcSatFunction", .None},
 	{"soil_profile", "SoilProfileParameters", .Soil_Layer},
 	{"layer_thickness", "LayerThickness", .None},
@@ -91,10 +93,13 @@ NAMES_SOIL_LAYER := [?]Name{
 	{"pore_volume", "PoreVolume", .None},
 	{"permanent_wilting_point", "PermanentWiltingPoint", .None},
 	{"ka5_texture_class", "KA5TextureClass", .None},
-	{"ammonium", "SoilAmmonium", .None},
-	{"nitrate", "SoilNitrate", .None},
+	{"nh4", "SoilAmmonium", .None},
+	{"nh4", "ammonium", .None},
+	{"no3", "SoilNitrate", .None},
+	{"no3", "nitrate", .None},
 	{"cn_ratio", "CN", .None},
-	{"moisture_percent_fc", "SoilMoisturePercentFC", .None},
+	{"initial_moisture_of_fc", "SoilMoisturePercentFC", .None},
+	{"initial_moisture_of_fc", "moisture_percent_fc", .None},
 	{"raw_density", "SoilRawDensity", .None},
 	{"bulk_density", "SoilBulkDensity", .None},
 	{"organic_carbon", "SoilOrganicCarbon", .None},
@@ -110,15 +115,20 @@ NAMES_SIMULATION := [?]Name{
 	{"emergence_moisture_control_on", "EmergenceMoistureControlOn", .None},
 	{"frost_kill_on", "FrostKillOn", .None},
 	{"use_automatic_irrigation", "UseAutomaticIrrigation", .None},
-	{"use_n_min_mineral_fertilizing_method", "UseNMinMineralFertilisingMethod", .None},
-	{"julian_day_automatic_fertilizing", "JulianDayAutomaticFertilising", .None},
+	{"use_n_min_fertilizing", "UseNMinMineralFertilisingMethod", .None},
+	{"use_n_min_fertilizing", "use_n_min_mineral_fertilizing_method", .None},
+	{"n_min_fertilizing_doy", "JulianDayAutomaticFertilising", .None},
+	{"n_min_fertilizing_doy", "julian_day_automatic_fertilizing", .None},
 	{"use_secondary_yields", "UseSecondaryYields", .None},
 	{"use_automatic_harvest_trigger", "UseAutomaticHarvestTrigger", .None},
-	{"start_pv_index", "StartPVIndex", .None},
-	{"auto_irrigation_params", "AutoIrrigationParams", .Auto_Irrigation},
-	{"n_min_fertilizer_partition", "NMinFertiliserPartition", .Mineral_Fertilizer},
-	{"n_min_user_params", "NMinUserParams", .NMin_Application},
-	{"serialized_monica_state", "serializedMonicaState", .Serialized_State},
+	{"automatic_irrigation_parameters", "AutoIrrigationParams", .Auto_Irrigation},
+	{"automatic_irrigation_parameters", "auto_irrigation_params", .Auto_Irrigation},
+	{"n_min_fertilizer", "NMinFertiliserPartition", .Mineral_Fertilizer},
+	{"n_min_fertilizer", "n_min_fertilizer_partition", .Mineral_Fertilizer},
+	{"n_min_parameters", "NMinUserParams", .NMin_Application},
+	{"n_min_parameters", "n_min_user_params", .NMin_Application},
+	{"serialized_state", "serializedMonicaState", .Serialized_State},
+	{"serialized_state", "serialized_monica_state", .Serialized_State},
 	{"evapotranspiration_method", "evapotranspiration-method", .None},
 }
 
@@ -128,9 +138,10 @@ NAMES_AUTO_IRRIGATION := [?]Name{
 	{"end_date", "endDate", .None},
 	{"end_date", "stopDate", .None},
 	{"amount", "amount", .None},
-	{"percent_nfc", "set_to_%nFC", .None},
-	{"threshold", "threshold", .None},
-	{"threshold", "trigger_if_nFC_below_%", .None},
+	{"fill_to_nfc", "set_to_%nFC", .None},
+	{"fill_to_nfc", "percent_nfc", .None},
+	{"trigger_below_nfc", "threshold", .None},
+	{"trigger_below_nfc", "trigger_if_nFC_below_%", .None},
 	{"critical_moisture_depth", "calc_nFC_until_depth_m", .None},
 	{"min_days_between_irrigation_events", "minDaysBetweenIrrigationEvents", .None},
 	{"irrigation_parameters", "irrigationParameters", .Irrigation},
@@ -148,14 +159,16 @@ NAMES_IRRIGATION := [?]Name{
 NAMES_NMIN_APPLICATION := [?]Name{
 	{"min", "min", .None},
 	{"max", "max", .None},
-	{"delay_in_days", "delayInDays", .None},
+	{"delay", "delayInDays", .None},
+	{"delay", "delay_in_days", .None},
 }
 
 @(rodata)
 NAMES_MINERAL_FERTILIZER := [?]Name{
 	{"id", "id", .None},
 	{"name", "name", .None},
-	{"carbamid", "Carbamid", .None},
+	{"urea", "Carbamid", .None},
+	{"urea", "carbamid", .None},
 	{"nh4", "NH4", .None},
 	{"no3", "NO3", .None},
 }
@@ -167,9 +180,12 @@ NAMES_ORGANIC_FERTILIZER := [?]Name{
 	{"aom_dry_matter_content", "AOM_DryMatterContent", .None},
 	{"aom_nh4_content", "AOM_NH4Content", .None},
 	{"aom_no3_content", "AOM_NO3Content", .None},
-	{"aom_carbamid_content", "AOM_CarbamidContent", .None},
-	{"aom_slow_dec_coeff_standard", "AOM_SlowDecCoeffStandard", .None},
-	{"aom_fast_dec_coeff_standard", "AOM_FastDecCoeffStandard", .None},
+	{"aom_urea_content", "AOM_CarbamidContent", .None},
+	{"aom_urea_content", "aom_carbamid_content", .None},
+	{"aom_slow_decomposition_coeff_standard", "AOM_SlowDecCoeffStandard", .None},
+	{"aom_slow_decomposition_coeff_standard", "aom_slow_dec_coeff_standard", .None},
+	{"aom_fast_decomposition_coeff_standard", "AOM_FastDecCoeffStandard", .None},
+	{"aom_fast_decomposition_coeff_standard", "aom_fast_dec_coeff_standard", .None},
 	{"part_aom_to_aom_slow", "PartAOM_to_AOM_Slow", .None},
 	{"part_aom_to_aom_fast", "PartAOM_to_AOM_Fast", .None},
 	{"cn_ratio_aom_slow", "CN_Ratio_AOM_Slow", .None},
@@ -177,7 +193,8 @@ NAMES_ORGANIC_FERTILIZER := [?]Name{
 	{"part_aom_slow_to_smb_slow", "PartAOM_Slow_to_SMB_Slow", .None},
 	{"part_aom_slow_to_smb_fast", "PartAOM_Slow_to_SMB_Fast", .None},
 	{"n_concentration", "NConcentration", .None},
-	{"corg_content", "CorgContent", .None},
+	{"organic_carbon_content", "CorgContent", .None},
+	{"organic_carbon_content", "corg_content", .None},
 }
 
 @(rodata)
@@ -187,9 +204,12 @@ NAMES_CROP_RESIDUE := [?]Name{
 	{"aom_dry_matter_content", "AOM_DryMatterContent", .None},
 	{"aom_nh4_content", "AOM_NH4Content", .None},
 	{"aom_no3_content", "AOM_NO3Content", .None},
-	{"aom_carbamid_content", "AOM_CarbamidContent", .None},
-	{"aom_slow_dec_coeff_standard", "AOM_SlowDecCoeffStandard", .None},
-	{"aom_fast_dec_coeff_standard", "AOM_FastDecCoeffStandard", .None},
+	{"aom_urea_content", "AOM_CarbamidContent", .None},
+	{"aom_urea_content", "aom_carbamid_content", .None},
+	{"aom_slow_decomposition_coeff_standard", "AOM_SlowDecCoeffStandard", .None},
+	{"aom_slow_decomposition_coeff_standard", "aom_slow_dec_coeff_standard", .None},
+	{"aom_fast_decomposition_coeff_standard", "AOM_FastDecCoeffStandard", .None},
+	{"aom_fast_decomposition_coeff_standard", "aom_fast_dec_coeff_standard", .None},
 	{"part_aom_to_aom_slow", "PartAOM_to_AOM_Slow", .None},
 	{"part_aom_to_aom_fast", "PartAOM_to_AOM_Fast", .None},
 	{"cn_ratio_aom_slow", "CN_Ratio_AOM_Slow", .None},
@@ -197,12 +217,14 @@ NAMES_CROP_RESIDUE := [?]Name{
 	{"part_aom_slow_to_smb_slow", "PartAOM_Slow_to_SMB_Slow", .None},
 	{"part_aom_slow_to_smb_fast", "PartAOM_Slow_to_SMB_Fast", .None},
 	{"n_concentration", "NConcentration", .None},
-	{"corg_content", "CorgContent", .None},
+	{"organic_carbon_content", "CorgContent", .None},
+	{"organic_carbon_content", "corg_content", .None},
 }
 
 @(rodata)
 NAMES_SPECIES := [?]Name{
-	{"species_name", "SpeciesName", .None},
+	{"name", "SpeciesName", .None},
+	{"name", "species_name", .None},
 	{"carboxylation_pathway", "CarboxylationPathway", .None},
 	{"default_radiation_use_efficiency", "DefaultRadiationUseEfficiency", .None},
 	{"part_biological_n_fixation", "PartBiologicalNFixation", .None},
@@ -228,14 +250,17 @@ NAMES_SPECIES := [?]Name{
 	{"stage_max_root_n_concentration", "StageMaxRootNConcentration", .None},
 	{"initial_organ_biomass", "InitialOrganBiomass", .None},
 	{"critical_oxygen_content", "CriticalOxygenContent", .None},
-	{"stage_mobil_from_storage_coeff", "StageMobilFromStorageCoeff", .None},
+	{"stage_mobilization_from_storage_coeff", "StageMobilFromStorageCoeff", .None},
+	{"stage_mobilization_from_storage_coeff", "stage_mobil_from_storage_coeff", .None},
 	{"aboveground_organ", "AbovegroundOrgan", .None},
 	{"storage_organ", "StorageOrgan", .None},
 	{"sampling_depth", "SamplingDepth", .None},
 	{"target_n_sampling_depth", "TargetNSamplingDepth", .None},
 	{"target_n30", "TargetN30", .None},
-	{"max_n_uptake_param", "MaxNUptakeParam", .None},
-	{"root_distribution_param", "RootDistributionParam", .None},
+	{"max_n_uptake_parameter", "MaxNUptakeParam", .None},
+	{"max_n_uptake_parameter", "max_n_uptake_param", .None},
+	{"root_distribution_parameter", "RootDistributionParam", .None},
+	{"root_distribution_parameter", "root_distribution_param", .None},
 	{"plant_density", "PlantDensity", .None},
 	{"root_growth_lag", "RootGrowthLag", .None},
 	{"minimum_temperature_root_growth", "MinimumTemperatureRootGrowth", .None},
@@ -245,7 +270,8 @@ NAMES_SPECIES := [?]Name{
 	{"specific_root_length", "SpecificRootLength", .None},
 	{"stage_after_cut", "StageAfterCut", .None},
 	{"limiting_temperature_heat_stress", "LimitingTemperatureHeatStress", .None},
-	{"cutting_delay_days", "CuttingDelayDays", .None},
+	{"cutting_delay", "CuttingDelayDays", .None},
+	{"cutting_delay", "cutting_delay_days", .None},
 	{"drought_impact_on_fertility_factor", "DroughtImpactOnFertilityFactor", .None},
 	{"ef_mono", "EF_MONO", .None},
 	{"ef_monos", "EF_MONOS", .None},
@@ -263,14 +289,17 @@ NAMES_SPECIES := [?]Name{
 
 @(rodata)
 NAMES_CULTIVAR := [?]Name{
-	{"cultivar_name", "CultivarName", .None},
+	{"name", "CultivarName", .None},
+	{"name", "cultivar_name", .None},
 	{"description", "Description", .None},
-	{"perennial", "Perennial", .None},
+	{"is_perennial_crop", "Perennial", .None},
+	{"is_perennial_crop", "perennial", .None},
 	{"max_assimilation_rate", "MaxAssimilationRate", .None},
 	{"light_extinction_coefficient", "LightExtinctionCoefficient", .None},
 	{"max_crop_height", "MaxCropHeight", .None},
 	{"residue_n_ratio", "ResidueNRatio", .None},
-	{"lt50_cultivar", "LT50cultivar", .None},
+	{"lt50", "LT50cultivar", .None},
+	{"lt50", "lt50_cultivar", .None},
 	{"crop_height_p1", "CropHeightP1", .None},
 	{"crop_height_p2", "CropHeightP2", .None},
 	{"crop_specific_max_rooting_depth", "CropSpecificMaxRootingDepth", .None},
@@ -281,7 +310,8 @@ NAMES_CULTIVAR := [?]Name{
 	{"specific_leaf_area", "SpecificLeafArea", .None},
 	{"stage_kc_factor", "StageKcFactor", .None},
 	{"stage_temperature_sum", "StageTemperatureSum", .None},
-	{"vernalisation_requirement", "VernalisationRequirement", .None},
+	{"vernalization_requirement", "VernalisationRequirement", .None},
+	{"vernalization_requirement", "vernalisation_requirement", .None},
 	{"heat_sum_irrigation_start", "HeatSumIrrigationStart", .None},
 	{"heat_sum_irrigation_end", "HeatSumIrrigationEnd", .None},
 	{"critical_temperature_heat_stress", "CriticalTemperatureHeatStress", .None},
@@ -292,24 +322,33 @@ NAMES_CULTIVAR := [?]Name{
 	{"low_temperature_exposure", "LowTemperatureExposure", .None},
 	{"respiratory_stress", "RespiratoryStress", .None},
 	{"latest_harvest_doy", "LatestHarvestDoy", .None},
-	{"winter_crop", "WinterCrop", .None},
+	{"is_winter_crop", "WinterCrop", .None},
+	{"is_winter_crop", "winter_crop", .None},
 	{"early_ref_leaf_exp", "EarlyRefLeafExp", .None},
 	{"ref_leaf_exp", "RefLeafExp", .None},
-	{"min_temp_dev_we", "MinTempDev_WE", .None},
-	{"opt_temp_dev_we", "OptTempDev_WE", .None},
-	{"max_temp_dev_we", "MaxTempDev_WE", .None},
+	{"min_development_temperature_wang_engel", "MinTempDev_WE", .None},
+	{"min_development_temperature_wang_engel", "min_temp_dev_we", .None},
+	{"opt_development_temperature_wang_engel", "OptTempDev_WE", .None},
+	{"opt_development_temperature_wang_engel", "opt_temp_dev_we", .None},
+	{"max_development_temperature_wang_engel", "MaxTempDev_WE", .None},
+	{"max_development_temperature_wang_engel", "max_temp_dev_we", .None},
 	{"assimilate_partitioning_coeff", "AssimilatePartitioningCoeff", .None},
 	{"organ_senescence_rate", "OrganSenescenceRate", .None},
-	{"organ_ids_for_primary_yield", "OrganIdsForPrimaryYield", .Yield_Component},
-	{"organ_ids_for_secondary_yield", "OrganIdsForSecondaryYield", .Yield_Component},
-	{"organ_ids_for_cutting", "OrganIdsForCutting", .Yield_Component},
+	{"primary_yield_components", "OrganIdsForPrimaryYield", .Yield_Component},
+	{"primary_yield_components", "organ_ids_for_primary_yield", .Yield_Component},
+	{"secondary_yield_components", "OrganIdsForSecondaryYield", .Yield_Component},
+	{"secondary_yield_components", "organ_ids_for_secondary_yield", .Yield_Component},
+	{"cutting_components", "OrganIdsForCutting", .Yield_Component},
+	{"cutting_components", "organ_ids_for_cutting", .Yield_Component},
 }
 
 @(rodata)
 NAMES_YIELD_COMPONENT := [?]Name{
 	{"organ_id", "organId", .None},
-	{"yield_percentage", "yieldPercentage", .None},
-	{"yield_dry_matter", "yieldDryMatter", .None},
+	{"share", "yieldPercentage", .None},
+	{"share", "yield_percentage", .None},
+	{"dry_matter_content", "yieldDryMatter", .None},
+	{"dry_matter_content", "yield_dry_matter", .None},
 }
 
 @(rodata)
@@ -325,18 +364,21 @@ NAMES_CROP_MODULE := [?]Name{
 	{"latent_heat_of_vaporization", "LatentHeatOfVaporization", .None},
 	{"stomata_conductance_alpha", "StomataConductanceAlpha", .None},
 	{"saturation_beta", "SaturationBeta", .None},
-	{"growth_respiration_redux", "GrowthRespirationRedux", .None},
+	{"growth_respiration_reduction", "GrowthRespirationRedux", .None},
+	{"growth_respiration_reduction", "growth_respiration_redux", .None},
 	{"max_crop_n_demand", "MaxCropNDemand", .None},
 	{"growth_respiration_parameter1", "GrowthRespirationParameter1", .None},
 	{"growth_respiration_parameter2", "GrowthRespirationParameter2", .None},
 	{"tortuosity", "Tortuosity", .None},
-	{"adjust_root_depth_for_soil_props", "AdjustRootDepthForSoilProps", .None},
+	{"adjust_root_depth_for_soil_properties", "AdjustRootDepthForSoilProps", .None},
+	{"adjust_root_depth_for_soil_properties", "adjust_root_depth_for_soil_props", .None},
 	{"enable_photosynthesis_wang_engel_temperature_response", "__enable_Photosynthesis_WangEngelTemperatureResponse__", .None},
 	{"enable_phenology_wang_engel_temperature_response", "__enable_Phenology_WangEngelTemperatureResponse__", .None},
 	{"enable_hourly_fvcb_photosynthesis", "__enable_hourly_FvCB_photosynthesis__", .None},
 	{"enable_t_response_leaf_expansion", "__enable_T_response_leaf_expansion__", .None},
 	{"disable_daily_root_biomass_to_soil", "__disable_daily_root_biomass_to_soil__", .None},
-	{"enable_vernalisation_factor_fix", "__enable_vernalisation_factor_fix__", .None},
+	{"enable_vernalization_factor_fix", "__enable_vernalisation_factor_fix__", .None},
+	{"enable_vernalization_factor_fix", "enable_vernalisation_factor_fix", .None},
 	{"enable_pasw_root_penetration", "__enable_PASW_root_penetration__", .None},
 	{"time_under_anoxia_threshold", "TimeUnderAnoxiaThreshold", .None},
 	{"intercropping", "intercropping", .Intercropping},
@@ -349,9 +391,12 @@ NAMES_INTERCROPPING := [?]Name{
 	{"two_way_sync", "two_way_sync", .None},
 	{"k_s", "k_s", .None},
 	{"k_t", "k_t", .None},
-	{"ph_redux", "PHredux", .None},
-	{"dvs_ph_redux", "DVS_PHr", .None},
-	{"auto_ph_redux", "auto_PHredux", .None},
+	{"ph_reduction", "PHredux", .None},
+	{"ph_reduction", "ph_redux", .None},
+	{"dvs_ph_reduction", "DVS_PHr", .None},
+	{"dvs_ph_reduction", "dvs_ph_redux", .None},
+	{"auto_ph_reduction", "auto_PHredux", .None},
+	{"auto_ph_reduction", "auto_ph_redux", .None},
 	{"reader_sr", "reader_sr", .None},
 	{"writer_sr", "writer_sr", .None},
 }
@@ -368,8 +413,10 @@ NAMES_ENVIRONMENT := [?]Name{
 	{"min_groundwater_depth", "MinGroundwaterDepth", .None},
 	{"min_groundwater_depth_month", "MinGroundwaterDepthMonth", .None},
 	{"rcp", "rcp", .None},
-	{"atmospheric_co2s", "AtmosphericCO2s", .None},
-	{"atmospheric_o3s", "AtmosphericO3s", .None},
+	{"atmospheric_co2_by_year", "AtmosphericCO2s", .None},
+	{"atmospheric_co2_by_year", "atmospheric_co2s", .None},
+	{"atmospheric_o3_by_year", "AtmosphericO3s", .None},
+	{"atmospheric_o3_by_year", "atmospheric_o3s", .None},
 }
 
 @(rodata)
@@ -377,9 +424,11 @@ NAMES_SOIL_MOISTURE := [?]Name{
 	{"saturated_hydraulic_conductivity", "SaturatedHydraulicConductivity", .None},
 	{"surface_roughness", "SurfaceRoughness", .None},
 	{"groundwater_discharge", "GroundwaterDischarge", .None},
-	{"hydraulic_conductivity_redux", "HydraulicConductivityRedux", .None},
+	{"hydraulic_conductivity_reduction", "HydraulicConductivityRedux", .None},
+	{"hydraulic_conductivity_reduction", "hydraulic_conductivity_redux", .None},
 	{"snow_accumulation_threshold_temperature", "SnowAccumulationTresholdTemperature", .None},
-	{"kc_factor", "KcFactor", .None},
+	{"kc_factor_without_crop", "KcFactor", .None},
+	{"kc_factor_without_crop", "kc_factor", .None},
 	{"temperature_limit_for_liquid_water", "TemperatureLimitForLiquidWater", .None},
 	{"correction_snow", "CorrectionSnow", .None},
 	{"correction_rain", "CorrectionRain", .None},
@@ -408,10 +457,14 @@ NAMES_SOIL_TEMPERATURE := [?]Name{
 	{"n_tau", "NTau", .None},
 	{"initial_surface_temperature", "InitialSurfaceTemperature", .None},
 	{"base_temperature", "BaseTemperature", .None},
-	{"quartz_raw_density", "QuartzRawDensity", .None},
-	{"density_air", "DensityAir", .None},
-	{"density_water", "DensityWater", .None},
-	{"density_humus", "DensityHumus", .None},
+	{"quartz_density", "QuartzRawDensity", .None},
+	{"quartz_density", "quartz_raw_density", .None},
+	{"air_density", "DensityAir", .None},
+	{"air_density", "density_air", .None},
+	{"water_density", "DensityWater", .None},
+	{"water_density", "density_water", .None},
+	{"humus_density", "DensityHumus", .None},
+	{"humus_density", "density_humus", .None},
 	{"specific_heat_capacity_air", "SpecificHeatCapacityAir", .None},
 	{"specific_heat_capacity_quartz", "SpecificHeatCapacityQuartz", .None},
 	{"specific_heat_capacity_water", "SpecificHeatCapacityWater", .None},
@@ -425,13 +478,14 @@ NAMES_SOIL_TRANSPORT := [?]Name{
 	{"dispersion_length", "DispersionLength", .None},
 	{"ad", "AD", .None},
 	{"diffusion_coefficient_standard", "DiffusionCoefficientStandard", .None},
-	{"n_deposition", "NDeposition", .None},
 }
 
 @(rodata)
 NAMES_SOIL_ORGANIC := [?]Name{
-	{"som_slow_dec_coeff_standard", "SOM_SlowDecCoeffStandard", .None},
-	{"som_fast_dec_coeff_standard", "SOM_FastDecCoeffStandard", .None},
+	{"som_slow_decomposition_coeff_standard", "SOM_SlowDecCoeffStandard", .None},
+	{"som_slow_decomposition_coeff_standard", "som_slow_dec_coeff_standard", .None},
+	{"som_fast_decomposition_coeff_standard", "SOM_FastDecCoeffStandard", .None},
+	{"som_fast_decomposition_coeff_standard", "som_fast_dec_coeff_standard", .None},
 	{"smb_slow_maint_rate_standard", "SMB_SlowMaintRateStandard", .None},
 	{"smb_fast_maint_rate_standard", "SMB_FastMaintRateStandard", .None},
 	{"smb_slow_death_rate_standard", "SMB_SlowDeathRateStandard", .None},
@@ -449,15 +503,21 @@ NAMES_SOIL_ORGANIC := [?]Name{
 	{"part_som_to_smb_fast", "PartSOM_to_SMB_Fast", .None},
 	{"cn_ratio_smb", "CN_Ratio_SMB", .None},
 	{"limit_clay_effect", "LimitClayEffect", .None},
-	{"q_ten_factor", "QTenFactor", .None},
-	{"temp_dec_optimal", "TempDecOptimal", .None},
-	{"moisture_dec_optimal", "MoistureDecOptimal", .None},
+	{"q10_factor", "QTenFactor", .None},
+	{"q10_factor", "q_ten_factor", .None},
+	{"temperature_decomposition_optimal", "TempDecOptimal", .None},
+	{"temperature_decomposition_optimal", "temp_dec_optimal", .None},
+	{"moisture_decomposition_optimal", "MoistureDecOptimal", .None},
+	{"moisture_decomposition_optimal", "moisture_dec_optimal", .None},
 	{"ammonia_oxidation_rate_coeff_standard", "AmmoniaOxidationRateCoeffStandard", .None},
 	{"nitrite_oxidation_rate_coeff_standard", "NitriteOxidationRateCoeffStandard", .None},
 	{"transport_rate_coeff", "TransportRateCoeff", .None},
-	{"spec_anaerob_denitrification", "SpecAnaerobDenitrification", .None},
-	{"immobilisation_rate_coeff_no3", "ImmobilisationRateCoeffNO3", .None},
-	{"immobilisation_rate_coeff_nh4", "ImmobilisationRateCoeffNH4", .None},
+	{"specific_anaerobic_denitrification", "SpecAnaerobDenitrification", .None},
+	{"specific_anaerobic_denitrification", "spec_anaerob_denitrification", .None},
+	{"immobilization_rate_coeff_no3", "ImmobilisationRateCoeffNO3", .None},
+	{"immobilization_rate_coeff_no3", "immobilisation_rate_coeff_no3", .None},
+	{"immobilization_rate_coeff_nh4", "ImmobilisationRateCoeffNH4", .None},
+	{"immobilization_rate_coeff_nh4", "immobilisation_rate_coeff_nh4", .None},
 	{"denit1", "Denit1", .None},
 	{"denit2", "Denit2", .None},
 	{"denit3", "Denit3", .None},
@@ -468,10 +528,14 @@ NAMES_SOIL_ORGANIC := [?]Name{
 	{"atmospheric_resistance", "AtmosphericResistance", .None},
 	{"n2o_production_rate", "N2OProductionRate", .None},
 	{"inhibitor_nh3", "Inhibitor_NH3", .None},
-	{"max_mineralisation_depth", "MaxMineralisationDepth", .None},
-	{"enable_kaiteew_temp_on_decompostion", "__enable_kaiteew_TempOnDecompostion__", .None},
-	{"enable_kaiteew_moist_on_decompostion", "__enable_kaiteew_MoistOnDecompostion__", .None},
-	{"enable_kaiteew_clay_on_decompostion", "__enable_kaiteew_ClayOnDecompostion__", .None},
+	{"max_mineralization_depth", "MaxMineralisationDepth", .None},
+	{"max_mineralization_depth", "max_mineralisation_depth", .None},
+	{"enable_kaiteew_temperature_on_decomposition", "__enable_kaiteew_TempOnDecompostion__", .None},
+	{"enable_kaiteew_temperature_on_decomposition", "enable_kaiteew_temp_on_decompostion", .None},
+	{"enable_kaiteew_moisture_on_decomposition", "__enable_kaiteew_MoistOnDecompostion__", .None},
+	{"enable_kaiteew_moisture_on_decomposition", "enable_kaiteew_moist_on_decompostion", .None},
+	{"enable_kaiteew_clay_on_decomposition", "__enable_kaiteew_ClayOnDecompostion__", .None},
+	{"enable_kaiteew_clay_on_decomposition", "enable_kaiteew_clay_on_decompostion", .None},
 	{"mineral_n_as_rates", "MineralNAsRates", .None},
 	{"stics", "stics", .Stics},
 }
@@ -490,11 +554,15 @@ NAMES_STICS := [?]Name{
 	{"code_hourly_wfps_denit", "code_hourly_wfps_denit", .None},
 	{"hminn", "hminn", .None},
 	{"hoptn", "hoptn", .None},
-	{"ph_min_nit", "pHminnit", .None},
-	{"ph_max_nit", "pHmaxnit", .None},
+	{"phminnit", "pHminnit", .None},
+	{"phminnit", "ph_min_nit", .None},
+	{"phmaxnit", "pHmaxnit", .None},
+	{"phmaxnit", "ph_max_nit", .None},
 	{"nh4_min", "nh4_min", .None},
-	{"ph_min_den", "pHminden", .None},
-	{"ph_max_den", "pHmaxden", .None},
+	{"phminden", "pHminden", .None},
+	{"phminden", "ph_min_den", .None},
+	{"phmaxden", "pHmaxden", .None},
+	{"phmaxden", "ph_max_den", .None},
 	{"wfpsc", "wfpsc", .None},
 	{"tdenitopt_gauss", "tdenitopt_gauss", .None},
 	{"scale_tdenitopt", "scale_tdenitopt", .None},
@@ -510,8 +578,8 @@ NAMES_STICS := [?]Name{
 	{"tnitopt_gauss", "tnitopt_gauss", .None},
 	{"scale_tnitopt", "scale_tnitopt", .None},
 	{"rationit", "rationit", .None},
-	{"cmin_pdenit", "cmin_pdenit", .None},
-	{"cmax_pdenit", "cmax_pdenit", .None},
+	{"organic_carbon_min_pdenit", "cmin_pdenit", .None},
+	{"organic_carbon_max_pdenit", "cmax_pdenit", .None},
 	{"min_pdenit", "min_pdenit", .None},
 	{"max_pdenit", "max_pdenit", .None},
 	{"ratiodenit", "ratiodenit", .None},
@@ -521,8 +589,7 @@ NAMES_STICS := [?]Name{
 
 @(rodata)
 NAMES_MODULE_CONFIG := [?]Name{
-	{"impl", "impl", .None},
-	{"mode", "mode", .None},
+	{"module", "impl", .None},
 }
 
 @(rodata)
@@ -545,16 +612,12 @@ NAMES_WORKSTEP := [?]Name{
 
 @(rodata)
 NAMES_SOWING := [?]Name{
-	{"sowing_date", "seedDate", .None},
-	{"harvest_date", "harvestDate", .None},
 	{"plant_density", "PlantDensity", .None},
 	{"initial_kcb", "initialKcb", .None},
 }
 
 @(rodata)
 NAMES_TRANSPLANT := [?]Name{
-	{"sowing_date", "seedDate", .None},
-	{"harvest_date", "harvestDate", .None},
 	{"plant_density", "PlantDensity", .None},
 	{"initial_kcb", "initialKcb", .None},
 	{"initial_temperature_sum", "initialTemperatureSum", .None},
@@ -568,27 +631,35 @@ NAMES_TRANSPLANT := [?]Name{
 
 @(rodata)
 NAMES_AUTOMATIC_SOWING := [?]Name{
-	{"sowing_date", "seedDate", .None},
-	{"harvest_date", "harvestDate", .None},
 	{"plant_density", "PlantDensity", .None},
 	{"initial_kcb", "initialKcb", .None},
 	{"earliest_date", "earliest-date", .None},
 	{"latest_date", "latest-date", .None},
-	{"min_temp_threshold", "min-temp", .None},
-	{"days_in_temp_window", "days-in-temp-window", .None},
-	{"min_percent_asw", "min-%-asw", .None},
-	{"max_percent_asw", "max-%-asw", .None},
-	{"max_3day_precip_sum", "max-3d-precip", .None},
-	{"max_current_day_precip_sum", "max-curr-day-precip", .None},
-	{"temp_sum_above_base_temp", "temp-sum-above-base-temp", .None},
-	{"base_temp", "base-temp", .None},
-	{"avg_soil_temp", "avg-soil-temp", .Avg_Soil_Temp},
+	{"min_temperature", "min-temp", .None},
+	{"min_temperature", "min_temp_threshold", .None},
+	{"days_in_temperature_window", "days-in-temp-window", .None},
+	{"days_in_temperature_window", "days_in_temp_window", .None},
+	{"min_asw", "min-%-asw", .None},
+	{"min_asw", "min_percent_asw", .None},
+	{"max_asw", "max-%-asw", .None},
+	{"max_asw", "max_percent_asw", .None},
+	{"max_precip_3_days", "max-3d-precip", .None},
+	{"max_precip_3_days", "max_3day_precip_sum", .None},
+	{"max_precip_current_day", "max-curr-day-precip", .None},
+	{"max_precip_current_day", "max_current_day_precip_sum", .None},
+	{"temperature_sum_above_base", "temp-sum-above-base-temp", .None},
+	{"temperature_sum_above_base", "temp_sum_above_base_temp", .None},
+	{"base_temperature", "base-temp", .None},
+	{"base_temperature", "base_temp", .None},
+	{"avg_soil_temperature", "avg-soil-temp", .Avg_Soil_Temp},
+	{"avg_soil_temperature", "avg_soil_temp", .Avg_Soil_Temp},
 }
 
 @(rodata)
 NAMES_HARVEST := [?]Name{
-	{"incorporate_into_layer_no", "incorporateIntoLayerNo", .None},
-	{"exported", "exported", .None},
+	{"layer", "incorporateIntoLayerNo", .None},
+	{"layer", "incorporate_into_layer_no", .None},
+	{"export", "exported", .None},
 	{"opt_carbon_conservation", "opt-carbon-conservation", .None},
 	{"crop_impact_on_humus_balance", "crop-impact-on-humus-balance", .None},
 	{"residue_heq", "residue-heq", .None},
@@ -604,8 +675,9 @@ NAMES_HARVEST := [?]Name{
 
 @(rodata)
 NAMES_AUTOMATIC_HARVEST := [?]Name{
-	{"incorporate_into_layer_no", "incorporateIntoLayerNo", .None},
-	{"exported", "exported", .None},
+	{"layer", "incorporateIntoLayerNo", .None},
+	{"layer", "incorporate_into_layer_no", .None},
+	{"export", "exported", .None},
 	{"opt_carbon_conservation", "opt-carbon-conservation", .None},
 	{"crop_impact_on_humus_balance", "crop-impact-on-humus-balance", .None},
 	{"residue_heq", "residue-heq", .None},
@@ -618,10 +690,14 @@ NAMES_AUTOMATIC_HARVEST := [?]Name{
 	{"sugar", "Sugar", .Harvest_Organ},
 	{"crop_usage", "crop-usage", .None},
 	{"latest_date", "latest-date", .None},
-	{"min_percent_asw", "min-%-asw", .None},
-	{"max_percent_asw", "max-%-asw", .None},
-	{"max_3day_precip_sum", "max-3d-precip-sum", .None},
-	{"max_current_day_precip_sum", "max-curr-day-precip", .None},
+	{"min_asw", "min-%-asw", .None},
+	{"min_asw", "min_percent_asw", .None},
+	{"max_asw", "max-%-asw", .None},
+	{"max_asw", "max_percent_asw", .None},
+	{"max_precip_3_days", "max-3d-precip-sum", .None},
+	{"max_precip_3_days", "max_3day_precip_sum", .None},
+	{"max_precip_current_day", "max-curr-day-precip", .None},
+	{"max_precip_current_day", "max_current_day_precip_sum", .None},
 	{"harvest_time", "harvest-time", .None},
 }
 
@@ -634,13 +710,16 @@ NAMES_CUTTING := [?]Name{
 
 @(rodata)
 NAMES_MINERAL_FERTILIZATION := [?]Name{
+	{"fertilizer", "partition", .Mineral_Fertilizer},
 	{"amount", "amount", .None},
-	{"at_layer", "atLayer", .None},
+	{"layer", "atLayer", .None},
+	{"layer", "at_layer", .None},
 	{"depth", "depth", .None},
 }
 
 @(rodata)
 NAMES_N_DEMAND_FERTILIZATION := [?]Name{
+	{"fertilizer", "partition", .Mineral_Fertilizer},
 	{"n_demand", "N-demand", .None},
 	{"depth", "depth", .None},
 	{"stage", "stage", .None},
@@ -648,8 +727,10 @@ NAMES_N_DEMAND_FERTILIZATION := [?]Name{
 
 @(rodata)
 NAMES_ORGANIC_FERTILIZATION := [?]Name{
+	{"fertilizer", "parameters", .Organic_Fertilizer},
 	{"amount", "amount", .None},
-	{"incorporate_into_layer_no", "incorporateIntoLayerNo", .None},
+	{"layer", "incorporateIntoLayerNo", .None},
+	{"layer", "incorporate_into_layer_no", .None},
 	{"incorporation", "incorporation", .None},
 }
 
@@ -660,13 +741,16 @@ NAMES_TILLAGE := [?]Name{
 
 @(rodata)
 NAMES_IRRIGATION_WORKSTEP := [?]Name{
+	{"parameters", "parameters", .Irrigation},
 	{"amount", "amount", .None},
-	{"at_layer", "atLayer", .None},
+	{"layer", "atLayer", .None},
+	{"layer", "at_layer", .None},
 	{"depth", "depth", .None},
 }
 
 @(rodata)
 NAMES_AUTOMATIC_IRRIGATION := [?]Name{
+	{"parameters", "parameters", .Auto_Irrigation},
 	{"start_stage", "startStage", .None},
 	{"end_stage", "endStage", .None},
 	{"irrigate_when_crop", "irrigateWhenCrop", .None},
@@ -675,21 +759,24 @@ NAMES_AUTOMATIC_IRRIGATION := [?]Name{
 
 @(rodata)
 NAMES_SET_VALUE := [?]Name{
-	{"var", "var", .None},
+	{"output_id", "var", .None},
 	{"value", "value", .None},
 }
 
 @(rodata)
 NAMES_CSV_OPTIONS := [?]Name{
 	{"separator", "csv-separator", .None},
-	{"tav", "tav", .None},
-	{"tamp", "tamp", .None},
-	{"header", "header", .None},
-	{"line_no_of_data_start", "line-no-of-data-start", .None},
-	{"no_of_header_lines", "no-of-climate-file-header-lines", .None},
-	{"line_no_of_header_line", "line-no-of-header-line", .None},
-	{"line_no_of_data_end", "line-no-of-data-end", .None},
-	{"line_no_of_units_line", "line-no-of-units-line", .None},
+	{"column_names", "header", .None},
+	{"data_start_line", "line-no-of-data-start", .None},
+	{"data_start_line", "line_no_of_data_start", .None},
+	{"header_lines", "no-of-climate-file-header-lines", .None},
+	{"header_lines", "no_of_header_lines", .None},
+	{"header_line", "line-no-of-header-line", .None},
+	{"header_line", "line_no_of_header_line", .None},
+	{"data_end_line", "line-no-of-data-end", .None},
+	{"data_end_line", "line_no_of_data_end", .None},
+	{"units_line", "line-no-of-units-line", .None},
+	{"units_line", "line_no_of_units_line", .None},
 	{"decimal_separator", "decimal-separator", .None},
 	{"missing_values", "missing-values", .None},
 }
@@ -719,7 +806,8 @@ NAMES_SERIALIZED_SAVE := [?]Name{
 NAMES_AVG_SOIL_TEMP := [?]Name{
 	{"depth", "depth", .None},
 	{"days", "days", .None},
-	{"tavg", "Tavg", .None},
+	{"min_temperature", "Tavg", .None},
+	{"min_temperature", "tavg", .None},
 }
 
 @(rodata)
@@ -731,10 +819,89 @@ NAMES_MODULES := [?]Name{
 	{"evapotranspiration_drivers", "EvapotranspirationDrivers", .None},
 }
 
-// a Harvest's per-organ object ({"leaf": {"export_percentage": 80}})
+// a Harvest's per-organ object ({"leaf": {"export_share": 0.8}})
 @(rodata)
 NAMES_HARVEST_ORGAN := [?]Name{
-	{"export_percentage", "export", .None},
+	{"export_share", "export", .None},
+	{"export_share", "export_percentage", .None},
+}
+
+// Old names whose values are in percent where the new name's are fractions
+// (to_new, the converter and format 2's reader give them as [value, "%"])
+@(rodata)
+OLD_NAMES_IN_PERCENT := [?]struct {
+	kind: Names_Kind,
+	old:  string,
+}{
+	{.Soil_Layer, "SoilMoisturePercentFC"},
+	{.Soil_Layer, "moisture_percent_fc"},
+	{.Soil_Layer, "SoilOrganicCarbon"},
+	{.Stics, "cmin_pdenit"},
+	{.Stics, "cmax_pdenit"},
+	{.Harvest_Organ, "export"},
+	{.Harvest_Organ, "export_percentage"},
+	{.Automatic_Sowing, "min-%-asw"},
+	{.Automatic_Sowing, "min_percent_asw"},
+	{.Automatic_Sowing, "max-%-asw"},
+	{.Automatic_Sowing, "max_percent_asw"},
+	{.Automatic_Harvest, "min-%-asw"},
+	{.Automatic_Harvest, "min_percent_asw"},
+	{.Automatic_Harvest, "max-%-asw"},
+	{.Automatic_Harvest, "max_percent_asw"},
+	{.Auto_Irrigation, "set_to_%nFC"},
+	{.Auto_Irrigation, "percent_nfc"},
+	{.Auto_Irrigation, "trigger_if_nFC_below_%"},
+}
+
+// The workstep types and the kinds of their objects; OLD_WORKSTEP_TYPES:
+// today's other names (the converter writes the new one, format 2 warns).
+@(rodata)
+WORKSTEP_TYPES := [?]struct {
+	type: string,
+	kind: Names_Kind,
+}{
+	{"Sowing", .Sowing},
+	{"Transplant", .Transplant},
+	{"AutomaticSowing", .Automatic_Sowing},
+	{"Harvest", .Harvest},
+	{"AutomaticHarvest", .Automatic_Harvest},
+	{"Cutting", .Cutting},
+	{"MineralFertilization", .Mineral_Fertilization},
+	{"NDemandFertilization", .N_Demand_Fertilization},
+	{"OrganicFertilization", .Organic_Fertilization},
+	{"Tillage", .Tillage},
+	{"Irrigation", .Irrigation_Workstep},
+	{"AutomaticIrrigation", .Automatic_Irrigation},
+	{"SetValue", .Set_Value},
+}
+
+@(rodata)
+OLD_WORKSTEP_TYPES := [?]struct {
+	old, new: string,
+}{
+	{"Seed", "Sowing"},
+	{"MineralFertiliserApplication", "MineralFertilization"},
+	{"OrganicFertiliserApplication", "OrganicFertilization"},
+	{"TillageApplication", "Tillage"},
+	{"IrrigationApplication", "Irrigation"},
+}
+
+// A workstep type -> its new name and the kind of its object (.None: unknown);
+// is_old: an old name.
+workstep_type :: proc(type: string) -> (new: string, kind: Names_Kind, is_old: bool) {
+	new = type
+	for o in OLD_WORKSTEP_TYPES {
+		if o.old == type {
+			new, is_old = o.new, true
+			break
+		}
+	}
+	for t in WORKSTEP_TYPES {
+		if t.type == new {
+			return new, t.kind, is_old
+		}
+	}
+	return type, .None, false
 }
 
 names_of :: proc(kind: Names_Kind) -> []Name {

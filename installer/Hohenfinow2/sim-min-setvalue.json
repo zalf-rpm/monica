@@ -23,7 +23,7 @@
       [
         "Date",
         [
-          "soil_column.layers.soil_no3",
+          "soil_column.layers.no3",
           [
             1,
             3

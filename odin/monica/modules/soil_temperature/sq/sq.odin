@@ -52,7 +52,7 @@ sq_step :: proc(b: ^Sq, in_: ^stm.Input, out: ^stm.Output, allocator := context.
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	sq.soil_temperature_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
 	avg := (b.s.min_t_soil + b.s.max_t_soil) / 2.0
-	out.soil_surface_temperature = avg
+	out.surface_temperature = avg
 	for &t in out.layer_temperature {
 		t = avg
 	}

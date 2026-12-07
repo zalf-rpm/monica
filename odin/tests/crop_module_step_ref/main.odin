@@ -53,9 +53,9 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, P + ".vc_AnthesisDay", cm.anthesis_day)
 	tr.dump(t, P + ".vc_MaturityDay", cm.maturity_day)
 	tr.dump(t, P + ".vc_MaturityReached", cm.maturity_reached)
-	tr.dump(t, P + ".vc_DaylengthFactor", cm.daylength_factor)
-	tr.dump(t, P + ".vc_VernalisationFactor", cm.vernalisation_factor)
-	tr.dump(t, P + ".vc_VernalisationDays", cm.vernalisation_days)
+	tr.dump(t, P + ".vc_DaylengthFactor", cm.day_length_factor)
+	tr.dump(t, P + ".vc_VernalisationFactor", cm.vernalization_factor)
+	tr.dump(t, P + ".vc_VernalisationDays", cm.vernalization_days)
 	tr.dump(t, P + ".vc_RelativeTotalDevelopment", cm.relative_total_development)
 	tr.dump(t, P + ".vc_KcFactor", cm.kc_factor)
 	tr.dump(t, P + ".vc_KcbFactor", cm.kcb_factor)
@@ -66,18 +66,18 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, P + ".vc_SoilCoverage", cm.soil_coverage)
 
 	// --- stress (checkpoint 5) ---
-	tr.dump(t, P + ".vc_CropHeatRedux", cm.crop_heat_redux)
+	tr.dump(t, P + ".vc_CropHeatRedux", cm.crop_heat_reduction)
 	tr.dump(t, P + ".vc_TotalCropHeatImpact", cm.total_crop_heat_impact)
 	tr.dump(t, P + ".vc_LT50", cm.lt50)
-	tr.dump(t, P + ".vc_LT50M", cm.lt50_m)
-	tr.dump(t, P + ".vc_CropFrostRedux", cm.crop_frost_redux)
+	tr.dump(t, P + ".vc_LT50M", cm.lt50_min)
+	tr.dump(t, P + ".vc_CropFrostRedux", cm.crop_frost_reduction)
 	tr.dump(t, P + ".vc_DroughtImpactOnFertility", cm.drought_impact_on_fertility)
 
 	// --- nitrogen / biomass (checkpoints 5-6) ---
 	tr.dump(t, P + ".vc_CriticalNConcentration", cm.critical_n_concentration)
 	tr.dump(t, P + ".vc_TargetNConcentration", cm.target_n_concentration)
-	tr.dump(t, P + ".rootNRedux", cm.root_n_redux)
-	tr.dump(t, P + ".vc_CropNRedux", cm.crop_n_redux)
+	tr.dump(t, P + ".rootNRedux", cm.root_n_reduction)
+	tr.dump(t, P + ".vc_CropNRedux", cm.crop_n_reduction)
 	tr.dump(t, P + ".vc_AbovegroundBiomass", cm.aboveground_biomass)
 	tr.dump(t, P + ".vc_BelowgroundBiomass", cm.belowground_biomass)
 	tr.dump(t, P + ".vc_TotalBiomass", cm.total_biomass)
@@ -87,8 +87,8 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, P + ".vc_TotalBiomassNContent", cm.total_biomass_n_content)
 	tr.dump(t, P + ".vc_CropNDemand", cm.crop_n_demand / 10000.0) // C++: kgN m-2 after the step
 	tr.dump(t, P + ".vc_MaxRootingDepth", cm.max_rooting_depth)
-	tr.dump(t, P + ".vc_RootingDepth_m", cm.rooting_depth_m)
-	tr.dump(t, P + ".vc_RootingDepth", cm.rooting_depth)
+	tr.dump(t, P + ".vc_RootingDepth_m", cm.rooting_depth)
+	tr.dump(t, P + ".vc_RootingDepth", cm.rooting_layers)
 	tr.dump(t, P + ".vc_RootingZone", cm.rooting_zone)
 	tr.dump(t, P + ".vc_TotalRootLength", cm.total_root_length)
 
@@ -100,7 +100,7 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(
 		t,
 		"cropModule.soilColumn->layers[0].vs_SoilMoisture_m3",
-		cm.soil_column.layers[0].soil_moisture_m3,
+		cm.soil_column.layers[0].moisture,
 	)
 	tr.dump(
 		t,
@@ -115,7 +115,7 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(
 		t,
 		"cropModule.soilColumn->vm_GroundwaterTableLayer",
-		cm.soil_column.groundwater_table_layer_idx,
+		cm.soil_column.groundwater_table_layer,
 	)
 	tr.dump(t, P + ".vc_ActualTranspiration", cm.actual_transpiration)
 	tr.dump(t, P + ".vc_TranspirationDeficit", cm.transpiration_deficit)
@@ -211,7 +211,7 @@ main :: proc() {
 	// --- real, live, fully-wired soil-module chain ---
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)
@@ -385,9 +385,9 @@ main :: proc() {
 		core.soil_transport_step(&str, core.crop_to_soil_of(&cm, false))
 
 		dump_crop_module(&t, &cm)
-		tr.dump(&t, "soilMoistureDiag.vc_PercentageSoilCoverage", sm.soil_coverage_percent)
+		tr.dump(&t, "soilMoistureDiag.vc_PercentageSoilCoverage", sm.soil_coverage)
 		tr.dump(&t, "soilMoistureDiag.vc_KcFactor", sm.kc_factor)
-		tr.dump(&t, "soilMoistureDiag.vc_NetPrecipitation", sm.net_precipitation_mm)
+		tr.dump(&t, "soilMoistureDiag.vc_NetPrecipitation", sm.net_precipitation)
 		free_all(context.temp_allocator)
 	}
 }

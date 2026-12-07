@@ -98,7 +98,11 @@ format2_resolve :: proc(
 
 	// climate
 	climate := section(&f, doc, "climate")
-	check_keys(&f, climate, {"files", "csv", "data", "text", "capnp"}, "climate")
+	CLIMATE_KEYS :: []string {
+		"files", "csv", "data", "text", "capnp", "annual_average_temperature",
+		"annual_temperature_amplitude",
+	}
+	check_keys(&f, climate, CLIMATE_KEYS, "climate")
 	if !jx.is_null(jx.get(climate, "capnp")) {
 		tl.append_error(&errs, "format 2: climate \"capnp\" isn't supported yet - use \"files\"")
 	}
@@ -127,7 +131,7 @@ format2_resolve :: proc(
 		if !jx.is_null(csvo) {
 			jx.obj_put(&c, "csv", csvo)
 		}
-		for k in ([]string{"data", "text"}) {
+		for k in ([]string{"data", "text", "annual_average_temperature", "annual_temperature_amplitude"}) {
 			if v := jx.get(climate, k); !jx.is_null(v) {
 				jx.obj_put(&c, k, v)
 			}
@@ -139,8 +143,13 @@ format2_resolve :: proc(
 	site_s := section(&f, doc, "site")
 	site := translate(&f, site_s, .Site, "site", {"groundwater_information"})
 	if gwi := jx.get(site_s, "groundwater_information"); !jx.is_null(gwi) {
+		// {"depths": {"1991-01-01": 1.2, ...}} [m]
+		check_keys(&f, gwi, {"depths"}, "site.groundwater_information")
+		if !jx.is_object(jx.get(gwi, "depths")) {
+			tl.append_error(&errs, "format 2: site.groundwater_information.depths: an object {\"date\": depth [m], ...}")
+		}
 		o, _ := site.(jx.Object)
-		jx.obj_put(&o, "groundwater_information", gwi)
+		jx.obj_put(&o, "groundwater_information", without_x(&f, gwi))
 		site = jx.Value(o)
 	}
 	jx.obj_put(&out, "site", site)
@@ -152,7 +161,7 @@ format2_resolve :: proc(
 		kind: nm.Names_Kind,
 	} {
 		{"simulation", .Simulation},
-		{"crop", .Crop_Module},
+		{"crop_module", .Crop_Module},
 		{"environment", .Environment},
 		{"soil_moisture", .Soil_Moisture},
 		{"soil_organic", .Soil_Organic},
@@ -164,6 +173,18 @@ format2_resolve :: proc(
 		for p in PARAMS {
 			append(&known, p.key)
 		}
+		// the crop module's parameters' old name
+		if v := jx.get(params, "crop"); !jx.is_null(v) {
+			tl.append_warning(&errs, "format 2: parameters: 'crop' is the old name of 'crop_module'")
+			if jx.is_null(jx.get(params, "crop_module")) {
+				o := make(jx.Object, 0, a)
+				for m in jx.object_items(params) {
+					append(&o, m.key == "crop" ? jx.Member{"crop_module", m.value} : m)
+				}
+				params = jx.Value(o)
+			}
+		}
+		append(&known, "crop")
 		check_keys(&f, params, known[:], "parameters")
 		ps := make(jx.Object, 0, a)
 		for p in PARAMS {
@@ -397,7 +418,7 @@ translate :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string, skip
 			tl.append_errorf(f.errs, "format 2: %s: '%s' given twice (new and old name)", where_, new)
 			continue
 		}
-		jx.obj_put(&out, new, sub_value(f, m.value, sub, where_, m.key))
+		jx.obj_put(&out, new, nm.old_value(kind, m.key, sub_value(f, m.value, sub, where_, m.key), f.a))
 	}
 	return jx.Value(out)
 }
@@ -594,7 +615,7 @@ library_entry :: proc(
 // crops, rotations, worksteps
 
 // a crop (library id or inline): {is_winter_crop, is_perennial_crop, species,
-// cultivar, residue, perennial: {species, cultivar}}
+// cultivar, residue, perennial_phase: {species, cultivar}}
 @(private = "file")
 crop :: proc(f: ^F2, v: jx.Value, where_: string) -> jx.Value {
 	if id, is_id := v.(jx.String); is_id {
@@ -609,7 +630,7 @@ crop :: proc(f: ^F2, v: jx.Value, where_: string) -> jx.Value {
 		tl.append_errorf(f.errs, "format 2: %s: a crop is a library id or an object", where_)
 		return nil
 	}
-	check_keys(f, v, {"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial"}, where_)
+	check_keys(f, v, {"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial_phase", "perennial"}, where_)
 	o := make(jx.Object, 0, f.a)
 	for k in ([]string{"is_winter_crop", "is_perennial_crop"}) {
 		if x := jx.get(v, k); !jx.is_null(x) {
@@ -621,10 +642,17 @@ crop :: proc(f: ^F2, v: jx.Value, where_: string) -> jx.Value {
 	if r := jx.get(v, "residue"); !jx.is_null(r) {
 		jx.obj_put(&o, "residue", param_set(f, r, .Crop_Residue, fmt.aprintf("%s.residue", where_, allocator = f.a)))
 	}
-	if per := jx.get(v, "perennial"); !jx.is_null(per) {
-		pw := fmt.aprintf("%s.perennial", where_, allocator = f.a)
+	per := jx.get(v, "perennial_phase")
+	if old := jx.get(v, "perennial"); !jx.is_null(old) {
+		tl.append_warningf(f.errs, "format 2: %s: 'perennial' is the old name of 'perennial_phase'", where_)
+		if jx.is_null(per) {
+			per = old
+		}
+	}
+	if !jx.is_null(per) {
+		pw := fmt.aprintf("%s.perennial_phase", where_, allocator = f.a)
 		check_keys(f, per, {"species", "cultivar"}, pw)
-		jx.obj_put(&o, "perennial", jx.Value(jx.obj(f.a,
+		jx.obj_put(&o, "perennial_phase", jx.Value(jx.obj(f.a,
 			{"species", param_set(f, jx.get(per, "species"), .Species, fmt.aprintf("%s.species", pw, allocator = f.a))},
 			{"cultivar", param_set(f, jx.get(per, "cultivar"), .Cultivar, fmt.aprintf("%s.cultivar", pw, allocator = f.a))},
 		)))
@@ -652,66 +680,22 @@ rotation :: proc(f: ^F2, rot: jx.Value, where_: string) -> jx.Value {
 	return jx.Value(out)
 }
 
-workstep_kind :: proc(type: string) -> nm.Names_Kind {
-	switch type {
-	case "Sowing", "Seed":
-		return .Sowing
-	case "Transplant":
-		return .Transplant
-	case "AutomaticSowing":
-		return .Automatic_Sowing
-	case "Harvest":
-		return .Harvest
-	case "AutomaticHarvest":
-		return .Automatic_Harvest
-	case "Cutting":
-		return .Cutting
-	case "MineralFertilization", "MineralFertiliserApplication":
-		return .Mineral_Fertilization
-	case "NDemandFertilization":
-		return .N_Demand_Fertilization
-	case "OrganicFertilization", "OrganicFertiliserApplication":
-		return .Organic_Fertilization
-	case "Tillage", "TillageApplication":
-		return .Tillage
-	case "Irrigation", "IrrigationApplication":
-		return .Irrigation_Workstep
-	case "AutomaticIrrigation":
-		return .Automatic_Irrigation
-	case "SetValue":
-		return .Set_Value
-	}
-	return .None
-}
 
-// the kind of a workstep's "parameters" / "partition" / "crop" (.None: not one
-// of its keys; ok with .None: the crop)
-workstep_set_kind :: proc(kind: nm.Names_Kind, key: string) -> (set: nm.Names_Kind, ok: bool) {
-	switch key {
-	case "crop":
-		return .None, kind == .Sowing || kind == .Transplant || kind == .Automatic_Sowing
-	case "partition":
-		return .Mineral_Fertilizer, kind == .Mineral_Fertilization || kind == .N_Demand_Fertilization
-	case "parameters":
-		#partial switch kind {
-		case .Organic_Fertilization:
-			return .Organic_Fertilizer, true
-		case .Irrigation_Workstep:
-			return .Irrigation, true
-		case .Automatic_Irrigation:
-			return .Auto_Irrigation, true
-		}
-	}
-	return .None, false
+// a workstep's "crop" (the other parameter sets - "fertilizer", the
+// irrigations' "parameters" - are names with a sub-kind)
+workstep_is_crop :: proc(kind: nm.Names_Kind, key: string) -> bool {
+	return key == "crop" && (kind == .Sowing || kind == .Transplant || kind == .Automatic_Sowing)
 }
 
 @(private = "file")
 workstep :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
-	type := jx.string_value_of(jx.get(ws, "type"))
-	kind := workstep_kind(type)
+	type, kind, is_old := nm.workstep_type(jx.string_value_of(jx.get(ws, "type")))
 	if kind == .None {
 		tl.append_errorf(f.errs, "format 2: %s: unknown workstep type '%s'", where_, type)
 		return nil
+	}
+	if is_old {
+		tl.append_warningf(f.errs, "format 2: %s: '%s' is the old name of the type '%s'", where_, jx.string_value_of(jx.get(ws, "type")), type)
 	}
 	out := make(jx.Object, 0, f.a)
 	for m in jx.object_items(ws) {
@@ -719,12 +703,11 @@ workstep :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
 			continue
 		}
 		if m.key == "type" {
-			jx.obj_put(&out, "type", m.value)
+			jx.obj_put(&out, "type", jx.s(type, f.a))
 			continue
 		}
-		if set, ok := workstep_set_kind(kind, m.key); ok {
-			kw := fmt.aprintf("%s.%s", where_, m.key, allocator = f.a)
-			jx.obj_put(&out, m.key, set == .None ? crop(f, m.value, kw) : param_set(f, m.value, set, kw))
+		if workstep_is_crop(kind, m.key) {
+			jx.obj_put(&out, m.key, crop(f, m.value, fmt.aprintf("%s.%s", where_, m.key, allocator = f.a)))
 			continue
 		}
 		// the workstep's own keys, then the common ones
@@ -818,7 +801,7 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	check_keys(
 		f,
 		out,
-		{"write_file", "file", "file_per_event", "obj_outputs", "csv", "events", "use_legacy_output_fns"},
+		{"write_file", "file", "file_per_event", "rows_as_objects", "obj_outputs", "csv", "events"},
 		"output",
 	)
 	o := make(jx.Object, 0, f.a)
@@ -831,10 +814,14 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	if jx.bool_value_of(jx.get(out, "file_per_event")) {
 		tl.append_error(f.errs, "format 2: output.file_per_event isn't supported yet - use monica-run -m")
 	}
-	jx.obj_put(&o, "obj_outputs", jx.b(jx.bool_value_of(jx.get(out, "obj_outputs"))))
-	if v := jx.get(out, "use_legacy_output_fns"); !jx.is_null(v) {
-		jx.obj_put(&o, "use_legacy_output_fns", v)
+	rows := jx.get(out, "rows_as_objects")
+	if old := jx.get(out, "obj_outputs"); !jx.is_null(old) {
+		tl.append_warning(f.errs, "format 2: output: 'obj_outputs' is the old name of 'rows_as_objects'")
+		if jx.is_null(rows) {
+			rows = old
+		}
 	}
+	jx.obj_put(&o, "rows_as_objects", jx.b(jx.bool_value_of(rows)))
 	{
 		csv := jx.get(out, "csv")
 		check_keys(f, csv, OUTPUT_CSV_NAMES, "output.csv")

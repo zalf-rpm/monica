@@ -43,7 +43,7 @@ rc=0
 for input in h2 h2-dyn; do
   echo "== $input"
   for impl in internal $MODULES; do
-    "$EXE" run SoilTemperature "$impl" "$W/$input.json" "$W/$input-$impl.csv"
+    "$EXE" run soil_temperature "$impl" "$W/$input.json" "$W/$input-$impl.csv"
   done
   echo -n "Monica_SoilTemp vs internal: "
   python tools/module_reference.py --compare "$W/$input-internal.csv" "$W/$input-Monica_SoilTemp.csv" \

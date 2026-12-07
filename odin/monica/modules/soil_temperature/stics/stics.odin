@@ -56,7 +56,7 @@ stics_step :: proc(b: ^Stics, in_: ^stm.Input, out: ^stm.Output, allocator := co
 	stics_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	stics.soil_temp_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.temp_profile[0]
+	out.surface_temperature = b.s.temp_profile[0]
 	copy(out.layer_temperature, b.s.layer_temp[:b.no_of_layers])
 }
 

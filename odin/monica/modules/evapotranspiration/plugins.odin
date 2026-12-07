@@ -17,7 +17,7 @@ import "base:runtime"
 import "core:mem"
 import "core:strings"
 
-PROCESS :: "Evapotranspiration"
+PROCESS :: "evapotranspiration"
 
 @(init, private = "file")
 register :: proc "contextless" () {

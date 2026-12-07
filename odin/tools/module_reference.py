@@ -172,7 +172,7 @@ def dssat_epicst_standalone(j, layers):
         return {
             "TMIN": day["tmin"], "TAVG": day["tavg"], "TMAX": day["tmax"], "RAIN": v("precip"),
             "SNOW": v("snow_depth"), "DEPIR": v("irrigation"), "MULCHMASS": 0.0,
-            "BIOMAS": v("above_ground_biomass"), "TAV": j["TAV"], "TAMP": j["TAMP"],
+            "BIOMAS": v("aboveground_biomass"), "TAV": j["TAV"], "TAMP": j["TAMP"],
             "SW": array("d", daily_soil_moisture(day, layers)),
         }
 
@@ -196,7 +196,7 @@ def apsim_campbell(j, layers):
 
     def daily(day):
         v = lambda name: daily_value(j, day, name)
-        potential_et = v("et0") * v("kc_factor")
+        potential_et = v("reference_evapotranspiration") * v("kc_factor")
         return {
             "weather_MinT": day["tmin"], "weather_MaxT": day["tmax"], "weather_MeanT": day["tavg"],
             "weather_Radn": day["globrad"], "clock_Today_DayOfYear": julian_day(day["date"]),
@@ -226,7 +226,7 @@ def bioma(j, layers, swat_surface):
         v = lambda name: daily_value(j, day, name)
         d = {
             "AirTemperatureMinimum": day["tmin"], "AirTemperatureMaximum": day["tmax"],
-            "GlobalSolarRadiation": day["globrad"], "AboveGroundBiomass": v("above_ground_biomass"),
+            "GlobalSolarRadiation": day["globrad"], "AboveGroundBiomass": v("aboveground_biomass"),
             "VolumetricWaterContent": array("d", [sm - l["PermanentWiltingPoint"]
                                                   for sm, l in zip(daily_soil_moisture(day, layers), layers)]),
         }
@@ -263,7 +263,7 @@ def simplace(j, layers, first_day):
         return {
             "iAirTemperatureMin": day["tmin"], "iAirTemperatureMax": day["tmax"],
             "iGlobalSolarRadiation": day["globrad"], "iRAIN": v("precip"), "iLeafAreaIndex": v("lai"),
-            "iPotentialSoilEvaporation": v("et0") * j.get("KcFactor", 0.0),
+            "iPotentialSoilEvaporation": v("reference_evapotranspiration") * j.get("KcFactor", 0.0),
             "iSoilWaterContent": water, "iCropResidues": 0.0,
         }
 
@@ -452,8 +452,8 @@ def dynamic(in_path, out_path):
     j["Daily"] = csv_path.name
     out_path.write_text(json.dumps(j, indent=1))
     kept = [c for c in days[0] if c != "date" and not c.startswith("soil_moisture_")]
-    synthetic = ["soil_coverage", "above_ground_biomass", "crop_height", "lai", "snow_depth",
-                 "snow_water_equivalent", "temperature_under_snow", "et0", "actual_evaporation", "irrigation"]
+    synthetic = ["soil_coverage", "aboveground_biomass", "crop_height", "lai", "snow_depth",
+                 "snow_water_equivalent", "temperature_under_snow", "reference_evapotranspiration", "actual_evaporation", "irrigation"]
     kept = [c for c in kept if c not in synthetic]
     cols = ["date"] + kept + synthetic + [f"soil_moisture_{k + 1}" for k in range(len(layers))]
     g = lambda x: format(x, ".17g")

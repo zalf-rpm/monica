@@ -58,14 +58,14 @@
         "Date",
         "Crop",
         "Tavg",
-        { "path": "soil_column.soil_surface_temperature", "name": "SurfTemp" },
+        { "path": "soil_column.surface_temperature", "name": "SurfTemp" },
         {
-          "path": "soil_column.layers.soil_temperature",
+          "path": "soil_column.layers.temperature",
           "name": "STemp",
           "layers": [1, 3]
         },
         {
-          "path": "modules.soil_temperature_drivers.Monica_SoilTemp.output.soil_surface_temperature",
+          "path": "modules.soil_temperature_drivers.Monica_SoilTemp.output.surface_temperature",
           "name": "Monica_SoilTemp.Surf"
         },
         {
@@ -74,7 +74,7 @@
           "layers": [1, 3]
         },
         {
-          "path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.soil_surface_temperature",
+          "path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.surface_temperature",
           "name": "DSSAT.Surf"
         },
         {
@@ -91,14 +91,14 @@
           "layers": [1, 3]
         },
         {
-          "path": "modules.soil_temperature_drivers.ApsimCampbell.output.soil_surface_temperature",
+          "path": "modules.soil_temperature_drivers.ApsimCampbell.output.surface_temperature",
           "name": "ApsimCampbell.Surf"
         },
         {
-          "path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.soil_surface_temperature",
+          "path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.surface_temperature",
           "name": "DSSAT-Monica.Surf",
           "unit": "K",
-          "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.soil_surface_temperature"]
+          "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.surface_temperature"]
         },
         { "path": "soil_moisture.reference_evapotranspiration", "name": "ET0" },
         {
@@ -150,7 +150,7 @@
         },
         { "path": "soil_moisture.actual_evapotranspiration", "name": "ETa", "agg": "SUM" },
         {
-          "path": "soil_column.layers.soil_temperature",
+          "path": "soil_column.layers.temperature",
           "name": "STemp0-30K",
           "unit": "K",
           "layers": [1, 3, "AVG"],

@@ -17,6 +17,7 @@ import jx "../../support/jsonx"
 import rp "../../support/reflectpath"
 import tl "../../support/tools"
 import core "../core"
+import "core:sync"
 import "core:fmt"
 
 // A legacy output name's replacement: where the value lives, and the
@@ -65,14 +66,14 @@ g_alias_table := []Alias_Entry {
 	{"Ass", {"current_crop_module.assimilates", 2, .NONE, "kgDM ha-1"}},
 	{"AtmCO2", {"atmospheric_co2_concentration", 0, .NONE, "ppm"}},
 	{"AtmO3", {"atmospheric_o3_concentration", 0, .NONE, "ppb"}},
-	{"BedGrad", {"soil_moisture.soil_coverage_percent", 3, .NONE, "0;1"}},
+	{"BedGrad", {"soil_moisture.soil_coverage", 3, .NONE, "0;1"}},
 	{"CapillaryRise", {"soil_moisture.capillary_water", 3, .NONE, "mm"}},
-	{"Carb", {"soil_column.layers.soil_carbamid", 4, .NONE, "kgN m-3"}},
-	{"Clay", {"soil_column.layers.soil_clay_content", 2, .NONE, "kg kg-1"}},
+	{"Carb", {"soil_column.layers.urea", 4, .NONE, "kgN m-3"}},
+	{"Clay", {"soil_column.layers.clay", 2, .NONE, "kg kg-1"}},
 	{"CM-count", {"cultivation_method_count", -1, .NONE, ""}},
 	{"CN_Ratio_AOM_Fast", {"soil_column.layers.aom_pool.0.cn_ratio_aom_fast", 5, .NONE, ""}},
 	{"CritN", {"current_crop_module.critical_n_concentration", 5, .NONE, "kgN ha-1"}},
-	{"DaylF", {"current_crop_module.daylength_factor", 2, .NONE, "0;1"}},
+	{"DaylF", {"current_crop_module.day_length_factor", 2, .NONE, "0;1"}},
 	{"ET0", {"soil_moisture.reference_evapotranspiration", 1, .NONE, "mm"}},
 	{"Evaporated_from_surface", {"soil_moisture.evaporated_from_surface", 1, .NONE, "mm"}},
 	{"Evaporation", {"current_crop_module.evaporated_from_intercept", 1, .NONE, "mm"}},
@@ -84,12 +85,12 @@ g_alias_table := []Alias_Entry {
 	{"exportedCutBiomass", {"current_crop_module.exported_cut_biomass", 1, .NONE, "kgDM ha-1"}},
 	{"Fc", {"soil_column.layers.field_capacity", 4, .NONE, "m3 m-3"}},
 	{"FrostD", {"soil_moisture.frost_component.frost_depth", 1, .NONE, "m"}},
-	{"FrostRed", {"current_crop_module.crop_frost_redux", 2, .NONE, "0;1"}},
+	{"FrostRed", {"current_crop_module.crop_frost_reduction", 2, .NONE, "0;1"}},
 	{"Globrad", {"climate_data.#last.globrad", 4, .NONE, ""}},
 	{"GPP", {"current_crop_module.gross_primary_production", 5, .NONE, "kgC ha-1"}},
 	{"GroPhot", {"current_crop_module.gross_photosynthesis", 4, .NONE, "kgCH2O ha-1"}},
-	{"Groundw", {"groundwater_depth_m", 2, .NONE, "m"}},
-	{"GrowthR", {"current_crop_module.growth_respiration_as", 4, .NONE, "kgCH2O ha-1"}},
+	{"Groundw", {"groundwater_depth", 2, .NONE, "m"}},
+	{"GrowthR", {"current_crop_module.growth_respiration", 4, .NONE, "kgCH2O ha-1"}},
 	{
 		"guenther-isoprene-emission",
 		{
@@ -108,7 +109,7 @@ g_alias_table := []Alias_Entry {
 			"umol m-2Ground d-1",
 		},
 	},
-	{"HeatRed", {"current_crop_module.crop_heat_redux", 2, .NONE, "0;1"}},
+	{"HeatRed", {"current_crop_module.crop_heat_reduction", 2, .NONE, "0;1"}},
 	{"Height", {"current_crop_module.crop_height", 2, .NONE, "m"}},
 	{"humusBalanceCarryOver", {"humus_balance_carry_over", 1, .NONE, "Heq-NRW ha-1"}},
 	{"IncFruit", {"current_crop_module.organ_growth_increment.3", 2, .NONE, "kg ha-1"}},
@@ -130,37 +131,37 @@ g_alias_table := []Alias_Entry {
 	{"Ke", {"soil_moisture.ke", 3, .NONE, ""}},
 	{"LAI", {"current_crop_module.leaf_area_index", 4, .NONE, "m2 m-2"}},
 	{"LT50", {"current_crop_module.lt50", 1, .NONE, "°C"}},
-	{"MaintR", {"current_crop_module.maintenance_respiration_as", 4, .NONE, "kgCH2O ha-1"}},
-	{"Mois", {"soil_moisture.soil_column.layers.soil_moisture_m3", 3, .NONE, "m3 m-3"}},
+	{"MaintR", {"current_crop_module.maintenance_respiration", 4, .NONE, "kgCH2O ha-1"}},
+	{"Mois", {"soil_moisture.soil_column.layers.moisture", 3, .NONE, "m3 m-3"}},
 	{"N2O", {"soil_organic.n2o_produced", 5, .NONE, "kgN ha-1"}},
-	{"N2Odenit", {"soil_organic.n2o_produced_denit", 5, .NONE, "kgN ha-1"}},
-	{"N2Onit", {"soil_organic.n2o_produced_nit", 5, .NONE, "kgN ha-1"}},
-	{"NDef", {"current_crop_module.crop_n_redux", 5, .NONE, "0;1"}},
+	{"N2Odenit", {"soil_organic.n2o_produced_denitrification", 5, .NONE, "kgN ha-1"}},
+	{"N2Onit", {"soil_organic.n2o_produced_nitrification", 5, .NONE, "kgN ha-1"}},
+	{"NDef", {"current_crop_module.crop_n_reduction", 5, .NONE, "0;1"}},
 	{"NEE", {"soil_organic.net_ecosystem_exchange", 5, .NONE, "kgC ha-"}},
 	{"NEP", {"soil_organic.net_ecosystem_production", 5, .NONE, "kgC ha-1"}},
 	// from the AMEI branch (not in master): with a crop the crop ET0's net radiation
 	{"net_radiation", {"soil_moisture.net_radiation", 3, .NONE, "MJ m-2"}},
 	{"NetPhot", {"current_crop_module.net_photosynthesis", 2, .NONE, "kgCH2O ha-1"}},
-	{"NFert", {"daily_sum_fertiliser", 1, .NONE, "kgN ha-1"}},
+	{"NFert", {"daily_sum_mineral_fertilizer", 1, .NONE, "kgN ha-1"}},
 	{"NFixed", {"current_crop_module.fixed_n", 2, .NONE, "kgN ha-1"}},
-	{"NH4", {"soil_column.layers.soil_nh4", 6, .NONE, "kgN m-3"}},
+	{"NH4", {"soil_column.layers.nh4", 6, .NONE, "kgN m-3"}},
 	{"NLeach", {"soil_transport.leaching_at_boundary", 3, .NONE, "kgN ha-1"}},
-	{"NO2", {"soil_column.layers.soil_no2", 6, .NONE, "kgN m-3"}},
-	{"NO3", {"soil_column.layers.soil_no3", 6, .NONE, "kgN m-3"}},
+	{"NO2", {"soil_column.layers.no2", 6, .NONE, "kgN m-3"}},
+	{"NO3", {"soil_column.layers.no3", 6, .NONE, "kgN m-3"}},
 	{"NO3conv", {"soil_transport.convection", 8, .NONE, ""}},
 	{"NO3disp", {"soil_transport.dispersion", 8, .NONE, ""}},
 	{"noOfAOMPools", {"soil_column.layers.0.aom_pool.#len", -1, .INT, ""}},
-	{"NOrgFert", {"daily_sum_org_fertiliser", 1, .NONE, "kgN ha-1"}},
+	{"NOrgFert", {"daily_sum_organic_fertilizer", 1, .NONE, "kgN ha-1"}},
 	{"NPP", {"current_crop_module.net_primary_production", 5, .NONE, "kgC ha-1"}},
 	{"O3-long-damage", {"current_crop_module.o3_long_term_damage", 2, .NONE, "unitless"}},
 	{"O3-short-damage", {"current_crop_module.o3_short_term_damage", 2, .NONE, "unitless"}},
 	{"O3-total-uptake", {"current_crop_module.o3_sum_uptake", 2, .NONE, "µmol m-2"}},
-	{"O3-WS-gs-reduction", {"current_crop_module.o3_w_stomatal_closure", 2, .NONE, "unitless"}},
+	{"O3-WS-gs-reduction", {"current_crop_module.o3_water_stress_stomatal_closure", 2, .NONE, "unitless"}},
 	{"optCarbonExportedResidues", {"opt_carbon_exported_residues", 1, .NONE, "kgDM ha-1"}},
 	{"optCarbonReturnedResidues", {"opt_carbon_returned_residues", 1, .NONE, "kgDM ha-1"}},
 	{"OxRed", {"current_crop_module.oxygen_deficit", 2, .NONE, "0;1"}},
 	{"PercolationRate", {"soil_moisture.percolation_rate", 3, .NONE, "mm"}},
-	{"pH", {"soil_column.layers.soil_ph", 2, .NONE, "kg kg-1"}},
+	{"pH", {"soil_column.layers.ph", 2, .NONE, "kg kg-1"}},
 	{"PotTraDef", {"current_crop_module.potential_transpiration_deficit", 2, .NONE, "0;1"}},
 	{"Precip", {"climate_data.#last.precip", 4, .NONE, "mm"}},
 	{"Pwp", {"soil_column.layers.permanent_wilting_point", 4, .NONE, "m3 m-3"}},
@@ -169,28 +170,28 @@ g_alias_table := []Alias_Entry {
 	{"Relhumid", {"climate_data.#last.relhumid", 4, .NONE, ""}},
 	{"residueCutBiomass", {"current_crop_module.residue_cut_biomass", 1, .NONE, "kgDM ha-1"}},
 	{"rootDensity", {"current_crop_module.root_density", 4, .NONE, "m m-3"}},
-	{"RootDep", {"current_crop_module.rooting_depth", -1, .INT, "layer#"}},
+	{"RootDep", {"current_crop_module.rooting_layers", -1, .INT, "layer#"}},
 	{"rootingZone", {"current_crop_module.rooting_zone", -1, .NONE, ""}},
 	{"rootNConcentration", {"current_crop_module.n_concentration_root", 4, .NONE, ""}},
-	{"RootNDef", {"current_crop_module.root_n_redux", 2, .NONE, "0;1"}},
+	{"RootNDef", {"current_crop_module.root_n_reduction", 2, .NONE, "0;1"}},
 	{"RootWaUptak", {"current_crop_module.transpiration", 4, .NONE, "mm"}},
-	{"RunOff", {"soil_moisture.surface_run_off", 1, .NONE, "mm"}},
-	{"Sand", {"soil_column.layers.soil_sand_content", 2, .NONE, "kg kg-1"}},
-	{"Sat", {"soil_column.layers.saturation", 4, .NONE, "m3 m-3"}},
+	{"RunOff", {"soil_moisture.surface_runoff", 1, .NONE, "mm"}},
+	{"Sand", {"soil_column.layers.sand", 2, .NONE, "kg kg-1"}},
+	{"Sat", {"soil_column.layers.pore_volume", 4, .NONE, "m3 m-3"}},
 	{"SnowD", {"soil_moisture.snow_component.snow_depth", 1, .NONE, "mm"}},
-	{"SoilpH", {"soil_column.layers.0.soil_ph", 1, .NONE, ""}},
+	{"SoilpH", {"soil_column.layers.0.ph", 1, .NONE, ""}},
 	// NOTE(deviation): the C++ path goes through soilTemperature's back-pointer
 	// to the same soil column; this one doesn't depend on which soil
 	// temperature implementation runs (plan-crop2ml-modules.md §1.2).
-	{"STemp", {"soil_column.layers.soil_temperature", 1, .NONE, "°C"}},
+	{"STemp", {"soil_column.layers.temperature", 1, .NONE, "°C"}},
 	{"StomRes", {"current_crop_module.stomata_resistance", 2, .NONE, "s m-1"}},
-	{"Stone", {"soil_column.layers.soil_stone_content", 2, .NONE, "kg kg-1"}},
+	{"Stone", {"soil_column.layers.stone_content", 2, .NONE, "kg kg-1"}},
 	{
 		"sumExportedCutBiomass",
 		{"current_crop_module.sum_exported_cut_biomass", 1, .NONE, "kgDM ha-1"},
 	},
-	{"SumNFert", {"sum_fertiliser", 1, .NONE, "kgN ha-1"}},
-	{"SumNOrgFert", {"sum_org_fertiliser", 1, .NONE, "kgN ha-1"}},
+	{"SumNFert", {"sum_mineral_fertilizer", 1, .NONE, "kgN ha-1"}},
+	{"SumNOrgFert", {"sum_organic_fertilizer", 1, .NONE, "kgN ha-1"}},
 	{"SumNUp", {"current_crop_module.sum_total_n_uptake", 2, .NONE, "kgN ha-1"}},
 	{
 		"sumResidueCutBiomass",
@@ -201,7 +202,7 @@ g_alias_table := []Alias_Entry {
 	// NOTE(deviation): the C++ reads soilTemperature's own copy; this is the
 	// soil column's, which MONICA's own step sets to the same value and an
 	// integrated module writes too (plan-crop2ml-modules.md §1.2)
-	{"SurfTemp", {"soil_column.soil_surface_temperature", 1, .NONE, "°C"}},
+	{"SurfTemp", {"soil_column.surface_temperature", 1, .NONE, "°C"}},
 	{"Target", {"current_crop_module.target_n_concentration", 3, .NONE, "kgN ha-1"}},
 	{"Tavg", {"climate_data.#last.tavg", 4, .NONE, ""}},
 	{"TempSum", {"current_crop_module.current_total_temperature_sum", 1, .NONE, "°Cd"}},
@@ -214,8 +215,8 @@ g_alias_table := []Alias_Entry {
 	{"TraDef", {"current_crop_module.transpiration_deficit", 2, .NONE, "0;1"}},
 	{"Transpiration", {"current_crop_module.actual_transpiration", 1, .NONE, "mm"}},
 	{"TraRed", {"current_crop_module.transpiration_reduced", 2, .NONE, "mm"}},
-	{"VernF", {"current_crop_module.vernalisation_factor", 2, .NONE, "0;1"}},
-	{"WaterFlux", {"soil_column.layers.soil_water_flux", 1, .NONE, "mm/d"}},
+	{"VernF", {"current_crop_module.vernalization_factor", 2, .NONE, "0;1"}},
+	{"WaterFlux", {"soil_column.layers.water_flux", 1, .NONE, "mm/d"}},
 	{"Wind", {"climate_data.#last.wind", 4, .NONE, ""}},
 }
 
@@ -253,6 +254,10 @@ g_legacy_aliases: map[string]Alias
 g_legacy_aliases_built: bool
 
 legacy_aliases :: proc(allocator := context.allocator) -> ^map[string]Alias {
+	if sync.atomic_load(&g_legacy_aliases_built) {
+		return &g_legacy_aliases
+	}
+	sync.guard(&g_output_tables_lock)
 	if !g_legacy_aliases_built {
 		// Built once and read for the rest of the process, so NOT from `allocator`
 		// (one request's arena, in a server) - see tools.process_cache_allocator.
@@ -262,7 +267,7 @@ legacy_aliases :: proc(allocator := context.allocator) -> ^map[string]Alias {
 		for e in g_alias_table {
 			g_legacy_aliases[e.name] = e.alias
 		}
-		g_legacy_aliases_built = true
+		sync.atomic_store(&g_legacy_aliases_built, true)
 	}
 	return &g_legacy_aliases
 }

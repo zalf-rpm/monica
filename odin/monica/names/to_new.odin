@@ -82,9 +82,21 @@ to_new :: proc(kind: Names_Kind, j: jx.Value, allocator := context.allocator) ->
 		if jx.get(j, new) != nil {
 			continue
 		}
-		append(&out, jx.Member{key = new, value = mem.value})
+		append(&out, jx.Member{key = new, value = old_value(kind, mem.key, mem.value, allocator)})
 	}
 	return out
+}
+
+// An old name's value as the new name has it: a number in percent where the
+// new name's is a fraction becomes [number, "%"] (which the merges read as
+// percent); anything else stays as it is.
+old_value :: proc(kind: Names_Kind, key: string, v: jx.Value, allocator := context.allocator) -> jx.Value {
+	for o in OLD_NAMES_IN_PERCENT {
+		if o.kind == kind && o.old == key && jx.is_number(v) {
+			return jx.Value(jx.arr(allocator, v, jx.s("%", allocator)))
+		}
+	}
+	return v
 }
 
 // A key of an object of this kind: its new name, the kind of its value (a

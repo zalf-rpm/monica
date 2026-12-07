@@ -169,7 +169,7 @@ read_et_input :: proc(path: string, inputs: []string = nil) -> (in_: etm.Input, 
 	}
 	j := jr.result
 	in_.latitude = jx.double_value(j, "Latitude")
-	in_.height_nn = jx.double_value(j, "HeightNN")
+	in_.elevation = jx.double_value(j, "HeightNN")
 	in_.reference_albedo = jx.double_value(j, "ReferenceAlbedo")
 	in_.evaporation_zeta = jx.double_value(j, "EvaporationZeta")
 	in_.maximum_evaporation_impact_depth = jx.double_value(j, "MaximumEvaporationImpactDepth")
@@ -259,7 +259,7 @@ read_et_daily :: proc(path: string, no_of_layers: int, inputs: []string) -> (day
 		day.date = d.from_iso_date_string(field(fields, col["date"]))
 		ok = ok && d.is_valid(day.date)
 		dy := &day.daily
-		dy.julian_day = int(d.julian_day(day.date))
+		dy.doy = int(d.julian_day(day.date))
 		// every field of Daily, by name
 		for f in reflect.struct_fields_zipped(etm.Daily) {
 			c, has := col[f.name]
