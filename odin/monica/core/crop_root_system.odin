@@ -199,7 +199,9 @@ root_system_step :: proc(
 	for i_layer := 0; i_layer < r.rooting_zone; i_layer += 1 {
 		// Root diameter [m]
 		if aboveground_organ[3] {
-			r.root_diameter[i_layer] = 0.0002 - (f64(i_layer + 1) * 0.00001)
+			// NOTE(deviation): per 10 cm of the layer's bottom depth (the
+			// C++: per layer, which is that with 10 cm layers)
+			r.root_diameter[i_layer] = 0.0002 - (f64(i_layer + 1) * (layer_thickness * 10.0) * 0.00001)
 		} else {
 			r.root_diameter[i_layer] = 0.0001
 		}

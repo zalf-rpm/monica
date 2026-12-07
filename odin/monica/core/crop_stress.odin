@@ -7,6 +7,7 @@ package core
 // parameters.
 
 import p "../params"
+import "core:math"
 import "../../support/cr_math"
 
 // Stress factors: oxygen deficiency, heat, frost and drought impact on fertility
@@ -49,7 +50,13 @@ stress_oxygen_deficiency :: proc(s: ^Crop_Stress, input: Oxygen_Deficiency_In) {
 	sum_soil_moisture := 0.0
 	sum_layers := 0
 	// MP: changed to consider at least first 30 cm and then rooting depth
-	nols := min(max(3, rooting_depth), len(input.soil_layers))
+	// NOTE(deviation): 30 cm in layers (the C++: 3, which is that with 10 cm
+	// layers)
+	layers_30cm := 3
+	if len(input.soil_layers) > 0 && input.soil_layers[0].thickness > 0 {
+		layers_30cm = int(math.ceil(0.3 / input.soil_layers[0].thickness - 1e-9))
+	}
+	nols := min(max(layers_30cm, rooting_depth), len(input.soil_layers))
 	for i := 0; i < nols; i += 1 {
 		sum_saturation += input.soil_layers[i].pore_volume
 		sum_soil_moisture += input.soil_layers[i].moisture

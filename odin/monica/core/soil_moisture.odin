@@ -231,8 +231,11 @@ soil_moisture_step :: proc(
 	// calculates infiltration of water from surface
 	// NOTE(deviation): with infiltration_by_depth, what went straight into the
 	// layers below the top one (see infiltration)
-	deep_fill: [MAX_INFILTRATION_LAYERS]f64
-	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill[:])
+	deep_fill: []f64
+	if sm.mod_params.infiltration_by_depth {
+		deep_fill = make([]f64, sm.no_of_soil_layers, context.temp_allocator)
+	}
+	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill)
 
 	if 0.0 < groundwater_depth_m && groundwater_depth_m <= 10.0 {
 		percolation_with_groundwater(sm, oscill_ground_water_layer)
@@ -246,7 +249,7 @@ soil_moisture_step :: proc(
 	// boundaries of the layers it went to (soil transport moves solutes with it)
 	if sm.mod_params.infiltration_by_depth {
 		passed := 0.0
-		for j := min(MAX_INFILTRATION_LAYERS, sm.no_of_soil_layers) - 1; j >= 1; j -= 1 {
+		for j := len(deep_fill) - 1; j >= 1; j -= 1 {
 			passed += deep_fill[j]
 			sc.layers[j].water_flux += passed
 		}
@@ -296,14 +299,11 @@ soil_moisture_step :: proc(
 	capillary_rise(sm, crop)
 }
 
-// the most layers infiltration_by_depth fills directly
-MAX_INFILTRATION_LAYERS :: 32
-
 // NOTE(deviation): the number of layers down to mod_params.infiltration_depth
 // (at least the top one)
 infiltration_layers :: proc(sm: ^Soil_Moisture) -> int {
 	n := int(sm.mod_params.infiltration_depth / sm.layer_thickness + 0.5)
-	return clamp(n, 1, min(sm.no_of_soil_layers, MAX_INFILTRATION_LAYERS))
+	return clamp(n, 1, sm.no_of_soil_layers)
 }
 
 // C++: void monica::soilmoisture::infiltration(SoilMoisture*, double)
@@ -500,7 +500,9 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 				soil.capillary_rise_rates_get_rate(
 					cr,
 					scl_i.ka5_texture_class,
-					int(groundwater_distance),
+					// NOTE(deviation): the distance in dm, as the table is
+					// (the C++: in layers, which is that with 10 cm layers)
+					max(1, int(libc.round(f64(groundwater_distance) * sm.layer_thickness * 10.0))),
 				),
 			)
 			if sm.available_water[i] < sm.capillary_water70[i] {
@@ -1141,7 +1143,9 @@ evapotranspiration :: proc(
 
 				scl_i := &sc.layers[i_layer]
 
-				if f64(i_layer) >= maximum_evaporation_impact_depth {
+				// NOTE(deviation): the layer's top depth [dm] (the C++: the
+				// layer's index, which is that with 10 cm layers)
+				if f64(i_layer) * (sm.layer_thickness * 10.0) >= maximum_evaporation_impact_depth {
 					// layer is too deep for evaporation
 					e_reducer_2 = 0.0
 				} else {

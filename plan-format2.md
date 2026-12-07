@@ -333,5 +333,14 @@ already.
    calc's operand may name an element (its column); one column may feed several elements.
    Per-event output files - done 2026-12-07: an event's `"file"`, `file_per_event`
    (`sim-out_daily.csv`); `-m` is `file_per_event` now, with a warning (its files were
-   `sim-out_section_daily.csv`) - to go with MONICA 4.0. The 40 × 5 cm check.
+   `sim-out_section_daily.csv`) - to go with MONICA 4.0. The 40 × 5 cm check - started
+   2026-12-07: what tied a depth to a layer index now uses the depth (results with 10 cm
+   layers unchanged): the evaporation depth, the capillary rise table's distance (dm), the
+   oxygen deficiency's 30 cm, the Van Genuchten-Tóth topsoil (30 cm), the root diameter, the
+   infiltration depth (no 32-layer cap). Hohenfinow2 at 5 cm vs 10 cm: ET, evaporation and
+   recharge within about 4-5 %; yields still up to +18 % (silage maize, less water stress).
+   Open (model questions): diffusive N uptake summed without the layer thickness, the
+   per-layer N uptake caps, the dual Kc's 10 cm from the top layer only, the NH4 cap's
+   units, `groundwater_distance <= 1` layer in water uptake and percolation; layer indices
+   given by users (output ranges, a workstep's `layer`, `RootDep`).
 6. Servers: format 2 natively, content hashes; zalfmas_common.

@@ -203,6 +203,7 @@ soil_parameters_merge :: proc(
 	path_to_soil_dir: string,
 	layer_no: int,
 	allocator := context.allocator,
+	layer_thickness := 0.1, // of the simulation's layers (layer_no's)
 ) -> tl.Errors {
 	j := names.to_new(.Soil_Layer, j)
 	es: tl.Errors
@@ -281,7 +282,7 @@ soil_parameters_merge :: proc(
 
 	tl.append_errors(
 		&es,
-		apply_pwp_fc_sat_method(method, sp, layer_no, path_to_soil_dir, allocator),
+		apply_pwp_fc_sat_method(method, sp, layer_no, path_to_soil_dir, allocator, layer_thickness),
 	)
 
 	// restrict FC, PWP and SAT else the water transport algorithm gets instable
@@ -452,6 +453,7 @@ create_equal_sized_soil_pms :: proc(
 				path_to_soil_dir,
 				layer_count + i,
 				allocator,
+				layer_thickness,
 			)
 			append(&soil_pms, sps)
 			if tl.failure(es) {

@@ -551,13 +551,17 @@ update_unset_pwp_fc_sat_from_van_genuchten_vereecken :: proc(sp: ^Soil_Parameter
 }
 
 // C++: Errors Soil::updateUnsetPwpFcSatFromVanGenuchtenToth(SoilParameters*, int layerNo = 0)
+//
+// NOTE(deviation): topsoil is the top 30 cm (the C++: layers 1-3, which is
+// that with 10 cm layers), by the layer's top depth
 update_unset_pwp_fc_sat_from_van_genuchten_toth :: proc(
 	sp: ^Soil_Parameters,
 	layer_no: int = 0,
+	layer_thickness := 0.1,
 ) -> tl.Errors {
 	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_van_genuchten_toth(
-			layer_no <= 3,
+			f64(layer_no - 1) * layer_thickness < 0.3 - 1e-9,
 			sp.sand,
 			sp.clay,
 			sp.stone_content,
@@ -610,6 +614,7 @@ apply_pwp_fc_sat_method :: proc(
 	layer_no: int,
 	path_to_soil_dir: string,
 	allocator := context.allocator,
+	layer_thickness := 0.1,
 ) -> tl.Errors {
 	switch method {
 	case .NONE:
@@ -619,7 +624,7 @@ apply_pwp_fc_sat_method :: proc(
 	case .VAN_GENUCHTEN_VEREECKEN:
 		return update_unset_pwp_fc_sat_from_van_genuchten_vereecken(sp)
 	case .VAN_GENUCHTEN_TOTH:
-		return update_unset_pwp_fc_sat_from_van_genuchten_toth(sp, layer_no)
+		return update_unset_pwp_fc_sat_from_van_genuchten_toth(sp, layer_no, layer_thickness)
 	case .TOTH:
 		return update_unset_pwp_fc_sat_from_toth(sp)
 	}
