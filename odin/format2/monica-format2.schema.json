@@ -2366,8 +2366,10 @@
       "properties": {
         "correction_rain": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "correction_snow": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
+        "dual_kc_without_crop": {"type": "boolean"},
         "evaporation_zeta": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "groundwater_discharge": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "hermes_reducer_with_dual_kc": {"type": "boolean"},
         "hydraulic_conductivity_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "infiltration_by_depth": {"type": "boolean"},
         "infiltration_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m"},
@@ -2390,6 +2392,7 @@
         "snow_retention_capacity_min": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
         "surface_roughness": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m (a guess)"},
         "temperature_limit_for_liquid_water": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
+        "texture_kr": {"type": "boolean"},
         "xsa_critical_soil_moisture": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "SaturatedHydraulicConductivity": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],

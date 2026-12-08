@@ -373,8 +373,10 @@ In: `parameters.soil_moisture`
 |---|---|---|---|
 | `correction_rain` | number | 1 | `CorrectionRain` |
 | `correction_snow` | number | 1 | `CorrectionSnow` |
+| `dual_kc_without_crop` | true/false |  |  |
 | `evaporation_zeta` | number | 1 *(guess)* | `EvaporationZeta` |
 | `groundwater_discharge` | number | 1 *(guess)* | `GroundwaterDischarge` |
+| `hermes_reducer_with_dual_kc` | true/false |  |  |
 | `hydraulic_conductivity_reduction` | number | 0-1 | `HydraulicConductivityRedux`, `hydraulic_conductivity_redux` |
 | `infiltration_by_depth` | true/false |  | `InfiltrationByDepth` |
 | `infiltration_depth` | number | m | `InfiltrationDepth` |
@@ -397,6 +399,7 @@ In: `parameters.soil_moisture`
 | `snow_retention_capacity_min` | number | 0-1 *(guess)* | `SnowRetentionCapacityMin` |
 | `surface_roughness` | number | m *(guess)* | `SurfaceRoughness` |
 | `temperature_limit_for_liquid_water` | number | °C | `TemperatureLimitForLiquidWater` |
+| `texture_kr` | true/false |  |  |
 | `xsa_critical_soil_moisture` | number | 1 *(guess)* | `XSACriticalSoilMoisture` |
 
 ## Soil Temperature

@@ -819,33 +819,34 @@ double dualKcPrecomputation(SoilMoisture *sm, double windSpeed, double tmin, dou
   const double TEW = 1000.0 * (FC0 - 0.5 * WP0) * Ze;
 
   // A. Dynamic REW (FAO-56 Table 19 Mapping via Pedology)
+  // the KA5 classes are upper case (Soil::SoilParameters), so are the cases
   double REW = 0.0;
   std::string ka5Texture = soilColumn.layers[0].vs_SoilTexture;
 
-  if (ka5Texture == "Ss")
+  if (ka5Texture == "SS")
     REW = 2.5;
-  else if (ka5Texture == "Su2" || ka5Texture == "Sl2")
+  else if (ka5Texture == "SU2" || ka5Texture == "SL2")
     REW = 3.5;
-  else if (ka5Texture == "Su3" || ka5Texture == "Sl3")
+  else if (ka5Texture == "SU3" || ka5Texture == "SL3")
     REW = 4.5;
-  else if (ka5Texture == "Su4" || ka5Texture == "Sl4" || ka5Texture == "St2")
+  else if (ka5Texture == "SU4" || ka5Texture == "SL4" || ka5Texture == "ST2")
     REW = 5.5;
-  else if (ka5Texture == "St3" || ka5Texture == "Ls2" || ka5Texture == "Us2")
+  else if (ka5Texture == "ST3" || ka5Texture == "LS2" || ka5Texture == "US2")
     REW = 8.0;
-  else if (ka5Texture == "Uu" || ka5Texture == "Us3" || ka5Texture == "Us4" ||
-           ka5Texture == "Ul2" || ka5Texture == "Ul3" || ka5Texture == "Ul4")
+  else if (ka5Texture == "UU" || ka5Texture == "US3" || ka5Texture == "US4" ||
+           ka5Texture == "UL2" || ka5Texture == "UL3" || ka5Texture == "UL4")
     REW = 8.5;
-  else if (ka5Texture == "Ls3" || ka5Texture == "Ls4" || ka5Texture == "Lu2" ||
-           ka5Texture == "Lu3" || ka5Texture == "Lu4")
+  else if (ka5Texture == "LS3" || ka5Texture == "LS4" || ka5Texture == "LU2" ||
+           ka5Texture == "LU3" || ka5Texture == "LU4")
     REW = 9.0;
-  else if (ka5Texture == "Ut2" || ka5Texture == "Ut3")
+  else if (ka5Texture == "UT2" || ka5Texture == "UT3")
     REW = 9.5;
-  else if (ka5Texture == "Ut4" || ka5Texture == "Lt2" || ka5Texture == "Lt3" || ka5Texture == "Lts")
+  else if (ka5Texture == "UT4" || ka5Texture == "LT2" || ka5Texture == "LT3" || ka5Texture == "LTS")
     REW = 10.5;
-  else if (ka5Texture == "Ts2" || ka5Texture == "Ts3" || ka5Texture == "Ts4" ||
-           ka5Texture == "Tu2" || ka5Texture == "Tu3" || ka5Texture == "Tu4" || ka5Texture == "Tl")
+  else if (ka5Texture == "TS2" || ka5Texture == "TS3" || ka5Texture == "TS4" ||
+           ka5Texture == "TU2" || ka5Texture == "TU3" || ka5Texture == "TU4" || ka5Texture == "TL")
     REW = 11.5;
-  else if (ka5Texture == "Tt")
+  else if (ka5Texture == "TT")
     REW = 12.0;
 
   // Fallback if KA5 lookup is unavailable or fails:

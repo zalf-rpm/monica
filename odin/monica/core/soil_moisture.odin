@@ -26,6 +26,7 @@ import p "../params"
 import "../soil"
 import libc "core:c/libc"
 import "core:fmt"
+import "core:math"
 import "../../support/cr_math"
 
 STOMATA_RESISTANCE :: 100 // FAO default value [s m-1]
@@ -808,23 +809,20 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 // C++: double monica::soilmoisture::dualKcPrecomputation(SoilMoisture*, double,
 //        double, double)
 //
-// Only ever called with crop.has_crop (see evapotranspiration's useDualKc
-// guard), matching the C++'s unchecked `cropModule->` derefs below.
+// kcb and crop_height: the crop's (the C++ reads them from the crop module);
+// 0 and 0 for bare soil (dual_kc_without_crop, not in the C++).
 // daily_sum_irrigation_water stands in for `sm->monica.dailySumIrrigationWater`
 // - see the package comment.
 dual_kc_precomputation :: proc(
 	sm: ^Soil_Moisture,
 	wind_speed, tmin, tmax, precip: f64,
 	daily_sum_irrigation_water: f64,
-	crop: Crop_To_Soil,
+	kcb, crop_height: f64,
 ) -> f64 {
 	e_pot_dual_kc := 0.0 // [mm d-1] replaces (1-beta)*PET per layer
 
 	// ET0 is already in vm_ReferenceEvapotranspiration [mm d-1]
 	et0 := sm.reference_evapotranspiration
-
-	// --- Kcb: basal crop coefficient (interpolated in crop module) ---
-	kcb := crop.kcb_factor
 
 	// --- Calculate Depletion first (FAO-56 §8.3) to inform memory logic ---
 	scl_0 := &sm.soil_column.layers[0]
@@ -836,54 +834,33 @@ dual_kc_precomputation :: proc(
 
 	// A. Dynamic REW (FAO-56 Table 19 Mapping via Pedology)
 	//
-	// NOTE(c++-quirk): these comparisons are against mixed-case strings
-	// ("Ss", "Su2", ...) while real KA5 textures in this port's fixtures are
-	// always uppercase ("SS", "SU2", ...) - so none of these branches ever
-	// match on real data and REW always falls through to the FC0-based
-	// fallback below. Reproduced as-is, not fixed.
+	// NOTE(deviation): the KA5 classes are upper case (soil parameters), so are
+	// the cases now; the C++ compared mixed case ("Ss", "Su2", ...), matched
+	// nothing and always took the FC0-based fallback below. (Fixed in the C++
+	// master too.)
 	rew := 0.0
-	ka5_texture := scl_0.ka5_texture_class
-
-	switch {
-	case ka5_texture == "Ss":
+	switch scl_0.ka5_texture_class {
+	case "SS":
 		rew = 2.5
-	case ka5_texture == "Su2" || ka5_texture == "Sl2":
+	case "SU2", "SL2":
 		rew = 3.5
-	case ka5_texture == "Su3" || ka5_texture == "Sl3":
+	case "SU3", "SL3":
 		rew = 4.5
-	case ka5_texture == "Su4" || ka5_texture == "Sl4" || ka5_texture == "St2":
+	case "SU4", "SL4", "ST2":
 		rew = 5.5
-	case ka5_texture == "St3" || ka5_texture == "Ls2" || ka5_texture == "Us2":
+	case "ST3", "LS2", "US2":
 		rew = 8.0
-	case ka5_texture == "Uu" ||
-	     ka5_texture == "Us3" ||
-	     ka5_texture == "Us4" ||
-	     ka5_texture == "Ul2" ||
-	     ka5_texture == "Ul3" ||
-	     ka5_texture == "Ul4":
+	case "UU", "US3", "US4", "UL2", "UL3", "UL4":
 		rew = 8.5
-	case ka5_texture == "Ls3" ||
-	     ka5_texture == "Ls4" ||
-	     ka5_texture == "Lu2" ||
-	     ka5_texture == "Lu3" ||
-	     ka5_texture == "Lu4":
+	case "LS3", "LS4", "LU2", "LU3", "LU4":
 		rew = 9.0
-	case ka5_texture == "Ut2" || ka5_texture == "Ut3":
+	case "UT2", "UT3":
 		rew = 9.5
-	case ka5_texture == "Ut4" ||
-	     ka5_texture == "Lt2" ||
-	     ka5_texture == "Lt3" ||
-	     ka5_texture == "Lts":
+	case "UT4", "LT2", "LT3", "LTS":
 		rew = 10.5
-	case ka5_texture == "Ts2" ||
-	     ka5_texture == "Ts3" ||
-	     ka5_texture == "Ts4" ||
-	     ka5_texture == "Tu2" ||
-	     ka5_texture == "Tu3" ||
-	     ka5_texture == "Tu4" ||
-	     ka5_texture == "Tl":
+	case "TS2", "TS3", "TS4", "TU2", "TU3", "TU4", "TL":
 		rew = 11.5
-	case ka5_texture == "Tt":
+	case "TT":
 		rew = 12.0
 	}
 
@@ -935,7 +912,9 @@ dual_kc_precomputation :: proc(
 
 	// --- Kr: evaporation reduction coefficient (FAO-56 §8.3) ---
 	kr := 1.0
-	if de > rew {
+	if sm.mod_params.texture_kr && scl_0.sand >= 0.0 && scl_0.clay >= 0.0 {
+		kr = texture_kr(swc0, scl_0.pore_volume, scl_0.sand, scl_0.clay)
+	} else if de > rew {
 		if (tew - rew) > 0.0 {
 			kr = (tew - de) / (tew - rew)
 		} else {
@@ -950,7 +929,7 @@ dual_kc_precomputation :: proc(
 	eo_tmin := 0.6108 * cr_math.exp((17.27 * tmin) / (tmin + 237.3))
 	rh_min := max(5.0, min(100.0, (eo_tmin / eo_tmax) * 100.0))
 	baseline := 1.2 // FAO-56 §6 default for most crops
-	h := max(0.01, crop.crop_height) // native simulated height [m]
+	h := max(0.01, crop_height) // native simulated height [m]
 	kc_max := baseline + (0.04 * (u2 - 2.0) - 0.004 * (rh_min - 45.0)) * cr_math.pow(h / 3.0, 0.3)
 	kc_max = max(kc_max, kcb + 0.05)
 
@@ -972,6 +951,30 @@ dual_kc_precomputation :: proc(
 	sm.ke = ke
 
 	return e_pot_dual_kc
+}
+
+// Not in the C++: the texture-based Kr of Amazirh et al. (2021), Agric. Water
+// Manag. 250, 106827, eqs. 9-11 (the soil evaporative efficiency of Merlin et
+// al. 2011, θ½ from the PTF of Merlin et al. 2016):
+//
+//   Kr = [0.5 - 0.5 cos(π θ / θsat)]^P   (θ < θsat; 1 above)
+//   P  = ln 0.5 / ln[0.5 - 0.5 cos(π θ½ / θsat)]   (Kr(θ½) = 0.5)
+//   θ½ = 0.20 + 0.28 clay - 0.16 sand
+//
+// θ: the top layer's moisture (calibrated with 0-5 cm), θsat its pore volume
+// [m3 m-3]; sand, clay [kg kg-1]. θ½ is kept inside (0, θsat) - a clay soil
+// with a small pore volume would otherwise give P = ∞.
+texture_kr :: proc(moisture, saturation, sand, clay: f64) -> f64 {
+	if saturation <= 0.0 || moisture >= saturation {
+		return 1.0
+	}
+	if moisture <= 0.0 {
+		return 0.0
+	}
+	theta_half := 0.20 + 0.28 * clay - 0.16 * sand // [m3 m-3]
+	theta_half = clamp(theta_half, 0.01 * saturation, 0.99 * saturation)
+	p := cr_math.log(0.5) / cr_math.log(0.5 - 0.5 * cr_math.cos(math.PI * theta_half / saturation))
+	return cr_math.pow(0.5 - 0.5 * cr_math.cos(math.PI * moisture / saturation), p)
 }
 
 // C++: void monica::soilmoisture::evapotranspiration(SoilMoisture*, double,
@@ -1112,11 +1115,16 @@ evapotranspiration :: proc(
 			// -----------------------------------------------------------------
 			// FAO-56 Dual Kc pathway - precompute potential soil evaporation
 			// (E_pot) using the Ke coefficient. Runs ONLY when dualKcMethod is
-			// enabled, a crop is present (vc_DevelopmentalStage > 0), and
-			// crop.has_crop. Otherwise the Single Kc loop runs unchanged.
+			// enabled and a crop has emerged (or, with dual_kc_without_crop, on
+			// every day). Otherwise the Single Kc loop runs unchanged.
 			// -----------------------------------------------------------------
 			e_pot_dual_kc := 0.0
-			use_dual_kc := dual_kc_method && developmental_stage > 0 && crop.has_crop
+			crop_emerged := developmental_stage > 0 && crop.has_crop
+			// NOTE(deviation): dual_kc_without_crop - also bare soil and a sown crop
+			// (Kcb 0, no height); the C++ only with an emerged crop
+			use_dual_kc :=
+				dual_kc_method &&
+				(crop_emerged || (developmental_stage <= 0 && sm.mod_params.dual_kc_without_crop))
 			if use_dual_kc {
 				e_pot_dual_kc = dual_kc_precomputation(
 					sm,
@@ -1125,7 +1133,8 @@ evapotranspiration :: proc(
 					max_air_temp_deg,
 					precip_mm,
 					daily_sum_irrigation_water_mm,
-					crop,
+					crop_emerged ? crop.kcb_factor : 0.0,
+					crop_emerged ? crop.crop_height : 0.0,
 				)
 			} else {
 				sm.ke = 0.0
@@ -1140,6 +1149,11 @@ evapotranspiration :: proc(
 					sm.soil_coverage,
 					potential_evapotranspiration,
 				)
+				// NOTE(deviation): hermes_reducer_with_dual_kc off - Kr alone reduces the
+				// dual Kc's soil evaporation for a dry soil
+				if use_dual_kc && !sm.mod_params.hermes_reducer_with_dual_kc {
+					e_reducer_1 = 1.0
+				}
 
 				scl_i := &sc.layers[i_layer]
 
@@ -1201,9 +1215,12 @@ evapotranspiration :: proc(
 							sm.soil_coverage * e_reducer * potential_evapotranspiration
 					}
 				} else {
-					// no vegetation present - Single Kc / bare soil, always unchanged
+					// no vegetation present - Single Kc / bare soil (or the dual Kc with
+					// dual_kc_without_crop)
 					if snow_depth > 0.0 {
 						sm.evaporation[i_layer] = 0.0
+					} else if use_dual_kc {
+						sm.evaporation[i_layer] = e_reducer * e_pot_dual_kc
 					} else {
 						sm.evaporation[i_layer] = potential_evapotranspiration * e_reducer
 					}

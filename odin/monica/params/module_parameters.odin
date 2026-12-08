@@ -91,6 +91,21 @@ Soil_Moisture_Module_Parameters :: struct {
 	// layer thickness.
 	infiltration_by_depth: bool,
 	infiltration_depth:    f64 `unit:"m"`,
+	// NOTE(deviation): not in the C++; the three only act with the FAO-56 dual Kc
+	// (evapotranspiration_method "FAO-56-Dual"); their defaults are the C++.
+	// dual_kc_without_crop: the soil evaporation also on days without an emerged
+	// crop (bare soil, sown) from the dual Kc - Ke = Kr x Kc_max with Kcb 0 - instead
+	// of the bare-soil Kc x the HERMES reducers (off = the C++: only with a crop).
+	dual_kc_without_crop:        bool,
+	// texture_kr: Kr from the top layer's texture (Amazirh et al. 2021, Merlin et
+	// al. 2016): [0.5 - 0.5 cos(pi theta / theta_sat)]^P, P from theta_1/2 = 0.20 +
+	// 0.28 clay - 0.16 sand, instead of FAO-56's TEW/REW (off = the C++); the FAO
+	// Kr where sand or clay is unknown.
+	texture_kr:                  bool,
+	// hermes_reducer_with_dual_kc: the HERMES moisture reducer (e_reducer_1) also
+	// on the dual Kc's soil evaporation, which Kr already reduces for a dry topsoil
+	// (on = the C++).
+	hermes_reducer_with_dual_kc: bool,
 }
 
 // HERMES' cap of the potential evapotranspiration, MONICA's literal 6.5 so far
@@ -98,12 +113,13 @@ DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION :: 6.5 // [mm d-1]
 // MONICA's original layer thickness, used with infiltration_by_depth
 DEFAULT_INFILTRATION_DEPTH :: 0.1 // [m]
 
-// all C++ defaults are 0.0, so the Odin zero value matches - except the cap
-// and the infiltration depth (both not in the C++)
+// all C++ defaults are 0.0, so the Odin zero value matches - except the cap,
+// the infiltration depth and hermes_reducer_with_dual_kc (not in the C++)
 make_soil_moisture_module_parameters :: proc() -> Soil_Moisture_Module_Parameters {
 	return {
 		max_potential_evapotranspiration = DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION,
 		infiltration_depth = DEFAULT_INFILTRATION_DEPTH,
+		hermes_reducer_with_dual_kc = true,
 	}
 }
 
@@ -158,6 +174,9 @@ soil_moisture_module_parameters_merge :: proc(
 	jx.set_bool_value(&smp.pond_evaporation_by_coverage, j, "pond_evaporation_by_coverage")
 	jx.set_bool_value(&smp.infiltration_by_depth, j, "infiltration_by_depth")
 	jx.set_double_value(&smp.infiltration_depth, j, "infiltration_depth")
+	jx.set_bool_value(&smp.dual_kc_without_crop, j, "dual_kc_without_crop")
+	jx.set_bool_value(&smp.texture_kr, j, "texture_kr")
+	jx.set_bool_value(&smp.hermes_reducer_with_dual_kc, j, "hermes_reducer_with_dual_kc")
 
 	return res
 }
@@ -197,6 +216,9 @@ soil_moisture_module_parameters_to_json :: proc(
 		{"PondEvaporationByCoverage", jx.b(smp.pond_evaporation_by_coverage)},
 		{"InfiltrationByDepth", jx.b(smp.infiltration_by_depth)},
 		{"InfiltrationDepth", jx.f(smp.infiltration_depth)},
+		{"dual_kc_without_crop", jx.b(smp.dual_kc_without_crop)},
+		{"texture_kr", jx.b(smp.texture_kr)},
+		{"hermes_reducer_with_dual_kc", jx.b(smp.hermes_reducer_with_dual_kc)},
 	)
 }
 

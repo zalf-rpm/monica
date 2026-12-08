@@ -450,6 +450,9 @@ NAMES_SOIL_MOISTURE := [?]Name{
 	{"pond_evaporation_by_coverage", "PondEvaporationByCoverage", .None},
 	{"infiltration_by_depth", "InfiltrationByDepth", .None},
 	{"infiltration_depth", "InfiltrationDepth", .None},
+	{"dual_kc_without_crop", "dual_kc_without_crop", .None},
+	{"texture_kr", "texture_kr", .None},
+	{"hermes_reducer_with_dual_kc", "hermes_reducer_with_dual_kc", .None},
 }
 
 @(rodata)
