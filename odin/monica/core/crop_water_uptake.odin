@@ -265,19 +265,14 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 			if remaining_total_root_effectivity <= 0.0 {
 				remaining_total_root_effectivity = 0.00001
 			}
-			// what the layer can't give: the planned uptake beyond the water
-			// above the wilting point (at most the planned uptake - the
-			// moisture may be below the wilting point)
+			// what the layer can't give: the planned uptake beyond its water
+			// above the wilting point (none if the moisture is below it)
 			layer := input.soil_layers[i_layer]
-			uptake := mm_to_moisture(w.transpiration[i_layer], layer_thickness) // [m3 m-3]
-			available := layer.moisture - layer.permanent_wilting_point // [m3 m-3]
-			w.potential_transpiration_deficit = 0.0 // [mm]
-			if uptake > available {
-				w.potential_transpiration_deficit = min(
-					moisture_to_mm(uptake - available, layer_thickness),
-					w.transpiration[i_layer],
-				)
-			}
+			available := max(
+				0.0,
+				moisture_to_mm(layer.moisture - layer.permanent_wilting_point, layer_thickness),
+			) // [mm]
+			w.potential_transpiration_deficit = max(0.0, w.transpiration[i_layer] - available) // [mm]
 			w.transpiration_reduced =
 				w.transpiration[i_layer] * (1.0 - w.transpiration_reduction[i_layer])
 
