@@ -4009,44 +4009,38 @@ void CropModule::fc_CropWaterUptake(size_t vc_GroundwaterTable, double vw_GrossP
       }
     }
 
-    for (size_t i_Layer = 0; i_Layer < min(vc_RootingZone, vc_GroundwaterTable + 1); i_Layer++) {
+    // What a layer can't give goes to the deeper root layers (HERMES: wetter
+    // roots below compensate), except from the deepest 10 cm of the root
+    // zone: there it is lost - the water stress. (Only from the deepest layer
+    // would make the stress depend on the layer thickness: the thinner the
+    // layers, the less would be lost.)
+    const size_t rootLayers = min(vc_RootingZone, vc_GroundwaterTable + 1);
+    const size_t layersInLast10cm = max(size_t(1), size_t(std::round(0.1 / layerThickness)));
+    for (size_t i_Layer = 0; i_Layer < rootLayers; i_Layer++) {
       vc_RemainingTotalRootEffectivity -=
           vc_RootEffectivity[i_Layer] * vc_RootDensity[i_Layer]; // [m m-3]
 
       if (vc_RemainingTotalRootEffectivity <= 0.0) {
         vc_RemainingTotalRootEffectivity = 0.00001;
       }
-      if (((vc_Transpiration[i_Layer] / 1000.0) / layerThickness) >
-          ((soilColumn[i_Layer].get_Vs_SoilMoisture_m3() -
-            soilColumn[i_Layer].vs_PermanentWiltingPoint()))) {
-        vc_PotentialTranspirationDeficit =
-            (((vc_Transpiration[i_Layer] / 1000.0) / layerThickness) -
-             (soilColumn[i_Layer].get_Vs_SoilMoisture_m3() -
-              soilColumn[i_Layer].vs_PermanentWiltingPoint())) *
-            layerThickness * 1000.0; // [mm]
-        if (vc_PotentialTranspirationDeficit < 0.0) {
-          vc_PotentialTranspirationDeficit = 0.0;
-        }
-        if (vc_PotentialTranspirationDeficit > vc_Transpiration[i_Layer]) {
-          vc_PotentialTranspirationDeficit = vc_Transpiration[i_Layer]; //[mm]
-        }
-      } else {
-        vc_PotentialTranspirationDeficit = 0.0;
-      }
+      // what the layer can't give: the planned uptake beyond its water above
+      // the wilting point (none if the moisture is below it)
+      const double availableWater =
+          max(0.0, (soilColumn[i_Layer].get_Vs_SoilMoisture_m3() -
+                    soilColumn[i_Layer].vs_PermanentWiltingPoint()) *
+                       layerThickness * 1000.0); // [mm]
+      vc_PotentialTranspirationDeficit = max(0.0, vc_Transpiration[i_Layer] - availableWater); // [mm]
       vc_TranspirationReduced = vc_Transpiration[i_Layer] * (1.0 - vc_TranspirationRedux[i_Layer]);
 
       //! @todo Claas: How can we lower the groundwater table if crop water
       //! uptake is restricted in that layer?
       vc_ActualTranspirationDeficit =
           max(vc_TranspirationReduced, vc_PotentialTranspirationDeficit); //[mm]
-      if (vc_ActualTranspirationDeficit > 0.0) {
-        if (i_Layer < min(vc_RootingZone, vc_GroundwaterTable + 1)) {
-          for (size_t i_Layer2 = i_Layer + 1;
-               i_Layer2 < min(vc_RootingZone, vc_GroundwaterTable + 1); i_Layer2++) {
-            vc_Transpiration[i_Layer2] += vc_ActualTranspirationDeficit *
-                                          (vc_RootEffectivity[i_Layer2] * vc_RootDensity[i_Layer2] /
-                                           vc_RemainingTotalRootEffectivity);
-          }
+      if (vc_ActualTranspirationDeficit > 0.0 && i_Layer + layersInLast10cm < rootLayers) {
+        for (size_t i_Layer2 = i_Layer + 1; i_Layer2 < rootLayers; i_Layer2++) {
+          vc_Transpiration[i_Layer2] += vc_ActualTranspirationDeficit *
+                                        (vc_RootEffectivity[i_Layer2] * vc_RootDensity[i_Layer2] /
+                                         vc_RemainingTotalRootEffectivity);
         }
       }
       vc_Transpiration[i_Layer] = vc_Transpiration[i_Layer] - vc_ActualTranspirationDeficit;
