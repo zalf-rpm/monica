@@ -3928,10 +3928,12 @@ void CropModule::fc_CropWaterUptake(size_t vc_GroundwaterTable, double vw_GrossP
       vc_TranspirationDeficit = 1.0;
     }
 
-    int vm_GroundwaterDistance = (int)vc_GroundwaterTable - (int)vc_RootingDepth;
-    // std::cout << "vm_GroundwaterDistance: " << vm_GroundwaterDistance <<
-    // std::endl;
-    if (vm_GroundwaterDistance <= 1)
+    // no water stress with the groundwater at most 10 cm below the roots
+    // (with 10 cm layers: one layer between them; it was one layer at any
+    // thickness)
+    const double vm_GroundwaterDistance =
+        double(int(vc_GroundwaterTable) - int(vc_RootingDepth)) * layerThickness; // [m]
+    if (vm_GroundwaterDistance <= 0.1 + 1e-9)
       vc_TranspirationDeficit = 1.0;
     if (!pc_WaterDeficitResponseOn)
       vc_TranspirationDeficit = 1.0;
