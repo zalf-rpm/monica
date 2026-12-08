@@ -166,5 +166,12 @@ potato, wheat, w. barley, s. barley, rape).
   only with a crop (today) the method changes at emergence; the texture Kr,
   made for bare soil, only acts with `dual_kc_without_crop`.
 
-Scenario documents and outputs were in `/tmp/claude-1000/kc/` (generated from
-`odin/format2/hohenfinow2.jsonc`); the summary script `/tmp/claude-1000/kcana/ana.py`.
+The runs: `odin/tools/kc_evaporation_options.py` writes the scenario documents
+(from `odin/format2/hohenfinow2.jsonc`), runs them and prints the tables:
+
+    cd odin
+    MONICA_PARAMETERS=/path/to/monica-parameters \
+      pixi run python tools/kc_evaporation_options.py --out /tmp/kc-runs
+
+D0bug needs a monica-run from before the REW fix (`--bug-exe`, a build of
+f421b199 or earlier); without it the scenario is left out.
