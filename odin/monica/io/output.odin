@@ -63,8 +63,15 @@ OId :: struct {
 	organ:           OId_Organ, // C++ default: UNDEFINED_ORGAN
 	from_layer:      int, // C++ default: -1
 	to_layer:        int, // C++ default: -1
+	// Not in the C++: a depth range [m], e.g. ["Mois", {"depth": [0, 0.3]}] -
+	// one value aggregated over the layers' parts inside it, whatever the
+	// layers (oid_is_depth_range). from_layer/to_layer then span all the
+	// layers (0, DEPTH_RANGE_TO_LAYER), so the organic outputs' clamp still
+	// applies.
+	from_depth:      f64, // -1 = no depth range
+	to_depth:        f64,
 
-	path:            string, // "" for lambda-backed oids
+	path:           string, // "" for lambda-backed oids
 	// OId is copied by value all over this port (`oid := oid_in`), so the
 	// plan MUST be a pointer into a setup-time allocation and never an owned
 	// value - see the risk register in plan-reflective-outputs.md §8.
@@ -86,6 +93,8 @@ make_default_oid :: proc() -> OId {
 		organ = .UNDEFINED_ORGAN,
 		from_layer = -1,
 		to_layer = -1,
+		from_depth = -1,
+		to_depth = -1,
 		round_to_digits = -1,
 		cast_to = .NONE,
 	}
@@ -94,6 +103,15 @@ make_default_oid :: proc() -> OId {
 // C++: inline bool oid::isRange(const OId*)
 oid_is_range :: proc(oid: ^OId) -> bool {
 	return oid.from_layer >= 0 && oid.to_layer >= 0
+}
+
+// a depth range's to_layer: all the layers (get_complex_values stops at the
+// column's last one)
+DEPTH_RANGE_TO_LAYER :: 1 << 30
+
+// Not in the C++: whether the oid is a depth range (from_depth/to_depth).
+oid_is_depth_range :: proc(oid: ^OId) -> bool {
+	return oid.from_depth >= 0 && oid.to_depth > oid.from_depth
 }
 
 // C++: inline bool oid::isOrgan(const OId*)
@@ -157,6 +175,10 @@ oid_to_string :: proc(
 	if oid_is_organ(oid) {
 		strings.write_string(&b, ", ")
 		strings.write_string(&b, oid_organ_to_string(oid.organ))
+	} else if oid_is_depth_range(oid) {
+		fmt.sbprintf(&b, ", {{depth: [%g, %g, ", oid.from_depth, oid.to_depth)
+		strings.write_string(&b, oid_op_to_string(oid.layer_agg_op))
+		strings.write_string(&b, "]}")
 	} else if oid_is_range(oid) {
 		fmt.sbprintf(&b, ", [%d, %d", oid.from_layer + 1, oid.to_layer + 1)
 		if oid.layer_agg_op != .NONE {
@@ -226,7 +248,7 @@ make_output :: proc(error: string, allocator := context.allocator) -> Output {
 
 // C++: json11::Json oid::to_json(const OId*)
 oid_to_json :: proc(oid: ^OId, allocator := context.allocator) -> jx.Value {
-	return jx.obj(
+	j := jx.obj(
 		allocator,
 		{"type", jx.sl("OId")},
 		{"id", jx.i(oid.id)},
@@ -241,6 +263,13 @@ oid_to_json :: proc(oid: ^OId, allocator := context.allocator) -> jx.Value {
 		{"fromLayer", jx.i(oid.from_layer)},
 		{"toLayer", jx.i(oid.to_layer)},
 	)
+	if oid_is_depth_range(oid) { 	// not in the C++
+		o := j.(jx.Object)
+		jx.obj_put(&o, "fromDepth", jx.f(oid.from_depth))
+		jx.obj_put(&o, "toDepth", jx.f(oid.to_depth))
+		j = jx.Value(o)
+	}
+	return j
 }
 
 // C++: json11::Json output::to_json(const Output*)

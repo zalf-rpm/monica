@@ -44,6 +44,7 @@ import d "../../support/date"
 import jx "../../support/jsonx"
 import rp "../../support/reflectpath"
 import tl "../../support/tools"
+import un "../../support/units"
 import core "../core"
 import p "../params"
 import "core:fmt"
@@ -152,6 +153,10 @@ get_complex_values :: proc(
 		oid.from_layer = int(oid.organ)
 	}
 
+	if oid_is_depth_range(&oid) {
+		return jx.f(get_depth_range_value(model, oid, get_value))
+	}
+
 	multiple_values := make([dynamic]jx.Value, 0, allocator)
 	vs := make([dynamic]f64, 0, allocator)
 	for i := oid.from_layer; i <= oid.to_layer; i += 1 {
@@ -180,6 +185,58 @@ get_complex_values :: proc(
 	return jx.f(apply_oid_op(oid.layer_agg_op, vs[:]))
 }
 
+// Not in the C++: a depth range's value (oid_is_depth_range) - each layer
+// counts with its part inside [from_depth, to_depth): AVG averages by that
+// part's thickness (a state such as Mois), SUM adds the layer's share (an
+// amount per layer such as N [kg ha-1]); MIN, MAX, ... take the layers that
+// reach into the range. Only the soil column's layers (and those up to
+// to_layer, the organic outputs' clamp) count; nothing in the range gives 0.
+@(private)
+get_depth_range_value :: proc(
+	model: ^core.Monica_Model,
+	oid: OId,
+	get_value: proc(_: ^core.Monica_Model, _: int) -> f64,
+) -> f64 {
+	EPS :: 1e-9 // [m] the layers' summed depths aren't exact (3 x 0.1 > 0.3)
+	layers := model.soil_column.layers[:]
+	vs := make([dynamic]f64, 0, len(layers), context.temp_allocator)
+	weighted_sum, covered := 0.0, 0.0
+	top := 0.0
+	for i := 0; i < len(layers) && i <= oid.to_layer; i += 1 {
+		thickness := layers[i].thickness
+		bottom := top + thickness
+		inside := min(bottom, oid.to_depth) - max(top, oid.from_depth) // [m]
+		top = bottom
+		if inside <= EPS {
+			if bottom >= oid.to_depth {
+				break
+			}
+			continue
+		}
+		v := 0.0
+		if oid.plan != nil {
+			v, _ = rp.resolve_f64(oid.plan, model_root(model), i)
+		} else {
+			v = get_value(model, i)
+		}
+		append(&vs, v)
+		#partial switch oid.layer_agg_op {
+		case .AVG:
+			weighted_sum += v * inside
+			covered += inside
+		case .SUM:
+			weighted_sum += v * inside / thickness
+		}
+	}
+	#partial switch oid.layer_agg_op {
+	case .AVG:
+		return covered > 0 ? weighted_sum / covered : 0.0
+	case .SUM:
+		return weighted_sum
+	}
+	return apply_oid_op(oid.layer_agg_op, vs[:])
+}
+
 // C++: void setComplexValues(OId, function<void(int, Json)>, Json) - the
 // setfs-side counterpart to get_complex_values, used by the SetValue
 // workstep. set_value takes `model` as an explicit parameter for the same
@@ -198,6 +255,10 @@ set_complex_values :: proc(
 	}
 
 	if jx.is_object(value) || jx.is_null(value) {
+		return
+	}
+	if oid_is_depth_range(&oid) { 	// one value for parts of layers: nothing to set
+		fmt.eprintfln("SetValue: %s - a depth range can't be set, give layers", oid.json_input)
 		return
 	}
 
@@ -360,8 +421,18 @@ oid_organ_of :: proc(arr: []jx.Value, index: int, def: OId_Organ = .UNDEFINED_OR
 // time-aggregation op depending on its JSON type. Lifted verbatim so the
 // object form's "layers" key means exactly what the array form's slot 1
 // means (plan-reflective-outputs.md §2.6).
+//
+// Not in the C++: an object, {"depth": [from, to, op]} - a depth range
+// (oid_apply_depth); msg says what's wrong with it.
 @(private)
-oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) {
+oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) -> (msg: string) {
+	if jx.is_object(val1) {
+		depthj := jx.get(val1, "depth")
+		if jx.is_null(depthj) || len(jx.object_items(val1)) != 1 {
+			return "the layers' object takes only \"depth\": [from, to, op]"
+		}
+		return oid_apply_depth(oid, depthj)
+	}
 	if jx.is_number(val1) {
 		oid.from_layer = jx.int_value_of(val1) - 1
 		oid.to_layer = oid.from_layer
@@ -396,6 +467,50 @@ oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) {
 			oid.layer_agg_op = oid_aggregation_op(arr2, 2, .AVG)
 		}
 	}
+	return ""
+}
+
+// Not in the C++: a depth range, [from, to] or [from, to, op] - from and to
+// in m, or [v, "cm"] (any length unit); op: how the layers in it make one
+// value, AVG (the default), SUM, MIN, MAX, MEDIAN, FIRST, LAST - not NONE.
+@(private)
+oid_apply_depth :: proc(oid: ^OId, depthj: jx.Value) -> (msg: string) {
+	USAGE :: "\"depth\" is [from, to] or [from, to, op] (m, or [v, \"cm\"])"
+	arr := jx.array_items(depthj)
+	if !jx.is_array(depthj) || len(arr) < 2 || len(arr) > 3 {
+		return USAGE
+	}
+	depths: [2]f64
+	for k in 0 ..< 2 {
+		dj := arr[k]
+		if jx.is_number(dj) {
+			depths[k] = jx.number_value(dj)
+			continue
+		}
+		vu := jx.array_items(dj)
+		if !jx.is_array(dj) || len(vu) != 2 || !jx.is_number(vu[0]) || !jx.is_string(vu[1]) {
+			return USAGE
+		}
+		c, err := un.conversion(jx.string_value_of(vu[1]), "m")
+		if err != "" {
+			return err
+		}
+		depths[k] = un.apply(c, jx.number_value(vu[0]))
+	}
+	if !(0 <= depths[0] && depths[0] < depths[1]) {
+		return "\"depth\" needs 0 <= from < to"
+	}
+	op := OId_Op.AVG
+	if len(arr) == 3 {
+		op = oid_aggregation_op(arr, 2)
+		if op == .UNDEFINED_OP || op == .NONE {
+			return "a depth range's op is AVG, SUM, MIN, MAX, MEDIAN, FIRST or LAST"
+		}
+	}
+	oid.from_depth, oid.to_depth = depths[0], depths[1]
+	oid.layer_agg_op = op
+	oid.from_layer, oid.to_layer = 0, DEPTH_RANGE_TO_LAYER
+	return ""
 }
 
 @(private)
@@ -455,7 +570,10 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator) -> (oid: OId, ok
 		oid.cast_to = .INT
 	}
 	if layersj := jx.get(idj, "layers"); !jx.is_null(layersj) {
-		oid_apply_slot1(&oid, layersj)
+		if msg := oid_apply_slot1(&oid, layersj); msg != "" {
+			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
+			return oid, false
+		}
 	}
 	if organj := jx.get(idj, "organ"); jx.is_string(organj) {
 		oid.organ = oid_organ_of([]jx.Value{organj}, 0, .UNDEFINED_ORGAN)
@@ -513,7 +631,10 @@ parse_output_ids :: proc(
 			oid.json_input = jx.dump(idj, allocator)
 
 			if len(arr) >= 2 {
-				oid_apply_slot1(&oid, arr[1])
+				if msg := oid_apply_slot1(&oid, arr[1]); msg != "" {
+					fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+					continue
+				}
 			}
 			if len(arr) >= 3 {
 				oid.time_agg_op = oid_aggregation_op(arr, 2, .AVG)

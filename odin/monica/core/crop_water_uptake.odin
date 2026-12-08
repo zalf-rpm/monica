@@ -306,8 +306,12 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 			w.transpiration_deficit = 1.0
 		}
 
-		groundwater_distance := groundwater_table_layer_idx - input.rooting_layers
-		if groundwater_distance <= 1 {
+		// no water stress with the groundwater at most 10 cm below the roots
+		// (with 10 cm layers: one layer between them; it was one layer at
+		// any thickness)
+		groundwater_distance :=
+			f64(groundwater_table_layer_idx - input.rooting_layers) * layer_thickness // [m]
+		if groundwater_distance <= 0.1 + 1e-9 {
 			w.transpiration_deficit = 1.0
 		}
 		if !input.water_deficit_response_on {

@@ -339,8 +339,13 @@ already.
    oxygen deficiency's 30 cm, the Van Genuchten-Tóth topsoil (30 cm), the root diameter, the
    infiltration depth (no 32-layer cap). Hohenfinow2 at 5 cm vs 10 cm: ET, evaporation and
    recharge within about 4-5 %; yields still up to +18 % (silage maize, less water stress).
-   Open (model questions): diffusive N uptake summed without the layer thickness, the
-   per-layer N uptake caps, the dual Kc's 10 cm from the top layer only, the NH4 cap's
-   units, `groundwater_distance <= 1` layer in water uptake and percolation; layer indices
-   given by users (output ranges, a workstep's `layer`, `RootDep`).
+   Then (2026-12-08, also in the C++, the same at 10 cm): the water uptake's deficit is
+   lost from the deepest 10 cm of the root zone (was: the deepest layer); no water stress
+   with the groundwater at most 10 cm below the roots (was: one layer). The percolation's
+   `groundwater_table_layer <= 1` stays in layers (the next layer is saturated). Layer
+   indices given by users stay (the layers belong to the setup); outputs also take depth
+   ranges, `["Mois", {"depth": [0, 0.3]}]`, and `RootingDepth` [m]. Left at 5 cm: the
+   per-layer soil evaporation (maize), the root zone rounded to layers (rye). Open (model
+   questions): diffusive N uptake summed without the layer thickness, the per-layer N
+   uptake caps, the dual Kc's 10 cm from the top layer only, the NH4 cap's units.
 6. Servers: format 2 natively, content hashes; zalfmas_common.

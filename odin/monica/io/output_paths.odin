@@ -171,7 +171,8 @@ g_alias_table := []Alias_Entry {
 	{"residueCutBiomass", {"current_crop_module.residue_cut_biomass", 1, .NONE, "kgDM ha-1"}},
 	{"rootDensity", {"current_crop_module.root_density", 4, .NONE, "m m-3"}},
 	{"RootDep", {"current_crop_module.rooting_layers", -1, .INT, "layer#"}},
-	{"rootingZone", {"current_crop_module.rooting_zone", -1, .NONE, ""}},
+	{"RootingDepth", {"current_crop_module.rooting_depth", 3, .NONE, "m"}}, // not in the C++
+	{"rootingZone", {"current_crop_module.rooting_zone", -1, .NONE, "layer#"}},
 	{"rootNConcentration", {"current_crop_module.n_concentration_root", 4, .NONE, ""}},
 	{"RootNDef", {"current_crop_module.root_n_reduction", 2, .NONE, "0;1"}},
 	{"RootWaUptak", {"current_crop_module.transpiration", 4, .NONE, "mm"}},

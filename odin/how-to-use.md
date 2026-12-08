@@ -312,6 +312,16 @@ gets one named after `output.file` and the event: `sim-out_daily.csv`,
 `sim-out_crop.csv`. (`monica-run -m` does that too, with a warning; it was
 `sim-out_section_daily.csv`.)
 
+A value per soil layer is given for layers, `["Mois", [1, 3]]` (one column
+each) or `["Mois", [1, 3, "AVG"]]` (one value), or for a depth range, whatever
+the layers: `["Mois", {"depth": [0, 0.3]}]` - the layers' parts in 0-0.3 m,
+averaged by their thickness (`AVG`, the default). `[from, to, op]` takes
+`SUM` (each layer adds its share; for amounts per layer such as `Nmin`
+[kgN ha-1] - a value per volume such as `NO3` [kgN m-3] gives more with
+thinner layers), `MIN`, `MAX`, `MEDIAN`, `FIRST`, `LAST`; the depths are in m
+or e.g. `[30, "cm"]`. In the object form: `"layers": {"depth": [0, 0.3]}`.
+`RootDep` is the rooting depth in layers, `RootingDepth` in m.
+
 Output columns can name any value by path (`plan-reflective-outputs.md`), with
 its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
 
