@@ -24,6 +24,7 @@ OId_Op :: enum {
 	LAST,
 	NONE,
 	UNDEFINED_OP,
+	INT, // not in the C++: integrate over depth (value x thickness, summed)
 }
 
 // C++: enum OId::ORGAN
@@ -138,6 +139,8 @@ oid_op_to_string :: proc(op: OId_Op) -> string {
 		return "LAST"
 	case .NONE:
 		return "NONE"
+	case .INT:
+		return "INT"
 	case .UNDEFINED_OP:
 	}
 	return "undef"

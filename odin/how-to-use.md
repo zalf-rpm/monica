@@ -316,10 +316,13 @@ A value per soil layer is given for layers, `["Mois", [1, 3]]` (one column
 each) or `["Mois", [1, 3, "AVG"]]` (one value), or for a depth range, whatever
 the layers: `["Mois", {"depth": [0, 0.3]}]` - the layers' parts in 0-0.3 m,
 averaged by their thickness (`AVG`, the default). `[from, to, op]` takes
-`SUM` (each layer adds its share; for amounts per layer such as `Nmin`
-[kgN ha-1] - a value per volume such as `NO3` [kgN m-3] gives more with
-thinner layers), `MIN`, `MAX`, `MEDIAN`, `FIRST`, `LAST`; the depths are in m
-or e.g. `[30, "cm"]`. In the object form: `"layers": {"depth": [0, 0.3]}`.
+`INT` (integrates: value × thickness, summed - for values per volume, e.g.
+`NO3` [kgN m-3] gives kgN m-2, `Mois` m of water), `SUM` (each layer adds its
+share - for amounts per layer such as `Nmin` [kgN ha-1]), `MIN`, `MAX`,
+`MEDIAN`, `FIRST`, `LAST`; the depths are in m or e.g. `[30, "cm"]`. In the
+object form: `"layers": {"depth": [0, 0.3]}`. `INT` works for layers too,
+`["NO3", [1, 3, "INT"]]`. A warning points at `SUM` over a depth of a value
+per volume (more with thinner layers) and at `INT` of one that isn't.
 `RootDep` is the rooting depth in layers, `RootingDepth` in m.
 
 Output columns can name any value by path (`plan-reflective-outputs.md`), with

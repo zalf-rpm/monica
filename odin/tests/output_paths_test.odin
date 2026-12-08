@@ -172,3 +172,20 @@ test_output_depth_range :: proc(t: ^testing.T) {
 	testing.expect(t, abs(oids[1].from_depth - 0.1) < 1e-12 && oids[1].to_depth == 0.5 && oids[1].layer_agg_op == .SUM)
 	testing.expect(t, oids[2].to_depth == 1 && oids[2].layer_agg_op == .MAX)
 }
+
+// INT integrates over layers or a depth (value x thickness): the column's
+// unit times m; not over time, not over organs.
+@(test)
+test_output_int_op :: proc(t: ^testing.T) {
+	jr := jx.parse_json_string(
+		`[["NO3", [1, 3, "INT"]], ["Mois", {"depth": [0, 0.3, "INT"]}],
+		  ["Precip", "INT"], ["OrgBiom", ["Root", "INT"]]]`,
+		context.temp_allocator,
+	)
+	oids := mio.parse_output_ids(jx.array_items(jr.result), allocator = context.temp_allocator)
+	if !testing.expectf(t, len(oids) == 2, "2 of the 4 are valid, got %d", len(oids)) {
+		return
+	}
+	testing.expectf(t, oids[0].layer_agg_op == .INT && oids[0].unit == "kgN m-2", "NO3: %v [%s]", oids[0].layer_agg_op, oids[0].unit)
+	testing.expectf(t, oids[1].layer_agg_op == .INT && oids[1].unit == "m", "Mois: %v [%s]", oids[1].layer_agg_op, oids[1].unit)
+}

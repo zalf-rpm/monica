@@ -79,7 +79,7 @@ apply_oid_op :: proc(op: OId_Op, vs: []f64) -> f64 {
 			v = sum / f64(len(vs))
 		case .MEDIAN:
 			v = tl.median(vs)
-		case .SUM:
+		case .SUM, .INT: // INT: the values already times the thickness
 			sum := 0.0
 			for x in vs {
 				sum += x
@@ -174,6 +174,9 @@ get_complex_values :: proc(
 		}
 		if oid.layer_agg_op == .NONE {
 			append(&multiple_values, jx.f(round_or_not(v, round_to_digits)))
+		} else if oid.layer_agg_op == .INT { 	// not in the C++
+			layers := model.soil_column.layers[:]
+			append(&vs, 0 <= i && i < len(layers) ? v * layers[i].thickness : 0.0)
 		} else {
 			append(&vs, v)
 		}
@@ -188,7 +191,8 @@ get_complex_values :: proc(
 // Not in the C++: a depth range's value (oid_is_depth_range) - each layer
 // counts with its part inside [from_depth, to_depth): AVG averages by that
 // part's thickness (a state such as Mois), SUM adds the layer's share (an
-// amount per layer such as N [kg ha-1]); MIN, MAX, ... take the layers that
+// amount per layer such as Nmin [kgN ha-1]), INT adds value x the part's
+// thickness (a value per volume such as NO3 [kgN m-3]); MIN, MAX, ... take the layers that
 // reach into the range. Only the soil column's layers (and those up to
 // to_layer, the organic outputs' clamp) count; nothing in the range gives 0.
 @(private)
@@ -226,12 +230,14 @@ get_depth_range_value :: proc(
 			covered += inside
 		case .SUM:
 			weighted_sum += v * inside / thickness
+		case .INT:
+			weighted_sum += v * inside
 		}
 	}
 	#partial switch oid.layer_agg_op {
 	case .AVG:
 		return covered > 0 ? weighted_sum / covered : 0.0
-	case .SUM:
+	case .SUM, .INT:
 		return weighted_sum
 	}
 	return apply_oid_op(oid.layer_agg_op, vs[:])
@@ -388,6 +394,8 @@ oid_aggregation_op :: proc(arr: []jx.Value, index: int, def: OId_Op = .UNDEFINED
 			return .LAST
 		case "NONE":
 			return .NONE
+		case "INT":
+			return .INT
 		}
 	}
 	return def
@@ -472,7 +480,7 @@ oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) -> (msg: string) {
 
 // Not in the C++: a depth range, [from, to] or [from, to, op] - from and to
 // in m, or [v, "cm"] (any length unit); op: how the layers in it make one
-// value, AVG (the default), SUM, MIN, MAX, MEDIAN, FIRST, LAST - not NONE.
+// value, AVG (the default), SUM, INT, MIN, MAX, MEDIAN, FIRST, LAST - not NONE.
 @(private)
 oid_apply_depth :: proc(oid: ^OId, depthj: jx.Value) -> (msg: string) {
 	USAGE :: "\"depth\" is [from, to] or [from, to, op] (m, or [v, \"cm\"])"
@@ -504,13 +512,72 @@ oid_apply_depth :: proc(oid: ^OId, depthj: jx.Value) -> (msg: string) {
 	if len(arr) == 3 {
 		op = oid_aggregation_op(arr, 2)
 		if op == .UNDEFINED_OP || op == .NONE {
-			return "a depth range's op is AVG, SUM, MIN, MAX, MEDIAN, FIRST or LAST"
+			return "a depth range's op is AVG, SUM, INT, MIN, MAX, MEDIAN, FIRST or LAST"
 		}
 	}
 	oid.from_depth, oid.to_depth = depths[0], depths[1]
 	oid.layer_agg_op = op
 	oid.from_layer, oid.to_layer = 0, DEPTH_RANGE_TO_LAYER
 	return ""
+}
+
+// Not in the C++: checks the ops once the spec is read (INT only over layers
+// or depth), gives INT's column unit x m and warns where an op likely isn't
+// what was meant - the user decides, the warning points at it. msg: refused.
+@(private)
+oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
+	if oid.time_agg_op == .INT {
+		return "INT integrates over depth, not over time (SUM adds the days)"
+	}
+	if oid.layer_agg_op != .INT {
+		if oid.layer_agg_op == .SUM && oid_is_depth_range(oid) && unit_is_per_volume(oid.unit) {
+			fmt.eprintfln(
+				"output %s: SUM of a value per volume [%s] gives more with thinner layers - INT integrates it",
+				oid.json_input,
+				oid.unit,
+			)
+		}
+		return ""
+	}
+	if oid_is_organ(oid) || !oid_is_range(oid) {
+		return "INT integrates over layers or a depth, e.g. [1, 3, \"INT\"]"
+	}
+	if !unit_is_per_volume(oid.unit) {
+		fmt.eprintfln(
+			"output %s: INT multiplies by the layers' thickness - [%s] isn't per volume (SUM adds the layers)",
+			oid.json_input,
+			oid.unit,
+		)
+	}
+	oid.unit = integrated_unit(oid.unit, allocator)
+	return ""
+}
+
+// whether a unit is per volume (m-3, e.g. kgN m-3, m3 m-3)
+@(private)
+unit_is_per_volume :: proc(unit: string) -> bool {
+	for w in strings.fields(unit, context.temp_allocator) {
+		if w == "m-3" {
+			return true
+		}
+	}
+	return false
+}
+
+// the unit x m: kgN m-3 -> kgN m-2, m3 m-3 -> m, mm -> mm m
+@(private)
+integrated_unit :: proc(unit: string, allocator: jx.Allocator) -> string {
+	if unit == "m3 m-3" {
+		return "m"
+	}
+	words := strings.fields(unit, context.temp_allocator)
+	for &w in words {
+		if w == "m-3" {
+			w = "m-2"
+			return strings.join(words, " ", allocator)
+		}
+	}
+	return unit == "" ? "m" : strings.concatenate({unit, " m"}, allocator)
 }
 
 @(private)
@@ -581,6 +648,11 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator) -> (oid: OId, ok
 	if op := oid_aggregation_op([]jx.Value{jx.get(idj, "agg")}, 0); op != .UNDEFINED_OP {
 		oid.time_agg_op = op
 	}
+	oid.json_input = jx.dump(idj, allocator)
+	if msg := oid_check_ops(&oid, allocator); msg != "" {
+		fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
+		return oid, false
+	}
 	if calcj := jx.get(idj, "calc"); !jx.is_null(calcj) {
 		if msg := oid_parse_calc(&oid, calcj, allocator); msg != "" {
 			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
@@ -638,6 +710,10 @@ parse_output_ids :: proc(
 			}
 			if len(arr) >= 3 {
 				oid.time_agg_op = oid_aggregation_op(arr, 2, .AVG)
+			}
+			if msg := oid_check_ops(&oid, allocator); msg != "" {
+				fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+				continue
 			}
 
 			append(&output_ids, oid)

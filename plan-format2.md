@@ -344,7 +344,7 @@ already.
    with the groundwater at most 10 cm below the roots (was: one layer). The percolation's
    `groundwater_table_layer <= 1` stays in layers (the next layer is saturated). Layer
    indices given by users stay (the layers belong to the setup); outputs also take depth
-   ranges, `["Mois", {"depth": [0, 0.3]}]`, and `RootingDepth` [m]. Left at 5 cm: the
+   ranges, `["Mois", {"depth": [0, 0.3]}]`, an `INT` op (integrates) and `RootingDepth` [m]. Left at 5 cm: the
    per-layer soil evaporation (maize), the root zone rounded to layers (rye). Open (model
    questions): diffusive N uptake summed without the layer thickness, the per-layer N
    uptake caps, the dual Kc's 10 cm from the top layer only, the NH4 cap's units.
