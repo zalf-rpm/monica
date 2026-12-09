@@ -24,14 +24,6 @@ package core
 import p "../params"
 import "../../support/cr_math"
 
-// EXPERIMENT (branch experiment-static-soil-temperature): the per-layer arrays
-// are fixed-size, MAX_SOIL_LAYERS soil layers + the ground and bottom layers
-// (+1: matrix_secondary_diagonal has one more); only the first
-// number_of_temperature_layers entries are used.
-MAX_SOIL_LAYERS :: 60
-MAX_TEMPERATURE_LAYERS :: MAX_SOIL_LAYERS + 2
-Temperature_Layers :: [MAX_TEMPERATURE_LAYERS + 1]f64
-
 // C++: struct monica::SoilTemperature
 Soil_Temperature :: struct {
 	soil_column:                  ^Soil_Column,
@@ -40,22 +32,22 @@ Soil_Temperature :: struct {
 	mod_params:                   p.Soil_Temperature_Module_Parameters,
 	number_of_temperature_layers: int `unit:"layer#" unit_guess:"high"`,
 	no_of_soil_layers:            int `unit:"layer#" unit_guess:"high"`,
-	layer_temperature:            Temperature_Layers `unit:"°C"`,
-	v:                            Temperature_Layers `unit:"m" unit_guess:"medium"`,
-	volume_matrix:                Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
-	volume_matrix_old:            Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
-	b:                            Temperature_Layers `unit:"m-1" unit_guess:"high"`,
-	matrix_primary_diagonal:      Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_secondary_diagonal:    Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
-	heat_conductivity:            Temperature_Layers `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_conductivity_mean:       Temperature_Layers `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_capacity:                Temperature_Layers `unit:"J m-3 K-1" unit_guess:"high"`,
+	layer_temperature:            [dynamic]f64 `unit:"°C"`,
+	v:                            [dynamic]f64 `unit:"m" unit_guess:"medium"`,
+	volume_matrix:                [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	volume_matrix_old:            [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	b:                            [dynamic]f64 `unit:"m-1" unit_guess:"high"`,
+	matrix_primary_diagonal:      [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_secondary_diagonal:    [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	heat_conductivity:            [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_conductivity_mean:       [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_capacity:                [dynamic]f64 `unit:"J m-3 K-1" unit_guess:"high"`,
 	damping_factor:               f64 `unit:"0-1" unit_guess:"high"`,
 	surface_temperature:          f64 `unit:"°C"`,
-	solution:                     Temperature_Layers `unit:"°C" unit_guess:"low"`,
-	matrix_diagonal:              Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_lower_triangle:        Temperature_Layers `unit:"1" unit_guess:"medium"`,
-	heat_flow:                    Temperature_Layers `unit:"J m-2" unit_guess:"medium"`,
+	solution:                     [dynamic]f64 `unit:"°C" unit_guess:"low"`,
+	matrix_diagonal:              [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_lower_triangle:        [dynamic]f64 `unit:"1" unit_guess:"medium"`,
+	heat_flow:                    [dynamic]f64 `unit:"J m-2" unit_guess:"medium"`,
 }
 
 // C++: (anonymous namespace) SoilLayer &soilTemperatureLayerAt(SoilTemperature*, size_t)
@@ -88,7 +80,23 @@ make_soil_temperature :: proc(
 	st.mod_params = params
 	st.number_of_temperature_layers = len(st.soil_column.layers) + 2
 	st.no_of_soil_layers = len(st.soil_column.layers)
-	assert(st.no_of_soil_layers <= MAX_SOIL_LAYERS, "more soil layers than MAX_SOIL_LAYERS")
+	resize(&st.layer_temperature, st.number_of_temperature_layers)
+	resize(&st.v, st.number_of_temperature_layers)
+	resize(&st.volume_matrix, st.number_of_temperature_layers)
+	resize(&st.volume_matrix_old, st.number_of_temperature_layers)
+	resize(&st.b, st.number_of_temperature_layers)
+	resize(&st.matrix_primary_diagonal, st.number_of_temperature_layers)
+	resize(&st.matrix_secondary_diagonal, st.number_of_temperature_layers + 1)
+	resize(&st.heat_conductivity, st.number_of_temperature_layers)
+	resize(&st.heat_conductivity_mean, st.number_of_temperature_layers)
+	resize(&st.heat_capacity, st.number_of_temperature_layers)
+	resize(&st.solution, st.number_of_temperature_layers)
+	resize(&st.matrix_diagonal, st.number_of_temperature_layers)
+	resize(&st.matrix_lower_triangle, st.number_of_temperature_layers)
+	resize(&st.heat_flow, st.number_of_temperature_layers)
+	for i in 0 ..< len(st.heat_flow) {
+		st.heat_flow[i] = 0.0
+	}
 
 	if len(st.soil_column.layers) > 0 {
 		last := st.soil_column.layers[len(st.soil_column.layers) - 1]
@@ -219,49 +227,59 @@ soil_temperature_step :: proc(
 		temperature_under_snow,
 	)
 	st.soil_column.surface_temperature = st.surface_temperature
-	st.heat_flow[0] = st.surface_temperature * st.b[0] * st.heat_conductivity_mean[0]
+	// EXPERIMENT (variant C): local slices of the dynamic arrays, taken once -
+	// their pointers and lengths stay in registers
+	n := st.number_of_temperature_layers
+	heat_flow := st.heat_flow[:n]
+	solution := st.solution[:n]
+	volume_matrix := st.volume_matrix[:n]
+	volume_matrix_old := st.volume_matrix_old[:n]
+	layer_temperature := st.layer_temperature[:n]
+	matrix_diagonal := st.matrix_diagonal[:n]
+	matrix_primary_diagonal := st.matrix_primary_diagonal[:n]
+	matrix_secondary_diagonal := st.matrix_secondary_diagonal[:n + 1]
+	matrix_lower_triangle := st.matrix_lower_triangle[:n]
 
-	for i in 0 ..< st.number_of_temperature_layers {
-		st.solution[i] =
-			(st.volume_matrix_old[i] +
-					(st.volume_matrix[i] - st.volume_matrix_old[i]) /
+	heat_flow[0] = st.surface_temperature * st.b[0] * st.heat_conductivity_mean[0]
+
+	for i in 0 ..< n {
+		solution[i] =
+			(volume_matrix_old[i] +
+					(volume_matrix[i] - volume_matrix_old[i]) /
 						soil_temperature_layer_at(st, i).thickness) *
-				st.layer_temperature[i] +
-			st.heat_flow[i]
+				layer_temperature[i] +
+			heat_flow[i]
 	}
 
-	st.matrix_diagonal[0] = st.matrix_primary_diagonal[0]
-	for i in 1 ..< st.number_of_temperature_layers {
-		st.matrix_lower_triangle[i] = st.matrix_secondary_diagonal[i] / st.matrix_diagonal[i - 1]
-		st.matrix_diagonal[i] =
-			st.matrix_primary_diagonal[i] -
-			(st.matrix_lower_triangle[i] * st.matrix_secondary_diagonal[i])
+	matrix_diagonal[0] = matrix_primary_diagonal[0]
+	for i in 1 ..< n {
+		matrix_lower_triangle[i] = matrix_secondary_diagonal[i] / matrix_diagonal[i - 1]
+		matrix_diagonal[i] =
+			matrix_primary_diagonal[i] - (matrix_lower_triangle[i] * matrix_secondary_diagonal[i])
 	}
 
-	for i in 1 ..< st.number_of_temperature_layers {
-		st.solution[i] = st.solution[i] - (st.matrix_lower_triangle[i] * st.solution[i - 1])
+	for i in 1 ..< n {
+		solution[i] = solution[i] - (matrix_lower_triangle[i] * solution[i - 1])
 	}
 
-	st.solution[bottom_layer] = st.solution[bottom_layer] / st.matrix_diagonal[bottom_layer]
+	solution[bottom_layer] = solution[bottom_layer] / matrix_diagonal[bottom_layer]
 	for i in 0 ..< bottom_layer {
 		j := (bottom_layer - 1) - i
 		j_1 := j + 1
-		st.solution[j] =
-			(st.solution[j] / st.matrix_diagonal[j]) -
-			(st.matrix_lower_triangle[j_1] * st.solution[j_1])
+		solution[j] = (solution[j] / matrix_diagonal[j]) - (matrix_lower_triangle[j_1] * solution[j_1])
 	}
 
-	for i in 0 ..< st.number_of_temperature_layers {
-		st.layer_temperature[i] = st.solution[i]
+	for i in 0 ..< n {
+		layer_temperature[i] = solution[i]
 	}
 
 	for i in 0 ..< st.no_of_soil_layers {
-		st.volume_matrix_old[i] = st.volume_matrix[i]
-		soil_temperature_layer_at(st, i).temperature = st.layer_temperature[i]
+		volume_matrix_old[i] = volume_matrix[i]
+		soil_temperature_layer_at(st, i).temperature = layer_temperature[i]
 	}
 
-	st.volume_matrix_old[ground_layer] = st.volume_matrix[ground_layer]
-	st.volume_matrix_old[bottom_layer] = st.volume_matrix[bottom_layer]
+	volume_matrix_old[ground_layer] = volume_matrix[ground_layer]
+	volume_matrix_old[bottom_layer] = volume_matrix[bottom_layer]
 }
 
 // C++: double monica::soiltemperature::calcSoilSurfaceTemperature(const
