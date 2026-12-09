@@ -390,6 +390,29 @@ Was:
 as in C++, nothing can be constant-folded. All C++ items about constant-argument math
 carry over 1:1 (below).
 
+### O7. `[dynamic]` fields indexed through a struct pointer in hot loops (low, bit-identical)
+
+Measured 2026-12-09 (branch `experiment-static-soil-temperature`,
+`experiments/static-arrays/RESULTS.md`): in a loop over `st.solution[i]` on a
+`[dynamic]f64` field, the compiler reloads the array's pointer and length from memory at
+every access (a store through another pointer might have changed them) and checks the
+index against that length. Taking slices once at the top of the procedure
+(`solution := st.solution[:n]`) keeps pointer and length in registers:
+`soil_temperature_step` 635 -> 363 ns at 20 layers (-43 %), as fast as fixed-size arrays
+(`[60]f64`, 377 ns) or no bounds checks (358 ns); results identical.
+
+- The ceiling for the whole run is small: all bounds checks off saves 3 % (20 layers) to
+  8 % (40 layers) of a 7-year run without outputs (59 -> 57 ms, 85 -> 78 ms). Local slices
+  can win back part of that while keeping the checks.
+- Candidates: the per-layer loops of the soil modules (soil moisture, soil organic, soil
+  transport, soil temperature) and the crop's root/water/N uptake - those indexing several
+  `[dynamic]` fields of the module struct per iteration. Loops over
+  `soil_column.layers[i].x` (an array of structs) are a different pattern; measure
+  before changing them.
+- Fixed-size arrays bring the same gain, but change the types, weaken the bounds checks
+  (against the maximum, not the layers in use) and touch the I/O (output by path,
+  state) - not worth it for speed.
+
 ## C++ findings carried over to the port
 
 Same fixes as in C++, same result identity; doing them on both sides together keeps the
@@ -438,3 +461,5 @@ code comparable line by line.
 5. The model-internal C++ items (B4, B7-B12) together with the C++ side - small in
    absolute terms, the whole model step is ~20 us per day.
 6. Any further quirk fix (A4-A7) only on both sides together, as A1-A3 were.
+7. Local slices in hot per-layer loops (O7) - procedure by procedure, each measured and
+   the suite checked; at most a few percent of a run, so when touching a procedure anyway.
