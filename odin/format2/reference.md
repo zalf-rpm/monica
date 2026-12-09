@@ -8,7 +8,7 @@ Values:
 - a number is in the unit shown; `[value, "unit"]` is converted into it if the unit fits, an error if it doesn't
 - unit *(guess)*: the unit isn't documented in the code; only that unit is taken, not converted
 - shares are fractions (0.8); `[80, "%"]` is percent
-- a parameter set may also be `{"include": "file", "override": {...}}` (relative to `include_base_path`), in requests `{"sha256": "..."}`
+- a parameter set may also be `{"include": "file", "override": {...}}` (relative to `include_base_path`), in a server's requests `{"sha256": "..."}` (also a soil profile; `odin/how-to-use.md`, "Parameter sets by hash")
 - old names are read with a warning; `monica-run --convert` writes the new ones
 
 ## Document

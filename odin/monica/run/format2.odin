@@ -15,7 +15,10 @@
 // other reference functions) are read as they are and renamed, without
 // warnings.
 //
-// Not yet (an error says so): climate "capnp", "sha256".
+// A server's request may give parameter sets by content hash ({"sha256": ...},
+// set_cache.odin); the server's sets come with `sets`.
+//
+// Not yet (an error says so): climate "capnp".
 package run
 
 import nm "../names"
@@ -65,6 +68,7 @@ F2 :: struct {
 	lib_min:   jx.Value,
 	lib_org:   jx.Value,
 	resolved:  map[string]jx.Value, // "crops/WW" -> the entry, resolved
+	sets:      ^Request_Sets, // a server's sets by hash; nil: none
 }
 
 is_format2 :: proc(doc: jx.Value) -> bool {
@@ -77,6 +81,7 @@ format2_resolve :: proc(
 	doc: jx.Value,
 	dir: string,
 	allocator := context.allocator,
+	sets: ^Request_Sets = nil,
 ) -> (
 	env: jx.Value,
 	errs: tl.Errors,
@@ -88,6 +93,7 @@ format2_resolve :: proc(
 		a        = a,
 		dir      = dir,
 		resolved = make(map[string]jx.Value, allocator = a),
+		sets     = sets,
 	}
 
 	if !jx.is_object(doc) {
@@ -200,7 +206,7 @@ format2_resolve :: proc(
 			if v := jx.get(params, p.key); !jx.is_null(v) {
 				where_ := strings.concatenate({"parameters.", p.key}, a)
 				set := param_set(&f, v, p.kind, where_)
-				if !jx.is_object(set) {
+				if !jx.is_object(set) && !is_hash_ref(v) {
 					tl.append_errorf(&errs, "format 2: %s must be a parameter set (an object)", where_)
 				}
 				jx.obj_put(&ps, p.key, set)
@@ -450,6 +456,23 @@ sub_value :: proc(f: ^F2, v: jx.Value, sub: nm.Names_Kind, where_, key: string) 
 		return v
 	}
 	sub_where := fmt.aprintf("%s.%s", where_, key, allocator = f.a)
+	v := v
+	if is_hash_ref(v) {
+		// a list of sets by hash (a soil profile); a set by hash: param_set
+		cached, ok := by_hash(f, v, sub_where)
+		if !ok {
+			return nil
+		}
+		if !jx.is_array(cached) {
+			return hashed_set(f, cached, jx.get(v, "override"), sub, sub_where)
+		}
+		if !jx.is_null(jx.get(v, "override")) {
+			tl.append_errorf(f.errs, "format 2: %s: \"override\" is for a parameter set, not a list of them", sub_where)
+		}
+		v = cached
+	} else if jx.is_array(v) {
+		remember(f, v)
+	}
 	if arr, is_arr := v.(jx.Array); is_arr {
 		items := make(jx.Array, 0, len(arr), f.a)
 		for item, i in arr {
@@ -461,7 +484,8 @@ sub_value :: proc(f: ^F2, v: jx.Value, sub: nm.Names_Kind, where_, key: string) 
 }
 
 // A parameter set: an object, {"include": p}, {"include": p, "override": {...}},
-// or - for fertilizers - a library id. -> the object (new names).
+// {"sha256": h} (with an "override" too: servers), or - for fertilizers - a
+// library id. -> the object (new names).
 @(private = "file")
 param_set :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string) -> jx.Value {
 	#partial switch x in v {
@@ -475,11 +499,15 @@ param_set :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string) -> j
 		return v
 	case jx.Object:
 		inc := jx.get(v, "include")
-		if jx.is_null(inc) {
-			if !jx.is_null(jx.get(v, "sha256")) {
-				tl.append_errorf(f.errs, "format 2: %s: \"sha256\" isn't supported yet", where_)
+		if is_hash_ref(v) {
+			cached, ok := by_hash(f, v, where_)
+			if !ok {
 				return nil
 			}
+			return hashed_set(f, cached, jx.get(v, "override"), kind, where_)
+		}
+		if jx.is_null(inc) {
+			remember(f, v)
 			return translate(f, v, kind, where_)
 		}
 		for m in x {
@@ -495,6 +523,69 @@ param_set :: proc(f: ^F2, v: jx.Value, kind: nm.Names_Kind, where_: string) -> j
 		return apply_override(kind, base, translate(f, over, kind, fmt.aprintf("%s.override", where_, allocator = f.a)), f.a)
 	}
 	return v
+}
+
+// {"sha256": ...}: a set (or a list of them) by its hash
+@(private = "file")
+is_hash_ref :: proc(v: jx.Value) -> bool {
+	return jx.is_object(v) && !jx.is_null(jx.get(v, "sha256"))
+}
+
+// The set (or list of sets) a {"sha256": h} refers to, as it was sent - from
+// the server's cache. Not there: an error, and h is one of the request's
+// unknown hashes (the reply lists them).
+@(private = "file")
+by_hash :: proc(f: ^F2, v: jx.Value, where_: string) -> (cached: jx.Value, ok: bool) {
+	for m in jx.object_items(v) {
+		if m.key != "sha256" && m.key != "override" && !ignored_key(m.key) {
+			tl.append_errorf(f.errs, "format 2: %s: next to \"sha256\" only \"override\", not '%s'", where_, m.key)
+		}
+	}
+	h := jx.string_value_of(jx.get(v, "sha256"))
+	if !is_set_hash(h) {
+		tl.append_errorf(f.errs, "format 2: %s: \"sha256\" must be 64 lower case hex digits, not '%s'", where_, h)
+		return nil, false
+	}
+	if f.sets == nil || f.sets.cache == nil {
+		tl.append_errorf(f.errs, "format 2: %s: parameter sets by hash (\"sha256\") are for a server's requests", where_)
+		return nil, false
+	}
+	if cached, ok = set_cache_get(f.sets.cache, h, f.a); ok {
+		return
+	}
+	known := false
+	for u in f.sets.unknown {
+		known ||= u == h
+	}
+	if !known {
+		append(&f.sets.unknown, strings.clone(h, f.a))
+		tl.append_errorf(f.errs, "format 2: %s: this server has no parameter set with the sha256 %s (any more) - send it in full", where_, h)
+	}
+	return nil, false
+}
+
+// a set from the cache (as it was sent), with the request's override
+@(private = "file")
+hashed_set :: proc(f: ^F2, cached, over: jx.Value, kind: nm.Names_Kind, where_: string) -> jx.Value {
+	if !jx.is_object(cached) {
+		tl.append_errorf(f.errs, "format 2: %s: the sha256 is of a list of parameter sets, not of one", where_)
+		return nil
+	}
+	base := translate(f, cached, kind, where_)
+	if jx.is_null(over) {
+		return base
+	}
+	return apply_override(kind, base, translate(f, over, kind, fmt.aprintf("%s.override", where_, allocator = f.a)), f.a)
+}
+
+// a set (or list of sets) sent in full: kept by its hash (servers)
+@(private = "file")
+remember :: proc(f: ^F2, v: jx.Value) {
+	if f.sets == nil || f.sets.cache == nil {
+		return
+	}
+	h, text := set_hash(v, f.a)
+	set_cache_put(f.sets.cache, h, text)
 }
 
 // a parameter set from a file (relative to include_base_path)

@@ -157,7 +157,12 @@
                 {"$ref": "#/definitions/Soil_Layer"},
                 {"$ref": "#/definitions/include"},
                 {"$ref": "#/definitions/sha256"},
-                {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}]}}
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+                  }
+                }
               ]
             },
             "soil_specific_humus_balance_correction": {
@@ -248,7 +253,12 @@
                 {"$ref": "#/definitions/Soil_Layer"},
                 {"$ref": "#/definitions/include"},
                 {"$ref": "#/definitions/sha256"},
-                {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}]}}
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+                  }
+                }
               ],
               "deprecated": true,
               "deprecationMessage": "the old name of 'soil_profile'"
@@ -438,9 +448,9 @@
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
     },
     "sha256": {
-      "description": "a parameter set the server has, by its content hash (requests only), optionally with values changed",
+      "description": "a parameter set (or a list of them) by the sha256 of its canonical dump - a server's requests only; the server answers \"unknown_hashes\" for those it doesn't have. Optionally with values changed",
       "type": "object",
-      "properties": {"sha256": {"type": "string"}, "override": {"type": "object"}},
+      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "override": {"type": "object"}},
       "required": ["sha256"],
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -474,7 +484,12 @@
             {"$ref": "#/definitions/Soil_Layer"},
             {"$ref": "#/definitions/include"},
             {"$ref": "#/definitions/sha256"},
-            {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}]}}
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
+            }
           ]
         },
         "soil_specific_humus_balance_correction": {
@@ -565,7 +580,12 @@
             {"$ref": "#/definitions/Soil_Layer"},
             {"$ref": "#/definitions/include"},
             {"$ref": "#/definitions/sha256"},
-            {"type": "array", "items": {"anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}]}}
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
+            }
           ],
           "deprecated": true,
           "deprecationMessage": "the old name of 'soil_profile'"
@@ -1700,7 +1720,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ]
         },
@@ -1734,7 +1756,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ]
         },
@@ -1748,7 +1772,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ]
         },
@@ -1997,7 +2023,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,
@@ -2010,7 +2038,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,
@@ -2023,7 +2053,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,
@@ -2036,7 +2068,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,
@@ -2049,7 +2083,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,
@@ -2062,7 +2098,9 @@
             {"$ref": "#/definitions/sha256"},
             {
               "type": "array",
-              "items": {"anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}]}
+              "items": {
+                "anyOf": [{"$ref": "#/definitions/Yield_Component"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
+              }
             }
           ],
           "deprecated": true,

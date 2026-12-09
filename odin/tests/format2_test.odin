@@ -603,3 +603,88 @@ test_server_requests :: proc(t: ^testing.T) {
 	_, ok = run.old_env_policy_from_string("maybe")
 	testing.expect(t, !ok)
 }
+
+// Parameter sets by hash (run/set_cache.odin): the hash is tests/set_hash.py's,
+// the cache drops the least recently used, a server request's sets by hash
+// resolve to what was sent in full, unknown ones are listed.
+@(test)
+test_sets_by_hash :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+
+	// the same hash as tests/set_hash.py (keys sorted, %.17g, the escapes)
+	v := parse(t, `{"zeta": [1, 2.5, 0.1, -0.0, 1e300, 1234567890123], "alpha": {"unit": "°C d", "tab\tnl\n\u0001q\"b\\": true, "n": null}, "Beta": false, "ä": 3.0}`)
+	h, text := run.set_hash(v)
+	testing.expectf(t, h == "7725c4a94aa008d1c3ccc11273a40bfb1a3721ffc2fc8c4429565bcefa1d52b1", "%s\n%s", h, text)
+	testing.expect(t, run.is_set_hash(h) && !run.is_set_hash("7725C4") && !run.is_set_hash(strings.to_upper(h)))
+
+	// least recently used out
+	{
+		c := run.set_cache_make(3 * (64 + 64 + 10))
+		hs: [4]string
+		for i in 0 ..< 4 {
+			hs[i], _ = run.set_hash(jx.Value(jx.Integer(i)))
+		}
+		run.set_cache_put(c, hs[0], "0123456789")
+		run.set_cache_put(c, hs[1], "0123456789")
+		run.set_cache_put(c, hs[2], "0123456789")
+		_, ok := run.set_cache_get(c, hs[0]) // 0 used: 1 is the oldest
+		testing.expect(t, ok)
+		run.set_cache_put(c, hs[3], "0123456789")
+		n, _ := run.set_cache_stats(c)
+		testing.expect(t, n == 3)
+		_, ok = run.set_cache_get(c, hs[1])
+		testing.expect(t, !ok)
+		for i in ([]int{0, 2, 3}) {
+			_, ok = run.set_cache_get(c, hs[i])
+			testing.expectf(t, ok, "%d kept", i)
+		}
+		// nothing kept with no budget
+		c0 := run.set_cache_make(0)
+		run.set_cache_put(c0, hs[0], "x")
+		_, ok = run.set_cache_get(c0, hs[0])
+		testing.expect(t, !ok)
+	}
+
+	sim_set := `{"use_secondary_yields": false}`
+	profile := `[{"thickness": [0.3, "m"], "ka5_texture_class": "Sl2"}, {"thickness": [1.7, "m"], "ka5_texture_class": "Ls3"}]`
+	h_sim, _ := run.set_hash(parse(t, sim_set))
+	h_prof, _ := run.set_hash(parse(t, profile))
+	cache := run.set_cache_make(1 << 20)
+	part :: proc(env: jx.Value, a, b: string) -> string {
+		return jx.dump(jx.get(jx.get(env, a), b))
+	}
+
+	// in full: resolved, and remembered
+	full := parse(t, strings.concatenate({`{"format": "monica/2", "parameters": {"simulation": `, sim_set, `}, "site": {"soil_profile": `, profile, `}}`}))
+	sets := run.Request_Sets{cache = cache}
+	env1, _ := run.format2_resolve(full, "", context.allocator, &sets)
+	testing.expect(t, len(sets.unknown) == 0)
+
+	// by hash: the same
+	by_hash := parse(t, strings.concatenate({`{"format": "monica/2", "parameters": {"simulation": {"sha256": "`, h_sim, `"}}, "site": {"soil_profile": {"sha256": "`, h_prof, `"}}}`}))
+	sets = run.Request_Sets{cache = cache}
+	env2, errs2 := run.format2_resolve(by_hash, "", context.allocator, &sets)
+	testing.expectf(t, !has_message(errs2.errors, "sha256"), "%v", errs2.errors)
+	testing.expect(t, part(env1, "parameters", "simulation") == part(env2, "parameters", "simulation"))
+	testing.expect(t, part(env1, "site", "soil_profile") == part(env2, "site", "soil_profile"))
+	testing.expect(t, jx.get(jx.get(env2, "site"), "soil_profile") != nil && len(jx.array_items(jx.get(jx.get(env2, "site"), "soil_profile"))) == 2)
+
+	// by hash with an override
+	over := parse(t, strings.concatenate({`{"format": "monica/2", "parameters": {"simulation": {"sha256": "`, h_sim, `", "override": {"use_secondary_yields": true}}}}`}))
+	env3, _ := run.format2_resolve(over, "", context.allocator, &sets)
+	testing.expect(t, jx.bool_value_of(jx.get(jx.get(jx.get(env3, "parameters"), "simulation"), "use_secondary_yields")))
+
+	// unknown: listed once, an error naming it
+	unknown := strings.repeat("0", 64)
+	twice := parse(t, strings.concatenate({`{"format": "monica/2", "parameters": {"simulation": {"sha256": "`, unknown, `"}, "environment": {"sha256": "`, unknown, `"}}}`}))
+	sets = run.Request_Sets{cache = cache}
+	_, errs4 := run.format2_resolve(twice, "", context.allocator, &sets)
+	testing.expect(t, len(sets.unknown) == 1 && sets.unknown[0] == unknown)
+	testing.expectf(t, has_message(errs4.errors, "send it in full") && !has_message(errs4.errors, "must be a parameter set"), "%v", errs4.errors)
+
+	// not a hash; no server
+	_, errs5 := run.format2_resolve(parse(t, `{"format": "monica/2", "parameters": {"simulation": {"sha256": "abc"}}}`), "", context.allocator, &sets)
+	testing.expect(t, has_message(errs5.errors, "64 lower case hex digits"))
+	_, errs6 := run.format2_resolve(by_hash, "")
+	testing.expect(t, has_message(errs6.errors, "for a server's requests"))
+}

@@ -101,10 +101,18 @@ old_env_to_format2 :: proc(env: jx.Value, allocator := context.allocator) -> (do
 }
 
 // The env MONICA runs from a request: today's env (converted) or a format 2
-// document (resolved; relative paths are relative to the current directory).
-env_document :: proc(j: jx.Value, allocator := context.allocator) -> (doc: jx.Value, errs: tl.Errors) {
+// document (resolved; relative paths are relative to the current directory;
+// `sets`: a server's parameter sets by hash).
+env_document :: proc(
+	j: jx.Value,
+	allocator := context.allocator,
+	sets: ^Request_Sets = nil,
+) -> (
+	doc: jx.Value,
+	errs: tl.Errors,
+) {
 	if is_format2(j) {
-		return format2_resolve(j, "", allocator)
+		return format2_resolve(j, "", allocator, sets)
 	}
 	return old_env_to_format2(j, allocator)
 }
@@ -172,14 +180,16 @@ request_shared_id :: proc(j: jx.Value) -> string {
 }
 
 // C++: Errors monica::env_merge(Env*, Json) - for today's env or a format 2
-// document (env_document); env.doc is the resolved document.
+// document (env_document); env.doc is the resolved document. `sets`: a
+// server's parameter sets by hash (set_cache.odin).
 env_merge :: proc(
 	env: ^Env,
 	j: jx.Value,
 	path_to_soil_dir: string,
 	allocator := context.allocator,
+	sets: ^Request_Sets = nil,
 ) -> tl.Errors {
-	doc, errs := env_document(j, allocator)
+	doc, errs := env_document(j, allocator, sets)
 	env.custom_id = request_custom_id(j)
 	if tl.failure(errs) {
 		return errs

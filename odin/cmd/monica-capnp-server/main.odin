@@ -26,6 +26,7 @@ package main
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
+import "core:strconv"
 import "core:strings"
 import "core:time"
 import mcapnp "../../monica/capnp"
@@ -76,6 +77,11 @@ print_help :: proc() {
 	fmt.println(
 		"      --old-env accept|warn|reject (default: accept) ... requests are format 2 (\"format\": \"monica/2\"); an old env (\"type\": \"Env\") is converted, converted with a warning in the reply, or refused",
 	)
+	fmt.printfln(
+		"      --set-cache-mb N (default: %d) ... memory for the parameter sets requests may give by hash (%s); 0: none",
+		run.SET_CACHE_DEFAULT_MB,
+		`{"sha256": ...}`,
+	)
 	fmt.println()
 	fmt.println("Options accepted but ignored, for the Restorer parts that are not ported:")
 	fmt.println(
@@ -112,6 +118,7 @@ main :: proc() {
 	// C++: MonicaCapnpServerMain's members plus RestorableServiceMain's.
 	started_server_in_debug_mode := false
 	old_env_policy := run.Old_Env_Policy.Accept
+	set_cache_mb := run.SET_CACHE_DEFAULT_MB
 	name := ""
 	description := ""
 	host := DEF_HOST
@@ -174,6 +181,14 @@ main :: proc() {
 				fmt.eprintfln("%s: --old-env takes accept, warn or reject, not %q", APP_NAME, args[i])
 				os.exit(1)
 			}
+		case arg == "--set-cache-mb" && has_value:
+			i += 1
+			mb, ok := strconv.parse_int(args[i])
+			if !ok || mb < 0 {
+				fmt.eprintfln("%s: --set-cache-mb takes a number of MB (0: none), not %q", APP_NAME, args[i])
+				os.exit(1)
+			}
+			set_cache_mb = mb
 		case arg == "--help":
 			print_help()
 			os.exit(0)
@@ -205,6 +220,7 @@ main :: proc() {
 	//      if (name.size() > 0) runMonica->setName(name);
 	run_monica := mcapnp.make_run_monica(started_server_in_debug_mode, schema)
 	run_monica.old_env_policy = old_env_policy
+	run_monica.set_cache = run.set_cache_make(set_cache_mb * 1024 * 1024)
 	if len(name) > 0 {
 		run_monica.name = name
 	}

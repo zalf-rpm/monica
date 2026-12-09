@@ -176,6 +176,7 @@ handle_env_message :: proc(
 	path_to_soil_dir: string,
 	started_server_in_debug_mode: bool,
 	old_env_policy: Old_Env_Policy,
+	set_cache: ^Set_Cache,
 	allocator := context.allocator,
 ) -> mio.Output {
 	// The request's allocator (an arena in the servers) is also the ambient
@@ -207,12 +208,14 @@ handle_env_message :: proc(
 	}
 
 	env: Env
-	merge_errs := env_merge(&env, msg_json, path_to_soil_dir, allocator)
+	sets := Request_Sets{cache = set_cache, unknown = make([dynamic]string, allocator)}
+	merge_errs := env_merge(&env, msg_json, path_to_soil_dir, allocator, &sets)
 	tl.append_errors(&merge_errs, policy_errs)
 
 	if !tl.success(merge_errs) {
 		out.errors = merge_errs.errors
 		out.warnings = merge_errs.warnings
+		out.unknown_hashes = sets.unknown
 		return out
 	}
 
@@ -249,6 +252,7 @@ serve_zmq_monica_full :: proc(
 	socket_addresses: map[Socket_Role]Socket_Config,
 	activate_debug: bool,
 	old_env_policy: Old_Env_Policy = .Accept,
+	set_cache: ^Set_Cache = nil, // parameter sets by hash; nil: none
 ) {
 	started_server_in_debug_mode := activate_debug
 
@@ -394,7 +398,7 @@ serve_zmq_monica_full :: proc(
 			// in - so drop them before they become dangling. Without this the
 			// server died on its SECOND message; see reset_caches' own comment.
 			reset_caches()
-			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, msg_allocator)
+			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, set_cache, msg_allocator)
 
 			reply_socket := distinct_send_socket ? send_socket : socket
 			ok := true

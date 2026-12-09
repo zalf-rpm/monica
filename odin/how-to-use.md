@@ -226,6 +226,40 @@ env saved as a file into the format 2 request (with its `custom_id`). Tests:
 `tests/zmq_formats_client.py` (both formats, each policy), `tests/capnp/run_client.py`
 with a request file.
 
+### Parameter sets by hash
+
+Most of a request is parameter sets that are the same in every request (the
+soil profile, the general parameters, the crops). A request may give any of
+them - the `parameters`, `site.soil_profile` (the whole list or a layer), a
+crop's `species`/`cultivar`/`residue`, a fertilizer - as
+
+    {"sha256": "<hash>"}                          # the set the server has
+    {"sha256": "<hash>", "override": {...}}       # with some values changed
+
+where the hash is the sha256 of the set's canonical dump, the set as it would
+be sent: keys sorted, `", "` and `": "` as separators, integers as they are,
+other numbers `%.17g`, strings JSON-escaped except non-ASCII (`tests/set_hash.py`
+computes it; `python set_hash.py set.json` for a file).
+
+The server keeps every set it gets in full, by its hash, in one cache for all
+requests (the server computes the hash itself, so a hash is always the same
+content and nobody gets another's parameters). The cache is bounded,
+`--set-cache-mb N` (default 64, `0`: none), the least recently used set out
+first - a server may not have a set any more. A request with a hash the server
+doesn't have isn't run; the reply has an error and lists those hashes,
+
+    {"type": "Output", "customId": ..., "errors": [...], "unknown_hashes": ["5ae2..."]}
+
+and the client sends the request again with those sets in full. A client
+therefore remembers each set it sent by its hash and replaces the ones the
+server has seen - `set_hash.py`'s `by_hash(doc, server_has)` and
+`resend(doc, sets, unknown)` do that for a format 2 request. For the
+Hohenfinow2 test request this is 15.8 KB in full, 4.6 KB by hash. Tests:
+`tests/zmq_hashes_client.py` (ZeroMQ), `tests/capnp/run_client.py` with a
+request file `by_hash` wrote (Cap'n Proto).
+
+`monica-run` has no cache: a set by hash is an error there.
+
 ## Modules from plugin libraries
 
 A module doesn't have to be compiled into MONICA: it can come from a shared

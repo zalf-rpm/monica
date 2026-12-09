@@ -88,6 +88,8 @@ Run_Monica :: struct {
 	lock:                         sync.Mutex,
 	// Not in the C++: what an old env gets (format 2 is native; --old-env)
 	old_env_policy:               run.Old_Env_Policy,
+	// Not in the C++: parameter sets by hash (run/set_cache.odin); nil: none
+	set_cache:                    ^run.Set_Cache,
 }
 
 // C++: RunMonica::RunMonica(bool startedServerInDebugMode, Restorer*)
@@ -556,8 +558,16 @@ run_monica_env :: proc(
 		out.warnings = policy_errs.warnings
 		return out
 	}
-	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator)
+	sets := run.Request_Sets{cache = rm.set_cache, unknown = make([dynamic]string, allocator)}
+	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator, &sets)
 	tl.append_errors(&errors, policy_errs)
+	if len(sets.unknown) > 0 {
+		// the client sends those sets in full; nothing to run
+		out := mio.Output{custom_id = run.request_custom_id(env_json), unknown_hashes = sets.unknown}
+		out.errors = errors.errors
+		out.warnings = errors.warnings
+		return out
+	}
 
 	// C++: if (!soilLayers.empty()) { erase "Soil profile is empty!"; append
 	//        siteparameters::merge(..., {{"SoilProfileParameters", soilLayers}}) }

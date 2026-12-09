@@ -230,8 +230,15 @@ most of the 32 KB). Instead:
 - every parameter set can be sent as `{"sha256": hash}` - the hash of its canonical dump
   (sorted keys, `%.17g`, as jsonx `dump` writes)
 - the server keeps the sets it got, by hash (memory bound, least recently used out)
-- a hash it doesn't know: reply `{"error": "unknown_hashes", "hashes": [...]}`; the
+- a hash it doesn't know: the reply has an error and `"unknown_hashes": [...]`; the
   client sends that request again with those sets in full
+
+Done 2026-12-09 (`monica/run/set_cache.odin`; `how-to-use.md`, "Parameter sets by hash"):
+`{"sha256": h}` and `{"sha256": h, "override": {...}}` wherever a parameter set is, also
+for a list of them (`site.soil_profile`); the servers' `--set-cache-mb` (default 64);
+`tests/set_hash.py` is the hash in Python with `by_hash`/`resend` for a client. Tested
+with both servers: the Hohenfinow2 request is 15.8 KB in full, 4.6 KB by hash, the
+same results.
 
 The same hash is always the same content, so the cache is shared by everyone without one
 user seeing another's parameters - no state per user or session, the cache is only an
@@ -352,4 +359,6 @@ already.
    2026-12-09: both servers take a format 2 document (`custom_id`, `shared_id` for the
    request), today's env converted on the server as before; `--old-env accept|warn|reject`
    phases the old env out per server (`how-to-use.md`, "The servers: format 2 requests";
-   the replies now carry the env's warnings). Open: content hashes, zalfmas_common.
+   the replies now carry the env's warnings). Content hashes - done 2026-12-09 (see
+   "Servers: content hashes"). Open: zalfmas_common (format 2 requests, sets by hash -
+   `tests/set_hash.py` is the model).

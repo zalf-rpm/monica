@@ -58,9 +58,9 @@ format2_schema :: proc(allocator := context.allocator) -> jx.Value {
 		{"patternProperties", x_keys(&s)},
 	))
 	jx.obj_put(&defs, "sha256", obj(&s,
-		{"description", str(&s, "a parameter set the server has, by its content hash (requests only), optionally with values changed")},
+		{"description", str(&s, "a parameter set (or a list of them) by the sha256 of its canonical dump - a server's requests only; the server answers \"unknown_hashes\" for those it doesn't have. Optionally with values changed")},
 		{"type", str(&s, "object")},
-		{"properties", obj(&s, {"sha256", obj(&s, {"type", str(&s, "string")})}, {"override", obj(&s, {"type", str(&s, "object")})})},
+		{"properties", obj(&s, {"sha256", obj(&s, {"type", str(&s, "string")}, {"pattern", str(&s, "^[0-9a-f]{64}$")})}, {"override", obj(&s, {"type", str(&s, "object")})})},
 		{"required", arr(&s, str(&s, "sha256"))},
 		{"additionalProperties", jx.b(false)},
 		{"patternProperties", x_keys(&s)},
@@ -185,7 +185,7 @@ param_set_schema :: proc(s: ^Sch, kind: nm.Names_Kind) -> jx.Value {
 		append(&alts, obj(s, {"type", str(s, "string")}, {"description", jx.s(strings.concatenate({"an id in ", lib}, s.a), s.a)}))
 	}
 	if kind == .Soil_Layer || kind == .Yield_Component {
-		append(&alts, obj(s, {"type", str(s, "array")}, {"items", obj(s, {"anyOf", arr(s, ref(s, kind_def(s, kind)), ref(s, "include"))})}))
+		append(&alts, obj(s, {"type", str(s, "array")}, {"items", obj(s, {"anyOf", arr(s, ref(s, kind_def(s, kind)), ref(s, "include"), ref(s, "sha256"))})}))
 	}
 	return obj(s, {"anyOf", jx.Value(alts)})
 }

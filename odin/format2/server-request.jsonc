@@ -12,18 +12,18 @@
   },
   "parameters": {
     // a parameter set the server has seen: by the hash of its content
-    // (sha256 of the canonical dump: sorted keys, %.17g numbers)
-    "crop_module": {"sha256": "5d41402abc4b2a76b9719d911017c592..."},
-    "environment": {"sha256": "9e107d9d372bb6826bd81d3542a419d6...", "override": {"rcp": "rcp45"}}
+    // (sha256 of the canonical dump: sorted keys, %.17g numbers - tests/set_hash.py)
+    "crop_module": {"sha256": "4914e23374bb211e3dca0df7636fefffc7fedd94f1340ae81c7d6c07b7113e9b"},
+    "environment": {"sha256": "955e6b0e5c578b1709ef87fbba45eea5d2cf6de022a11e9e56fe73a4e89dbf99", "override": {"rcp": "rcp45"}}
   },
   "library": {
     "crops": {
       "WW": {
         "is_winter_crop": true,
-        "species": {"sha256": "e4d909c290d0fb1ca068ffaddf22cbd0..."},
+        "species": {"sha256": "5ae28399dee7040d66c7993ec6972abf1ca69cdfde2755508c8b17032e3a0910"},
         // calibration: this run's cultivar, sent in full - its own hash next time
         "cultivar": {"name": "winter wheat", "is_winter_crop": true, "begin_sensitive_phase_heat_stress": [600, "°C d"]},
-        "residue": {"sha256": "d41d8cd98f00b204e9800998ecf8427e..."}
+        "residue": {"sha256": "f215faf9d88b7f0a881632ee22459ee452a296c808d261b6cc993d3a1fd0600e"}
       }
     }
   },
@@ -32,6 +32,8 @@
   ],
   "output": {"rows_as_objects": true, "events": [{"event": "crop", "columns": [["Yield", "LAST"]]}]}
 }
-// A hash the server doesn't have (any more): the reply is
-//   {"error": "unknown_hashes", "hashes": ["e4d909c2..."]}
-// and the client (zalfmas_common) sends the request again with those sets in full.
+// A hash the server doesn't have (any more): the reply has an error and lists them,
+//   {"type": "Output", "customId": ..., "errors": ["..."], "unknown_hashes": ["5ae2..."], ...}
+// and the client sends the request again with those sets in full. The hash: the
+// sha256 of the set's canonical dump (tests/set_hash.py; also for a list of sets, a
+// soil profile).

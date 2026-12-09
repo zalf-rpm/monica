@@ -236,6 +236,9 @@ Output :: struct {
 	custom_id: jx.Value,
 	errors:    [dynamic]string,
 	warnings:  [dynamic]string,
+	// Not in the C++: a server request's parameter sets by hash the server
+	// didn't have (run/set_cache.odin) - the client sends them in full
+	unknown_hashes: [dynamic]string,
 }
 
 // C++: Output monica::makeOutput(std::string error)
@@ -315,7 +318,7 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 		append(&warns, jx.s(w, allocator))
 	}
 
-	return jx.obj(
+	j := jx.obj(
 		allocator,
 		{"type", jx.sl("Output")},
 		{"customId", out.custom_id},
@@ -323,4 +326,14 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 		{"errors", jx.Value(errs)},
 		{"warnings", jx.Value(warns)},
 	)
+	if len(out.unknown_hashes) > 0 {
+		hs := make(jx.Array, 0, len(out.unknown_hashes), allocator)
+		for h in out.unknown_hashes {
+			append(&hs, jx.s(h, allocator))
+		}
+		o := j.(jx.Object)
+		jx.obj_put(&o, "unknown_hashes", jx.Value(hs))
+		j = jx.Value(o)
+	}
+	return j
 }

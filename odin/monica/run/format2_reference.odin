@@ -65,7 +65,7 @@ format2_reference :: proc(allocator := context.allocator) -> string {
 	strings.write_string(&b, "- a number is in the unit shown; `[value, \"unit\"]` is converted into it if the unit fits, an error if it doesn't\n")
 	strings.write_string(&b, "- unit *(guess)*: the unit isn't documented in the code; only that unit is taken, not converted\n")
 	strings.write_string(&b, "- shares are fractions (0.8); `[80, \"%\"]` is percent\n")
-	strings.write_string(&b, "- a parameter set may also be `{\"include\": \"file\", \"override\": {...}}` (relative to `include_base_path`), in requests `{\"sha256\": \"...\"}`\n")
+	strings.write_string(&b, "- a parameter set may also be `{\"include\": \"file\", \"override\": {...}}` (relative to `include_base_path`), in a server's requests `{\"sha256\": \"...\"}` (also a soil profile; `odin/how-to-use.md`, \"Parameter sets by hash\")\n")
 	strings.write_string(&b, "- old names are read with a warning; `monica-run --convert` writes the new ones\n\n")
 
 	strings.write_string(&b, "## Document\n\n| key | |\n|---|---|\n")
