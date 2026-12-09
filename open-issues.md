@@ -67,13 +67,32 @@ A list to check back on.
     moisture of layer 0, which is 5 cm at 5 cm layers).
   - The units of the NH4 cap.
 
-## 2. Left at 5 cm (model changes, C++ at the same time)
+## 2. 5 cm vs 10 cm layers - a question for the scientists
 
-- **Per-layer soil evaporation:** the topsoil dries differently at 5 cm
-  (e_reducer_3: 0.1 if a layer is drier than the one above) - the remaining
-  maize difference.
-- **The root zone rounded to whole layers** (`round(1.3 * depth / thickness)`):
-  at 5 cm it reaches wet soil earlier - the rye difference.
+Hohenfinow2 1991-1997 at 40 x 5 cm still differs from 20 x 10 cm: rye +11 %,
+silage maize +18 %, potato +7 %, spring barley +5 %, soil evaporation -4.5 %.
+The diagnosis (2026-12-09, branch `experiment-5cm-diagnosis`,
+`experiments/5cm-diagnosis/RESULTS.md`) tried the two suspected causes - the
+per-layer evaporation, the root zone rounded to layers - and the emergence's
+top layer as switches that make 5 cm behave like 10 cm: they don't remove the
+differences, the causes are resolution effects amplified by threshold rules:
+
+- **Maize:** with 10 cm layers evaporation and the young crop's roots draw on
+  the same top layer; evaporation empties it below the wilting point and the
+  maize has no transpiration for days (June 1993), ~20 % less leaf area all
+  season. With 5 cm the top 5 cm dries first and limits evaporation itself (a
+  dry crust), 5-10 cm keeps water for the roots - arguably the more physical
+  result.
+- **Rye:** before emergence the temperature sum only grows while the top layer's
+  moisture is below field capacity (and above PWP + 20 % of the available
+  water). In winter the topsoil hovers at field capacity; 0.005 m3 m-3 more
+  water (5 cm) moves the emergence by weeks.
+- **Root zone:** rounding it to 10 cm brings back rye's water stress but not its
+  yield.
+
+Questions: which layer size fits measured data better (topsoil moisture,
+emergence dates)? Should the threshold rules become gradual (the emergence
+moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
 ## 3. Format 2 plan
 
@@ -82,12 +101,16 @@ A list to check back on.
   procedures go with MONICA 4.0.
 - **monica-parameters** stays in the old names (the C++ reads it); convert later
   in a copy or a branch.
+- **Performance (low priority):** local slices in hot per-layer loops
+  (PERFORMANCE.md O7) - a few percent at most, when touching a procedure anyway.
 
 ## 4. Housekeeping
 
 - C++ repo root: untracked `sim-min-out_section_*.csv` (run leftovers) and
   `plan-main-switch.md`.
-- Branch `water-uptake-10cm-blocks` (option 1) is still on GitHub.
+- Branches on GitHub kept for reference: `water-uptake-10cm-blocks` (option 1),
+  `experiment-static-soil-temperature` (fixed-size arrays, PERFORMANCE.md O7),
+  `experiment-5cm-diagnosis` (point 2).
 - The Amazirh PDF in the Odin repo root is untracked.
 
 ## Done 2026-12-08 (for reference)
