@@ -605,6 +605,12 @@ def cmd_build(ns: argparse.Namespace) -> int:
             args.append("-define:MONICA_CAPNP=false")
         if name in capnp_targets and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
+        if name in capnp_targets and static_capnp and not IS_WINDOWS:
+            # the combined archive is C++ without its runtime (Odin links with
+            # clang as a C linker): libstdc++ and libgcc statically, so the
+            # binary needs nothing but glibc - with the old sysroot's glibc,
+            # where pthread is still a library of its own
+            linker_flags += _static_cxx_runtime_flags()
         if name in capnp_targets and not static_capnp and not IS_WINDOWS:
             # capnp_dynamic.odin's non-Windows dynamic branch imports the shim
             # as "system:mas_capnp_dynamic_shim" (Odin has no relative-path
@@ -835,6 +841,22 @@ def _capnp_shim_toolchain(env: dict) -> tuple[str, str] | None:
         ]
     )
     return cxx, flags
+
+
+def _static_cxx_runtime_flags() -> list[str]:
+    """Linker flags for the C++ runtime of the static shim (Linux): libstdc++
+    and libgcc linked statically - the libstdc++ of the GCC version whose
+    headers the shim was compiled with (_capnp_shim_toolchain), which clang
+    doesn't search when it links C; pthread is still a library of its own in
+    the old sysroot's glibc. The binary then needs nothing but glibc."""
+    tc = _capnp_shim_toolchain(odin_env())
+    if tc is None:
+        die("the conda clang toolchain isn't on PATH - run this via `pixi run`")
+    header_dir = next(f[len("-isystem"):] for f in tc[1].split() if f.startswith("-isystem"))
+    gcc_dir = Path(header_dir).parent.parent  # lib/gcc/<triple>/<ver>/include/c++ -> <ver>
+    if not (gcc_dir / "libstdc++.a").exists():
+        die(f"{gcc_dir / 'libstdc++.a'} not found - the static C++ runtime the static shim needs")
+    return [f"-L{gcc_dir}", "-Wl,-Bstatic", "-lstdc++", "-Wl,-Bdynamic", "-static-libgcc", "-lpthread"]
 
 
 VCPKG_TRIPLET_DIR = BUILD_DIR / "vcpkg-triplets"  # generated, see _vcpkg_pixi_triplet
@@ -1257,7 +1279,8 @@ def main() -> int:
         help=(
             "how the Cap'n Proto targets link the shim: 'dll' (default,"
             " what you want while developing - the .dll is copied next to the exe)"
-            " or 'static', for a single self-contained binary. Both need"
+            " or 'static', for a single self-contained binary (needing only the system's"
+            " C library on Linux). Both need"
             " `capnp-shim` to have built the matching variant."
         ),
     )

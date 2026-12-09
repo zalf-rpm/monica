@@ -296,8 +296,10 @@ Today's env does the same with a `capnp://...` among `pathToClimateCSV` and as
 isn't checked. A service that can't be reached is an error (in the reply).
 
 These programs link the Cap'n Proto shim (`libmas_capnp_dynamic_shim.so`/`.dll`,
-next to them in `build/`; `pixi run build-standalone` links it statically into
-`monica-run.exe` and `monica-capnp-server.exe` - Windows only for now).
+next to them in `build/`). `pixi run capnp-shim-static` and then
+`pixi run build-standalone` build `monica-run` and `monica-capnp-server` with it
+linked statically: single files, which on Linux need nothing but glibc (2.28 or
+newer).
 `pixi run build-plain` (`odinw.py build monica-run --no-capnp`,
 `-define:MONICA_CAPNP=false`) builds `monica-run` with plain Odin instead: no
 shim needed, nothing but the system libraries, and a sturdy ref is an error.

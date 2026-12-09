@@ -215,14 +215,23 @@ jobs:
           fi
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run bash tests/check_modules.sh
 
-      # Windows only: the single-binary release variant (static shim). Its
-      # combined lib is MSVC-only, see support/capnp/shim_dynamic/CMakeLists.txt.
-      - name: Build standalone monica-capnp-server
-        if: runner.os == 'Windows'
+      # The single-binary release variant (static shim): monica-capnp-server
+      # and monica-run. On Linux they may need nothing but glibc.
+      - name: Build standalone monica-capnp-server and monica-run
         working-directory: monica/odin
+        shell: bash
         run: |
           pixi run capnp-shim-static
           pixi run build-standalone
+          if [ "$RUNNER_OS" = Linux ]; then
+            for b in build/monica-run build/monica-capnp-server; do
+              ldd "$b"
+              if ldd "$b" | grep -vE 'linux-vdso|ld-linux|lib(c|m|dl|pthread)\.so' | grep -q '=>'; then
+                echo "::error::$b needs more than glibc"; exit 1
+              fi
+            done
+            ./build/monica-run --version
+          fi
 
   nix:
     runs-on: ubuntu-latest

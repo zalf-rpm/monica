@@ -196,8 +196,11 @@ Same tests, against a binary with no DLL next to it:
 
     pixi run capnp-shim-static
     pixi run build-standalone
-    # copy just the .exe somewhere empty, then:
+    # copy just the exe (Linux: no .exe) somewhere empty, then:
     ./monica-capnp-server.exe --port 6790 --output_srs
+
+On Linux `ldd` shows only glibc (libc, libm, libdl, libpthread) - CI checks
+that.
 
 The server parses the `.capnp` files at runtime (no generated code, unlike the
 C++), but carries them: the schemas of the shim submodule are built in
