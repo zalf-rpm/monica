@@ -291,7 +291,7 @@ outputs (2026-12-03). `tests/format2_test.odin`: a round trip and the reader's m
 `installer/Hohenfinow2/sim.json`.
 
 Not yet in the reader (an error says so): climate `capnp`, new climate columns,
-`file` per event and `file_per_event`, `sha256`.
+`file` per event and `file_per_event` (`sha256`: done, "Servers: content hashes").
 
 Strict `.json` - done 2026-12-04: a file ending in `.json` is read as strict JSON (the
 parser's `strict`: comments, trailing commas, single quotes, unquoted keys, hex, `+1`,
@@ -360,5 +360,7 @@ already.
    request), today's env converted on the server as before; `--old-env accept|warn|reject`
    phases the old env out per server (`how-to-use.md`, "The servers: format 2 requests";
    the replies now carry the env's warnings). Content hashes - done 2026-12-09 (see
-   "Servers: content hashes"). Open: zalfmas_common (format 2 requests, sets by hash -
-   `tests/set_hash.py` is the model).
+   "Servers: content hashes"). zalfmas_common - done 2026-12-09:
+   `zalfmas_common.model.monica_format2` (the hash, `SetsByHash` for a server: by hash,
+   resent on `unknown_hashes`; tested against MONICA's hash and the ZeroMQ server, also
+   after a restart).

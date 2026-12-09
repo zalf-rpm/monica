@@ -253,7 +253,22 @@ doesn't have isn't run; the reply has an error and lists those hashes,
 and the client sends the request again with those sets in full. A client
 therefore remembers each set it sent by its hash and replaces the ones the
 server has seen - `set_hash.py`'s `by_hash(doc, server_has)` and
-`resend(doc, sets, unknown)` do that for a format 2 request. For the
+`resend(doc, sets, unknown)` do that for a format 2 request. For clients:
+zalfmas_common's `zalfmas_common.model.monica_format2` (the same hash, tested
+against MONICA's), with `SetsByHash` - one per server, it sends the sets the
+server has by hash and resends on `unknown_hashes`:
+
+```python
+from zalfmas_common.model.monica_format2 import SetsByHash
+sets = SetsByHash()
+reply = sets.send(request, send)                # send: request dict -> reply dict
+reply = await sets.send_async(request, send)    # Cap'n Proto: an async send
+```
+
+Each server (each worker behind a ZeroMQ proxy) has its own cache: behind a
+proxy a request may reach a worker without the sets and is sent twice. With a
+pipeline (`-o`, the results go to another socket) the client doesn't get the
+reply - the sets are best sent in full there. For the
 Hohenfinow2 test request this is 15.8 KB in full, 4.6 KB by hash. Tests:
 `tests/zmq_hashes_client.py` (ZeroMQ), `tests/capnp/run_client.py` with a
 request file `by_hash` wrote (Cap'n Proto).

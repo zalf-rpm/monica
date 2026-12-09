@@ -9,6 +9,8 @@ integers as they are, other numbers as "%.17g", strings with \\ \" \b \f \n \r
 it is (UTF-8).
 
     python set_hash.py FILE.json   # the hash of the JSON in FILE
+
+For clients: zalfmas_common.model.monica_format2 (the same, with SetsByHash).
 """
 
 import hashlib
