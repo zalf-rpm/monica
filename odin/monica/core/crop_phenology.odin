@@ -7,6 +7,7 @@ package core
 
 import d "../../support/date"
 import p "../params"
+import libc "core:c/libc"
 import "../../support/cr_math"
 
 // Phenology: stage, temperature sums, vernalisation, day length factor, dormancy and the events
@@ -64,13 +65,25 @@ phenology_in :: proc(
 	water_stress, n_stress, daylength_factor, vernalisation_factor: f64,
 ) -> Phenology_In {
 	top := &cm.soil_column.layers[0]
+	top10 := top^
+	when EXP_EMERGE { // DIAGNOSTIC: the means of the top 10 cm
+		bl := max(1, int(libc.round(0.1 / top.thickness)))
+		top10.temperature, top10.moisture, top10.field_capacity, top10.permanent_wilting_point = 0, 0, 0, 0
+		for k in 0 ..< bl {
+			l := &cm.soil_column.layers[k]
+			top10.temperature += l.temperature / f64(bl)
+			top10.moisture += l.moisture / f64(bl)
+			top10.field_capacity += l.field_capacity / f64(bl)
+			top10.permanent_wilting_point += l.permanent_wilting_point / f64(bl)
+		}
+	}
 	return {
 		mean_air_temperature = mean_air_temperature,
 		current_date = current_date,
-		soil_temperature_top = top.temperature,
-		soil_moisture_top = top.moisture,
-		field_capacity_top = top.field_capacity,
-		permanent_wilting_point_top = top.permanent_wilting_point,
+		soil_temperature_top = top10.temperature,
+		soil_moisture_top = top10.moisture,
+		field_capacity_top = top10.field_capacity,
+		permanent_wilting_point_top = top10.permanent_wilting_point,
 		surface_water_storage = cm.soil_column.surface_water_storage,
 		water_stress = water_stress,
 		n_stress = n_stress,
@@ -576,3 +589,4 @@ phenology_relative_development :: proc(ph: ^Crop_Phenology) {
 		ph.relative_total_development = ph.current_total_temperature_sum / ph.total_temperature_sum
 	}
 }
+EXP_EMERGE :: #config(EXP_EMERGE, false)

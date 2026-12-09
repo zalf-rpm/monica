@@ -1,0 +1,362 @@
+// Hohenfinow2 (installer/Hohenfinow2/sim.json + crop.json + site.json) in the
+// proposed MONICA format 2 - a proposal, nothing reads this yet.
+// See plan-format2.md. One file; any section could also be
+// {"include": "file.jsonc"} (see site.jsonc / library.jsonc).
+//
+// Names: snake_case, the same as the fields in MONICA (Odin). The old names
+// (Latitude, csv-separator, fertiliser, ...) are still read, with a warning.
+{
+  "$schema": "monica-format2.schema.json", // for editors (MONICA ignores it)
+  "format": "monica/2",
+
+  // Relative paths of "include" in parameter sets are relative to this
+  // (default "${MONICA_PARAMETERS}/", so it could be left out).
+  "include_base_path": "${MONICA_PARAMETERS}/",
+
+  // ---------------------------------------------------------------------------
+  // what to run
+  "run": {
+    "start": "1991-01-01", // was climate.csv-options.start-date
+    "end": "1997-12-31", //   was climate.csv-options.end-date
+    "debug": false
+  },
+
+  // ---------------------------------------------------------------------------
+  // weather; paths relative to this file
+  "climate": {
+    "files": ["../../installer/Hohenfinow2/climate.csv"],
+    "csv": {
+      "header_lines": 2,
+      "separator": ";",
+      // MONICA's climate elements (the keys) and where they come from (was
+      // "header-to-acd-names", the other way round). The file's columns that
+      // already have MONICA's names (tmin, tavg, precip, ...) need no entry.
+      "columns": {
+        "date": {"from": "DE-date", "pattern": "DD.MM.YYYY"}, // was "DE-date": "de-date"
+        "globrad": {"unit": "J/cm2"} // "from" left out: the column of the same name; was ["globrad", "/", 100]
+        // new columns, not in the file:
+        // "co2": {"value": 400},
+        // "tavg": {"calc": ["tmin", ["+", "tmax"], ["/", 2]]},
+        // a column under another name, converted:
+        // "precip": {"from": "Niederschlag", "unit": "mm", "calc": [["*", 1.1]]}
+      }
+    }
+  },
+
+  // ---------------------------------------------------------------------------
+  // the site
+  "site": {
+    "latitude": 52.80939865112305,
+    "slope": 0,
+    "elevation": [0, "m"],
+    "n_deposition": [30, "kgN ha-1 y-1"],
+
+    // the simulation's soil layers (the defaults: 20 layers of 0.1 m); e.g. 40 of 5 cm:
+    // "layer_thickness": [0.05, "m"], "number_of_layers": 40,
+    "layer_thickness": [0.1, "m"],
+    "number_of_layers": 20,
+
+    // Each horizon becomes round(thickness / layer_thickness) layers of the
+    // simulation; a horizon without "thickness" is one layer, the last horizon is
+    // repeated down to number_of_layers.
+    "soil_profile": [
+      {"thickness": [0.3, "m"], "organic_carbon": [0.8, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 0.1, "organic_carbon": [0.15, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 1.6, "organic_carbon": [0.05, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]}
+    ]
+
+    // another soil profile (not Hohenfinow) - was the key "1 SoilProfileParameters":
+    // "soil_profile": [
+    //   {"thickness": [0.35, "m"], "ka5_texture_class": "Sl3", "sand": 0.58,
+    //    "clay": 0.1, "raw_density": [1710, "kg m-3"],
+    //    "organic_carbon": [0.59, "%"], "ph": 7.66, "stone_content": 0.058,
+    //    "pore_volume": 0.353},
+    //   ...
+    // ]
+  },
+
+  // ---------------------------------------------------------------------------
+  // MONICA's parameter sets. Each is an object, or {"include": file} or
+  // {"include": file, "override": {...}} (the old "="). A set that's left out
+  // is MONICA's default (= monica-parameters/general/*.json).
+  "parameters": {
+    // the ~25 keys MONICA reads - was all of sim.json
+    "simulation": {
+      "use_secondary_yields": true,
+      "nitrogen_response_on": true,
+      "water_deficit_response_on": true,
+      "emergence_moisture_control_on": true,
+      "emergence_flooding_control_on": true,
+
+      // MONICA's automatic irrigation
+      "use_automatic_irrigation": false,
+      "automatic_irrigation_parameters": {
+        "irrigation_parameters": {
+          "nitrate_concentration": [0, "mg dm-3"],
+          "sulfate_concentration": [0, "mg dm-3"]
+        },
+        "amount": [17, "mm"],
+        "trigger_below_nfc": 0.35
+      },
+
+      // automatic fertilizing via the NMin method
+      "use_n_min_fertilizing": false,
+      "n_min_parameters": {"min": 40, "max": 120, "delay": 10},
+      "n_min_fertilizer": "AN", // an id in library.mineral_fertilizers
+      // or inline instead:
+      // "n_min_fertilizer": {"id": "my AN", "name": "my very own ammonium nitrate variant",
+      //                                "urea": 0, "nh4": 0.5, "no3": 0.5},
+      "n_min_fertilizing_doy": 89
+    },
+    // all but "environment" could be left out: they are the defaults
+    "crop_module": {"include": "general/crop.json"},
+    "environment": {
+      "include": "general/environment.json",
+      "override": {"leaching_depth": [2.0, "m"], "wind_speed_height": [2.5, "m"], "rcp": "rcp85"}
+    },
+    "soil_moisture": {"include": "general/soil-moisture.json"},
+    "soil_organic": {"include": "general/soil-organic.json"},
+    "soil_temperature": {"include": "general/soil-temperature.json"},
+    "soil_transport": {"include": "general/soil-transport.json"}
+  },
+
+  // ---------------------------------------------------------------------------
+  // the things referred to by id (worksteps, n_min_fertilizer). Only
+  // what's referred to is read when MONICA runs on its own.
+  "library": {
+    "crops": {
+      "CGL": {
+        "is_winter_crop": false,
+        "species": {"include": "crops/clover-grass-ley.json"},
+        "cultivar": {"include": "crops/clover-grass-ley/.json"},
+        "residue": {"include": "crop-residues/clover-grass-ley.json"}
+      },
+      "WR": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/rye.json"},
+        "cultivar": {"include": "crops/rye/winter-rye.json"},
+        "residue": {"include": "crop-residues/rye.json"}
+      },
+      "SM": {
+        "is_winter_crop": false,
+        "species": {"include": "crops/maize.json"},
+        "cultivar": {"include": "crops/maize/silage-maize.json"},
+        "residue": {"include": "crop-residues/maize.json"}
+      },
+      "MEP": {
+        "is_winter_crop": false,
+        "species": {"include": "crops/potato.json"},
+        "cultivar": {"include": "crops/potato/moderately-early-potato.json"},
+        "residue": {"include": "crop-residues/potato.json"}
+      },
+      "WW": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/wheat.json"},
+        "cultivar": {"include": "crops/wheat/winter-wheat.json"},
+        "residue": {"include": "crop-residues/wheat.json"}
+      },
+      "WG": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/barley.json"},
+        "cultivar": {"include": "crops/barley/winter-barley.json"},
+        "residue": {"include": "crop-residues/barley.json"}
+      },
+      "SG": {
+        "is_winter_crop": false,
+        "species": {"include": "crops/barley.json"},
+        "cultivar": {"include": "crops/barley/spring-barley.json"},
+        "residue": {"include": "crop-residues/barley.json"}
+      },
+      "SC": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/rape.json"},
+        "cultivar": {"include": "crops/rape/winter-rape.json"},
+        "residue": {"include": "crop-residues/rape.json"}
+      }
+      // a calibrated variant - a crop, with one cultivar parameter changed:
+      // "WW-cal": {
+      //   "is_winter_crop": true,
+      //   "species": {"include": "crops/wheat.json"},
+      //   "cultivar": {"include": "crops/wheat/winter-wheat.json",
+      //                "override": {"begin_sensitive_phase_heat_stress": [600, "°C d"]}},
+      //   "residue": {"include": "crop-residues/wheat.json"}
+      // }
+    },
+    "mineral_fertilizers": {
+      "AN": {"include": "mineral-fertilisers/AN.json"}
+    },
+    "organic_fertilizers": {
+      "CADLM": {"include": "organic-fertilisers/CADLM.json"}
+    }
+  },
+
+  // ---------------------------------------------------------------------------
+  // management: "rotation" (one, as cropRotation) or "rotations" (several with
+  // their own time ranges, as cropRotations - see split.jsonc).
+  // "crop": a string is an id in library.crops, an object is the crop itself:
+  //   {"type": "Sowing", "date": "...", "crop": {"is_winter_crop": true, "species": {...}, ...}}
+  "rotation": [
+    {
+      "worksteps": [
+        {"date": "1991-09-23", "type": "Sowing", "crop": "WR"},
+        {"date": "1992-05-05", "type": "Irrigation", "amount": [1.0, "mm"],
+         "parameters": {"nitrate_concentration": [0.0, "mg dm-3"], "sulfate_concentration": [334, "mg dm-3"]}},
+        {"date": "1992-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1992-05-07", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1992-07-27", "type": "Harvest"}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1993-04-23", "type": "MineralFertilization", "amount": [125, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1993-04-27", "type": "Tillage", "depth": [0.15, "m"]},
+        {"date": "1993-05-04", "type": "Sowing", "crop": "SM"},
+        {"date": "1993-05-10", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1993-09-23", "type": "Harvest"},
+        {"date": "1993-12-16", "type": "OrganicFertilization", "amount": [30000, "kgFM ha-1"], "fertilizer": "CADLM", "incorporation": true},
+        {"date": "1993-12-22", "type": "Tillage", "depth": [0.1, "m"]}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1994-04-25", "type": "Sowing", "crop": "MEP"},
+        {"date": "1994-05-04", "type": "MineralFertilization", "amount": [90, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1994-09-06", "type": "Harvest"},
+        {"date": "1994-09-29", "type": "Tillage", "depth": [0.15, "m"]}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1994-10-11", "type": "Sowing", "crop": "WW"},
+        {"date": "1995-03-24", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1995-04-27", "type": "MineralFertilization", "amount": [40, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1995-05-12", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1995-08-02", "type": "Harvest"},
+        {"date": "1995-08-03", "type": "Tillage", "depth": [0.15, "m"]}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1995-09-07", "type": "Sowing", "crop": "WG"},
+        {"date": "1996-03-21", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1996-04-13", "type": "Harvest"},
+        {"date": "1996-04-14", "type": "Tillage", "depth": [0.10, "m"]}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1996-04-17", "type": "Sowing", "crop": "SG"},
+        {"date": "1996-09-10", "type": "Harvest"},
+        {"date": "1996-09-17", "type": "Tillage", "depth": [0.10, "m"]}
+      ]
+    },
+    {
+      "worksteps": [
+        {"date": "1997-04-04", "type": "Sowing", "crop": "SC"},
+        {"date": "1997-04-10", "type": "MineralFertilization", "amount": [80, "kgN ha-1"], "fertilizer": "AN"},
+        {"date": "1997-07-08", "type": "Harvest"},
+        {"date": "1997-07-09", "type": "Tillage", "depth": [0.10, "m"]}
+      ]
+    }
+  ],
+
+  // ---------------------------------------------------------------------------
+  // results
+  "output": {
+    "write_file": true,
+    // one path, relative to this file (was "path-to-output" + "file-name")
+    "file": "./sim-out.csv",
+    // true: each event without its own "file" in a file of its own, named
+    // after the event (sim-out_daily.csv, ...) - what "-m" did
+    "file_per_event": false,
+    "rows_as_objects": false,
+    "csv": {
+      "include_header_row": true,
+      "include_units_row": true,
+      "include_aggregation_rows": false,
+      "separator": ","
+    },
+    // one entry per output section, in this order (was the flat list
+    // "daily", [...], "monthly", [...]). An entry with "file" goes into a
+    // file of its own, e.g.
+    //   {"event": "crop", "file": "./crops.csv", "columns": [...]}
+    "events": [
+      {"event": "daily", "columns": [
+        "Date", "Crop", "ETa/ETc", "TraDef", "Tra", "NDef", "HeatRed", "FrostRed", "OxRed",
+        "Stage", "TempSum", "VernF", "DaylF", "IncRoot", "IncLeaf", "IncShoot", "IncFruit",
+        "RelDev", "LT50", "AbBiom",
+        ["OrgBiom", "Root"], ["OrgBiom", "Leaf"], ["OrgBiom", "Shoot"], ["OrgBiom", "Fruit"],
+        "Yield", "GroPhot", "NetPhot", "MaintR", "GrowthR", "StomRes", "Height", "LAI",
+        "RootDep", "EffRootDep", "TotBiomN", "AbBiomN", "SumNUp", "ActNup", "PotNup", "NFixed",
+        "Target", "CritN", "AbBiomNc", "YieldNc", "Protein",
+        "NPP", ["NPP", "Root"], ["NPP", "Leaf"], ["NPP", "Shoot"], ["NPP", "Fruit"],
+        "GPP", "Ra", ["Ra", "Root"], ["Ra", "Leaf"], ["Ra", "Shoot"], ["Ra", "Fruit"],
+        ["Mois", [1, 20]], "Precip", "Irrig", "Infilt", "Surface", "RunOff", "SnowD", "FrostD",
+        "ThawD", ["PASW", [1, 20]], "SurfTemp", ["STemp", [1, 5]], "Act_Ev", "Act_ET", "ET0",
+        "Kc", "AtmCO2", "Groundw", "Recharge", "NLeach",
+        ["NO3", [1, 20]], ["Carb", [1, 20]], ["NH4", [1, 20]], ["NO2", [1, 4]], ["SOC", [1, 6]],
+        ["SOC-X-Y", [1, 3, "SUM"]], ["SOC-X-Y", [1, 20, "SUM"]],
+        ["AOMf", 1], ["AOMs", 1], ["SMBf", 1], ["SMBs", 1], ["SOMf", 1], ["SOMs", 1], ["CBal", 1],
+        ["Nmin", [1, 3]], "NetNmin", "Denit", "N2O", "SoilpH", "NEP", "NEE", "Rh",
+        "Tmin", "Tavg", "Tmax", "Wind", "Globrad", "Relhumid", "Sunhours", "NFert"
+      ]},
+      {"event": "monthly", "columns": [
+        "Year", "Month", ["SOC", [1, 3, "AVG"]], ["WaterContent", [1, 9, "AVG"]], "Recharge",
+        "NLeach", ["SnowD", "MAX"], ["SnowD", "SUM"], ["FrostD", "SUM"], ["RunOff", "SUM"],
+        ["NH3", "SUM"], ["Precip", "SUM"], "Act_ET"
+      ]},
+      {"event": "yearly", "columns": [
+        "Year", ["N", [1, 3]], ["RunOff", "SUM"], ["NLeach", "SUM"], ["Recharge", "SUM"]
+      ]},
+      {"event": "run", "columns": [["Precip", "SUM"]]},
+      {"event": "crop", "columns": [
+        "CM-count", "Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"]
+      ]},
+      {"event": "xxxx-03-31", "columns": [
+        "Year", ["N", [1, 9, "SUM"]], ["STemp", [1, 3, "SUM"]], ["STemp", [1, 3, "AVG"]],
+        ["NO3", [1, 9, "SUM"]], ["Mois", [1, 3, "AVG"]], ["Mois", [4, 6, "AVG"]],
+        ["Mois", [7, 9, "AVG"]], ["Mois", [1, 9, "AVG"]], "Recharge",
+        ["CapillaryRise", [1, 3, "AVG"]], ["CapillaryRise", [4, 6, "AVG"]],
+        ["CapillaryRise", [7, 9, "AVG"]], ["PercolationRate", [1, 3, "AVG"]],
+        ["PercolationRate", [4, 6, "AVG"]], ["PercolationRate", [7, 9, "AVG"]],
+        "Act_ET", "Act_Ev", "NH3", "Evapotranspiration", "Evaporation", "Transpiration"
+      ]}
+    ]
+  },
+
+  // ---------------------------------------------------------------------------
+  // for scripts: MONICA ignores every x-* key, anywhere ("x-" can't clash with
+  // a snake_case name). Here what crop.json had as alternatives under
+  // "0 cropRotation", "2 cropRotation" and "_cropRotations" - a script picks
+  // one and puts it in place of "rotation".
+  "x-rotation-templates": {
+    "relative-dates": [
+      {
+        "worksteps": [
+          {"date": "0000-09-23", "type": "Sowing", "crop": "WR"},
+          {"date": "0001-05-05", "type": "Irrigation", "amount": [1.0, "mm"],
+           "parameters": {"nitrate_concentration": [0.0, "mg dm-3"], "sulfate_concentration": [334, "mg dm-3"]}},
+          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+          {"date": "0001-05-07", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+          {"date": "0001-07-27", "type": "Harvest"}
+        ]
+      }
+    ],
+    "automatic-sowing-harvest": [
+      {
+        "worksteps": [
+          {"type": "AutomaticSowing", "crop": "WW",
+           "earliest_date": "0000-02-11", "latest_date": "0000-11-08",
+           "min_temperature": 18.5, "days_in_temperature_window": 14,
+           "min_asw": 0, "max_asw": 1,
+           "max_precip_3_days": 2, "max_precip_current_day": 0.1,
+           "temperature_sum_above_base": 0, "base_temperature": 0},
+          {"type": "AutomaticHarvest", "latest_date": "0001-10-03",
+           "min_asw": 0, "max_asw": 1.5,
+           "max_precip_3_days": 999, "max_precip_current_day": 999,
+           "harvest_time": "maturity"}
+        ]
+      }
+    ]
+  }
+}

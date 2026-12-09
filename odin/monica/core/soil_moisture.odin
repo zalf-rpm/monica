@@ -1143,12 +1143,28 @@ evapotranspiration :: proc(
 			sc := sm.soil_column
 
 			for i_layer in 0 ..< sm.no_of_soil_layers {
+				when EXP_EVAP { // DIAGNOSTIC: the reducers on 10 cm blocks
+					bl := max(1, int(libc.round(0.1 / sm.layer_thickness)))
+					block_mean :: proc(sc: ^Soil_Column, first, bl: int) -> f64 {
+						s := 0.0
+						for k in first ..< min(first + bl, len(sc.layers)) {
+							s += sc.layers[k].moisture
+						}
+						return s / f64(min(first + bl, len(sc.layers)) - first)
+					}
+					first := (i_layer / bl) * bl
+					saved := sc.layers[i_layer].moisture
+					sc.layers[i_layer].moisture = block_mean(sc, first, bl)
+					e_reducer_1 = get_e_reducer_1(sm, i_layer, sm.soil_coverage, potential_evapotranspiration)
+					sc.layers[i_layer].moisture = saved
+				} else {
 				e_reducer_1 = get_e_reducer_1(
 					sm,
 					i_layer,
 					sm.soil_coverage,
 					potential_evapotranspiration,
 				)
+				}
 				// NOTE(deviation): hermes_reducer_with_dual_kc off - Kr alone reduces the
 				// dual Kc's soil evaporation for a dry soil
 				if use_dual_kc && !sm.mod_params.hermes_reducer_with_dual_kc {
@@ -1171,6 +1187,18 @@ evapotranspiration :: proc(
 					)
 				}
 
+				when EXP_EVAP {
+					bl3 := max(1, int(libc.round(0.1 / sm.layer_thickness)))
+					b := i_layer / bl3
+					if b > 0 {
+						m, mu := 0.0, 0.0
+						for k in b * bl3 ..< min((b + 1) * bl3, sm.no_of_soil_layers) { m += sc.layers[k].moisture }
+						for k in (b - 1) * bl3 ..< b * bl3 { mu += sc.layers[k].moisture }
+						e_reducer_3 = m / f64(min((b + 1) * bl3, sm.no_of_soil_layers) - b * bl3) < mu / f64(bl3) ? 0.1 : 1.0
+					} else {
+						e_reducer_3 = 1.0
+					}
+				} else {
 				if i_layer > 0 {
 					if scl_i.moisture < sc.layers[i_layer - 1].moisture {
 						e_reducer_3 = 0.1
@@ -1179,6 +1207,7 @@ evapotranspiration :: proc(
 					}
 				} else {
 					e_reducer_3 = 1.0
+				}
 				}
 				e_reducer = e_reducer_1 * e_reducer_2 * e_reducer_3
 
@@ -1476,3 +1505,4 @@ get_snow_depth_and_calc_temperature_under_snow :: proc(
 	temperature_under_snow = calc_temperature_under_snow(&sm.frost_component, avg_air_temp, snow_depth)
 	return
 }
+EXP_EVAP :: #config(EXP_EVAP, false)

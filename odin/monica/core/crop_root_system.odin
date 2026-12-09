@@ -163,6 +163,11 @@ root_system_step :: proc(
 
 	r.rooting_layers = min(int(libc.round(r.rooting_depth / layer_thickness)), nols) // layer no
 	r.rooting_zone = min(int(libc.round(1.3 * r.rooting_depth / layer_thickness)), nols) // layer no
+	when EXP_ROOT { // DIAGNOSTIC: rounded to whole 10 cm
+		bl := int(libc.round(0.1 / layer_thickness))
+		r.rooting_layers = min(bl * int(libc.round(r.rooting_depth / 0.1)), nols)
+		r.rooting_zone = min(bl * int(libc.round(1.3 * r.rooting_depth / 0.1)), nols)
+	}
 
 	r.total_root_length = r.root_biomass * species_ps.specific_root_length // [m m-2]
 
@@ -298,3 +303,4 @@ root_system_transplant :: proc(
 	r.total_root_length =
 		(r.root_biomass * 100000.0 * 100.0 / 7.0) / (0.015 * 0.015 * 3.14159265358979323)
 }
+EXP_ROOT :: #config(EXP_ROOT, false)
