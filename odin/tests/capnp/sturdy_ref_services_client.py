@@ -15,8 +15,10 @@ All three must give byte-identical data.
 
   python sturdy_ref_services_client.py <zalfmas_capnp_schemas-dir> zmq tcp://host:port MONICA_RUN
   python sturdy_ref_services_client.py <zalfmas_capnp_schemas-dir> capnp <host:port or monicaSR> MONICA_RUN
+  python sturdy_ref_services_client.py <zalfmas_capnp_schemas-dir> run - MONICA_RUN
 
-MONICA_RUN: a monica-run, to make the format 2 request (--resolved).
+MONICA_RUN: a monica-run, to make the format 2 request (--resolved); with
+"run" it also runs them (as format 2 files) and the CSV outputs are compared.
 """
 
 import asyncio
@@ -70,7 +72,27 @@ def format2_of(env):
         return json.load(open(dst))
 
 
+async def run_monica_run(request):
+    """monica-run on the request (as format 2): {"errors", "data": the CSV}"""
+    f2 = request if request.get("format") == "monica/2" else format2_of(request)
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "out.csv")
+        f2["output"]["file"] = out
+        f2["output"]["write_file"] = True
+        path = os.path.join(d, "f2.json")
+        json.dump(f2, open(path, "w"))
+        proc = await asyncio.create_subprocess_exec(
+            MONICA_RUN, path, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
+        stdout, stderr = await proc.communicate()
+        if proc.returncode != 0 or not os.path.exists(out):
+            return {"errors": [(stderr or stdout).decode(errors="replace").strip()], "data": None}
+        return {"errors": [], "data": open(out).read()}
+
+
 async def ask(monica, request):
+    if MODE == "run":
+        return await run_monica_run(request)
     if MODE == "zmq":
         import zmq
         import zmq.asyncio

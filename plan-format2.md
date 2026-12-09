@@ -368,6 +368,6 @@ already.
    Climate and soil from Cap'n Proto sturdy refs - done 2026-12-09: `climate.capnp` (one or
    a list, merged with `files`), `site.soil_profile: "capnp://..."`, and today's env's
    `pathToClimateCSV`/`SoilProfileParameters` as the C++ had them (`INCLUDE_SR_SUPPORT`);
-   read by the servers (`run/sturdy_refs.odin`, `capnp/sturdy_ref.odin`), `monica-run`
-   doesn't. The schemas are built into the binaries (`support/capnp/odin/zalfmas_schemas`,
+   read by the servers and `monica-run` (`run/sturdy_refs.odin`, `capnp/sturdy_ref.odin`);
+   `pixi run build-plain` builds `monica-run` without Cap'n Proto (`-define:MONICA_CAPNP=false`). The schemas are built into the binaries (`support/capnp/odin/zalfmas_schemas`,
    the shim's `capnp_dyn_set_embedded_schemas`), so no schema directory is deployed.

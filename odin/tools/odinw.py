@@ -107,8 +107,9 @@ TARGETS = {
 # Targets that link the Cap'n Proto dynamic-API shim
 # (support/capnp/shim_dynamic). Unlike libzmq, which conda-forge supplies, this
 # one is built from the submodule's own CMake project - see cmd_build.
-# monica-zmq-server: for sturdy refs in requests (climate, soil profile).
-CAPNP_TARGETS = {"monica-capnp-server", "monica-capnp-fbp-component", "monica-zmq-server"}
+# monica-zmq-server, monica-run: for sturdy refs in requests (climate, soil
+# profile); `build --no-capnp` builds monica-run without (plain Odin).
+CAPNP_TARGETS = {"monica-capnp-server", "monica-capnp-fbp-component", "monica-zmq-server", "monica-run"}
 
 
 def die(msg: str) -> "NoReturn":  # type: ignore[name-defined]
@@ -577,9 +578,11 @@ def cmd_build(ns: argparse.Namespace) -> int:
     # (support/capnp/shim_dynamic), not something Odin can produce. `capnp-shim`
     # builds it; check here so the failure names the fix instead of surfacing as
     # an unresolved-externals link error.
+    # --no-capnp: monica-run without Cap'n Proto (plain Odin, no shim)
+    capnp_targets = CAPNP_TARGETS - {"monica-run"} if ns.no_capnp else CAPNP_TARGETS
     art = _capnp_shim_artifacts()
     static_capnp = ns.capnp_link == "static"
-    if any(n in CAPNP_TARGETS for n in wanted):
+    if any(n in capnp_targets for n in wanted):
         needed = art["static"] if static_capnp else art["dll_lib"]
         if not needed.exists():
             die(
@@ -598,9 +601,11 @@ def cmd_build(ns: argparse.Namespace) -> int:
         # (CONVENTIONS.md §1). CI compares this build with the C++.
         args.append(f"-o:{ns.opt}")
         linker_flags = _cr_math_linker_flags()
-        if name in CAPNP_TARGETS and static_capnp:
+        if name == "monica-run" and ns.no_capnp:
+            args.append("-define:MONICA_CAPNP=false")
+        if name in capnp_targets and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
-        if name in CAPNP_TARGETS and not static_capnp and not IS_WINDOWS:
+        if name in capnp_targets and not static_capnp and not IS_WINDOWS:
             # capnp_dynamic.odin's non-Windows dynamic branch imports the shim
             # as "system:mas_capnp_dynamic_shim" (Odin has no relative-path
             # .so import like Windows' relative .lib one), so the linker needs
@@ -631,7 +636,7 @@ def cmd_build(ns: argparse.Namespace) -> int:
         # The DLL variant resolves the shim at load time, so it has to sit next
         # to the exe. The static variant is self-contained - that is the whole
         # point of it (single-binary deployment).
-        if name in CAPNP_TARGETS and not static_capnp:
+        if name in capnp_targets and not static_capnp:
             shutil.copy2(art["dll"], BUILD_DIR / art["dll"].name)
             print(f"==> copied {art['dll'].name} next to the binaries")
 
@@ -1250,10 +1255,18 @@ def main() -> int:
         choices=("dll", "static"),
         default="dll",
         help=(
-            "how monica-capnp-server links the Cap'n Proto shim: 'dll' (default,"
+            "how the Cap'n Proto targets link the shim: 'dll' (default,"
             " what you want while developing - the .dll is copied next to the exe)"
             " or 'static', for a single self-contained binary. Both need"
             " `capnp-shim` to have built the matching variant."
+        ),
+    )
+    p.add_argument(
+        "--no-capnp",
+        action="store_true",
+        help=(
+            "build monica-run without Cap'n Proto (-define:MONICA_CAPNP=false): plain"
+            " Odin, no shim needed, no sturdy refs (climate/soil services) in its documents"
         ),
     )
     p.set_defaults(fn=cmd_build)

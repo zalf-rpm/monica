@@ -285,21 +285,29 @@ from, instead of carrying the data:
 "site": {"soil_profile": "capnp://host:port", ...}
 ```
 
-The server (`monica-zmq-server`, `monica-capnp-server`, the fbp component)
+The server (`monica-zmq-server`, `monica-capnp-server`, the fbp component) -
+and `monica-run` for a document or sim.json (`climate.csv: "capnp://..."`) -
 connects, restores the token from the vat's Restorer (no token: the vat's
 bootstrap is the service) and reads a climate `TimeSeries` (`range`, `header`,
 `dataT`) or a soil `Profile` (`data`). The climate may also come from
 `climate.files`: the sturdy refs' data is merged in, and wins on days both have.
 Today's env does the same with a `capnp://...` among `pathToClimateCSV` and as
 `SoilProfileParameters` - as the C++ did (`INCLUDE_SR_SUPPORT`). The vat id
-isn't checked. A service that can't be reached is an error in the reply.
-`monica-run` doesn't read sturdy refs (an error says so).
+isn't checked. A service that can't be reached is an error (in the reply).
+
+These programs link the Cap'n Proto shim (`libmas_capnp_dynamic_shim.so`/`.dll`,
+next to them in `build/`; `pixi run build-standalone` links it statically into
+`monica-run.exe` and `monica-capnp-server.exe` - Windows only for now).
+`pixi run build-plain` (`odinw.py build monica-run --no-capnp`,
+`-define:MONICA_CAPNP=false`) builds `monica-run` with plain Odin instead: no
+shim needed, nothing but the system libraries, and a sturdy ref is an error.
 
 The Cap'n Proto schemas are built into the binaries (the shim submodule's
 `zalfmas_capnp_schemas`, the version MONICA was built and tested with): no
 schema directory is needed. `--schemas DIR` (`monica-capnp-server`, the fbp
 component) or `MONICA_CAPNP_SCHEMA_DIR` use other ones. Test:
-`tests/capnp/sturdy_ref_services_client.py`.
+`tests/capnp/sturdy_ref_services_client.py` (both servers, and `run` for
+`monica-run`).
 
 ## Modules from plugin libraries
 

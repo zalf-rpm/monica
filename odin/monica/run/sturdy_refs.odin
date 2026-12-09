@@ -6,8 +6,9 @@
 // files' (the sturdy refs' data wins where both have a day).
 //
 // The `run` package doesn't link Cap'n Proto: a program that does
-// (monica/capnp.install_sturdy_ref_readers - the servers) sets
-// sturdy_ref_readers; without, a sturdy ref is an error.
+// (monica/capnp.install_sturdy_ref_readers - the servers, monica-run unless
+// built with -define:MONICA_CAPNP=false) sets sturdy_ref_readers; without, a
+// sturdy ref is an error.
 package run
 
 import "core:strings"
@@ -23,7 +24,7 @@ Sturdy_Ref_Readers :: struct {
 // set by a program with Cap'n Proto (once, at startup)
 sturdy_ref_readers: Sturdy_Ref_Readers
 
-NO_STURDY_REFS :: "this program reads no Cap'n Proto sturdy refs (monica-zmq-server and monica-capnp-server do)"
+NO_STURDY_REFS :: "this program reads no Cap'n Proto sturdy refs (built without Cap'n Proto: -define:MONICA_CAPNP=false)"
 
 is_sturdy_ref :: proc(s: string) -> bool {
 	return strings.has_prefix(s, "capnp://")

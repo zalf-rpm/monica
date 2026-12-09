@@ -22,6 +22,7 @@ import "core:fmt"
 import "core:io"
 import "core:os"
 import "core:strings"
+import mcapnp "../../monica/capnp"
 import mio "../../monica/io"
 import run "../../monica/run"
 import jx "../../support/jsonx"
@@ -71,7 +72,22 @@ sanitize_section_filename :: proc(orig_spec: string, allocator := context.alloca
 	return s
 }
 
+// Cap'n Proto: sturdy refs in a document (climate.capnp, site.soil_profile
+// "capnp://...", in sim.json climate.csv) are read from climate/soil
+// services, with the schemas built in. -define:MONICA_CAPNP=false (`odinw.py
+// build --no-capnp`, `pixi run build-plain`) builds monica-run without -
+// plain Odin, no Cap'n Proto shim linked (Odin links a foreign library only
+// if it is used); a sturdy ref is an error then.
+MONICA_CAPNP :: #config(MONICA_CAPNP, true)
+
 main :: proc() {
+	when MONICA_CAPNP {
+		if schema, err, ok := mcapnp.embedded_schema_paths(); ok {
+			mcapnp.install_sturdy_ref_readers(schema)
+		} else {
+			fmt.eprintfln("monica-run: the built-in Cap'n Proto schemas: %s - sturdy refs won't be read", err)
+		}
+	}
 	args := os.args
 
 	debug := false
