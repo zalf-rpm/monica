@@ -19,7 +19,7 @@ TOP_DESCRIPTIONS := [?]struct {
 	{"format", "`\"monica/2\"` - required"},
 	{"include_base_path", "where parameter set includes are read from (default `${MONICA_PARAMETERS}/`)"},
 	{"run", "`start`, `end` (dates), `debug`"},
-	{"climate", "`files` (one or a list) with `csv` (its options and `columns`), or `data` / `text` / `capnp`; `annual_average_temperature`, `annual_temperature_amplitude` [°C]"},
+	{"climate", "`files` (one or a list) with `csv` (its options and `columns`), or `data` / `text`; `capnp`: Cap'n Proto sturdy refs to TimeSeries services, merged with the files' data (the servers read them); `annual_average_temperature`, `annual_temperature_amplitude` [°C]"},
 	{"site", "[Site](#site), with `soil_profile` and `groundwater_information`"},
 	{"parameters", "the model's parameter sets: " + "`simulation`, `crop_module`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport`"},
 	{"library", "`crops`, `mineral_fertilizers`, `organic_fertilizers` by id - what the worksteps name"},

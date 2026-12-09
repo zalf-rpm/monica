@@ -184,6 +184,9 @@ param_set_schema :: proc(s: ^Sch, kind: nm.Names_Kind) -> jx.Value {
 		lib := kind == .Mineral_Fertilizer ? "library.mineral_fertilizers" : "library.organic_fertilizers"
 		append(&alts, obj(s, {"type", str(s, "string")}, {"description", jx.s(strings.concatenate({"an id in ", lib}, s.a), s.a)}))
 	}
+	if kind == .Soil_Layer {
+		append(&alts, obj(s, {"type", str(s, "string")}, {"pattern", str(s, "^capnp://")}, {"description", str(s, "a soil profile from a Cap'n Proto Profile service (a sturdy ref) - read by the servers")}))
+	}
 	if kind == .Soil_Layer || kind == .Yield_Component {
 		append(&alts, obj(s, {"type", str(s, "array")}, {"items", obj(s, {"anyOf", arr(s, ref(s, kind_def(s, kind)), ref(s, "include"), ref(s, "sha256"))})}))
 	}
@@ -376,7 +379,13 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		jx.obj_put(&p, "csv", csv)
 		jx.obj_put(&p, "data", obj(s, {"type", str(s, "object")}))
 		jx.obj_put(&p, "text", obj(s, {"type", str(s, "string")}))
-		jx.obj_put(&p, "capnp", obj(s))
+		{
+			sr := obj(s, {"type", str(s, "string")}, {"pattern", str(s, "^capnp://")})
+			jx.obj_put(&p, "capnp", obj(s,
+				{"anyOf", arr(s, sr, obj(s, {"type", str(s, "array")}, {"items", sr}))},
+				{"description", str(s, "climate data from Cap'n Proto TimeSeries services (sturdy refs), merged with the files' - read by the servers")},
+			))
+		}
 		jx.obj_put(&p, "annual_average_temperature", obj(s, {"anyOf", arr(s, obj(s, {"type", str(s, "number")}), ref(s, "value_with_unit"))}, {"description", str(s, "unit: °C")}))
 		jx.obj_put(&p, "annual_temperature_amplitude", obj(s, {"anyOf", arr(s, obj(s, {"type", str(s, "number")}), ref(s, "value_with_unit"))}, {"description", str(s, "unit: °C")}))
 		assert(len(p) == len(F2_CLIMATE_KEYS))

@@ -224,7 +224,8 @@ env_merge_resolved :: proc(
 	tl.append_errors(&res, p.modules_config_merge(&cpp.sim_params.modules, jx.get(doc, "modules")))
 
 	// the simulation's layers: the site's (format 2 has them once)
-	site := jx.get(doc, "site")
+	// the soil profile from a sturdy ref (sturdy_refs.odin)
+	site := site_with_soil_from_sturdy_ref(jx.get(doc, "site"), &res, a)
 	jx.set_double_value(&cpp.sim_params.layer_thickness, site, "layer_thickness")
 	jx.set_int_value(&cpp.sim_params.number_of_layers, site, "number_of_layers")
 	tl.append_errors(&res, p.site_parameters_merge(&cpp.site_params, site, path_to_soil_dir, a))
@@ -319,11 +320,12 @@ read_env_climate :: proc(env: ^Env, allocator := context.allocator) -> tl.EResul
 	text := jx.string_value_of(jx.get(climate, "text"))
 	paths := make([dynamic]string, 0, allocator)
 	for v in jx.array_items(jx.get(climate, "files")) {
-		if s := jx.string_value_of(v); s != "" && !strings.contains(s, "capnp://") {
+		if s := jx.string_value_of(v); s != "" && !is_sturdy_ref(s) {
 			append(&paths, s)
 		}
 	}
-	if text == "" && len(paths) == 0 {
+	srs := climate_sturdy_refs(climate, allocator)
+	if text == "" && len(paths) == 0 && len(srs) == 0 {
 		return eda
 	}
 	opts := climate_csv_options(env.doc, allocator)
@@ -334,9 +336,11 @@ read_env_climate :: proc(env: ^Env, allocator := context.allocator) -> tl.EResul
 		// one file: with strict date checking (as the C++ reads sim.json's
 		// "climate.csv" when it's a string)
 		eda = clim.read_climate_data_from_csv_file_via_headers(paths[0], opts, true, allocator)
-	case:
+	case len(paths) > 1:
 		eda = clim.read_climate_data_from_csv_files_via_headers(paths[:], opts, allocator)
 	}
+	// the sturdy refs' data (sturdy_refs.odin), merged in
+	read_climate_sturdy_refs(&eda.result, srs, &eda.errs, allocator)
 	if tl.success(eda.errs) && clim.data_accessor_is_valid(&eda.result) {
 		env.climate_data = eda.result
 	}

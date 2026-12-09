@@ -275,6 +275,32 @@ request file `by_hash` wrote (Cap'n Proto).
 
 `monica-run` has no cache: a set by hash is an error there.
 
+### Climate and soil from Cap'n Proto services (sturdy refs)
+
+A server request can name the services to read the climate and the soil profile
+from, instead of carrying the data:
+
+```jsonc
+"climate": {"capnp": "capnp://<vat id>@host:port/<token>"},   // or a list of them
+"site": {"soil_profile": "capnp://host:port", ...}
+```
+
+The server (`monica-zmq-server`, `monica-capnp-server`, the fbp component)
+connects, restores the token from the vat's Restorer (no token: the vat's
+bootstrap is the service) and reads a climate `TimeSeries` (`range`, `header`,
+`dataT`) or a soil `Profile` (`data`). The climate may also come from
+`climate.files`: the sturdy refs' data is merged in, and wins on days both have.
+Today's env does the same with a `capnp://...` among `pathToClimateCSV` and as
+`SoilProfileParameters` - as the C++ did (`INCLUDE_SR_SUPPORT`). The vat id
+isn't checked. A service that can't be reached is an error in the reply.
+`monica-run` doesn't read sturdy refs (an error says so).
+
+The Cap'n Proto schemas are built into the binaries (the shim submodule's
+`zalfmas_capnp_schemas`, the version MONICA was built and tested with): no
+schema directory is needed. `--schemas DIR` (`monica-capnp-server`, the fbp
+component) or `MONICA_CAPNP_SCHEMA_DIR` use other ones. Test:
+`tests/capnp/sturdy_ref_services_client.py`.
+
 ## Modules from plugin libraries
 
 A module doesn't have to be compiled into MONICA: it can come from a shared

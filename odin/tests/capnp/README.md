@@ -94,6 +94,22 @@ because `TimeSeries.dataT` is `List(List(Float32))` and `Layer.size`/`f32Value`
 are `Float32` — otherwise the two runs would differ in the last bits for no
 interesting reason. The script also asserts the capabilities were actually called
 (`range`/`header`/`dataT` and `data`), so it cannot pass by silently skipping them.
+It compares the data and errors, not the warnings: the CSV reader's plausibility
+warnings (tmin > tmax, ...) aren't made for data from a TimeSeries.
+
+## `sturdy_ref_services_client.py` — sturdy refs in the request's JSON
+
+    $PY sturdy_ref_services_client.py $SCHEMAS zmq tcp://localhost:6666 ../../build/monica-run
+    $PY sturdy_ref_services_client.py $SCHEMAS capnp localhost:6789 ../../build/monica-run
+
+Here the server connects to the services itself (`run/sturdy_refs.odin`,
+`capnp/sturdy_ref.odin`; the C++'s `INCLUDE_SR_SUPPORT`). The script hosts
+`capability_client.py`'s TimeSeries behind a Restorer
+(`capnp://insecure@host:port/climate`, restored by token) and its Profile as a
+bootstrap (`capnp://host:port`), and sends three requests to either server: the
+data inline, an old env with `pathToClimateCSV`/`SoilProfileParameters` as sturdy
+refs, and format 2 with `climate.capnp`/`site.soil_profile`. All three must give
+byte-identical data. `monica-run` makes the format 2 request (`--resolved`).
 
 ## `malformed_client.py` — envs the server cannot run
 
@@ -179,11 +195,12 @@ Same tests, against a binary with no DLL next to it:
     pixi run capnp-shim-static
     pixi run build-standalone
     # copy just the .exe somewhere empty, then:
-    MONICA_CAPNP_SCHEMA_DIR=$SCHEMAS ./monica-capnp-server.exe --port 6790 --output_srs
+    ./monica-capnp-server.exe --port 6790 --output_srs
 
-Note `MONICA_CAPNP_SCHEMA_DIR`: unlike the C++, which links generated code, this
-server parses the `.capnp` files at runtime and defaults to a path relative to the
-executable — which no longer resolves once the exe is moved out of `odin/build/`.
+The server parses the `.capnp` files at runtime (no generated code, unlike the
+C++), but carries them: the schemas of the shim submodule are built in
+(`support/capnp/odin/zalfmas_schemas`), so a moved exe needs no schema directory.
+`--schemas DIR` or `MONICA_CAPNP_SCHEMA_DIR` use other ones instead.
 
 ## `load_client.py` — memory over many runs
 

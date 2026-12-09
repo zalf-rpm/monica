@@ -18,7 +18,8 @@
 // A server's request may give parameter sets by content hash ({"sha256": ...},
 // set_cache.odin); the server's sets come with `sets`.
 //
-// Not yet (an error says so): climate "capnp".
+// Cap'n Proto sturdy refs (climate.capnp, site.soil_profile "capnp://..."):
+// kept as they are, read by a program that can (sturdy_refs.odin).
 package run
 
 import nm "../names"
@@ -129,11 +130,23 @@ format2_resolve :: proc(
 	// climate
 	climate := section(&f, doc, "climate")
 	check_keys(&f, climate, F2_CLIMATE_KEYS, "climate")
-	if !jx.is_null(jx.get(climate, "capnp")) {
-		tl.append_error(&errs, "format 2: climate \"capnp\" isn't supported yet - use \"files\"")
-	}
 	{
 		c := make(jx.Object, 0, a)
+		// sturdy refs to TimeSeries services: a list
+		if srs := jx.get(climate, "capnp"); !jx.is_null(srs) {
+			if jx.is_string(srs) {
+				srs = jx.Value(jx.arr(a, srs))
+			}
+			ok := jx.is_array(srs)
+			for sr in jx.array_items(srs) {
+				ok &&= is_sturdy_ref(jx.string_value_of(sr))
+			}
+			if ok {
+				jx.obj_put(&c, "capnp", srs)
+			} else {
+				tl.append_error(&errs, "format 2: climate.capnp is a sturdy ref (\"capnp://...\") or a list of them")
+			}
+		}
 		files := jx.get(climate, "files")
 		if jx.is_string(files) {
 			files = jx.Value(jx.arr(a, files))

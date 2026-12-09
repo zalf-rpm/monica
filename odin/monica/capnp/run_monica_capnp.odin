@@ -40,6 +40,7 @@
 package capnp
 
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
+import zalfmas_schemas "../../support/capnp/odin/zalfmas_schemas"
 import clim "../../support/climate"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -51,13 +52,24 @@ import "core:encoding/uuid"
 import "core:fmt"
 import "core:sync"
 
-// Disk locations of the raw .capnp files the shim parses at runtime. There is no
+// Where the shim parses the raw .capnp files from at runtime: the ones built in
+// (embedded_schema_paths, "embedded:/model/model.capnp") or a directory. There is no
 // codegen step, so these are needed by the running binary, not just at build time.
 Schema_Paths :: struct {
 	root:        string, // zalfmas_capnp_schemas/ - import root for "/common/common.capnp" etc
 	model:       string, // model/model.capnp             - declares EnvInstance
 	common:      string, // common/common.capnp           - declares StructuredText
 	persistence: string, // persistence/persistence.capnp - declares Restorer
+}
+
+// The schemas built into the program (the shim submodule's
+// zalfmas_capnp_schemas, support/capnp/odin/zalfmas_schemas): no schema
+// directory needed at runtime. Once per process.
+embedded_schema_paths :: proc(allocator := context.allocator) -> (schema: Schema_Paths, err: string, ok: bool) {
+	if err, ok = zalfmas_schemas.register(); !ok {
+		return
+	}
+	return make_schema_paths(capnp_dyn.EMBEDDED, allocator), "", true
 }
 
 make_schema_paths :: proc(root: string, allocator := context.allocator) -> Schema_Paths {

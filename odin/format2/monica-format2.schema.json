@@ -124,7 +124,13 @@
             },
             "data": {"type": "object"},
             "text": {"type": "string"},
-            "capnp": {},
+            "capnp": {
+              "anyOf": [
+                {"type": "string", "pattern": "^capnp://"},
+                {"type": "array", "items": {"type": "string", "pattern": "^capnp://"}}
+              ],
+              "description": "climate data from Cap'n Proto TimeSeries services (sturdy refs), merged with the files' - read by the servers"
+            },
             "annual_average_temperature": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
             "annual_temperature_amplitude": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"}
           },
@@ -157,6 +163,11 @@
                 {"$ref": "#/definitions/Soil_Layer"},
                 {"$ref": "#/definitions/include"},
                 {"$ref": "#/definitions/sha256"},
+                {
+                  "type": "string",
+                  "pattern": "^capnp://",
+                  "description": "a soil profile from a Cap'n Proto Profile service (a sturdy ref) - read by the servers"
+                },
                 {
                   "type": "array",
                   "items": {
@@ -253,6 +264,11 @@
                 {"$ref": "#/definitions/Soil_Layer"},
                 {"$ref": "#/definitions/include"},
                 {"$ref": "#/definitions/sha256"},
+                {
+                  "type": "string",
+                  "pattern": "^capnp://",
+                  "description": "a soil profile from a Cap'n Proto Profile service (a sturdy ref) - read by the servers"
+                },
                 {
                   "type": "array",
                   "items": {
@@ -485,6 +501,11 @@
             {"$ref": "#/definitions/include"},
             {"$ref": "#/definitions/sha256"},
             {
+              "type": "string",
+              "pattern": "^capnp://",
+              "description": "a soil profile from a Cap'n Proto Profile service (a sturdy ref) - read by the servers"
+            },
+            {
               "type": "array",
               "items": {
                 "anyOf": [{"$ref": "#/definitions/Soil_Layer"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
@@ -580,6 +601,11 @@
             {"$ref": "#/definitions/Soil_Layer"},
             {"$ref": "#/definitions/include"},
             {"$ref": "#/definitions/sha256"},
+            {
+              "type": "string",
+              "pattern": "^capnp://",
+              "description": "a soil profile from a Cap'n Proto Profile service (a sturdy ref) - read by the servers"
+            },
             {
               "type": "array",
               "items": {

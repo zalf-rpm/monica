@@ -290,8 +290,9 @@ outputs (2026-12-03). `tests/format2_test.odin`: a round trip and the reader's m
 `odin/format2/hohenfinow2.jsonc` (written by hand) gives the same output as
 `installer/Hohenfinow2/sim.json`.
 
-Not yet in the reader (an error says so): climate `capnp`, new climate columns,
-`file` per event and `file_per_event` (`sha256`: done, "Servers: content hashes").
+Not yet in the reader (an error says so): new climate columns, `file` per event and
+`file_per_event` (`sha256`: done, "Servers: content hashes"; climate `capnp`: done
+2026-12-09, below).
 
 Strict `.json` - done 2026-12-04: a file ending in `.json` is read as strict JSON (the
 parser's `strict`: comments, trailing commas, single quotes, unquoted keys, hex, `+1`,
@@ -364,3 +365,9 @@ already.
    `zalfmas_common.model.monica_format2` (the hash, `SetsByHash` for a server: by hash,
    resent on `unknown_hashes`; tested against MONICA's hash and the ZeroMQ server, also
    after a restart).
+   Climate and soil from Cap'n Proto sturdy refs - done 2026-12-09: `climate.capnp` (one or
+   a list, merged with `files`), `site.soil_profile: "capnp://..."`, and today's env's
+   `pathToClimateCSV`/`SoilProfileParameters` as the C++ had them (`INCLUDE_SR_SUPPORT`);
+   read by the servers (`run/sturdy_refs.odin`, `capnp/sturdy_ref.odin`), `monica-run`
+   doesn't. The schemas are built into the binaries (`support/capnp/odin/zalfmas_schemas`,
+   the shim's `capnp_dyn_set_embedded_schemas`), so no schema directory is deployed.

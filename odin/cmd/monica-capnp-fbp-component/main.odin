@@ -35,7 +35,6 @@ APP_NAME :: "monica-capnp-fbp-component"
 VERSION :: "3.6.59.0"
 
 SCHEMA_DIR_ENV :: "MONICA_CAPNP_SCHEMA_DIR"
-SCHEMA_DIR_REL :: "../support/capnp/shim/external/mas_capnproto_schemas/zalfmas_capnp_schemas"
 
 // C++: FBPMain::inPortNames / outPortNames (the PORTS enum's names)
 PORT_CONFIG :: "conf"
@@ -110,9 +109,8 @@ print_help :: proc() {
 	fmt.println("      --config_in_sr [SR] ... sturdy ref to config channel")
 	fmt.println("      --result_out_sr [SR] ... sturdy ref to output channel")
 	fmt.printfln(
-		"      --schemas [DIR] (default: $%s, else <exe-dir>/%s) ... zalfmas_capnp_schemas directory",
+		"      --schemas [DIR] (default: $%s, else the schemas built in) ... a zalfmas_capnp_schemas directory to use instead of the built-in ones",
 		SCHEMA_DIR_ENV,
-		SCHEMA_DIR_REL,
 	)
 	fmt.println()
 	fmt.println("Accepted but ignored: -n | --name, -l | --log_level (see the file header).")
@@ -183,12 +181,19 @@ main :: proc() {
 		os.exit(0)
 	}
 
+	// the schemas built in (the ones this MONICA was built and tested with),
+	// or a directory given
 	if schema_root == "" {
-		schema_root = fmt.aprintf("%s/%s", filepath.dir(os.args[0]), SCHEMA_DIR_REL)
+		if _, err, ok := mcapnp.embedded_schema_paths(); !ok {
+			fmt.eprintfln("%s: the built-in Cap'n Proto schemas: %s", APP_NAME, err)
+			os.exit(1)
+		}
+		schema_root = capnp_dyn.EMBEDDED
 	}
 	fbp_schema := fbp.make_schema_paths(schema_root)
 	monica_schema := mcapnp.make_schema_paths(schema_root)
-	if !os.exists(fbp_schema.fbp) {
+	mcapnp.install_sturdy_ref_readers(monica_schema)
+	if schema_root != capnp_dyn.EMBEDDED && !os.exists(fbp_schema.fbp) {
 		fmt.eprintfln(
 			"%s: Cap'n Proto schema not found at %s.\n  Point --schemas (or $%s) at the zalfmas_capnp_schemas directory.",
 			APP_NAME,

@@ -12,6 +12,7 @@ import "core:fmt"
 import "core:os"
 import "core:strconv"
 import "core:strings"
+import mcapnp "../../monica/capnp"
 import run "../../monica/run"
 import tl "../../support/tools"
 import zmq "../../support/zeromq"
@@ -175,6 +176,14 @@ main :: proc() {
 			os.exit(0)
 		}
 		i += 1
+	}
+
+	// sturdy refs in requests (climate.capnp, site.soil_profile): read with
+	// the Cap'n Proto schemas built in
+	if schema, err, ok := mcapnp.embedded_schema_paths(); ok {
+		mcapnp.install_sturdy_ref_readers(schema)
+	} else {
+		fmt.eprintfln("%s: the built-in Cap'n Proto schemas: %s - sturdy refs in requests won't be read", APP_NAME, err)
 	}
 
 	addresses := make(map[run.Socket_Role]run.Socket_Config)

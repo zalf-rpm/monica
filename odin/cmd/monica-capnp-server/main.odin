@@ -43,7 +43,6 @@ DEF_PORT :: "6666"
 // Not a C++ option: the C++ links generated code, so it needs no schema files at
 // runtime; the dynamic API parses the raw .capnp instead and has to find them.
 SCHEMA_DIR_ENV :: "MONICA_CAPNP_SCHEMA_DIR"
-SCHEMA_DIR_REL :: "../support/capnp/shim/external/mas_capnproto_schemas/zalfmas_capnp_schemas"
 
 print_help :: proc() {
 	fmt.printfln("%s [options]", APP_NAME)
@@ -70,9 +69,8 @@ print_help :: proc() {
 	fmt.println("                               Restorer is the bootstrap, as in the C++ server)")
 	fmt.println("      --output_srs ... print the sturdy ref clients should connect to, to stdout")
 	fmt.printfln(
-		"      --schemas [DIR] (default: $%s, else <exe-dir>/%s) ... zalfmas_capnp_schemas directory",
+		"      --schemas [DIR] (default: $%s, else the schemas built in) ... a zalfmas_capnp_schemas directory to use instead of the built-in ones",
 		SCHEMA_DIR_ENV,
-		SCHEMA_DIR_REL,
 	)
 	fmt.println(
 		"      --old-env accept|warn|reject (default: accept) ... requests are format 2 (\"format\": \"monica/2\"); an old env (\"type\": \"Env\") is converted, converted with a warning in the reply, or refused",
@@ -202,11 +200,17 @@ main :: proc() {
 		i += 1
 	}
 
+	// the schemas built in (the ones this MONICA was built and tested with),
+	// or a directory given
+	schema: mcapnp.Schema_Paths
 	if schema_root == "" {
-		schema_root = fmt.aprintf("%s/%s", filepath.dir(os.args[0]), SCHEMA_DIR_REL)
-	}
-	schema := mcapnp.make_schema_paths(schema_root)
-	if !os.exists(schema.model) {
+		err: string
+		ok: bool
+		if schema, err, ok = mcapnp.embedded_schema_paths(); !ok {
+			fmt.eprintfln("%s: the built-in Cap'n Proto schemas: %s", APP_NAME, err)
+			os.exit(1)
+		}
+	} else if schema = mcapnp.make_schema_paths(schema_root); !os.exists(schema.model) {
 		fmt.eprintfln(
 			"%s: Cap'n Proto schema not found at %s.\n  Point --schemas (or $%s) at the zalfmas_capnp_schemas directory.",
 			APP_NAME,
@@ -218,6 +222,10 @@ main :: proc() {
 
 	// C++: auto ownedRunMonica = kj::heap<RunMonica>(startedServerInDebugMode);
 	//      if (name.size() > 0) runMonica->setName(name);
+	// sturdy refs in a request's JSON (climate.capnp, site.soil_profile), next
+	// to env.timeSeries/env.soilProfile
+	mcapnp.install_sturdy_ref_readers(schema)
+
 	run_monica := mcapnp.make_run_monica(started_server_in_debug_mode, schema)
 	run_monica.old_env_policy = old_env_policy
 	run_monica.set_cache = run.set_cache_make(set_cache_mb * 1024 * 1024)
