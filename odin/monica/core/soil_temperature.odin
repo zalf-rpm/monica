@@ -24,6 +24,14 @@ package core
 import p "../params"
 import "../../support/cr_math"
 
+// EXPERIMENT (branch experiment-static-soil-temperature): the per-layer arrays
+// are fixed-size, MAX_SOIL_LAYERS soil layers + the ground and bottom layers
+// (+1: matrix_secondary_diagonal has one more); only the first
+// number_of_temperature_layers entries are used.
+MAX_SOIL_LAYERS :: 60
+MAX_TEMPERATURE_LAYERS :: MAX_SOIL_LAYERS + 2
+Temperature_Layers :: [MAX_TEMPERATURE_LAYERS + 1]f64
+
 // C++: struct monica::SoilTemperature
 Soil_Temperature :: struct {
 	soil_column:                  ^Soil_Column,
@@ -32,22 +40,22 @@ Soil_Temperature :: struct {
 	mod_params:                   p.Soil_Temperature_Module_Parameters,
 	number_of_temperature_layers: int `unit:"layer#" unit_guess:"high"`,
 	no_of_soil_layers:            int `unit:"layer#" unit_guess:"high"`,
-	layer_temperature:            [dynamic]f64 `unit:"°C"`,
-	v:                            [dynamic]f64 `unit:"m" unit_guess:"medium"`,
-	volume_matrix:                [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	volume_matrix_old:            [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	b:                            [dynamic]f64 `unit:"m-1" unit_guess:"high"`,
-	matrix_primary_diagonal:      [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_secondary_diagonal:    [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	heat_conductivity:            [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_conductivity_mean:       [dynamic]f64 `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
-	heat_capacity:                [dynamic]f64 `unit:"J m-3 K-1" unit_guess:"high"`,
+	layer_temperature:            Temperature_Layers `unit:"°C"`,
+	v:                            Temperature_Layers `unit:"m" unit_guess:"medium"`,
+	volume_matrix:                Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
+	volume_matrix_old:            Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
+	b:                            Temperature_Layers `unit:"m-1" unit_guess:"high"`,
+	matrix_primary_diagonal:      Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_secondary_diagonal:    Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
+	heat_conductivity:            Temperature_Layers `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_conductivity_mean:       Temperature_Layers `unit:"J m-1 d-1 K-1" unit_guess:"medium"`,
+	heat_capacity:                Temperature_Layers `unit:"J m-3 K-1" unit_guess:"high"`,
 	damping_factor:               f64 `unit:"0-1" unit_guess:"high"`,
 	surface_temperature:          f64 `unit:"°C"`,
-	solution:                     [dynamic]f64 `unit:"°C" unit_guess:"low"`,
-	matrix_diagonal:              [dynamic]f64 `unit:"J m-2 K-1" unit_guess:"medium"`,
-	matrix_lower_triangle:        [dynamic]f64 `unit:"1" unit_guess:"medium"`,
-	heat_flow:                    [dynamic]f64 `unit:"J m-2" unit_guess:"medium"`,
+	solution:                     Temperature_Layers `unit:"°C" unit_guess:"low"`,
+	matrix_diagonal:              Temperature_Layers `unit:"J m-2 K-1" unit_guess:"medium"`,
+	matrix_lower_triangle:        Temperature_Layers `unit:"1" unit_guess:"medium"`,
+	heat_flow:                    Temperature_Layers `unit:"J m-2" unit_guess:"medium"`,
 }
 
 // C++: (anonymous namespace) SoilLayer &soilTemperatureLayerAt(SoilTemperature*, size_t)
@@ -80,23 +88,7 @@ make_soil_temperature :: proc(
 	st.mod_params = params
 	st.number_of_temperature_layers = len(st.soil_column.layers) + 2
 	st.no_of_soil_layers = len(st.soil_column.layers)
-	resize(&st.layer_temperature, st.number_of_temperature_layers)
-	resize(&st.v, st.number_of_temperature_layers)
-	resize(&st.volume_matrix, st.number_of_temperature_layers)
-	resize(&st.volume_matrix_old, st.number_of_temperature_layers)
-	resize(&st.b, st.number_of_temperature_layers)
-	resize(&st.matrix_primary_diagonal, st.number_of_temperature_layers)
-	resize(&st.matrix_secondary_diagonal, st.number_of_temperature_layers + 1)
-	resize(&st.heat_conductivity, st.number_of_temperature_layers)
-	resize(&st.heat_conductivity_mean, st.number_of_temperature_layers)
-	resize(&st.heat_capacity, st.number_of_temperature_layers)
-	resize(&st.solution, st.number_of_temperature_layers)
-	resize(&st.matrix_diagonal, st.number_of_temperature_layers)
-	resize(&st.matrix_lower_triangle, st.number_of_temperature_layers)
-	resize(&st.heat_flow, st.number_of_temperature_layers)
-	for i in 0 ..< len(st.heat_flow) {
-		st.heat_flow[i] = 0.0
-	}
+	assert(st.no_of_soil_layers <= MAX_SOIL_LAYERS, "more soil layers than MAX_SOIL_LAYERS")
 
 	if len(st.soil_column.layers) > 0 {
 		last := st.soil_column.layers[len(st.soil_column.layers) - 1]
