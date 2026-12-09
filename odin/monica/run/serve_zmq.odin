@@ -175,6 +175,7 @@ handle_env_message :: proc(
 	msg_json: jx.Value,
 	path_to_soil_dir: string,
 	started_server_in_debug_mode: bool,
+	old_env_policy: Old_Env_Policy,
 	allocator := context.allocator,
 ) -> mio.Output {
 	// The request's allocator (an arena in the servers) is also the ambient
@@ -189,7 +190,7 @@ handle_env_message :: proc(
 	context.allocator = allocator
 	context.temp_allocator = allocator
 	out: mio.Output
-	custom_id := jx.get(msg_json, "customId")
+	custom_id := request_custom_id(msg_json)
 	out.custom_id = custom_id
 	is_no_data_pass_through := jx.is_object(custom_id) && jx.bool_value_of(jx.get(custom_id, "nodata"))
 
@@ -197,8 +198,17 @@ handle_env_message :: proc(
 		return out
 	}
 
+	// format 2 natively, the old env converted (or refused: --old-env)
+	policy_errs := check_old_env(msg_json, old_env_policy, allocator)
+	if tl.failure(policy_errs) {
+		out.errors = policy_errs.errors
+		out.warnings = policy_errs.warnings
+		return out
+	}
+
 	env: Env
 	merge_errs := env_merge(&env, msg_json, path_to_soil_dir, allocator)
+	tl.append_errors(&merge_errs, policy_errs)
 
 	if !tl.success(merge_errs) {
 		out.errors = merge_errs.errors
@@ -225,6 +235,9 @@ handle_env_message :: proc(
 		out.warnings = make([dynamic]string, allocator)
 	}
 	append(&out.errors, ..eda.errs.errors[:])
+	// NOTE(deviation): the env's warnings too (format 2's, --old-env warn's);
+	// the C++ dropped them on success
+	append(&out.warnings, ..merge_errs.warnings[:])
 	append(&out.warnings, ..eda.errs.warnings[:])
 
 	return out
@@ -235,6 +248,7 @@ serve_zmq_monica_full :: proc(
 	zmq_context: ^zmq.Context,
 	socket_addresses: map[Socket_Role]Socket_Config,
 	activate_debug: bool,
+	old_env_policy: Old_Env_Policy = .Accept,
 ) {
 	started_server_in_debug_mode := activate_debug
 
@@ -373,14 +387,14 @@ serve_zmq_monica_full :: proc(
 			zmq.close(socket)
 
 			break
-		} else if msg_t == "Env" {
-			shared_id := jx.string_value_of(jx.get(msg.json, "sharedId"))
+		} else if is_run_request(msg.json) {
+			shared_id := request_shared_id(msg.json)
 			// Each message is an independent run, and msg_arena (destroyed at the
 			// end of this iteration) is what the previous one's cached values live
 			// in - so drop them before they become dangling. Without this the
 			// server died on its SECOND message; see reset_caches' own comment.
 			reset_caches()
-			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, msg_allocator)
+			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, msg_allocator)
 
 			reply_socket := distinct_send_socket ? send_socket : socket
 			ok := true

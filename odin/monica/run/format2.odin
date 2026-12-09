@@ -29,7 +29,7 @@ FORMAT2 :: "monica/2"
 // The structure's keys (format2_schema.odin writes the same)
 F2_TOP_KEYS :: []string {
 	"format", "include_base_path", "run", "climate", "site", "parameters", "library",
-	"rotation", "rotations", "modules", "output",
+	"rotation", "rotations", "modules", "output", "custom_id", "shared_id",
 }
 F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers"}
 F2_RUN_KEYS :: []string{"start", "end", "debug"}
@@ -237,6 +237,13 @@ format2_resolve :: proc(
 
 	// output
 	jx.obj_put(&out, "output", output(&f, section(&f, doc, "output")))
+
+	// the request's own (servers): kept, so a resolved document is a request too
+	for k in ([]string{"custom_id", "shared_id"}) {
+		if v := jx.get(doc, k); !jx.is_null(v) {
+			jx.obj_put(&out, k, v)
+		}
+	}
 
 	env = jx.Value(out)
 	return

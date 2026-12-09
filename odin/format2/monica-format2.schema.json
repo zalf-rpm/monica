@@ -403,7 +403,9 @@
         },
         {"$ref": "#/definitions/section_include"}
       ]
-    }
+    },
+    "custom_id": {"description": "servers: any value, returned in the reply (customId)"},
+    "shared_id": {"type": "string", "description": "servers (ZeroMQ): sent ahead of the reply"}
   },
   "additionalProperties": false,
   "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}},

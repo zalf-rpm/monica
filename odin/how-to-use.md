@@ -200,6 +200,32 @@ sim.json and site.json each had their own: a request that set 42 × 0.05 m only
 in `siteParameters` got 42 soil layers of 0.1 m each (each layer's properties
 at twice its depth). Set only in sim.json: the same as before.
 
+### The servers: format 2 requests
+
+`monica-zmq-server` and `monica-capnp-server` (its `run`, the JSON in
+`env.rest`) take a format 2 document as the request, with everything inline or
+paths the server can read. Two keys are only for them:
+
+- `custom_id`: any value, returned in the reply as `customId`;
+  `{"nodata": true}` (ZeroMQ) returns at once without running.
+- `shared_id` (ZeroMQ): sent ahead of the reply (a router's frame).
+
+The reply is the same as before (`customId`, `data`, `errors`, `warnings`),
+also the env's warnings now (an old parameter name, ...).
+
+Today's env (`"type": "Env"`, with `customId`/`sharedId`) still works: the
+server converts it, the results are the same. The servers' `--old-env` option
+phases it out without changing the clients:
+
+    --old-env accept    # the default: converted, as before
+    --old-env warn      # converted, with a warning in each reply
+    --old-env reject    # refused with an error
+
+To move a script over, `monica-run --resolved request.json env.json` turns an
+env saved as a file into the format 2 request (with its `custom_id`). Tests:
+`tests/zmq_formats_client.py` (both formats, each policy), `tests/capnp/run_client.py`
+with a request file.
+
 ## Modules from plugin libraries
 
 A module doesn't have to be compiled into MONICA: it can come from a shared
@@ -361,5 +387,5 @@ flowchart TB
   the move to Odin, kept until the move is complete and compared with the C++
   in CI (`how-to-build.md`). It has no modules either.
 - **The servers** (`monica-zmq-server`, `monica-capnp-server`) run the same
-  MONICA as `monica-run`, including the `"Modules"` section of the sim.json
-  (env) they get.
+  MONICA as `monica-run`, including the modules - from a format 2 request or
+  today's env (see "The servers: format 2 requests").

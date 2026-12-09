@@ -26,6 +26,8 @@ Values:
 | `rotations` | a list of `{start, end, rotation}` |
 | `modules` | [Modules](#modules): which module computes what |
 | `output` | `file`, `write_file`, `file_per_event`, `rows_as_objects`, `csv` (its options), `events` |
+| `custom_id` | servers: any value, returned in the reply (`customId`); `{"nodata": true}` returns at once without running |
+| `shared_id` | servers (ZeroMQ): a text sent ahead of the reply (a router's frame) |
 
 Every section but `format` and `include_base_path` may be `{"include": "file.jsonc"}` (relative to the document).
 

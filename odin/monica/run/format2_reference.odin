@@ -27,6 +27,8 @@ TOP_DESCRIPTIONS := [?]struct {
 	{"rotations", "a list of `{start, end, rotation}`"},
 	{"modules", "[Modules](#modules): which module computes what"},
 	{"output", "`file`, `write_file`, `file_per_event`, `rows_as_objects`, `csv` (its options), `events`"},
+	{"custom_id", "servers: any value, returned in the reply (`customId`); `{\"nodata\": true}` returns at once without running"},
+	{"shared_id", "servers (ZeroMQ): a text sent ahead of the reply (a router's frame)"},
 }
 
 // the values the fields don't say (read another way than by the field's type)

@@ -86,6 +86,13 @@ old_env_to_format2 :: proc(env: jx.Value, allocator := context.allocator) -> (do
 		jx.obj_put(&climate, "text", v)
 	}
 	jx.obj_set(&d, "climate", jx.Value(climate), a)
+	// the request's ids (servers), so a converted env is the same request
+	if v := jx.get(env, "customId"); !jx.is_null(v) {
+		jx.obj_set(&d, "custom_id", v, a)
+	}
+	if v := jx.get(env, "sharedId"); !jx.is_null(v) {
+		jx.obj_set(&d, "shared_id", v, a)
+	}
 
 	r, rerrs := format2_resolve(jx.Value(d), "", a)
 	append(&errs.errors, ..rerrs.errors[:])
@@ -102,6 +109,68 @@ env_document :: proc(j: jx.Value, allocator := context.allocator) -> (doc: jx.Va
 	return old_env_to_format2(j, allocator)
 }
 
+// ---------------------------------------------------------------------------
+// the servers' requests: format 2 natively, the old env converted
+
+// What a server does with an old env ("type": "Env", not format 2) - the
+// servers' --old-env option. Accept (default): converted, as before; Warn:
+// converted, with a warning in the reply; Reject: an error in the reply.
+// Lets a server phase the old env out without changing its clients.
+Old_Env_Policy :: enum {
+	Accept,
+	Warn,
+	Reject,
+}
+
+OLD_ENV_POLICY_NAMES := [Old_Env_Policy]string {
+	.Accept = "accept",
+	.Warn   = "warn",
+	.Reject = "reject",
+}
+
+old_env_policy_from_string :: proc(s: string) -> (policy: Old_Env_Policy, ok: bool) {
+	for name, p in OLD_ENV_POLICY_NAMES {
+		if name == s {
+			return p, true
+		}
+	}
+	return .Accept, false
+}
+
+OLD_ENV_MESSAGE :: "the old env (\"type\": \"Env\") is deprecated on this server - send format 2 (\"format\": \"monica/2\"; `monica-run --resolved FILE` converts an env)"
+
+// Whether a server request is one MONICA runs: format 2 or the old env.
+is_run_request :: proc(j: jx.Value) -> bool {
+	return is_format2(j) || jx.string_value_of(jx.get(j, "type")) == "Env"
+}
+
+// The old env policy for a request: an error (Reject) or a warning (Warn) for
+// an old env; nothing for format 2.
+check_old_env :: proc(j: jx.Value, policy: Old_Env_Policy, allocator := context.allocator) -> (errs: tl.Errors) {
+	errs = tl.make_errors(allocator)
+	if is_format2(j) {
+		return
+	}
+	switch policy {
+	case .Accept:
+	case .Warn:
+		tl.append_warning(&errs, OLD_ENV_MESSAGE)
+	case .Reject:
+		tl.append_error(&errs, OLD_ENV_MESSAGE)
+	}
+	return
+}
+
+// A request's id the reply returns: format 2's "custom_id", the old env's "customId".
+request_custom_id :: proc(j: jx.Value) -> jx.Value {
+	return jx.get(j, is_format2(j) ? "custom_id" : "customId")
+}
+
+// A request's ZeroMQ routing id: format 2's "shared_id", the old env's "sharedId".
+request_shared_id :: proc(j: jx.Value) -> string {
+	return jx.string_value_of(jx.get(j, is_format2(j) ? "shared_id" : "sharedId"))
+}
+
 // C++: Errors monica::env_merge(Env*, Json) - for today's env or a format 2
 // document (env_document); env.doc is the resolved document.
 env_merge :: proc(
@@ -111,9 +180,7 @@ env_merge :: proc(
 	allocator := context.allocator,
 ) -> tl.Errors {
 	doc, errs := env_document(j, allocator)
-	if !is_format2(j) {
-		env.custom_id = jx.get(j, "customId")
-	}
+	env.custom_id = request_custom_id(j)
 	if tl.failure(errs) {
 		return errs
 	}

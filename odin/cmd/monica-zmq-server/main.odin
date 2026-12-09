@@ -66,6 +66,9 @@ print_help :: proc(serve_address, input_address, output_address, control_address
 		" -c | --control-address [ADDRESS] (default: %s)] ... connect MONICA server to this address for control messages",
 		control_address,
 	)
+	fmt.println(
+		"      --old-env accept|warn|reject (default: accept) ... requests are format 2 (\"format\": \"monica/2\"); an old env (\"type\": \"Env\") is converted, converted with a warning in the reply, or refused",
+	)
 }
 
 @(private)
@@ -91,6 +94,7 @@ main :: proc() {
 	output_op := run.Socket_Op.Connect
 
 	activate_debug := false
+	old_env_policy := run.Old_Env_Policy.Accept
 
 	major, minor, patch: c.int
 	zmq.version(&major, &minor, &patch)
@@ -141,6 +145,13 @@ main :: proc() {
 		case (arg == "-c" || arg == "--control-address") && has_value:
 			i += 1
 			control_address = args[i]
+		case arg == "--old-env" && has_value:
+			i += 1
+			ok: bool
+			if old_env_policy, ok = run.old_env_policy_from_string(args[i]); !ok {
+				fmt.eprintfln("%s: --old-env takes accept, warn or reject, not %q", APP_NAME, args[i])
+				os.exit(1)
+			}
 		case arg == "-h" || arg == "--help":
 			print_help(serve_address, input_address, output_address, control_address)
 			os.exit(0)
@@ -184,5 +195,5 @@ main :: proc() {
 		op        = .Connect,
 	}
 
-	run.serve_zmq_monica_full(zmq_context, addresses, activate_debug)
+	run.serve_zmq_monica_full(zmq_context, addresses, activate_debug, old_env_policy)
 }

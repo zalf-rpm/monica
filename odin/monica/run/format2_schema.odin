@@ -108,7 +108,7 @@ format2_schema :: proc(allocator := context.allocator) -> jx.Value {
 	jx.obj_put(&props, "$schema", obj(&s, {"type", str(&s, "string")}))
 	for k in F2_TOP_KEYS {
 		ks := top_key_schema(&s, k)
-		if k != "format" && k != "include_base_path" {
+		if k != "format" && k != "include_base_path" && k != "custom_id" && k != "shared_id" {
 			// a section may be {"include": "file.jsonc"}
 			ks = obj(&s, {"anyOf", arr(&s, ks, ref(&s, "section_include"))})
 		}
@@ -435,6 +435,10 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		assert(len(p) == len(F2_OUTPUT_KEYS))
 		jx.obj_put(&p, "obj_outputs", obj(s, {"type", str(s, "boolean")}, {"deprecated", jx.b(true)}, {"deprecationMessage", str(s, "the old name of 'rows_as_objects'")}))
 		return closed(s, p)
+	case "custom_id":
+		return obj(s, {"description", str(s, "servers: any value, returned in the reply (customId)")})
+	case "shared_id":
+		return obj(s, {"type", str(s, "string")}, {"description", str(s, "servers (ZeroMQ): sent ahead of the reply")})
 	}
 	panic(fmt.tprintf("format2_schema: no schema for the key '%s'", key))
 }

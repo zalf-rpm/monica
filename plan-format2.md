@@ -348,4 +348,8 @@ already.
    per-layer soil evaporation (maize), the root zone rounded to layers (rye). Open (model
    questions): diffusive N uptake summed without the layer thickness, the per-layer N
    uptake caps, the dual Kc's 10 cm from the top layer only, the NH4 cap's units.
-6. Servers: format 2 natively, content hashes; zalfmas_common.
+6. Servers: format 2 natively, content hashes; zalfmas_common. Format 2 natively - done
+   2026-12-09: both servers take a format 2 document (`custom_id`, `shared_id` for the
+   request), today's env converted on the server as before; `--old-env accept|warn|reject`
+   phases the old env out per server (`how-to-use.md`, "The servers: format 2 requests";
+   the replies now carry the env's warnings). Open: content hashes, zalfmas_common.

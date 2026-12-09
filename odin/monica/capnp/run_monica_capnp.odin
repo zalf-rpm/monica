@@ -86,6 +86,8 @@ Run_Monica :: struct {
 	schema:                       Schema_Paths,
 	path_to_soil_dir:             string,
 	lock:                         sync.Mutex,
+	// Not in the C++: what an old env gets (format 2 is native; --old-env)
+	old_env_policy:               run.Old_Env_Policy,
 }
 
 // C++: RunMonica::RunMonica(bool startedServerInDebugMode, Restorer*)
@@ -546,7 +548,16 @@ run_monica_env :: proc(
 	// C++ installs env.params.siteParameters.calculateAndSetPwpFcSatFunctions here;
 	// in this port those are selected inside central_parameter_provider_merge from
 	// path_to_soil_dir, so passing the directory to env_merge is the equivalent.
+	// format 2 natively, the old env converted (or refused: --old-env)
+	policy_errs := run.check_old_env(env_json, rm.old_env_policy, allocator)
+	if tl.failure(policy_errs) {
+		out := mio.Output{custom_id = run.request_custom_id(env_json)}
+		out.errors = policy_errs.errors
+		out.warnings = policy_errs.warnings
+		return out
+	}
 	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator)
+	tl.append_errors(&errors, policy_errs)
 
 	// C++: if (!soilLayers.empty()) { erase "Soil profile is empty!"; append
 	//        siteparameters::merge(..., {{"SoilProfileParameters", soilLayers}}) }

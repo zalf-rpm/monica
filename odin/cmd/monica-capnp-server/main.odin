@@ -29,6 +29,7 @@ import "core:path/filepath"
 import "core:strings"
 import "core:time"
 import mcapnp "../../monica/capnp"
+import run "../../monica/run"
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
 
 APP_NAME :: "monica-capnp-server"
@@ -72,6 +73,9 @@ print_help :: proc() {
 		SCHEMA_DIR_ENV,
 		SCHEMA_DIR_REL,
 	)
+	fmt.println(
+		"      --old-env accept|warn|reject (default: accept) ... requests are format 2 (\"format\": \"monica/2\"); an old env (\"type\": \"Env\") is converted, converted with a warning in the reply, or refused",
+	)
 	fmt.println()
 	fmt.println("Options accepted but ignored, for the Restorer parts that are not ported:")
 	fmt.println(
@@ -107,6 +111,7 @@ main :: proc() {
 
 	// C++: MonicaCapnpServerMain's members plus RestorableServiceMain's.
 	started_server_in_debug_mode := false
+	old_env_policy := run.Old_Env_Policy.Accept
 	name := ""
 	description := ""
 	host := DEF_HOST
@@ -162,6 +167,13 @@ main :: proc() {
 		case arg == "--schemas" && has_value:
 			i += 1
 			schema_root = args[i]
+		case arg == "--old-env" && has_value:
+			i += 1
+			ok: bool
+			if old_env_policy, ok = run.old_env_policy_from_string(args[i]); !ok {
+				fmt.eprintfln("%s: --old-env takes accept, warn or reject, not %q", APP_NAME, args[i])
+				os.exit(1)
+			}
 		case arg == "--help":
 			print_help()
 			os.exit(0)
@@ -192,6 +204,7 @@ main :: proc() {
 	// C++: auto ownedRunMonica = kj::heap<RunMonica>(startedServerInDebugMode);
 	//      if (name.size() > 0) runMonica->setName(name);
 	run_monica := mcapnp.make_run_monica(started_server_in_debug_mode, schema)
+	run_monica.old_env_policy = old_env_policy
 	if len(name) > 0 {
 		run_monica.name = name
 	}

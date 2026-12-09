@@ -570,3 +570,36 @@ test_format2_output_files :: proc(t: ^testing.T) {
 	_, errs = run.format2_resolve(parse(t, `{"format": "monica/2", "output": {"file_per_event": true}}`), "")
 	testing.expect(t, has_message(errs.errors, "output.file_per_event: the events' files are named after output.file"))
 }
+
+// The servers' requests: format 2 natively with custom_id/shared_id (kept by
+// format2_resolve), the old env's customId/sharedId, and the --old-env policy.
+@(test)
+test_server_requests :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	f2 := parse(t, `{"format": "monica/2", "custom_id": {"run": 7}, "shared_id": "abc"}`)
+	old := parse(t, `{"type": "Env", "customId": "c1", "sharedId": "s1"}`)
+
+	resolved, errs := run.format2_resolve(f2, "")
+	testing.expectf(t, !has_message(errs.errors, "custom_id") && !has_message(errs.errors, "shared_id"), "%v", errs.errors)
+	testing.expect(t, jx.int_value_of(jx.get(jx.get(resolved, "custom_id"), "run")) == 7)
+	testing.expect(t, jx.string_value_of(jx.get(resolved, "shared_id")) == "abc")
+
+	testing.expect(t, run.is_run_request(f2) && run.is_run_request(old))
+	testing.expect(t, !run.is_run_request(parse(t, `{"type": "finish"}`)))
+	testing.expect(t, jx.int_value_of(jx.get(run.request_custom_id(f2), "run")) == 7)
+	testing.expect(t, jx.string_value_of(run.request_custom_id(old)) == "c1")
+	testing.expect(t, run.request_shared_id(f2) == "abc" && run.request_shared_id(old) == "s1")
+
+	for policy in run.Old_Env_Policy {
+		e := run.check_old_env(f2, policy)
+		testing.expectf(t, len(e.errors) == 0 && len(e.warnings) == 0, "format 2 with %v", policy)
+	}
+	testing.expect(t, tl.success(run.check_old_env(old, .Accept)) && len(run.check_old_env(old, .Accept).warnings) == 0)
+	testing.expect(t, tl.success(run.check_old_env(old, .Warn)) && has_message(run.check_old_env(old, .Warn).warnings, "deprecated"))
+	testing.expect(t, has_message(run.check_old_env(old, .Reject).errors, "deprecated"))
+
+	p, ok := run.old_env_policy_from_string("warn")
+	testing.expect(t, ok && p == .Warn)
+	_, ok = run.old_env_policy_from_string("maybe")
+	testing.expect(t, !ok)
+}
