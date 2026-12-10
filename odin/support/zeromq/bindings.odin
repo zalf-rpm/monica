@@ -18,8 +18,23 @@ package zeromq
 
 import "core:c"
 
-when ODIN_OS == .Windows {
+// ZMQ_STATIC_LINK (odinw.py build --capnp-link static): libzmq linked
+// statically - built by vcpkg with the static Cap'n Proto shim and copied to
+// build/zmq-static/ (odinw.py capnp-shim --static) - for the standalone
+// release binaries, which then need no libzmq DLL/.so.
+ZMQ_STATIC_LINK :: #config(ZMQ_STATIC_LINK, false)
+
+when ODIN_OS == .Windows && ZMQ_STATIC_LINK {
+    foreign import lib {
+        "../../build/zmq-static/zmq.lib",
+        "system:ws2_32.lib",
+        "system:iphlpapi.lib",
+        "system:advapi32.lib",
+    }
+} else when ODIN_OS == .Windows {
     foreign import lib "windows/libzmq.lib"
+} else when ZMQ_STATIC_LINK {
+    foreign import lib "../../build/zmq-static/libzmq.a"
 } else when ODIN_OS == .Linux || ODIN_OS == .Darwin {
     foreign import lib "system:zmq"
 }

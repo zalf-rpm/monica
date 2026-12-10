@@ -143,8 +143,10 @@ warning. Some keys are gone (MONICA never read them): a Sowing's `sowing_date`/
 - `.jsonc` files may have comments (`//`, `/* */`) and trailing commas; `.json` files are
   strict JSON - a comment there is an error. `__` keys are no longer needed.
 - Running on its own, MONICA reads only the library entries that are used.
-- A parameter set that's left out is MONICA's default; a test checks that the defaults are
-  `monica-parameters/general/*.json`.
+- A parameter set that's left out is `general/*.json` (an include, relative to
+  `include_base_path`) - done 2026-12-10, it was the C++'s in-class defaults until then, with
+  which crops don't grow (`tests/format2_test.odin` `test_left_out_sets`). The converter
+  writes a set the old files didn't have as `{}`: the in-class defaults MONICA 3 used.
 
 No general `ref` and no `include-from-file` at arbitrary places any more; the humus/KA5/
 `%`-converter functions become what they are for: values MONICA computes (a `soil_profile`

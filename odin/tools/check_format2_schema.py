@@ -1,7 +1,9 @@
 """Checks format 2's JSON Schema (format2/monica-format2.schema.json, written
 by `monica-run --schema`, monica/run/format2_schema.odin): it is a valid
-draft-07 schema, and the example documents in format2/ (the files with a
-"format" key; the others are included sections) are valid under it.
+draft-07 schema, and the example documents in format2/ and the release's
+projects (../installer/format2/projects: .jsonc and .json files with a
+"format" key; the others are included sections or old formats) are valid
+under it.
 
 That the file is what the code writes is a unit test (format2_test.odin).
 
@@ -49,9 +51,12 @@ def main():
     jsonschema.Draft7Validator.check_schema(schema)
     validator = jsonschema.Draft7Validator(schema)
     bad = checked = 0
-    for path in sorted(glob.glob("format2/*.jsonc")):
+    paths = sorted(glob.glob("format2/*.jsonc"))
+    for ext in ("jsonc", "json"):
+        paths += sorted(glob.glob(f"../installer/format2/projects/**/*.{ext}", recursive=True))
+    for path in paths:
         doc = json.loads(without_comments(open(path, encoding="utf-8").read()))
-        if "format" not in doc:
+        if not isinstance(doc, dict) or doc.get("format") != "monica/2":
             continue  # an included section
         checked += 1
         for e in validator.iter_errors(doc):

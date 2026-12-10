@@ -145,9 +145,16 @@ with snake_case names: `run`, `climate`, `site`, `parameters`, `library`
 example: `format2/hohenfinow2.jsonc`; the rules and the names:
 `plan-format2.md`. The old names are still read (with a warning), `x-...`
 keys are left alone (for scripts), any other unknown key is an error that
-names the closest known one. `--convert` writes it from today's files
+names the closest known one. A parameter set left out of `parameters` is
+MONICA's general one, `general/*.json` from `include_base_path` (by default
+`${MONICA_PARAMETERS}/`). `--convert` writes it from today's files
 (`sim.json`'s `__` texts become comments); running the result gives the same
-output (checked for all the suite's simulations).
+output (checked for all the suite's simulations) - a set the old files didn't
+have is written as `{}`, the built-in defaults MONICA 3 used for it.
+
+Without `MONICA_PARAMETERS`, MONICA looks for a `monica-parameters` directory
+next to the directory its binary is in, then in it (the release zips:
+`bin/` and `monica-parameters/` side by side).
 
 Values are checked against the parameter they set: its type (number, whole
 number, `true`/`false`, text, date `"YYYY-MM-DD"`, list) and its unit. A
@@ -297,9 +304,17 @@ isn't checked. A service that can't be reached is an error (in the reply).
 
 These programs link the Cap'n Proto shim (`libmas_capnp_dynamic_shim.so`/`.dll`,
 next to them in `build/`). `pixi run capnp-shim-static` and then
-`pixi run build-standalone` build `monica-run` and `monica-capnp-server` with it
-linked statically: single files, which on Linux need nothing but glibc (2.28 or
-newer).
+`pixi run build-standalone` build the five release binaries (`monica-run`, the
+ZeroMQ server and proxy, the Cap'n Proto server and fbp component) with it and
+libzmq (built by vcpkg alongside) linked statically: single files, which on
+Linux need nothing but glibc (2.28 or newer).
+
+The release package: `pixi run package --version X --parameters
+../path/to/monica-parameters --check` (`tools/package.py`) puts them, the
+parameters, the examples (`installer/format2/`) and the documentation into
+`build/dist/monica_<platform>_X/` and its zip, and runs the examples in it.
+`.github/workflows/release.yml` does it on Linux and Windows for a tag (a draft
+release) or by hand (artifacts); `odin.yml` checks it on every push.
 `pixi run build-plain` (`odinw.py build monica-run --no-capnp`,
 `-define:MONICA_CAPNP=false`) builds `monica-run` with plain Odin instead: no
 shim needed, nothing but the system libraries, and a sturdy ref is an error.

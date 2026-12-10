@@ -1,0 +1,89 @@
+{
+  "format": "monica/2",
+  "climate": {"csv": {"header_lines": 2, "separator": ","}},
+  "site": {
+    "latitude": 52.8,
+    "slope": 0,
+    "elevation": [0, "m"],
+    "n_deposition": [30, "kgN ha-1 y-1"],
+    "pwp_fc_sat_function": "Wessolek2009",
+    "soil_profile": [
+      {"thickness": [0.3, "m"], "organic_carbon": [0.8, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": [0.1, "m"], "organic_carbon": [0.15, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": [1.6, "m"], "organic_carbon": [0.05, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]}
+    ]
+  },
+  "parameters": {
+    "simulation": {
+      "use_secondary_yields": true,
+      "nitrogen_response_on": true,
+      "water_deficit_response_on": true,
+      "emergence_moisture_control_on": false,
+      "emergence_flooding_control_on": false
+    },
+    "crop_module": {"include": "general/crop.json", "override": {"enable_vernalization_factor_fix": true}},
+    "environment": {"include": "general/environment.json", "override": {"leaching_depth": [2.0, "m"], "wind_speed_height": [2.5, "m"]}}
+  },
+  "library": {
+    "crops": {
+      "WW": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/wheat.json"},
+        "cultivar": {"include": "crops/wheat/winter-wheat.json"},
+        "residue": {"include": "crop-residues/wheat.json"}
+      }
+    },
+    "mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}},
+    "organic_fertilizers": {"CAM": {"include": "organic-fertilisers/CAM.json"}}
+  },
+  "rotation": [
+    {
+      "worksteps": [
+        {
+          "type": "AutomaticIrrigation",
+          "irrigate_when_crop": true,
+          "start_stage": 4,
+          "end_stage": 4,
+          "parameters": {
+            "irrigation_parameters": {"nitrate_concentration": [0, "mg dm-3"]},
+            "amount": [17, "mm"],
+            "trigger_below_nfc": [90, "%"],
+            "critical_moisture_depth": [0.3, "m"]
+          }
+        },
+        {"date": "0000-09-22", "type": "Sowing", "crop": "WW"},
+        {"date": "0001-03-15", "type": "NDemandFertilization", "n_demand": [40, "kgN ha-1"], "depth": [0.3, "m"], "fertilizer": "AN"},
+        {"date": "0001-04-15", "type": "NDemandFertilization", "n_demand": [80, "kgN ha-1"], "depth": [0.3, "m"], "fertilizer": "AN"},
+        {"date": "0001-05-15", "type": "NDemandFertilization", "n_demand": [40, "kgN ha-1"], "depth": [0.3, "m"], "fertilizer": "AN"},
+        {
+          "type": "AutomaticHarvest",
+          "latest_date": "0001-09-05",
+          "min_asw": [10, "%"],
+          "max_asw": [99, "%"],
+          "max_precip_3_days": [2, "mm"],
+          "max_precip_current_day": [0.1, "mm"],
+          "harvest_time": "maturity"
+        },
+        {
+          "type": "OrganicFertilization",
+          "days": 1,
+          "after": "Harvest",
+          "amount": [15000, "kgFM ha-1"],
+          "fertilizer": "CAM",
+          "incorporation": true
+        }
+      ]
+    }
+  ],
+  "output": {
+    "rows_as_objects": true,
+    "events": [
+      {"event": "crop", "columns": ["CM-count", "Crop", ["Yield", "LAST"], ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"]]},
+      {"event": "yearly", "columns": ["Year", ["N", [1, 3, "AVG"], "SUM"], ["RunOff", "SUM"], ["NLeach", "SUM"], ["Recharge", "SUM"]]},
+      {"event": "daily", "columns": [
+        "Date", "Crop", "Stage", "Kc", "Irrig", "ETa/ETc", "AbBiom", ["OrgBiom", "Leaf"], ["OrgBiom", "Fruit"],
+        "Yield", "LAI", "Precip", ["Mois", [1, 3]], ["Mois", [1, 3, "AVG"]], ["SOC", [1, 3]], "Tavg", "Globrad"
+      ]}
+    ]
+  }
+}

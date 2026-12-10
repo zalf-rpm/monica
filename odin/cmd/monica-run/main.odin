@@ -21,6 +21,7 @@ import "core:bufio"
 import "core:fmt"
 import "core:io"
 import "core:os"
+import "core:slice"
 import "core:strings"
 import mcapnp "../../monica/capnp"
 import mio "../../monica/io"
@@ -56,6 +57,7 @@ print_help :: proc() {
 	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (plan-format2.md) to FILE and stop")
 	fmt.println("      --schema FILE ... write the JSON Schema of format 2 (for editors) to FILE and stop")
 	fmt.println("      --reference FILE ... write the reference of format 2's parameters (Markdown) to FILE and stop")
+	fmt.println("      --convert-parameters DIR ... convert the parameter sets of a monica-parameters directory (crops, crop-residues, fertilisers, general) to format 2's names, in place, and stop")
 	fmt.println()
 	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
 }
@@ -149,6 +151,9 @@ main :: proc() {
 		case arg == "--convert" && i + 1 < len(args):
 			i += 1
 			path_to_convert = args[i]
+		case arg == "--convert-parameters" && i + 1 < len(args):
+			i += 1
+			os.exit(convert_parameters(args[i]) ? 0 : 1)
 		case (arg == "-r" || arg == "--resolved") && i + 1 < len(args):
 			i += 1
 			path_to_resolved = args[i]
@@ -618,6 +623,120 @@ write_resolved_env :: proc(path: string, doc: jx.Value, a := context.allocator) 
 	return true
 }
 
+// The converted document's relative paths - the climate files, the output
+// file, a relative include_base_path - are relative to sim.json; a format 2
+// document's are relative to itself. Written elsewhere than sim.json's
+// directory, they get the way from there to sim.json's directory in front.
+@(private)
+rebase_converted_paths :: proc(doc: jx.Value, path_of_sim_json, out_path: string, a := context.allocator) {
+	ta := context.temp_allocator
+	sim_dir, e1 := os.get_absolute_path(path_of_sim_json == "" ? "." : path_of_sim_json, ta)
+	out_parent := os.dir(out_path)
+	out_dir, e2 := os.get_absolute_path(out_parent == "" ? "." : out_parent, ta)
+	if e1 != nil || e2 != nil {
+		return
+	}
+	prefix, e3 := os.get_relative_path(out_dir, sim_dir, ta)
+	if e3 != nil || prefix == "." {
+		return
+	}
+	rebased :: proc(p, prefix: string, a := context.allocator) -> string {
+		if p == "" || tl.is_absolute_path(p) || strings.has_prefix(p, "${") {
+			return p
+		}
+		joined := strings.concatenate({prefix, "/", p}, context.temp_allocator)
+		cleaned, err := os.clean_path(joined, a)
+		return err == nil ? cleaned : strings.clone(joined, a)
+	}
+	o, _ := doc.(jx.Object)
+	if base := jx.get(doc, "include_base_path"); jx.is_string(base) {
+		jx.obj_set(&o, "include_base_path", jx.s(rebased(jx.string_value_of(base), prefix, a), a), a)
+	}
+	if climate, ok := jx.get(doc, "climate").(jx.Object); ok {
+		if files, fok := jx.get(jx.Value(climate), "files").(jx.Array); fok {
+			for &f in files {
+				f = jx.s(rebased(jx.string_value_of(f), prefix, a), a)
+			}
+		}
+	}
+	if out, ok := jx.get(doc, "output").(jx.Object); ok {
+		if f := jx.get(jx.Value(out), "file"); jx.is_string(f) {
+			jx.obj_set(&out, "file", jx.s(rebased(jx.string_value_of(f), prefix, a), a), a)
+		}
+	}
+}
+
+// --convert-parameters: every parameter set file of a monica-parameters
+// directory (run.parameter_file_kind: crops/, crop-residues/,
+// mineral-fertilisers/, organic-fertilisers/, general/) rewritten in format
+// 2's names, in place - same paths, strict JSON; the soil tables and
+// projects/ are left as they are. A warning per value whose meaning needed a
+// guess, a file that can't be converted is left alone (an error, at the end).
+@(private)
+convert_parameters :: proc(dir: string) -> bool {
+	Walk :: struct {
+		root:      string,
+		converted: int,
+		failed:    [dynamic]string,
+	}
+	walk :: proc(w: ^Walk, rel: string) {
+		path := rel == "" ? w.root : strings.concatenate({w.root, "/", rel}, context.temp_allocator)
+		entries, err := os.read_all_directory_by_path(path, context.temp_allocator)
+		if err != nil {
+			append(&w.failed, strings.clone(path))
+			return
+		}
+		slice.sort_by(entries, proc(a, b: os.File_Info) -> bool {return a.name < b.name})
+		for e in entries {
+			r := rel == "" ? e.name : strings.concatenate({rel, "/", e.name}, context.temp_allocator)
+			if e.type == .Directory {
+				if e.name != ".git" {
+					walk(w, r)
+				}
+				continue
+			}
+			kind := run.parameter_file_kind(r)
+			if kind == .None {
+				continue
+			}
+			full := strings.concatenate({w.root, "/", r}, context.temp_allocator)
+			jr := jx.read_and_parse_json_file(full, context.temp_allocator)
+			if tl.failure(jr.errs) {
+				tl.print_possible_errors(jr.errs)
+				append(&w.failed, strings.clone(r))
+				continue
+			}
+			// a species or cultivar file says so, wherever it is
+			// (crop-residues/maizeP3.json is a species)
+			if !jx.is_null(jx.get(jr.result, "SpeciesName")) {
+				kind = .Species
+			} else if !jx.is_null(jx.get(jr.result, "CultivarName")) {
+				kind = .Cultivar
+			}
+			set, errs := run.convert_parameter_set(jr.result, kind, r, context.temp_allocator)
+			tl.print_possible_errors(errs, true)
+			if tl.failure(errs) {
+				append(&w.failed, strings.clone(r))
+				continue
+			}
+			text := jx.dump_pretty(set, context.temp_allocator)
+			if werr := os.write_entire_file(full, transmute([]byte)text); werr != nil {
+				fmt.eprintfln("Error: couldn't write '%s': %v", full, werr)
+				append(&w.failed, strings.clone(r))
+				continue
+			}
+			w.converted += 1
+		}
+	}
+	w := Walk{root = strings.trim_right(dir, "/\\")}
+	walk(&w, "")
+	fmt.printfln("converted %d parameter sets in %s", w.converted, dir)
+	for f in w.failed {
+		fmt.eprintfln("Error: not converted: %s", f)
+	}
+	return len(w.failed) == 0
+}
+
 // --convert: sim.json + crop.json + site.json -> one format 2 document
 @(private)
 convert_to_format2 :: proc(
@@ -649,6 +768,7 @@ convert_to_format2 :: proc(
 	if tl.failure(errs) {
 		return false
 	}
+	rebase_converted_paths(doc, path_of_sim_json, path, a)
 	text := jx.dump_pretty(doc, a)
 	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
 		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)

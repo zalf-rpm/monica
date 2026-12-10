@@ -178,10 +178,28 @@ ensure_dir_exists :: proc(path: string, allocator := context.allocator) -> bool 
 	return os.make_directory(trimmed) == nil || os.is_dir(trimmed)
 }
 
+// Where ${MONICA_PARAMETERS} points when the variable isn't set: a
+// monica-parameters directory next to the binary's directory (the release
+// zip: bin/ and monica-parameters/ side by side) or in it. Not in the C++.
+default_monica_parameters :: proc(allocator := context.allocator) -> (string, bool) {
+	exe_dir, err := os.get_executable_directory(context.temp_allocator)
+	if err != nil {
+		return "", false
+	}
+	for rel in ([]string{"../monica-parameters", "monica-parameters"}) {
+		p := strings.concatenate({exe_dir, "/", rel}, context.temp_allocator)
+		if os.is_dir(p) {
+			return strings.clone(p, allocator), true
+		}
+	}
+	return "", false
+}
+
 // C++: std::string Tools::replaceEnvVars(std::string path)
 //
 // Replaces every ${NAME} with the environment variable's value. An unset
-// variable is left in place and the scan continues after it.
+// variable is left in place and the scan continues after it - except
+// MONICA_PARAMETERS, which then defaults to default_monica_parameters.
 replace_env_vars :: proc(path: string, allocator := context.allocator) -> string {
 	START_TOKEN :: "${"
 	END_TOKEN :: "}"
@@ -198,6 +216,9 @@ replace_env_vars :: proc(path: string, allocator := context.allocator) -> string
 		name_start := start_pos + 2
 		env_var_name := cur[name_start:end_pos]
 		content, found := os.lookup_env(env_var_name, allocator)
+		if !found && env_var_name == "MONICA_PARAMETERS" {
+			content, found = default_monica_parameters(allocator)
+		}
 		if found {
 			next := strings.concatenate({cur[:start_pos], content, cur[end_pos + 1:]}, allocator)
 			delete(content, allocator)

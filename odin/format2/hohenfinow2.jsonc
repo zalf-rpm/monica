@@ -1,6 +1,6 @@
-// Hohenfinow2 (installer/Hohenfinow2/sim.json + crop.json + site.json) in the
-// proposed MONICA format 2 - a proposal, nothing reads this yet.
-// See plan-format2.md. One file; any section could also be
+// Hohenfinow2 (installer/Hohenfinow2/sim.json + crop.json + site.json) in
+// MONICA's format 2 (plan-format2.md); the release's copy:
+// installer/format2/projects/Hohenfinow2-single-run. One file; any section could also be
 // {"include": "file.jsonc"} (see site.jsonc / library.jsonc).
 //
 // Names: snake_case, the same as the fields in MONICA (Odin). The old names
@@ -78,7 +78,7 @@
   // ---------------------------------------------------------------------------
   // MONICA's parameter sets. Each is an object, or {"include": file} or
   // {"include": file, "override": {...}} (the old "="). A set that's left out
-  // is MONICA's default (= monica-parameters/general/*.json).
+  // is general/*.json (crop.json, environment.json, soil-moisture.json, ...).
   "parameters": {
     // the ~25 keys MONICA reads - was all of sim.json
     "simulation": {

@@ -1,0 +1,21 @@
+// A library shared by several simulations (a project's crops and
+// fertilizers). Used by split.jsonc via "library": {"include": "library.jsonc"}.
+{
+  "crops": {
+    "WW": {
+      "is_winter_crop": true,
+      "species": {"include": "crops/wheat.json"},
+      "cultivar": {"include": "crops/wheat/winter-wheat.json"},
+      "residue": {"include": "crop-residues/wheat.json"}
+    },
+    "WR": {
+      "is_winter_crop": true,
+      "species": {"include": "crops/rye.json"},
+      "cultivar": {"include": "crops/rye/winter-rye.json"},
+      "residue": {"include": "crop-residues/rye.json"}
+    }
+  },
+  "mineral_fertilizers": {
+    "AN": {"include": "mineral-fertilisers/AN.json"}
+  }
+}

@@ -1,0 +1,6 @@
+# what the examples write
+*-out.csv
+*-out_*.csv
+out/
+converted.jsonc
+resolved.jsonc

@@ -111,6 +111,13 @@ TARGETS = {
 # profile); `build --no-capnp` builds monica-run without (plain Odin).
 CAPNP_TARGETS = {"monica-capnp-server", "monica-capnp-fbp-component", "monica-zmq-server", "monica-run"}
 
+# Targets that import support/zeromq. With --capnp-link static they link
+# libzmq statically too (ZMQ_STATIC_LINK), the libzmq vcpkg builds with the
+# static shim (copied to ZMQ_STATIC_DIR by `capnp-shim --static`).
+ZMQ_TARGETS = {"monica-zmq-server", "monica-zmq-proxy"}
+ZMQ_STATIC_DIR = BUILD_DIR / "zmq-static"
+ZMQ_STATIC_LIB = ZMQ_STATIC_DIR / ("zmq.lib" if sys.platform == "win32" else "libzmq.a")
+
 
 def die(msg: str) -> "NoReturn":  # type: ignore[name-defined]
     sys.exit(f"error: {msg}")
@@ -582,6 +589,9 @@ def cmd_build(ns: argparse.Namespace) -> int:
     capnp_targets = CAPNP_TARGETS - {"monica-run"} if ns.no_capnp else CAPNP_TARGETS
     art = _capnp_shim_artifacts()
     static_capnp = ns.capnp_link == "static"
+    static_zmq = static_capnp and any(n in ZMQ_TARGETS for n in wanted)
+    if static_zmq and not ZMQ_STATIC_LIB.exists():
+        die(f"{ZMQ_STATIC_LIB} not found - it is built with the static shim.\n  Run: pixi run capnp-shim-static")
     if any(n in capnp_targets for n in wanted):
         needed = art["static"] if static_capnp else art["dll_lib"]
         if not needed.exists():
@@ -605,11 +615,13 @@ def cmd_build(ns: argparse.Namespace) -> int:
             args.append("-define:MONICA_CAPNP=false")
         if name in capnp_targets and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
-        if name in capnp_targets and static_capnp and not IS_WINDOWS:
-            # the combined archive is C++ without its runtime (Odin links with
-            # clang as a C linker): libstdc++ and libgcc statically, so the
-            # binary needs nothing but glibc - with the old sysroot's glibc,
-            # where pthread is still a library of its own
+        if name in ZMQ_TARGETS and static_capnp:
+            args.append("-define:ZMQ_STATIC_LINK=true")
+        if name in (capnp_targets | ZMQ_TARGETS) and static_capnp and not IS_WINDOWS:
+            # the combined archive and libzmq.a are C++ without its runtime
+            # (Odin links with clang as a C linker): libstdc++ and libgcc
+            # statically, so the binary needs nothing but glibc - with the old
+            # sysroot's glibc, where pthread is still a library of its own
             linker_flags += _static_cxx_runtime_flags()
         if name in capnp_targets and not static_capnp and not IS_WINDOWS:
             # capnp_dynamic.odin's non-Windows dynamic branch imports the shim
@@ -701,7 +713,7 @@ def _vcpkg_toolchain() -> Path:
     return tc
 
 
-def _write_vcpkg_manifest() -> Path:
+def _write_vcpkg_manifest(static: bool = False) -> Path:
     """Generate the vcpkg manifest the shim's CMake configure installs from.
 
     Manifest mode makes the configure step install Cap'n Proto itself (into the
@@ -711,19 +723,42 @@ def _write_vcpkg_manifest() -> Path:
     and it lives outside SHIM_DIR because that is a submodule of another repo.
     The baseline alone would already fix the version; the override makes it
     explicit and fails loudly if the baseline doesn't know that version.
+
+    The static variant's manifest (a directory of its own) also has zeromq:
+    the standalone binaries link libzmq statically (ZMQ_STATIC_LINK), built
+    with the same toolchain, at versions.json's version.
     """
+    deps = ["capnproto"] + (["zeromq"] if static else [])
+    overrides = [{"name": "capnproto", "version": VERSIONS["capnproto"]["version"]}]
+    if static:
+        overrides.append({"name": "zeromq", "version": VERSIONS["zeromq"]})
     manifest = {
         "name": "mas-capnp-dynamic-shim",
-        "dependencies": ["capnproto"],
+        "dependencies": deps,
         "builtin-baseline": VERSIONS["vcpkg_baseline"],
-        "overrides": [{"name": "capnproto", "version": VERSIONS["capnproto"]["version"]}],
+        "overrides": overrides,
     }
-    VCPKG_MANIFEST_DIR.mkdir(parents=True, exist_ok=True)
-    path = VCPKG_MANIFEST_DIR / "vcpkg.json"
+    manifest_dir = VCPKG_MANIFEST_DIR.with_name(VCPKG_MANIFEST_DIR.name + "-static") if static else VCPKG_MANIFEST_DIR
+    manifest_dir.mkdir(parents=True, exist_ok=True)
+    path = manifest_dir / "vcpkg.json"
     text = json.dumps(manifest, indent=2) + "\n"
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
-    return VCPKG_MANIFEST_DIR
+    return manifest_dir
+
+
+def _copy_static_zmq(build_dir: Path) -> None:
+    """The static libzmq vcpkg installed for the static shim (build_dir's
+    vcpkg_installed/<triplet>/lib) to ZMQ_STATIC_LIB, under the fixed name
+    support/zeromq/bindings.odin imports (vcpkg's Windows name has the version
+    and toolset in it)."""
+    pattern = "libzmq-mt-s*.lib" if IS_WINDOWS else "libzmq.a"
+    found = [p for p in sorted((build_dir / "vcpkg_installed").glob(f"*/lib/{pattern}"))]
+    if not found:
+        die(f"no {pattern} under {build_dir / 'vcpkg_installed'} - vcpkg didn't install zeromq")
+    ZMQ_STATIC_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(found[0], ZMQ_STATIC_LIB)
+    print(f"==> {found[0].name} -> {ZMQ_STATIC_LIB}", flush=True)
 
 
 def _pixi_zeromq_mismatch() -> str | None:
@@ -965,7 +1000,6 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
         die("cmake not found on PATH")
 
     toolchain = _vcpkg_toolchain()
-    manifest_dir = _write_vcpkg_manifest()
     env = odin_env()
     shim_toolchain = _capnp_shim_toolchain(env)
     if not IS_WINDOWS and shim_toolchain is None:
@@ -991,6 +1025,7 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
         build_dir = SHIM_DIR / ("build-static" if variant == "static" else "build")
         config = "Release" if variant == "static" else "RelWithDebInfo"
         _drop_stale_build_dir(build_dir, env, target_cxx)
+        manifest_dir = _write_vcpkg_manifest(static=variant == "static")
         configure = [
             "cmake", "-S", str(SHIM_DIR), "-B", str(build_dir),
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
@@ -1020,6 +1055,8 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
         print(f"==> {' '.join(build)}")
         if (rc := subprocess.call(build, env=env)) != 0:
             return rc
+        if variant == "static":
+            _copy_static_zmq(build_dir)
 
     art = _capnp_shim_artifacts()
     for variant in variants:

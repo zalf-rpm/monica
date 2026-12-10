@@ -1,0 +1,77 @@
+// Winter wheat after winter wheat at Hohenfinow, in a simple climate scenario:
+// the measured weather 2 °C warmer, with 10 % more rain and 550 ppm CO2 - all
+// calculated from climate.csv while it is read, no second climate file. And a
+// calibrated cultivar: the library's winter wheat with one parameter changed.
+//
+//     ../../bin/monica-run climate-scenario.jsonc
+//
+// writes climate-scenario-out.csv. To see the effect, run it once more with
+// the "columns" of the scenario left out (or "x-"-ed out: "x-tmax": ...).
+{
+  "$schema": "../../documentation/monica-format2.schema.json",
+  "format": "monica/2",
+  "run": {"start": "1991-01-01", "end": "1997-12-31"},
+
+  "climate": {
+    "files": ["climate.csv"],
+    "csv": {
+      "header_lines": 2,
+      "separator": ";",
+      "units_line": 2,
+      "columns": {
+        "date": {"from": "DE-date", "pattern": "DD.MM.YYYY"},
+        // a column of the file, converted: [operation, operand] steps
+        "tmin": {"calc": [["+", 2]]},
+        "tmax": {"calc": [["+", 2]]},
+        "tavg": {"calc": [["+", 2]]},
+        "precip": {"calc": [["*", 1.1]]},
+        // a new column, not in the file: a constant
+        "co2": {"value": 550}
+        // or calculated from other columns, e.g.
+        // "tavg": {"calc": ["tmin", ["+", "tmax"], ["/", 2]]}
+      }
+    }
+  },
+
+  // the site from its own file (the same as split.jsonc's)
+  "site": {"include": "site.jsonc"},
+
+  "library": {
+    "crops": {
+      "WW-cal": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/wheat.json"},
+        // a parameter set from monica-parameters, with values changed: units
+        // are converted ([600, "°C d"]; a temperature sum is in °C d anyway)
+        "cultivar": {
+          "include": "crops/wheat/winter-wheat.json",
+          "override": {"begin_sensitive_phase_heat_stress": [600, "°C d"]}
+        },
+        "residue": {"include": "crop-residues/wheat.json"}
+      }
+    },
+    "mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}
+  },
+
+  // one crop per year, repeated until run.end: dates relative to the year the
+  // crop is sown in (0000) and the next (0001)
+  "rotation": [
+    {"worksteps": [
+      {"date": "0000-09-25", "type": "Sowing", "crop": "WW-cal"},
+      {"date": "0001-03-20", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+      {"date": "0001-04-25", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
+      {"date": "0001-08-01", "type": "Harvest"},
+      {"date": "0001-08-15", "type": "Tillage", "depth": [15, "cm"]}
+    ]}
+  ],
+
+  "output": {
+    "file": "./climate-scenario-out.csv",
+    "events": [
+      {"event": "crop", "columns": [
+        "Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"],
+        ["AbBiom", "LAST"], ["Tavg", "AVG"], ["Precip", "SUM"], ["AtmCO2", "LAST"]
+      ]}
+    ]
+  }
+}

@@ -217,21 +217,23 @@ jobs:
 
       # The single-binary release variant (static shim): monica-capnp-server
       # and monica-run. On Linux they may need nothing but glibc.
-      - name: Build standalone monica-capnp-server and monica-run
+      # The release package (release.yml builds it for a tag): the five
+      # binaries standalone (Cap'n Proto and libzmq linked in; on Linux only
+      # glibc needed, checked), monica-parameters, the examples - which run
+      # in it without MONICA_PARAMETERS and must grow crops.
+      - name: Release package
         working-directory: monica/odin
         shell: bash
         run: |
           pixi run capnp-shim-static
           pixi run build-standalone
-          if [ "$RUNNER_OS" = Linux ]; then
-            for b in build/monica-run build/monica-capnp-server; do
-              ldd "$b"
-              if ldd "$b" | grep -vE 'linux-vdso|ld-linux|lib(c|m|dl|pthread)\.so' | grep -q '=>'; then
-                echo "::error::$b needs more than glibc"; exit 1
-              fi
-            done
-            ./build/monica-run --version
-          fi
+          pixi run package --version ci --parameters "$GITHUB_WORKSPACE/cpp/monica-parameters" --check
+
+      # to try it (release.yml makes the real ones)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ runner.os }}
+          path: monica/odin/build/dist/*.zip
 
   nix:
     runs-on: ubuntu-latest

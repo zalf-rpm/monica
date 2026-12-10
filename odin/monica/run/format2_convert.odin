@@ -186,6 +186,11 @@ old_to_format2 :: proc(
 		root := s.from_crop ? crop : site
 		if v := jx.get(root, s.key); !jx.is_null(v) {
 			jx.obj_put(&params, s.new, conv_set(&c, v, s.kind, root, s.key))
+		} else {
+			// not in the old files: MONICA 3 used its built-in defaults, which
+			// is what an empty set gives - a set left out of a format 2
+			// document is general/*.json (format2.odin F2_PARAMS)
+			jx.obj_put(&params, s.new, jx.Value(make(jx.Object, 0, a)))
 		}
 		use(s.from_crop ? &used_crop : &used_site, s.key)
 	}
@@ -789,4 +794,65 @@ output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 		jx.obj_put(&out, x, m.value)
 	}
 	return jx.Value(out)
+}
+
+// One parameter set as a file of monica-parameters has it (old names, values
+// with units or descriptions, "=" bases) in format 2's names - the same as a
+// set inline in crop.json/site.json is converted (conv_set). `where_` names
+// it in the warnings.
+convert_parameter_set :: proc(
+	v: jx.Value,
+	kind: nm.Names_Kind,
+	where_: string,
+	allocator := context.allocator,
+) -> (
+	set: jx.Value,
+	errs: tl.Errors,
+) {
+	errs = tl.make_errors(allocator)
+	c := Conv {
+		errs = &errs,
+		a    = allocator,
+	}
+	set = conv_set(&c, v, kind, v, where_)
+	return
+}
+
+// The kind of a monica-parameters file by its path (relative to the
+// directory, '/'-separated); .None: not a parameter set (soil/'s tables,
+// projects/, ...).
+parameter_file_kind :: proc(rel: string) -> nm.Names_Kind {
+	parts := strings.split(rel, "/", context.temp_allocator)
+	if len(parts) < 2 || !strings.has_suffix(rel, ".json") {
+		return .None
+	}
+	switch parts[0] {
+	case "crops":
+		return len(parts) == 2 ? .Species : .Cultivar
+	case "crop-residues":
+		return .Crop_Residue
+	case "mineral-fertilisers":
+		return .Mineral_Fertilizer
+	case "organic-fertilisers":
+		return .Organic_Fertilizer
+	case "general":
+		if len(parts) != 2 {
+			return .None
+		}
+		switch parts[1] {
+		case "crop.json":
+			return .Crop_Module
+		case "environment.json":
+			return .Environment
+		case "soil-moisture.json":
+			return .Soil_Moisture
+		case "soil-organic.json":
+			return .Soil_Organic
+		case "soil-temperature.json":
+			return .Soil_Temperature
+		case "soil-transport.json":
+			return .Soil_Transport
+		}
+	}
+	return .None
 }

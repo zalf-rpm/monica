@@ -3,6 +3,7 @@
 // through both in tests/format2_suite.sh.
 package tests
 
+import "base:runtime"
 import "core:os"
 import "core:strings"
 import "core:testing"
@@ -10,6 +11,18 @@ import p "../monica/params"
 import run "../monica/run"
 import jx "../support/jsonx"
 import tl "../support/tools"
+
+// A format 2 document that leaves a parameter set out gets general/*.json,
+// by default from ${MONICA_PARAMETERS}: without the real monica-parameters
+// (CI's unit tests), the tests' own (tests/format2_params/general). Before
+// the tests start, so no test races with it.
+@(init, private = "file")
+default_monica_parameters :: proc "contextless" () {
+	context = runtime.default_context()
+	if _, found := os.lookup_env("MONICA_PARAMETERS", context.temp_allocator); !found {
+		os.set_env("MONICA_PARAMETERS", "odin/tests/format2_params")
+	}
+}
 
 @(private = "file")
 parse :: proc(t: ^testing.T, text: string) -> jx.Value {
@@ -687,4 +700,32 @@ test_sets_by_hash :: proc(t: ^testing.T) {
 	testing.expect(t, has_message(errs5.errors, "64 lower case hex digits"))
 	_, errs6 := run.format2_resolve(by_hash, "")
 	testing.expect(t, has_message(errs6.errors, "for a server's requests"))
+}
+
+// A parameter set left out of a format 2 document is general/*.json (relative
+// to include_base_path, like any include); the
+// converter writes the sets the old files didn't have as {} - the built-in
+// defaults MONICA 3 used - so a converted document runs as before.
+@(test)
+test_left_out_sets :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	env, errs := run.format2_resolve(parse(t, `{"format": "monica/2",
+		"include_base_path": "odin/tests/format2_params/",
+		"parameters": {"soil_moisture": {"max_percolation_rate": 9}}}`), "")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	ps := jx.get(env, "parameters")
+	for k in ([]string{"crop_module", "environment", "soil_organic", "soil_temperature", "soil_transport"}) {
+		testing.expectf(t, jx.is_object(jx.get(ps, k)), "parameters.%s: %v", k, jx.get(ps, k))
+	}
+	testing.expect_value(t, jx.double_value(jx.get(ps, "environment"), "albedo"), 0.23) // general/environment.json
+	testing.expect_value(t, jx.int_value_of(jx.get_path(ps, "soil_moisture", "max_percolation_rate")), 9)
+	testing.expect(t, jx.is_null(jx.get(ps, "simulation")))
+
+	doc, cerrs := run.old_to_format2(parse(t, `{}`), parse(t, `{}`), parse(t, `{"SoilMoistureParameters": {"MaxPercolationRate": 9}}`))
+	testing.expectf(t, tl.success(cerrs), "%v", cerrs.errors)
+	cps := jx.get(doc, "parameters")
+	for k in ([]string{"crop_module", "environment", "soil_organic", "soil_temperature", "soil_transport"}) {
+		set := jx.get(cps, k)
+		testing.expectf(t, jx.is_object(set) && len(jx.object_items(set)) == 0, "converted parameters.%s: %v", k, set)
+	}
 }
