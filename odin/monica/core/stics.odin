@@ -97,7 +97,7 @@ stics_vnit :: proc(
 		f_tres = nit_f_tgauss(soil_t, ps.tnitopt_gauss, ps.scale_tnitopt)
 	}
 
-	return vnitpot * f_nh4_res * nit_f_ph(ps.ph_min_nit, ph, ps.ph_max_nit) * f_tres * nit_f_wfps(wfps, ps.hminn, ps.hoptn, fc, sat)
+	return vnitpot * f_nh4_res * nit_f_ph(ps.phminnit, ph, ps.phmaxnit) * f_tres * nit_f_wfps(wfps, ps.hminn, ps.hoptn, fc, sat)
 }
 
 @(private)
@@ -127,7 +127,7 @@ stics_vdenit :: proc(ps: ^p.Stics_Parameters, corg, no3, soil_t, wfps, soil_wate
 	case 1:
 		vdenitpot = ps.vpotdenit
 	case 2:
-		vdenitpot = stepwise_linear_function3(corg, ps.cmin_pdenit, ps.cmax_pdenit, ps.min_pdenit, ps.max_pdenit)
+		vdenitpot = stepwise_linear_function3(corg, ps.organic_carbon_min_pdenit, ps.organic_carbon_max_pdenit, ps.min_pdenit, ps.max_pdenit)
 	}
 
 	return vdenitpot * denit_f_no3(no3, soil_water_content, ps.kd) * denit_f_t(soil_t, ps.tdenitopt_gauss, ps.scale_tdenitopt) * denit_f_wfps(wfps, ps.wfpsc)
@@ -173,7 +173,7 @@ stics_n2o :: proc(ps: ^p.Stics_Parameters, no3, wfps, ph, vnit, vdenit: f64) -> 
 	case 1:
 		r = ps.ratiodenit
 	case 2:
-		r = n2o_rcor(ps.wfpsc, ph, ps.ph_min_den, ps.ph_max_den) * n2o_f_wfps(wfps, ps.wfpsc) * n2o_f_no3(no3)
+		r = n2o_rcor(ps.wfpsc, ph, ps.phminden, ps.phmaxden) * n2o_f_wfps(wfps, ps.wfpsc) * n2o_f_no3(no3)
 	}
 
 	n2o_nit := z * vnit

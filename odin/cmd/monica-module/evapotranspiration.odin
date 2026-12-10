@@ -32,7 +32,7 @@
 // value - the standardized slope of very cold days, rounded).
 //
 // The daily CSV has a header row; columns by name: date (ISO), and the fields
-// of monica/modules/evapotranspiration's Daily (julian_day defaults to the
+// of monica/modules/evapotranspiration's Daily (doy defaults to the
 // date's). For Monica_AMEI_potential_Evapotranspiration: tavg [°C], wind
 // [m s-1], wind_speed_height [m], kc_factor, developmental_stage (0 without a
 // crop), crop_remaining_evapotranspiration [mm], vapor_pressure,
@@ -41,7 +41,7 @@
 // developmental_stage and crop_remaining_evapotranspiration.
 // Monica_Reference_Evapotranspiration_plus reads Latitude, HeightNN,
 // ReferenceAlbedo and LatentHeatOfVaporization, and the daily columns
-// julian_day, tmin, tavg, tmax [°C], globrad [MJ m-2 d-1], relative_humidity
+// doy, tmin, tavg, tmax [°C], globrad [MJ m-2 d-1], relative_humidity
 // [0-1], wind, wind_speed_height and stomata_resistance. A missing
 // column is 0 and named on stderr. For modules with layers also
 // soil_moisture_1 ... soil_moisture_<n> [m3 m-3] (default: the layers'
@@ -178,7 +178,7 @@ read_et_input :: proc(path: string, inputs: []string = nil) -> (in_: etm.Input, 
 	}
 	j := jr.result
 	in_.latitude = jx.double_value(j, "Latitude")
-	in_.height_nn = jx.double_value(j, "HeightNN")
+	in_.elevation = jx.double_value(j, "HeightNN")
 	in_.reference_albedo = jx.double_value(j, "ReferenceAlbedo")
 	in_.evaporation_zeta = jx.double_value(j, "EvaporationZeta")
 	in_.maximum_evaporation_impact_depth = jx.double_value(j, "MaximumEvaporationImpactDepth")
@@ -227,7 +227,7 @@ read_et_daily :: proc(path: string, no_of_layers: int, inputs: []string) -> (day
 	}
 	missing := make([dynamic]string, context.temp_allocator)
 	for f in reflect.struct_fields_zipped(etm.Daily) {
-		if f.name not_in col && f.name != "julian_day" && (inputs == nil || contains(inputs, f.name)) {
+		if f.name not_in col && f.name != "doy" && (inputs == nil || contains(inputs, f.name)) {
 			append(&missing, f.name)
 		}
 	}
@@ -268,7 +268,7 @@ read_et_daily :: proc(path: string, no_of_layers: int, inputs: []string) -> (day
 		day.date = d.from_iso_date_string(field(fields, col["date"]))
 		ok = ok && d.is_valid(day.date)
 		dy := &day.daily
-		dy.julian_day = int(d.julian_day(day.date))
+		dy.doy = int(d.julian_day(day.date))
 		// without a column: calculated by the module (< 0), not 0
 		dy.saturated_vapor_pressure_slope = -1
 		dy.psychrometric_constant = -1

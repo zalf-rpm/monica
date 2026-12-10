@@ -39,14 +39,17 @@
 // up front by the CLI entry point (phase 7 checkpoint 5) instead.
 package monica_io
 
+import clim "../../support/climate"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import rp "../../support/reflectpath"
 import tl "../../support/tools"
+import un "../../support/units"
 import core "../core"
 import p "../params"
 import "core:fmt"
 import "core:strings"
+import "core:sync"
 
 // C++: struct monica::OutputMetadata
 OutputMetadata :: struct {
@@ -76,7 +79,7 @@ apply_oid_op :: proc(op: OId_Op, vs: []f64) -> f64 {
 			v = sum / f64(len(vs))
 		case .MEDIAN:
 			v = tl.median(vs)
-		case .SUM:
+		case .SUM, .INT: // INT: the values already times the thickness
 			sum := 0.0
 			for x in vs {
 				sum += x
@@ -109,6 +112,9 @@ apply_oid_op :: proc(op: OId_Op, vs: []f64) -> f64 {
 apply_oid_op_json :: proc(op: OId_Op, js: []jx.Value, allocator := context.allocator) -> jx.Value {
 	if len(js) > 0 && jx.is_array(js[0]) {
 		dss := make([][dynamic]f64, len(jx.array_items(js[0])), context.temp_allocator)
+		for &ds in dss {
+			ds = make([dynamic]f64, 0, len(js), context.temp_allocator) // not the heap
+		}
 		for j in js {
 			for j2, i in jx.array_items(j) {
 				if i < len(dss) {
@@ -147,6 +153,10 @@ get_complex_values :: proc(
 		oid.from_layer = int(oid.organ)
 	}
 
+	if oid_is_depth_range(&oid) {
+		return jx.f(get_depth_range_value(model, oid, get_value))
+	}
+
 	multiple_values := make([dynamic]jx.Value, 0, allocator)
 	vs := make([dynamic]f64, 0, allocator)
 	for i := oid.from_layer; i <= oid.to_layer; i += 1 {
@@ -164,6 +174,9 @@ get_complex_values :: proc(
 		}
 		if oid.layer_agg_op == .NONE {
 			append(&multiple_values, jx.f(round_or_not(v, round_to_digits)))
+		} else if oid.layer_agg_op == .INT { 	// not in the C++
+			layers := model.soil_column.layers[:]
+			append(&vs, 0 <= i && i < len(layers) ? v * layers[i].thickness : 0.0)
 		} else {
 			append(&vs, v)
 		}
@@ -173,6 +186,61 @@ get_complex_values :: proc(
 		return jx.Value(jx.Array(multiple_values))
 	}
 	return jx.f(apply_oid_op(oid.layer_agg_op, vs[:]))
+}
+
+// Not in the C++: a depth range's value (oid_is_depth_range) - each layer
+// counts with its part inside [from_depth, to_depth): AVG averages by that
+// part's thickness (a state such as Mois), SUM adds the layer's share (an
+// amount per layer such as Nmin [kgN ha-1]), INT adds value x the part's
+// thickness (a value per volume such as NO3 [kgN m-3]); MIN, MAX, ... take the layers that
+// reach into the range. Only the soil column's layers (and those up to
+// to_layer, the organic outputs' clamp) count; nothing in the range gives 0.
+@(private)
+get_depth_range_value :: proc(
+	model: ^core.Monica_Model,
+	oid: OId,
+	get_value: proc(_: ^core.Monica_Model, _: int) -> f64,
+) -> f64 {
+	EPS :: 1e-9 // [m] the layers' summed depths aren't exact (3 x 0.1 > 0.3)
+	layers := model.soil_column.layers[:]
+	vs := make([dynamic]f64, 0, len(layers), context.temp_allocator)
+	weighted_sum, covered := 0.0, 0.0
+	top := 0.0
+	for i := 0; i < len(layers) && i <= oid.to_layer; i += 1 {
+		thickness := layers[i].thickness
+		bottom := top + thickness
+		inside := min(bottom, oid.to_depth) - max(top, oid.from_depth) // [m]
+		top = bottom
+		if inside <= EPS {
+			if bottom >= oid.to_depth {
+				break
+			}
+			continue
+		}
+		v := 0.0
+		if oid.plan != nil {
+			v, _ = rp.resolve_f64(oid.plan, model_root(model), i)
+		} else {
+			v = get_value(model, i)
+		}
+		append(&vs, v)
+		#partial switch oid.layer_agg_op {
+		case .AVG:
+			weighted_sum += v * inside
+			covered += inside
+		case .SUM:
+			weighted_sum += v * inside / thickness
+		case .INT:
+			weighted_sum += v * inside
+		}
+	}
+	#partial switch oid.layer_agg_op {
+	case .AVG:
+		return covered > 0 ? weighted_sum / covered : 0.0
+	case .SUM, .INT:
+		return weighted_sum
+	}
+	return apply_oid_op(oid.layer_agg_op, vs[:])
 }
 
 // C++: void setComplexValues(OId, function<void(int, Json)>, Json) - the
@@ -193,6 +261,10 @@ set_complex_values :: proc(
 	}
 
 	if jx.is_object(value) || jx.is_null(value) {
+		return
+	}
+	if oid_is_depth_range(&oid) { 	// one value for parts of layers: nothing to set
+		fmt.eprintfln("SetValue: %s - a depth range can't be set, give layers", oid.json_input)
 		return
 	}
 
@@ -322,6 +394,8 @@ oid_aggregation_op :: proc(arr: []jx.Value, index: int, def: OId_Op = .UNDEFINED
 			return .LAST
 		case "NONE":
 			return .NONE
+		case "INT":
+			return .INT
 		}
 	}
 	return def
@@ -355,8 +429,18 @@ oid_organ_of :: proc(arr: []jx.Value, index: int, def: OId_Organ = .UNDEFINED_OR
 // time-aggregation op depending on its JSON type. Lifted verbatim so the
 // object form's "layers" key means exactly what the array form's slot 1
 // means (plan-reflective-outputs.md §2.6).
+//
+// Not in the C++: an object, {"depth": [from, to, op]} - a depth range
+// (oid_apply_depth); msg says what's wrong with it.
 @(private)
-oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) {
+oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) -> (msg: string) {
+	if jx.is_object(val1) {
+		depthj := jx.get(val1, "depth")
+		if jx.is_null(depthj) || len(jx.object_items(val1)) != 1 {
+			return "the layers' object takes only \"depth\": [from, to, op]"
+		}
+		return oid_apply_depth(oid, depthj)
+	}
 	if jx.is_number(val1) {
 		oid.from_layer = jx.int_value_of(val1) - 1
 		oid.to_layer = oid.from_layer
@@ -391,6 +475,109 @@ oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) {
 			oid.layer_agg_op = oid_aggregation_op(arr2, 2, .AVG)
 		}
 	}
+	return ""
+}
+
+// Not in the C++: a depth range, [from, to] or [from, to, op] - from and to
+// in m, or [v, "cm"] (any length unit); op: how the layers in it make one
+// value, AVG (the default), SUM, INT, MIN, MAX, MEDIAN, FIRST, LAST - not NONE.
+@(private)
+oid_apply_depth :: proc(oid: ^OId, depthj: jx.Value) -> (msg: string) {
+	USAGE :: "\"depth\" is [from, to] or [from, to, op] (m, or [v, \"cm\"])"
+	arr := jx.array_items(depthj)
+	if !jx.is_array(depthj) || len(arr) < 2 || len(arr) > 3 {
+		return USAGE
+	}
+	depths: [2]f64
+	for k in 0 ..< 2 {
+		dj := arr[k]
+		if jx.is_number(dj) {
+			depths[k] = jx.number_value(dj)
+			continue
+		}
+		vu := jx.array_items(dj)
+		if !jx.is_array(dj) || len(vu) != 2 || !jx.is_number(vu[0]) || !jx.is_string(vu[1]) {
+			return USAGE
+		}
+		c, err := un.conversion(jx.string_value_of(vu[1]), "m")
+		if err != "" {
+			return err
+		}
+		depths[k] = un.apply(c, jx.number_value(vu[0]))
+	}
+	if !(0 <= depths[0] && depths[0] < depths[1]) {
+		return "\"depth\" needs 0 <= from < to"
+	}
+	op := OId_Op.AVG
+	if len(arr) == 3 {
+		op = oid_aggregation_op(arr, 2)
+		if op == .UNDEFINED_OP || op == .NONE {
+			return "a depth range's op is AVG, SUM, INT, MIN, MAX, MEDIAN, FIRST or LAST"
+		}
+	}
+	oid.from_depth, oid.to_depth = depths[0], depths[1]
+	oid.layer_agg_op = op
+	oid.from_layer, oid.to_layer = 0, DEPTH_RANGE_TO_LAYER
+	return ""
+}
+
+// Not in the C++: checks the ops once the spec is read (INT only over layers
+// or depth), gives INT's column unit x m and warns where an op likely isn't
+// what was meant - the user decides, the warning points at it. msg: refused.
+@(private)
+oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
+	if oid.time_agg_op == .INT {
+		return "INT integrates over depth, not over time (SUM adds the days)"
+	}
+	if oid.layer_agg_op != .INT {
+		if oid.layer_agg_op == .SUM && oid_is_depth_range(oid) && unit_is_per_volume(oid.unit) {
+			fmt.eprintfln(
+				"output %s: SUM of a value per volume [%s] gives more with thinner layers - INT integrates it",
+				oid.json_input,
+				oid.unit,
+			)
+		}
+		return ""
+	}
+	if oid_is_organ(oid) || !oid_is_range(oid) {
+		return "INT integrates over layers or a depth, e.g. [1, 3, \"INT\"]"
+	}
+	if !unit_is_per_volume(oid.unit) {
+		fmt.eprintfln(
+			"output %s: INT multiplies by the layers' thickness - [%s] isn't per volume (SUM adds the layers)",
+			oid.json_input,
+			oid.unit,
+		)
+	}
+	oid.unit = integrated_unit(oid.unit, allocator)
+	return ""
+}
+
+// whether a unit is per volume (m-3, e.g. kgN m-3, m3 m-3)
+@(private)
+unit_is_per_volume :: proc(unit: string) -> bool {
+	for w in strings.fields(unit, context.temp_allocator) {
+		if w == "m-3" {
+			return true
+		}
+	}
+	return false
+}
+
+// the unit x m: kgN m-3 -> kgN m-2, m3 m-3 -> m, mm -> mm m
+@(private)
+integrated_unit :: proc(unit: string, allocator: jx.Allocator) -> string {
+	if unit == "m3 m-3" {
+		return "m"
+	}
+	words := strings.fields(unit, context.temp_allocator)
+	for &w in words {
+		if w == "m-3" {
+			w = "m-2"
+			return strings.join(words, " ", allocator)
+		}
+	}
+	return unit == "" ? "m" : strings.concatenate({unit, " m"}, allocator)
 }
 
 @(private)
@@ -450,13 +637,21 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator) -> (oid: OId, ok
 		oid.cast_to = .INT
 	}
 	if layersj := jx.get(idj, "layers"); !jx.is_null(layersj) {
-		oid_apply_slot1(&oid, layersj)
+		if msg := oid_apply_slot1(&oid, layersj); msg != "" {
+			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
+			return oid, false
+		}
 	}
 	if organj := jx.get(idj, "organ"); jx.is_string(organj) {
 		oid.organ = oid_organ_of([]jx.Value{organj}, 0, .UNDEFINED_ORGAN)
 	}
 	if op := oid_aggregation_op([]jx.Value{jx.get(idj, "agg")}, 0); op != .UNDEFINED_OP {
 		oid.time_agg_op = op
+	}
+	oid.json_input = jx.dump(idj, allocator)
+	if msg := oid_check_ops(&oid, allocator); msg != "" {
+		fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
+		return oid, false
 	}
 	if calcj := jx.get(idj, "calc"); !jx.is_null(calcj) {
 		if msg := oid_parse_calc(&oid, calcj, allocator); msg != "" {
@@ -508,10 +703,17 @@ parse_output_ids :: proc(
 			oid.json_input = jx.dump(idj, allocator)
 
 			if len(arr) >= 2 {
-				oid_apply_slot1(&oid, arr[1])
+				if msg := oid_apply_slot1(&oid, arr[1]); msg != "" {
+					fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+					continue
+				}
 			}
 			if len(arr) >= 3 {
 				oid.time_agg_op = oid_aggregation_op(arr, 2, .AVG)
+			}
+			if msg := oid_check_ops(&oid, allocator); msg != "" {
+				fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+				continue
 			}
 
 			append(&output_ids, oid)
@@ -617,7 +819,7 @@ of_lai :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 mois_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_column.layers[i].soil_moisture_m3
+	return model.soil_column.layers[i].moisture
 }
 
 @(private)
@@ -628,7 +830,7 @@ of_mois :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 @(private)
 mois_set_value :: proc(model: ^core.Monica_Model, i: int, value: jx.Value) {
 	if jx.is_number(value) {
-		model.soil_column.layers[i].soil_moisture_m3 = jx.number_value(value)
+		model.soil_column.layers[i].moisture = jx.number_value(value)
 	}
 }
 
@@ -644,7 +846,7 @@ of_irrig :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_runoff :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_moisture.surface_run_off, 1))
+	return jx.f(tl.round(model.soil_moisture.surface_runoff, 1))
 }
 
 @(private)
@@ -674,8 +876,8 @@ of_soc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_tavg :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.tavg]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .tavg); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -683,8 +885,8 @@ of_tavg :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_precip :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.precip]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .precip); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -692,8 +894,8 @@ of_precip :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_globrad :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.globrad]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .globrad); ok {
 		return jx.f(tl.round(v, 4))
 	}
 	return jx.f(0.0)
@@ -771,8 +973,8 @@ of_month :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 of_tmax_ge_40 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := model.climate_data[len(model.climate_data) - 1]
-	if v, ok := cd[.tmax]; ok {
+	cd := core.monica_model_today(model)
+	if v, ok := clim.day_get(cd, .tmax); ok {
 		return jx.i(v >= 40 ? 1 : 0)
 	}
 	return jx.i(0)
@@ -940,7 +1142,7 @@ of_act_nup_layer :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actammoxrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_ammonia_oxidation_rate[i]
+	return model.soil_organic.actual_ammonia_oxidation_rate[i]
 }
 
 @(private)
@@ -955,7 +1157,7 @@ of_actammoxrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actdenitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_denitrification_rate[i]
+	return model.soil_organic.actual_denitrification_rate[i]
 }
 
 @(private)
@@ -970,7 +1172,7 @@ of_actdenitrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 actnitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.act_nitrification_rate[i]
+	return model.soil_organic.actual_nitrification_rate[i]
 }
 
 @(private)
@@ -1126,7 +1328,7 @@ of_awc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 @(private)
 pasw_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 	return(
-		model.soil_moisture.soil_column.layers[i].soil_moisture_m3 -
+		model.soil_moisture.soil_column.layers[i].moisture -
 		model.soil_column.layers[i].permanent_wilting_point \
 	)
 }
@@ -1138,7 +1340,7 @@ of_pasw :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 
 @(private)
 water_content_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	smm3 := model.soil_moisture.soil_column.layers[i].soil_moisture_m3
+	smm3 := model.soil_moisture.soil_column.layers[i].moisture
 	fc := model.soil_column.layers[i].field_capacity
 	pwp := model.soil_column.layers[i].permanent_wilting_point
 	return (smm3 - pwp) / (fc - pwp) //[%nFK]
@@ -1165,7 +1367,7 @@ soc_x_y_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 	return(
 		core.soil_organic_carbon(layer) *
 		core.soil_bulk_density(layer) *
-		layer.layer_thickness_m *
+		layer.thickness *
 		1000 \
 	)
 }
@@ -1448,9 +1650,17 @@ BOT_Res :: struct {
 g_output_table: BOT_Res
 @(private)
 g_output_table_built: bool
+// build_output_table and legacy_aliases build their tables on first use, from
+// whichever thread comes first (a server's workers): one at a time
+@(private)
+g_output_tables_lock: sync.Mutex
 
 // C++: BOTRes& monica::buildOutputTable()
 build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
+	if sync.atomic_load(&g_output_table_built) {
+		return &g_output_table
+	}
+	sync.guard(&g_output_tables_lock)
 	if g_output_table_built {
 		return &g_output_table
 	}
@@ -1611,7 +1821,7 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 		of_pot_et,
 	)
 
-	g_output_table_built = true
+	sync.atomic_store(&g_output_table_built, true)
 	return &g_output_table
 }
 

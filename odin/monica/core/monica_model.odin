@@ -32,6 +32,7 @@
 // already used for soil_temperature_step/soil_moisture_step/crop_module_step.
 package core
 
+import "base:runtime"
 import clim "../../support/climate"
 import "../../support/cr_math"
 import d "../../support/date"
@@ -41,47 +42,55 @@ import "core:slice"
 
 // C++: struct monica::MonicaModel
 Monica_Model :: struct {
-	site_params:                     p.Site_Parameters,
-	env_params:                      p.Environment_Parameters,
-	crop_mod_params:                 p.Crop_Module_Parameters,
-	sim_params:                      p.Simulation_Parameters,
-	groundwater_information:         p.Measured_Groundwater_Table_Information,
-	soil_column:                     Soil_Column, // main soil data structure
-	soil_temperature:                Soil_Temperature_Impl, // temperature code; see soil_temperature_impl.odin
-	soil_moisture:                   Soil_Moisture, // moisture code
-	soil_organic:                    Soil_Organic, // organic code
-	soil_transport:                  Soil_Transport, // transport code
-	current_crop_module:             ^Crop_Module, // crop code for possibly planted crop; nil if none
-	crop_to_soil:                    Crop_To_Soil, // what the soil components read from the crop today; crop_to_soil.odin
+	site_params:             p.Site_Parameters,
+	env_params:              p.Environment_Parameters,
+	crop_mod_params:         p.Crop_Module_Parameters,
+	sim_params:              p.Simulation_Parameters,
+	groundwater_information: p.Measured_Groundwater_Table_Information,
+	soil_column:             Soil_Column, // main soil data structure
+	soil_temperature:        Soil_Temperature_Impl, // temperature code; see soil_temperature_impl.odin
+	soil_moisture:           Soil_Moisture, // moisture code
+	soil_organic:            Soil_Organic, // organic code
+	soil_transport:          Soil_Transport, // transport code
+	current_crop_module:     ^Crop_Module, // crop code for possibly planted crop; nil if none
+	crop_to_soil:            Crop_To_Soil, // what the soil components read from the crop today; crop_to_soil.odin
 
 	// store applied fertiliser during one production process
-	sum_fertiliser:                  f64 `unit:"kgN ha-1"`, // mineral N
-	sum_org_fertiliser:              f64 `unit:"kgN ha-1"`, // organic N
+	sum_mineral_fertilizer: f64 `unit:"kgN ha-1"`, // mineral N
+	sum_organic_fertilizer: f64 `unit:"kgN ha-1"`, // organic N
 
 	// stores the daily sum of applied fertiliser
-	daily_sum_fertiliser:            f64 `unit:"kgN ha-1"`, // mineral N
-	daily_sum_org_fertiliser:        f64 `unit:"kgN ha-1"`, // organic N
+	daily_sum_mineral_fertilizer:    f64 `unit:"kgN ha-1"`, // mineral N
+	daily_sum_organic_fertilizer:    f64 `unit:"kgN ha-1"`, // organic N
 	daily_sum_organic_fertilizer_dm: f64 `unit:"kgDM ha-1" unit_guess:"high"`,
 	sum_organic_fertilizer_dm:       f64 `unit:"kgDM ha-1" unit_guess:"high"`,
-	humus_balance_carry_over:        f64 `unit:"Heq-NRW ha-1"`,
+	humus_balance_carry_over:        f64 `unit:"Heq ha-1"`,
 	daily_sum_irrigation_water:      f64 `unit:"mm"`,
 	opt_carbon_exported_residues:    f64 `unit:"kgDM ha-1"`,
 	opt_carbon_returned_residues:    f64 `unit:"kgDM ha-1"`,
 	current_step_date:               d.Date,
-	climate_data:                    [dynamic]map[clim.ACD]f64,
-	current_events:                  map[string]bool,
-	previous_days_events:            map[string]bool,
-	clear_crop_upon_next_day:        bool,
-	days_with_crop:                  int `unit:"d" unit_guess:"high"`,
-	accu_n_stress:                   f64 `unit:"1" unit_guess:"low"`,
-	accu_water_stress:               f64 `unit:"1" unit_guess:"low"`,
-	accu_heat_stress:                f64 `unit:"1" unit_guess:"low"`,
-	accu_oxygen_stress:              f64 `unit:"1" unit_guess:"low"`,
-	atmospheric_co2_concentration:   f64 `unit:"ppm"`,
-	atmospheric_o3_concentration:    f64 `unit:"ppb"`,
-	groundwater_depth_m:             f64 `unit:"m"`,
-	cultivation_method_count:        int `unit:"1"`,
-	modules:                         Modules, // NOTE(deviation): modules run alongside, see soil_temperature_impl.odin
+	// the climate data of every day so far (outputs read climate_data.#last.tavg),
+	// and which elements the climate data has - the same every day
+	climate_data: [dynamic][clim.ACD]f64,
+	// what the model was made with (make_monica_model) - in the servers the
+	// request's arena - for what the run adds to it later (the climate days,
+	// worksteps' crops and residues), so that it goes with the request
+	// (PERFORMANCE.md O3)
+	allocator:                     runtime.Allocator,
+	climate_present:               bit_set[clim.ACD],
+	current_events:                map[string]bool,
+	previous_days_events:          map[string]bool,
+	clear_crop_upon_next_day:      bool,
+	days_with_crop:                int `unit:"d" unit_guess:"high"`,
+	accumulated_n_stress:          f64 `unit:"1" unit_guess:"low"`,
+	accumulated_water_stress:      f64 `unit:"1" unit_guess:"low"`,
+	accumulated_heat_stress:       f64 `unit:"1" unit_guess:"low"`,
+	accumulated_oxygen_stress:     f64 `unit:"1" unit_guess:"low"`,
+	atmospheric_co2_concentration: f64 `unit:"ppm"`,
+	atmospheric_o3_concentration:  f64 `unit:"ppb"`,
+	groundwater_depth:             f64 `unit:"m"`,
+	cultivation_method_count:      int `unit:"1"`,
+	modules:                       Modules, // NOTE(deviation): modules run alongside, see soil_temperature_impl.odin
 }
 
 // C++: kj::Own<MonicaModel> monica::makeMonicaModel(const CentralParameterProvider&)
@@ -96,6 +105,8 @@ make_monica_model :: proc(
 	allocator := context.allocator,
 ) -> ^Monica_Model {
 	model := new(Monica_Model, allocator)
+	model.allocator = allocator
+	model.climate_data = make([dynamic][clim.ACD]f64, allocator)
 
 	model.site_params = cpp.site_params
 	model.env_params = cpp.env_params
@@ -105,15 +116,15 @@ make_monica_model :: proc(
 
 	model.soil_column = make_soil_column(
 		model.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		model.site_params.soil_parameters[:],
 		allocator,
 	)
 	// NOTE(deviation): the implementation is chosen by sim.json's "Modules"
 	// section (soil_temperature_impl.odin); without one it is
 	// make_soil_temperature as in the C++. run_monica has checked the name.
-	make_st, st_ok := soil_temperature_constructor(model.sim_params.modules.soil_temperature.impl)
-	assert(st_ok, "unknown Modules.SoilTemperature.impl - check_modules_config wasn't called")
+	make_st, st_ok := soil_temperature_constructor(model.sim_params.modules.soil_temperature.module)
+	assert(st_ok, "unknown modules.soil_temperature.module - check_modules_config wasn't called")
 	model.soil_temperature = make_st(model, cpp, allocator)
 	// NOTE(deviation): modules run alongside; nothing without sim.json
 	// "Modules". Here, not later: they read the soil column as MONICA's own
@@ -169,8 +180,8 @@ monica_model_add_crop_events :: proc(model: ^Monica_Model, events: Crop_Events) 
 
 // C++: void monica::monicamodel::addDailySumFertiliser(MonicaModel*, double)
 monica_model_add_daily_sum_fertiliser :: proc(model: ^Monica_Model, amount: f64) {
-	model.daily_sum_fertiliser += amount
-	model.sum_fertiliser += amount
+	model.daily_sum_mineral_fertilizer += amount
+	model.sum_mineral_fertilizer += amount
 }
 
 // C++: void monica::monicamodel::addDailySumOrganicFertilizerDM(MonicaModel*, double)
@@ -186,8 +197,8 @@ monica_model_add_daily_sum_irrigation_water :: proc(model: ^Monica_Model, amount
 
 // C++: void monica::monicamodel::resetFertiliserCounter(MonicaModel*)
 monica_model_reset_fertiliser_counter :: proc(model: ^Monica_Model) {
-	model.sum_fertiliser = 0
-	model.sum_org_fertiliser = 0
+	model.sum_mineral_fertilizer = 0
+	model.sum_organic_fertilizer = 0
 	model.sum_organic_fertilizer_dm = 0
 }
 
@@ -203,7 +214,7 @@ monica_model_add_daily_sum_org_fertiliser :: proc(
 	som_factor :=
 		(1 - (params.part_aom_to_aom_fast + params.part_aom_to_aom_slow)) *
 		soil.AOM_TO_C /
-		model.soil_column.layers[0].soil_cn_ratio // TODO ask CN for correctness
+		model.soil_column.layers[0].cn_ratio // TODO ask CN for correctness
 
 	conversion :=
 		aom_fast_factor +
@@ -212,8 +223,8 @@ monica_model_add_daily_sum_org_fertiliser :: proc(
 		params.aom_nh4_content +
 		params.aom_no3_content
 
-	model.daily_sum_org_fertiliser += amount_fm * params.aom_dry_matter_content * conversion
-	model.sum_org_fertiliser += amount_fm * params.aom_dry_matter_content * conversion
+	model.daily_sum_organic_fertilizer += amount_fm * params.aom_dry_matter_content * conversion
+	model.sum_organic_fertilizer += amount_fm * params.aom_dry_matter_content * conversion
 }
 
 // C++: void monica::monicamodel::applyMineralFertiliser(MonicaModel*,
@@ -224,7 +235,7 @@ monica_model_apply_mineral_fertiliser :: proc(
 	amount: f64,
 	layer := 0, // NOTE(deviation): the C++ always uses the top layer
 ) {
-	if !model.sim_params.use_n_min_mineral_fertilising_method {
+	if !model.sim_params.use_n_min_fertilizing {
 		apply_mineral_fertiliser(&model.soil_column, partition, amount, layer)
 		monica_model_add_daily_sum_fertiliser(model, amount)
 	}
@@ -261,7 +272,7 @@ monica_model_apply_mineral_fertiliser_via_n_min_method :: proc(
 	partition: p.Mineral_Fertilizer_Parameters,
 	cps: p.NMin_Crop_Parameters,
 ) -> f64 {
-	ups := &model.sim_params.n_min_user_params
+	ups := &model.sim_params.n_min_parameters
 	return apply_mineral_fertiliser_via_n_min_method(
 		&model.soil_column,
 		partition,
@@ -270,19 +281,19 @@ monica_model_apply_mineral_fertiliser_via_n_min_method :: proc(
 		cps.n_target30,
 		ups.min,
 		ups.max,
-		ups.delay_in_days,
+		ups.delay,
 	)
 }
 
 // C++: void monica::monicamodel::dailyReset(MonicaModel*)
 monica_model_daily_reset :: proc(model: ^Monica_Model, allocator := context.allocator) {
 	model.daily_sum_irrigation_water = 0.0
-	model.daily_sum_fertiliser = 0.0
-	model.daily_sum_org_fertiliser = 0.0
+	model.daily_sum_mineral_fertilizer = 0.0
+	model.daily_sum_organic_fertilizer = 0.0
 	model.daily_sum_organic_fertilizer_dm = 0.0
 	model.opt_carbon_exported_residues = 0.0
 	model.opt_carbon_returned_residues = 0.0
-	monica_model_clear_events(model, allocator)
+	monica_model_clear_events(model)
 
 	if model.clear_crop_upon_next_day {
 		model.current_crop_module = nil
@@ -421,12 +432,18 @@ groundwater_depth_for_date :: proc(
 // Odin maps are reference-like (assignment aliases the same backing store),
 // so - unlike C++'s std::set copy-assignment, a genuine deep copy -
 // previousDaysEvents is handed the old currentEvents map as-is and
-// currentEvents is repointed at a brand-new, empty map, rather than clearing
-// currentEvents in place after the alias (which would also empty
-// previousDaysEvents, since they'd share the same backing store).
-monica_model_clear_events :: proc(model: ^Monica_Model, allocator := context.allocator) {
-	model.previous_days_events = model.current_events
-	model.current_events = make(map[string]bool, 0, allocator)
+// currentEvents gets the map previousDaysEvents had, cleared - rather than
+// clearing currentEvents in place after the alias (which would also empty
+// previousDaysEvents, since they'd share the same backing store). The two maps
+// are reused, not one made per day (PERFORMANCE.md O3).
+monica_model_clear_events :: proc(model: ^Monica_Model) {
+	model.previous_days_events, model.current_events = model.current_events, model.previous_days_events
+	clear(&model.current_events)
+}
+
+// Today's climate data (the last day of model.climate_data).
+monica_model_today :: proc(model: ^Monica_Model) -> clim.Day {
+	return {model.climate_data[len(model.climate_data) - 1], model.climate_present}
 }
 
 // C++: void monica::monicamodel::setOtherCropHeightAndLAIt(MonicaModel*,
@@ -453,8 +470,8 @@ Harvest_Crop_Usage :: enum {
 
 // C++: struct HarvestData::Spec::Value
 Harvest_Spec_Value :: struct {
-	export_percentage: f64 `unit:"%" unit_guess:"high"`, // C++ in-class default: 100.0
-	incorporate:       bool, // C++ in-class default: true
+	export_share: f64 `unit:"0-1"`, // of the organ's biomass; the C++'s exportPercentage (in %, default 100)
+	incorporate:  bool, // C++ in-class default: true
 }
 
 // C++: struct HarvestData::Spec
@@ -465,11 +482,11 @@ Harvest_Spec :: struct {
 // C++: struct HarvestData::OptCarbonManagementData
 Harvest_Opt_Carbon_Management_Data :: struct {
 	opt_carbon_conservation:      bool,
-	crop_impact_on_humus_balance: f64 `unit:"Heq-NRW ha-1" unit_guess:"medium"`,
+	crop_impact_on_humus_balance: f64 `unit:"Heq ha-1" unit_guess:"medium"`,
 	max_residue_recover_fraction: f64 `unit:"0-1" unit_guess:"high"`, // C++ in-class default: 1
 	crop_usage:                   Harvest_Crop_Usage, // C++ in-class default: biomassProduction
-	residue_heq:                  f64 `unit:"Heq-NRW tDM-1" unit_guess:"medium"`,
-	organic_fertilizer_heq:       f64 `unit:"Heq-NRW tDM-1" unit_guess:"medium"`,
+	residue_heq:                  f64 `unit:"Heq tDM-1" unit_guess:"medium"`,
+	organic_fertilizer_heq:       f64 `unit:"Heq tDM-1" unit_guess:"medium"`,
 }
 
 // C++ in-class defaults for OptCarbonManagementData
@@ -516,6 +533,7 @@ monica_model_harvest_current_crop :: proc(
 				cm.n_concentration_root,
 			)
 		}
+		delete(roots)
 
 		if exported && len(spec.organ_to_spec_val) == 0 {
 			if opt_carb_mgmt_data.opt_carbon_conservation {
@@ -613,7 +631,7 @@ monica_model_harvest_current_crop :: proc(
 					continue
 				}
 				organ_biomass := cm.organ_biomass[organ_id]
-				organ_yield := organ_biomass * spec_val.export_percentage / 100.0
+				organ_yield := organ_biomass * spec_val.export_share
 				crop_yield += organ_yield
 				if primary_yield_organ_ids[organ_id + 1] {
 					primary_crop_yield += organ_yield
@@ -695,11 +713,11 @@ monica_model_step :: proc(model: ^Monica_Model, allocator := context.allocator) 
 	// C++: moved here from generalStep, so that the crop module's ET0 and the
 	// soil moisture's see the same day's CO2
 	date := model.current_step_date
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
+	daily_climate := monica_model_today(model)
 	// first try to get CO2 concentration from climate data
-	if co2v, ok := daily_climate[.co2]; ok {
+	if co2v, ok := clim.day_get(daily_climate, .co2); ok {
 		model.atmospheric_co2_concentration = co2v
-	} else if co2s, ok2 := model.env_params.atmospheric_co2s[d.year(date)]; ok2 {
+	} else if co2s, ok2 := model.env_params.atmospheric_co2_by_year[d.year(date)]; ok2 {
 		// try to get yearly values from UserEnvironmentParameters
 		model.atmospheric_co2_concentration = co2s
 		// potentially use MONICA algorithm to calculate CO2 concentration
@@ -729,28 +747,28 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	julday := d.julian_day(date)
 	leap_year := d.is_leap_year(date)
 
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
-	tmin := daily_climate[.tmin]
+	daily_climate := monica_model_today(model)
+	tmin := daily_climate.values[.tmin]
 
 	// The crop as the soil components see it today (crop_to_soil.odin):
 	// after the crop step and the worksteps before it. Nothing below changes
 	// the crop.
 	model.crop_to_soil = crop_to_soil_of(model.current_crop_module, model.clear_crop_upon_next_day)
-	tavg := daily_climate[.tavg]
-	tmax := daily_climate[.tmax]
-	precip := daily_climate[.precip]
-	wind := daily_climate[.wind]
-	globrad := daily_climate[.globrad]
+	tavg := daily_climate.values[.tavg]
+	tmax := daily_climate.values[.tmax]
+	precip := daily_climate.values[.precip]
+	wind := daily_climate.values[.wind]
+	globrad := daily_climate.values[.globrad]
 
 	// test if data for relhumid are available; if not, value is set to -1.0
 	relhumid := -1.0
-	if v, ok := daily_climate[.relhumid]; ok {
+	if v, ok := clim.day_get(daily_climate, .relhumid); ok {
 		relhumid = v
 	}
 
 	// as for the crop step: -1.0 without sunshine hours in the climate data
 	sunhours := -1.0
-	if v, ok := daily_climate[.sunhours]; ok {
+	if v, ok := clim.day_get(daily_climate, .sunhours); ok {
 		sunhours = v
 	}
 
@@ -761,11 +779,11 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		allocator,
 	)
 	if gw_available {
-		model.groundwater_depth_m = max(0.0, gw_depth)
+		model.groundwater_depth = max(0.0, gw_depth)
 	} else {
-		model.groundwater_depth_m = groundwater_depth_for_date(
-			model.env_params.max_groundwater_depth_m,
-			model.env_params.min_groundwater_depth_m,
+		model.groundwater_depth = groundwater_depth_for_date(
+			model.env_params.max_groundwater_depth,
+			model.env_params.min_groundwater_depth,
 			model.env_params.min_groundwater_depth_month,
 			f64(julday),
 			leap_year,
@@ -780,14 +798,14 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	monica_model_add_daily_sum_fertiliser(model, possible_top_dressing_amount)
 
 	if model.current_crop_module != nil &&
-	   model.sim_params.use_n_min_mineral_fertilising_method &&
-	   model.current_crop_module.crop_params.cultivar_params.winter_crop &&
-	   int(julday) == model.sim_params.julian_day_automatic_fertilising {
+	   model.sim_params.use_n_min_fertilizing &&
+	   model.current_crop_module.crop_params.cultivar_params.is_winter_crop &&
+	   int(julday) == model.sim_params.n_min_fertilizing_doy {
 		clear_top_dressing_params(&model.soil_column)
 		sps := model.current_crop_module.crop_params.species_params
 		fertilizer_amount := monica_model_apply_mineral_fertiliser_via_n_min_method(
 			model,
-			model.sim_params.n_min_fertiliser_partition,
+			model.sim_params.n_min_fertilizer,
 			p.NMin_Crop_Parameters {
 				sampling_depth = sps.sampling_depth,
 				n_target = sps.target_n_sampling_depth,
@@ -826,21 +844,21 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 
 	// first try to get ReferenceEvapotranspiration from climate data
 	et0 := -1.0
-	if v, ok := daily_climate[.et0]; ok {
+	if v, ok := clim.day_get(daily_climate, .et0); ok {
 		et0 = v
 	}
 
 	soil_moisture_step(
 		&model.soil_moisture,
 		model.crop_to_soil,
-		model.groundwater_depth_m,
+		model.groundwater_depth,
 		precip,
 		tmax,
 		tmin,
 		(relhumid / 100.0),
 		tavg,
 		wind,
-		model.env_params.wind_speed_height_m,
+		model.env_params.wind_speed_height,
 		globrad,
 		int(julday),
 		et0,
@@ -869,7 +887,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 // (never compiled there either) is not ported.
 monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.allocator) {
 	date := model.current_step_date
-	daily_climate := model.climate_data[len(model.climate_data) - 1]
+	daily_climate := monica_model_today(model)
 
 	// do nothing if there is no crop
 	if model.current_crop_module == nil {
@@ -885,15 +903,15 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 	julday := d.julian_day(date)
 	_ = julday
 
-	tavg := daily_climate[.tavg]
-	tmax := daily_climate[.tmax]
-	tmin := daily_climate[.tmin]
-	globrad := daily_climate[.globrad]
+	tavg := daily_climate.values[.tavg]
+	tmax := daily_climate.values[.tmax]
+	tmin := daily_climate.values[.tmin]
+	globrad := daily_climate.values[.globrad]
 
 	// first try to get CO2 concentration from climate data
-	if o3v, ok := daily_climate[.o3]; ok {
+	if o3v, ok := clim.day_get(daily_climate, .o3); ok {
 		model.atmospheric_o3_concentration = o3v
-	} else if o3s, ok2 := model.env_params.atmospheric_o3s[d.year(date)]; ok2 {
+	} else if o3s, ok2 := model.env_params.atmospheric_o3_by_year[d.year(date)]; ok2 {
 		// try to get yearly values from UserEnvironmentParameters
 		model.atmospheric_o3_concentration = o3s
 		// if everything fails value in UserEnvironmentParameters for the whole simulation
@@ -903,30 +921,30 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 
 	// test if data for sunhours are available; if not, value is set to -1.0
 	sunhours := -1.0
-	if v, ok := daily_climate[.sunhours]; ok {
+	if v, ok := clim.day_get(daily_climate, .sunhours); ok {
 		sunhours = v
 	}
 
 	// test if data for relhumid are available; if not, value is set to -1.0
 	relhumid := -1.0
-	if v, ok := daily_climate[.relhumid]; ok {
+	if v, ok := clim.day_get(daily_climate, .relhumid); ok {
 		relhumid = v
 	}
 
 	wind := -1.0
-	if v, ok := daily_climate[.wind]; ok {
+	if v, ok := clim.day_get(daily_climate, .wind); ok {
 		wind = v
 	}
 
-	precip := daily_climate[.precip]
+	precip := daily_climate.values[.precip]
 
 	// check if reference evapotranspiration was provided via climate files
 	et0 := -1.0
-	if v, ok := daily_climate[.et0]; ok {
+	if v, ok := clim.day_get(daily_climate, .et0); ok {
 		et0 = v
 	}
 
-	wind_speed_height := model.env_params.wind_speed_height_m
+	wind_speed_height := model.env_params.wind_speed_height
 
 	events := crop_module_step(
 		model.current_crop_module,
@@ -950,13 +968,13 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 	monica_model_add_crop_events(model, events)
 
 	if model.sim_params.use_automatic_irrigation &&
-	   (!d.is_valid(model.sim_params.auto_irrigation_params.start_date) ||
-			   d.le(model.sim_params.auto_irrigation_params.start_date, date)) &&
-	   (!d.is_valid(model.sim_params.auto_irrigation_params.end_date) ||
-			   d.le(date, model.sim_params.auto_irrigation_params.end_date)) {
+	   (!d.is_valid(model.sim_params.automatic_irrigation_parameters.start_date) ||
+			   d.le(model.sim_params.automatic_irrigation_parameters.start_date, date)) &&
+	   (!d.is_valid(model.sim_params.automatic_irrigation_parameters.end_date) ||
+			   d.le(date, model.sim_params.automatic_irrigation_parameters.end_date)) {
 		irrigation_triggered, irrigation_amount := apply_irrigation_via_trigger(
 			&model.soil_column,
-			&model.sim_params.auto_irrigation_params,
+			&model.sim_params.automatic_irrigation_parameters,
 			irrigation_crop_window(model.current_crop_module),
 		)
 		if irrigation_triggered {
@@ -965,8 +983,8 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 		}
 	}
 
-	model.accu_n_stress += model.current_crop_module.crop_n_redux
-	model.accu_water_stress += model.current_crop_module.transpiration_deficit
-	model.accu_heat_stress += model.current_crop_module.crop_heat_redux
-	model.accu_oxygen_stress += model.current_crop_module.oxygen_deficit
+	model.accumulated_n_stress += model.current_crop_module.crop_n_reduction
+	model.accumulated_water_stress += model.current_crop_module.transpiration_deficit
+	model.accumulated_heat_stress += model.current_crop_module.crop_heat_reduction
+	model.accumulated_oxygen_stress += model.current_crop_module.oxygen_deficit
 }

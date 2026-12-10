@@ -100,7 +100,7 @@ destroy_net_radiation :: proc(m: ^Net_Radiation) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : MJ/m2
-net_radiation_calculate_model :: proc(m: ^Net_Radiation, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+net_radiation_calculate_model :: proc(m: ^Net_Radiation, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	clear_sky_solar_radiation: f64
 	clear_sky_solar_radiation = (0.75 + 0.00002 * m.height_nn) * a.extraterrestrial_radiation

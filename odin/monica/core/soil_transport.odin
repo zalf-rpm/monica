@@ -29,10 +29,10 @@ Soil_Transport :: struct {
 	pore_water_velocity:  [dynamic]f64 `unit:"m d-1" unit_guess:"medium"`,
 	// vs_SoilMineralNContent: [dynamic]f64, // never resized - dead field in the C++ too (only touched by dropped (de)serialize)
 	// soil_no3:             [dynamic]f64,
-	soil_no3_aq:          [dynamic]f64 `unit:"kgN m-3" unit_guess:"high"`,
-	time_step:            f64 `unit:"d" unit_guess:"low"`,
-	total_dispersion:     [dynamic]f64 `unit:"kgN m-3 d-1" unit_guess:"low"`,
-	percolation_rate:     [dynamic]f64 `unit:"mm d-1"`,
+	no3_aqueous:      [dynamic]f64 `unit:"kgN m-3" unit_guess:"high"`,
+	time_step:        f64 `unit:"d" unit_guess:"low"`,
+	total_dispersion: [dynamic]f64 `unit:"kgN m-3 d-1" unit_guess:"low"`,
+	percolation_rate: [dynamic]f64 `unit:"mm d-1"`,
 }
 
 // C++: kj::Own<SoilTransport> monica::makeSoilTransport(
@@ -67,7 +67,7 @@ make_soil_transport :: proc(
 	resize(&st.n_uptake_from_layer, sc_size)
 	resize(&st.pore_water_velocity, sc_size)
 	// resize(&st.soil_no3, scSize)
-	resize(&st.soil_no3_aq, sc_size)
+	resize(&st.no3_aqueous, sc_size)
 	resize(&st.total_dispersion, sc_size)
 	resize(&st.percolation_rate, sc_size)
 
@@ -97,14 +97,14 @@ soil_transport_prepare :: proc(st: ^Soil_Transport, crop: Crop_To_Soil) -> f64 {
 	nols := len(st.soil_column.layers)
 
 	for i in 0 ..< nols {
-		// st.soil_no3[i] = st.soil_column.layers[i].soil_no3
+		// st.soil_no3[i] = st.soil_column.layers[i].no3
 
 		st.n_uptake_from_layer[i] =
 			crop.has_crop ? crop.n_uptake_from_layer[i] : 0
 		if i == nols - 1 {
 			st.percolation_rate[i] = st.soil_column.flux_at_lower_boundary // [mm]
 		} else {
-			st.percolation_rate[i] = st.soil_column.layers[i + 1].soil_water_flux // [mm]
+			st.percolation_rate[i] = st.soil_column.layers[i + 1].water_flux // [mm]
 		}
 		// Variable time step in case of high water fluxes to ensure stable numerics
 		pri := st.percolation_rate[i]
@@ -124,20 +124,20 @@ soil_transport_prepare :: proc(st: ^Soil_Transport, crop: Crop_To_Soil) -> f64 {
 	return min_time_step_factor
 }
 
-// Nitrate transport and leaching on soil_no3_aq, then back to soil_no3.
+// Nitrate transport and leaching on no3_aqueous, then back to the layers' no3.
 soil_transport_transport :: proc(st: ^Soil_Transport, min_time_step_factor: f64) {
 	nols := len(st.soil_column.layers)
 
 	// Nitrate transport is called according to the set time step
 	st.leaching_at_boundary = 0.0
 	for ts := 0; f64(ts) < (1.0 / min_time_step_factor); ts += 1 {
-		n_transport(st, st.env_params.leaching_depth_m, min_time_step_factor)
+		n_transport(st, st.env_params.leaching_depth, min_time_step_factor)
 	}
 
 	for i in 0 ..< nols {
-		st.soil_column.layers[i].soil_no3 = max(
+		st.soil_column.layers[i].no3 = max(
 			0.0,
-			st.soil_no3_aq[i] * st.soil_column.layers[i].soil_moisture_m3,
+			st.no3_aqueous[i] * st.soil_column.layers[i].moisture,
 		)
 	}
 }
@@ -145,16 +145,16 @@ soil_transport_transport :: proc(st: ^Soil_Transport, min_time_step_factor: f64)
 // C++: void monica::soiltransport::nDeposition(SoilTransport*)
 //
 // Kersebaum 1989. Daily N deposition, transformed from an annual value, added
-// to the ammonium... (really nitrate: soil_no3) pool of the top soil layer.
+// to the ammonium... (really nitrate: no3) pool of the top soil layer.
 n_deposition :: proc(st: ^Soil_Transport) {
-	st.soil_column.layers[0].soil_no3 += soil_transport_deposition_rate(st)
+	st.soil_column.layers[0].no3 += soil_transport_deposition_rate(st)
 }
 
 // The daily deposition into the top layer [kg N m-3 d-1].
 soil_transport_deposition_rate :: proc(st: ^Soil_Transport) -> f64 {
 	daily_n_deposition := st.site_params.n_deposition / 365.0
 
-	return daily_n_deposition / (10000.0 * st.soil_column.layers[0].layer_thickness_m)
+	return daily_n_deposition / (10000.0 * st.soil_column.layers[0].thickness)
 }
 
 // mineral_n_as_rates: the solute NO3 concentration from the soil NO3 after
@@ -162,7 +162,7 @@ soil_transport_deposition_rate :: proc(st: ^Soil_Transport) -> f64 {
 soil_transport_set_no3_aq :: proc(st: ^Soil_Transport) {
 	for i in 0 ..< len(st.soil_column.layers) {
 		layer := &st.soil_column.layers[i]
-		st.soil_no3_aq[i] = layer.soil_no3 / layer.soil_moisture_m3
+		st.no3_aqueous[i] = layer.no3 / layer.moisture
 	}
 }
 
@@ -173,9 +173,9 @@ n_uptake :: proc(st: ^Soil_Transport) {
 	nols := len(st.soil_column.layers)
 	crop_n_uptake := 0.0
 	for i in 0 ..< nols {
-		lti := st.soil_column.layers[i].layer_thickness_m
-		smi := st.soil_column.layers[i].soil_moisture_m3
-		soil_no3_i := &st.soil_column.layers[i].soil_no3
+		lti := st.soil_column.layers[i].thickness
+		smi := st.soil_column.layers[i].moisture
+		soil_no3_i := &st.soil_column.layers[i].no3
 
 		// Lower boundary for N exploitation per layer
 		if st.n_uptake_from_layer[i] >
@@ -196,7 +196,7 @@ n_uptake :: proc(st: ^Soil_Transport) {
 		// Calculation of solute NO3 concentration on the basis of the soil
 		// moisture content before movement of current time step
 		// (kg m soil-3 --> kg m solute-3)
-		st.soil_no3_aq[i] = soil_no3_i^ / smi
+		st.no3_aqueous[i] = soil_no3_i^ / smi
 	}
 
 	st.soil_column.crop_n_uptake = crop_n_uptake // [kg m-2]
@@ -215,7 +215,7 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 	soil_moisture_gradient := make([dynamic]f64, nols, context.temp_allocator)
 
 	for i in 0 ..< nols {
-		soil_profile += st.soil_column.layers[i].layer_thickness_m
+		soil_profile += st.soil_column.layers[i].thickness
 		if (soil_profile - 0.001) < leaching_depth_m {
 			leaching_depth_layer_idx = i
 		}
@@ -223,13 +223,13 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 
 	// Calculation of convection for different cases of flux direction
 	for i in 0 ..< nols {
-		wf0 := st.soil_column.layers[0].soil_water_flux
-		lt := st.soil_column.layers[i].layer_thickness_m
-		no3 := st.soil_no3_aq[i]
+		wf0 := st.soil_column.layers[0].water_flux
+		lt := st.soil_column.layers[i].thickness
+		no3 := st.no3_aqueous[i]
 
 		if i == 0 {
 			pr := st.percolation_rate[i] / 1000.0 * time_step_factor // [mm t-1 --> m t-1]
-			no3_u := st.soil_no3_aq[i + 1]
+			no3_u := st.no3_aqueous[i + 1]
 
 			if pr >= 0.0 && wf0 >= 0.0 {
 				st.convection[i] = (no3 * pr) / lt // old KONV = Konvektion Diss S. 23
@@ -244,17 +244,17 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 			// layer > 0 && < bottom
 			pr_o := st.percolation_rate[i - 1] / 1000.0 * time_step_factor
 			pr := st.percolation_rate[i] / 1000.0 * time_step_factor
-			no3_u := st.soil_no3_aq[i + 1]
+			no3_u := st.no3_aqueous[i + 1]
 
 			if pr >= 0.0 && pr_o >= 0.0 {
-				no3_o := st.soil_no3_aq[i - 1]
+				no3_o := st.no3_aqueous[i - 1]
 				st.convection[i] = ((no3 * pr) - (no3_o * pr_o)) / lt
 			} else if pr >= 0 && pr_o < 0 {
 				st.convection[i] = ((no3 * pr) - (no3 * pr_o)) / lt
 			} else if pr < 0 && pr_o < 0 {
 				st.convection[i] = ((no3_u * pr) - (no3 * pr_o)) / lt
 			} else if pr < 0 && pr_o >= 0 {
-				no3_o := st.soil_no3_aq[i - 1]
+				no3_o := st.no3_aqueous[i - 1]
 				st.convection[i] = ((no3_u * pr) - (no3_o * pr_o)) / lt
 			}
 		} else {
@@ -263,14 +263,14 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 			pr := st.soil_column.flux_at_lower_boundary / 1000.0 * time_step_factor
 
 			if pr >= 0.0 && pr_o >= 0.0 {
-				no3_o := st.soil_no3_aq[i - 1]
+				no3_o := st.no3_aqueous[i - 1]
 				st.convection[i] = ((no3 * pr) - (no3_o * pr_o)) / lt
 			} else if pr >= 0 && pr_o < 0 {
 				st.convection[i] = ((no3 * pr) - (no3 * pr_o)) / lt
 			} else if pr < 0 && pr_o < 0 {
 				st.convection[i] = (-(no3 * pr_o)) / lt
 			} else if pr < 0 && pr_o >= 0 {
-				no3_o := st.soil_no3_aq[i - 1]
+				no3_o := st.no3_aqueous[i - 1]
 				st.convection[i] = (-(no3_o * pr_o)) / lt
 			}
 		}
@@ -279,18 +279,18 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 	// Calculation of dispersion depending on pore water velocity
 	for i in 0 ..< nols {
 		pri := st.percolation_rate[i] / 1000.0 * time_step_factor
-		pr0 := st.soil_column.layers[0].soil_water_flux / 1000.0 * time_step_factor
-		lti := st.soil_column.layers[i].layer_thickness_m
-		no3_i := st.soil_no3_aq[i]
+		pr0 := st.soil_column.layers[0].water_flux / 1000.0 * time_step_factor
+		lti := st.soil_column.layers[i].thickness
+		no3_i := st.no3_aqueous[i]
 		fci := st.soil_column.layers[i].field_capacity
-		smi := st.soil_column.layers[i].soil_moisture_m3
+		smi := st.soil_column.layers[i].moisture
 
 		if i == nols - 1 {
 			st.pore_water_velocity[i] = libc.fabs(pri / fci) // [m t-1]
 			soil_moisture_gradient[i] = smi // [m3 m-3]
 		} else {
 			fcip1 := st.soil_column.layers[i + 1].field_capacity
-			smip1 := st.soil_column.layers[i + 1].soil_moisture_m3
+			smip1 := st.soil_column.layers[i + 1].moisture
 			st.pore_water_velocity[i] = libc.fabs(pri / ((fci + fcip1) * 0.5)) // [m t-1]
 			soil_moisture_gradient[i] = (smi + smip1) * 0.5 // [m3 m-3]
 		}
@@ -327,28 +327,28 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 
 		// old DISP = Gesamt-Dispersion (D in Diss S. 23)
 		if i == 0 {
-			no3_u := st.soil_no3_aq[i + 1]
+			no3_u := st.no3_aqueous[i + 1]
 			st.dispersion[i] = -st.dispersion_coeff[i] * (no3_i - no3_u) / (lti * lti)
 		} else if i < nols - 1 {
-			no3_o := st.soil_no3_aq[i - 1]
-			no3_u := st.soil_no3_aq[i + 1]
+			no3_o := st.no3_aqueous[i - 1]
+			no3_u := st.no3_aqueous[i + 1]
 			st.dispersion[i] =
 				(st.dispersion_coeff[i - 1] * (no3_o - no3_i) / (lti * lti)) -
 				(st.dispersion_coeff[i] * (no3_i - no3_u) / (lti * lti))
 		} else {
-			no3_o := st.soil_no3_aq[i - 1]
+			no3_o := st.no3_aqueous[i - 1]
 			st.dispersion[i] = st.dispersion_coeff[i - 1] * (no3_o - no3_i) / (lti * lti)
 		}
 	}
 
 	if st.percolation_rate[leaching_depth_layer_idx] > 0.0 {
 		// leaching depth layer index = chosen leaching depth
-		lt := st.soil_column.layers[leaching_depth_layer_idx].layer_thickness_m
-		no3 := st.soil_no3_aq[leaching_depth_layer_idx]
+		lt := st.soil_column.layers[leaching_depth_layer_idx].thickness
+		no3 := st.no3_aqueous[leaching_depth_layer_idx]
 
 		if leaching_depth_layer_idx < nols - 1 {
 			pr_u := st.percolation_rate[leaching_depth_layer_idx + 1] / 1000.0 * time_step_factor // [m t-1]
-			no3_u := st.soil_no3_aq[leaching_depth_layer_idx + 1] // [kg m-3]
+			no3_u := st.no3_aqueous[leaching_depth_layer_idx + 1] // [kg m-3]
 			// leaching_at_boundary: Summe fuer Auswaschung (Diff + Konv), old OUTSUM
 			st.leaching_at_boundary +=
 				((pr_u * no3) / lt * 10000.0 * lt) +
@@ -362,11 +362,11 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 		}
 	} else {
 		pr_u := st.percolation_rate[leaching_depth_layer_idx] / 1000.0 * time_step_factor
-		lt := st.soil_column.layers[leaching_depth_layer_idx].layer_thickness_m
-		no3 := st.soil_no3_aq[leaching_depth_layer_idx]
+		lt := st.soil_column.layers[leaching_depth_layer_idx].thickness
+		no3 := st.no3_aqueous[leaching_depth_layer_idx]
 
 		if leaching_depth_layer_idx < nols - 1 {
-			no3_u := st.soil_no3_aq[leaching_depth_layer_idx + 1]
+			no3_u := st.no3_aqueous[leaching_depth_layer_idx + 1]
 			st.leaching_at_boundary +=
 				((pr_u * no3_u) / (lt * 10000.0 * lt)) +
 				st.dispersion_coeff[leaching_depth_layer_idx] *
@@ -379,7 +379,7 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 
 	// Update of NO3 concentration, including transformation back into [kg NO3-N m soil-3]
 	for i in 0 ..< nols {
-		smi := st.soil_column.layers[i].soil_moisture_m3
-		st.soil_no3_aq[i] += (st.dispersion[i] - st.convection[i]) / smi
+		smi := st.soil_column.layers[i].moisture
+		st.no3_aqueous[i] += (st.dispersion[i] - st.convection[i]) / smi
 	}
 }

@@ -9,7 +9,7 @@
 // The intermediates: the vapour pressures, the net radiation, the stomata
 // resistance, and - < 0: calculated as fao56_et0 does - the slope of the
 // saturation vapour pressure curve (from tavg) and the psychrometric constant
-// (from height_nn and λ). λ: Input.latent_heat_of_vaporization, <= 0 MONICA's
+// (from the elevation and λ). λ: Input.latent_heat_of_vaporization, <= 0 MONICA's
 // 0.408 = 1/2.45. As a driver in MONICA all of them are MONICA's own ET0's.
 //
 // Only a driver: it doesn't give the evaporation, transpiration and soil
@@ -39,7 +39,7 @@ internal_ref_et_step :: proc(in_: ^etm.Input, out: ^etm.Output) {
 		terms.saturated_vapour_pressure_slope = fao56_saturated_vapour_pressure_slope(in_.tavg)
 	}
 	if terms.psychrometric_constant < 0 {
-		terms.psychrometric_constant = fao56_psychrometric_constant(in_.height_nn, in_.latent_heat_of_vaporization)
+		terms.psychrometric_constant = fao56_psychrometric_constant(in_.elevation, in_.latent_heat_of_vaporization)
 	}
 	out.reference_evapotranspiration = fao56_penman_monteith(
 		terms,

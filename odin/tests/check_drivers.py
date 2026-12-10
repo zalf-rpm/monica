@@ -63,12 +63,12 @@ REF_ET_INPUTS = ["tavg", "wind", "wind_speed_height", "vapor_pressure", "saturat
                  "stomata_resistance", "net_radiation"]
 REF_ET_OUTPUTS = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit"]
 REF_ET_PLUS = "Monica_Reference_Evapotranspiration_plus"
-REF_ET_PLUS_INPUTS = ["julian_day", "tmin", "tavg", "tmax", "globrad", "relative_humidity", "wind",
+REF_ET_PLUS_INPUTS = ["doy", "tmin", "tavg", "tmax", "globrad", "relative_humidity", "wind",
                       "wind_speed_height", "stomata_resistance"]
 REF_ET_PLUS_OUTPUTS = ["reference_evapotranspiration", "saturation_vapor_pressure_deficit", "net_radiation"]
 # its parameters (monica/modules/evapotranspiration's Input): monica-module's
 # input file key -> Input field, taken from what the driver got
-REF_ET_PLUS_PARAMS = {"Latitude": "latitude", "HeightNN": "height_nn", "ReferenceAlbedo": "reference_albedo",
+REF_ET_PLUS_PARAMS = {"Latitude": "latitude", "HeightNN": "elevation", "ReferenceAlbedo": "reference_albedo",
                       "LatentHeatOfVaporization": "latent_heat_of_vaporization"}
 # MONICA's intermediates it calculates itself (Daily, what the other drivers get)
 REF_ET_PLUS_MONICA = ["net_radiation", "vapor_pressure", "saturated_vapor_pressure"]
@@ -77,10 +77,10 @@ ET_SCALARS = ["reference_evapotranspiration", "net_radiation", "evaporated_from_
               "actual_transpiration", "actual_evapotranspiration"]
 ET_LAYERS = ["evaporation", "transpiration", "evapotranspiration"]
 
-# monica/modules/soil_temperature's Daily, julian_day first
-DAILY_INPUTS = ["julian_day", "tmin", "tavg", "tmax", "globrad", "precip", "irrigation", "wind",
-                "air_pressure", "day_length", "et0", "kc_factor", "actual_evaporation", "soil_coverage",
-                "snow_depth", "snow_water_equivalent", "temperature_under_snow", "above_ground_biomass",
+# monica/modules/soil_temperature's Daily, doy first
+DAILY_INPUTS = ["doy", "tmin", "tavg", "tmax", "globrad", "precip", "irrigation", "wind",
+                "air_pressure", "day_length", "reference_evapotranspiration", "kc_factor", "actual_evaporation", "soil_coverage",
+                "snow_depth", "snow_water_equivalent", "temperature_under_snow", "aboveground_biomass",
                 "crop_height", "lai"]
 
 failures = []
@@ -143,11 +143,11 @@ def driver_sim(work, name="drivers", modules=None, drivers=MODULES):
     out["csv-options"] = {**out.get("csv-options", {}), "precision": 17, "include-units-row": False}
     layers = [1, 20]
     cols = ["Date",
-            {"path": "soil_column.layers.soil_temperature", "name": "STemp", "layers": layers},
-            {"path": "soil_column.soil_surface_temperature", "name": "SurfTemp"}]
+            {"path": "soil_column.layers.temperature", "name": "STemp", "layers": layers},
+            {"path": "soil_column.surface_temperature", "name": "SurfTemp"}]
     for m in drivers:
         cols += [{"path": f"{DRIVERS}.{m}.output.layer_temperature", "name": f"{m}.T", "layers": layers},
-                 {"path": f"{DRIVERS}.{m}.output.soil_surface_temperature", "name": f"{m}.Surf"},
+                 {"path": f"{DRIVERS}.{m}.output.surface_temperature", "name": f"{m}.Surf"},
                  {"path": f"{DRIVERS}.{m}.input.soil_moisture", "name": f"{m}.SM", "layers": layers}]
         cols += [{"path": f"{DRIVERS}.{m}.input.daily.{n}", "name": f"{m}.{n}"} for n in DAILY_INPUTS]
     if "DSSAT_ST_standalone" in drivers:
@@ -178,7 +178,7 @@ def drivers_against_monica_and_standalone(monica_run, monica_module, work):
                and r["Monica_SoilTemp.Surf"] == r["SurfTemp"] for r in days)
     check(same, f"Monica_SoilTemp driver == MONICA's own soil temperature, {len(days)} days")
     check(all(r["DSSAT.raw"] == r["DSSAT_ST_standalone.Surf"] for r in days),
-          "raw state path module.Dssat_St.s.srftemp == output.soil_surface_temperature")
+          "raw state path module.Dssat_St.s.srftemp == output.surface_temperature")
 
     # standalone on what the drivers got
     run([monica_module, "from-sim", H2 / "sim-min.json", "standalone.json"], work)

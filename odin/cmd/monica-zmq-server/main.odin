@@ -10,7 +10,9 @@ package main
 import "core:c"
 import "core:fmt"
 import "core:os"
+import "core:strconv"
 import "core:strings"
+import mcapnp "../../monica/capnp"
 import run "../../monica/run"
 import tl "../../support/tools"
 import zmq "../../support/zeromq"
@@ -66,6 +68,14 @@ print_help :: proc(serve_address, input_address, output_address, control_address
 		" -c | --control-address [ADDRESS] (default: %s)] ... connect MONICA server to this address for control messages",
 		control_address,
 	)
+	fmt.println(
+		"      --old-env accept|warn|reject (default: accept) ... requests are format 2 (\"format\": \"monica/2\"); an old env (\"type\": \"Env\") is converted, converted with a warning in the reply, or refused",
+	)
+	fmt.printfln(
+		"      --set-cache-mb N (default: %d) ... memory for the parameter sets requests may give by hash (%s); 0: none",
+		run.SET_CACHE_DEFAULT_MB,
+		`{"sha256": ...}`,
+	)
 }
 
 @(private)
@@ -91,6 +101,8 @@ main :: proc() {
 	output_op := run.Socket_Op.Connect
 
 	activate_debug := false
+	old_env_policy := run.Old_Env_Policy.Accept
+	set_cache_mb := run.SET_CACHE_DEFAULT_MB
 
 	major, minor, patch: c.int
 	zmq.version(&major, &minor, &patch)
@@ -141,6 +153,21 @@ main :: proc() {
 		case (arg == "-c" || arg == "--control-address") && has_value:
 			i += 1
 			control_address = args[i]
+		case arg == "--old-env" && has_value:
+			i += 1
+			ok: bool
+			if old_env_policy, ok = run.old_env_policy_from_string(args[i]); !ok {
+				fmt.eprintfln("%s: --old-env takes accept, warn or reject, not %q", APP_NAME, args[i])
+				os.exit(1)
+			}
+		case arg == "--set-cache-mb" && has_value:
+			i += 1
+			mb, ok := strconv.parse_int(args[i])
+			if !ok || mb < 0 {
+				fmt.eprintfln("%s: --set-cache-mb takes a number of MB (0: none), not %q", APP_NAME, args[i])
+				os.exit(1)
+			}
+			set_cache_mb = mb
 		case arg == "-h" || arg == "--help":
 			print_help(serve_address, input_address, output_address, control_address)
 			os.exit(0)
@@ -149,6 +176,14 @@ main :: proc() {
 			os.exit(0)
 		}
 		i += 1
+	}
+
+	// sturdy refs in requests (climate.capnp, site.soil_profile): read with
+	// the Cap'n Proto schemas built in
+	if schema, err, ok := mcapnp.embedded_schema_paths(); ok {
+		mcapnp.install_sturdy_ref_readers(schema)
+	} else {
+		fmt.eprintfln("%s: the built-in Cap'n Proto schemas: %s - sturdy refs in requests won't be read", APP_NAME, err)
 	}
 
 	addresses := make(map[run.Socket_Role]run.Socket_Config)
@@ -184,5 +219,5 @@ main :: proc() {
 		op        = .Connect,
 	}
 
-	run.serve_zmq_monica_full(zmq_context, addresses, activate_debug)
+	run.serve_zmq_monica_full(zmq_context, addresses, activate_debug, old_env_policy, run.set_cache_make(set_cache_mb * 1024 * 1024))
 }

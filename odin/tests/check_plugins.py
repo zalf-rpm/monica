@@ -101,7 +101,7 @@ def main():
     st, et = "Monica_SoilTemp", "Monica_Evapotranspiration"
     cols = []
     for p in ("", "Plugin_"):
-        cols += [{"path": f"{ST_DRIVERS}.{p}{st}.output.soil_surface_temperature", "name": f"{p}surface"},
+        cols += [{"path": f"{ST_DRIVERS}.{p}{st}.output.surface_temperature", "name": f"{p}surface"},
                  {"path": f"{ST_DRIVERS}.{p}{st}.output.layer_temperature", "name": f"{p}T", "layers": [1, 20]},
                  {"path": f"{ET_DRIVERS}.{p}{et}.output.reference_evapotranspiration", "name": f"{p}ET0"},
                  {"path": f"{ET_DRIVERS}.{p}{et}.output.actual_evapotranspiration", "name": f"{p}ETa"},
@@ -161,14 +161,14 @@ def main():
                [{"path": f"{ST_DRIVERS}.Plugin_{st}.module.Monica_Soil_Temp.s.no_such_field", "name": "x"}])
     r = run([monica_run, name], work)
     msg = r.stdout + r.stderr
-    check("no_such_field" in msg and "Soil_Temperature_Comp_State" in msg, "a wrong field is reported (by the plugin)")
+    check("no_such_field" in msg and "Soil_Temperature_State" in msg, "a wrong field is reported (by the plugin)")
 
     print("== monica-module standalone")
     r = run([monica_module, "from-sim", H2 / "sim-min.json", "st-input.json"], work)
     check(r.returncode == 0, f"monica-module from-sim ({r.stdout[-300:]}{r.stderr[-300:]})".strip())
     res = {}
     for m in (st, f"Plugin_{st}"):
-        r = run([monica_module, "run", "SoilTemperature", m, "st-input.json", f"{m}.csv"], work,
+        r = run([monica_module, "run", "soil_temperature", m, "st-input.json", f"{m}.csv"], work,
                 {"MONICA_MODULE_PLUGINS": str(good)})
         res[m] = (work / f"{m}.csv").read_bytes() if r.returncode == 0 else None
         check(r.returncode == 0, f"monica-module runs {m}")
@@ -189,7 +189,7 @@ def main():
     check(r.returncode == 0, "the same library through MONICA_MODULE_PLUGINS and sim.json, under other paths")
     name = sim(work, "amei-missing", {"SoilTemperature": {"impl": "DSSAT_ST_standalone"}}, ["SurfTemp"])
     r = run([monica_run, name], work)
-    check(r.returncode != 0 and 'unknown impl "DSSAT_ST_standalone"' in r.stdout + r.stderr,
+    check(r.returncode != 0 and 'unknown module "DSSAT_ST_standalone"' in r.stdout + r.stderr,
           "without the plugin, its modules are unknown")
 
     print("== refused")
@@ -199,7 +199,7 @@ def main():
     msg = r.stdout + r.stderr
     check(r.returncode != 0, "a run with a broken plugin fails")
     for what, text in [("another ABI version", "ABI version"), ("an unknown process", 'unknown process "NoSuchProcess"'),
-                       ("another layout", '"Broken_Layout" was built against another SoilTemperature interface'),
+                       ("another layout", '"Broken_Layout" was built against another soil_temperature interface'),
                        ("a built-in's name", '"Monica_SoilTemp" is the name of a built-in module')]:
         check(text in msg, f"{what}: {text}")
     check("Broken_Plugin_Good_Module" not in msg, "the good module of that plugin isn't refused")

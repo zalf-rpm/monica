@@ -48,7 +48,7 @@ destroy_saturation_vapor_pressure_deficit :: proc(m: ^Saturation_Vapor_Pressure_
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : kPa
-saturation_vapor_pressure_deficit_calculate_model :: proc(m: ^Saturation_Vapor_Pressure_Deficit, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+saturation_vapor_pressure_deficit_calculate_model :: proc(m: ^Saturation_Vapor_Pressure_Deficit, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	a.saturation_vapor_pressure_deficit = a.saturated_vapor_pressure - a.vapor_pressure
 }

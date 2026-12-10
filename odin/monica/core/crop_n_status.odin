@@ -12,8 +12,8 @@ import "../../support/cr_math"
 Crop_N_Status :: struct {
 	critical_n_concentration:                f64 `unit:"kgN kgDM-1"`, //! old GEHMIN
 	target_n_concentration:                  f64 `unit:"kgN kgDM-1"`, //! old GEHMAX
-	crop_n_redux:                            f64 `unit:"0-1"`, //! old REDUK
-	root_n_redux:                            f64 `unit:"0-1"`, //! old REDWU
+	crop_n_reduction:                        f64 `unit:"0-1"`, //! old REDUK
+	root_n_reduction:                        f64 `unit:"0-1"`, //! old REDWU
 	n_concentration_aboveground_biomass_old: f64 `unit:"kgN kgDM-1" unit_guess:"high"`, //! old GEHALT
 	n_concentration_root_old:                f64 `unit:"kgN kgDM-1" unit_guess:"high"`, //! old
 }
@@ -50,33 +50,33 @@ n_status_step :: proc(s: ^Crop_N_Status, ps: ^p.Crop_Parameters, input: N_Status
 
 	if n_concentration_root < 0.01 {
 		if n_concentration_root <= 0.005 {
-			s.root_n_redux = 0.0
+			s.root_n_reduction = 0.0
 		} else {
 			// old WUX
 			root_n_redux_helper := (n_concentration_root - 0.005) / 0.005
-			s.root_n_redux = 1.0 - libc.sqrt(1.0 - root_n_redux_helper * root_n_redux_helper)
+			s.root_n_reduction = 1.0 - libc.sqrt(1.0 - root_n_redux_helper * root_n_redux_helper)
 		}
 	} else {
-		s.root_n_redux = 1.0
+		s.root_n_reduction = 1.0
 	}
 
 	if n_concentration_aboveground_biomass < s.critical_n_concentration {
 		if n_concentration_aboveground_biomass <= species_ps.minimum_n_concentration {
-			s.crop_n_redux = 0.0
+			s.crop_n_reduction = 0.0
 		} else {
 			crop_n_redux_helper :=
 				(n_concentration_aboveground_biomass - species_ps.minimum_n_concentration) /
 				(s.critical_n_concentration - species_ps.minimum_n_concentration)
 
 			// New Monica approach
-			s.crop_n_redux =
+			s.crop_n_reduction =
 				1.0 - cr_math.exp(species_ps.minimum_n_concentration - (5.0 * crop_n_redux_helper))
 		}
 	} else {
-		s.crop_n_redux = 1.0
+		s.crop_n_reduction = 1.0
 	}
 
 	if !input.nitrogen_response_on {
-		s.crop_n_redux = 1.0
+		s.crop_n_reduction = 1.0
 	}
 }

@@ -64,7 +64,7 @@ bioma_swat_swat_step :: proc(b: ^Bioma_Swat_Swat, in_: ^stm.Input, out: ^stm.Out
 	bioma_swat_swat_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	bss.surface_swat_soil_swatc_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.a.surface_soil_temperature
+	out.surface_temperature = b.a.surface_soil_temperature
 	copy(out.layer_temperature, b.s.soil_temperature_by_layers[:b.no_of_layers])
 }
 
@@ -75,7 +75,7 @@ bioma_swat_swat_exogenous :: proc(b: ^Bioma_Swat_Swat, in_: ^stm.Input) {
 	b.ex.global_solar_radiation = in_.globrad
 	b.ex.water_equivalent_of_snow_pack = in_.snow_water_equivalent
 	b.ex.albedo = in_.albedo
-	b.a.above_ground_biomass = in_.above_ground_biomass
+	b.a.above_ground_biomass = in_.aboveground_biomass
 	for &w, i in b.ex.volumetric_water_content {
 		w = in_.soil_moisture[i] - in_.permanent_wilting_point[i]
 	}

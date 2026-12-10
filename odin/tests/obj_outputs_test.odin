@@ -17,9 +17,11 @@ oid :: proc(name: string, agg: mio.OId_Op, display := "") -> mio.OId {
 }
 
 @(private = "file")
-column :: proc(vs: ..jx.Value) -> [dynamic]jx.Value {
-	c := make([dynamic]jx.Value, 0, len(vs), context.temp_allocator)
-	append(&c, ..vs)
+column :: proc(vs: ..jx.Value) -> mio.Column {
+	c: mio.Column
+	for v in vs {
+		mio.column_append(&c, v, context.temp_allocator)
+	}
 	return c
 }
 
@@ -34,28 +36,28 @@ test_aggregate_results_obj :: proc(t: ^testing.T) {
 	append(&sd.intermediate_results, column(jx.sl("1992-01-01"), jx.sl("1992-12-31")))
 	append(&sd.intermediate_results, column())
 
-	run.store_data_aggregate_results_obj(&sd, ta)
+	run.store_data_aggregate_results_obj(&sd)
 	testing.expect_value(t, len(sd.results_obj), 1)
 	row := jx.object_items(sd.results_obj[0])
-	testing.expect_value(t, jx.number_value(row["Yield"]), 6.0)
-	testing.expect_value(t, jx.string_value_of(row["Date"]), "1992-12-31")
+	testing.expect_value(t, jx.number_value(jx.get(jx.Value(row), "Yield")), 6.0)
+	testing.expect_value(t, jx.string_value_of(jx.get(jx.Value(row), "Date")), "1992-12-31")
 	// an empty column contributes no key at all (not a null)
-	_, has_phase := row["Phase"]
+	has_phase := jx.obj_has(row, "Phase")
 	testing.expect(t, !has_phase)
 	// and the aggregated columns were consumed
-	testing.expect_value(t, len(sd.intermediate_results[0]), 0)
+	testing.expect_value(t, sd.intermediate_results[0].rows, 0)
 	// the array form stays untouched
 	testing.expect_value(t, len(sd.results), 0)
 
 	// NOTE(c++-quirk) pin: aggregating again with every column empty still
 	// appends a row - an empty object - unlike the array form.
-	run.store_data_aggregate_results_obj(&sd, ta)
+	run.store_data_aggregate_results_obj(&sd)
 	testing.expect_value(t, len(sd.results_obj), 2)
 	testing.expect_value(t, len(jx.object_items(sd.results_obj[1])), 0)
 
 	// no intermediate results at all (at-event-only sections): no row
 	empty: run.Store_Data
-	run.store_data_aggregate_results_obj(&empty, ta)
+	run.store_data_aggregate_results_obj(&empty)
 	testing.expect_value(t, len(empty.results_obj), 0)
 }
 

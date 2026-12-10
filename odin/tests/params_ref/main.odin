@@ -271,7 +271,7 @@ main :: proc() {
 		_ = p.crop_residue_parameters_merge(&v, load(dir, "../crop-residues/wheat.json", a))
 		dump("merged-CropResidue", p.crop_residue_parameters_to_json(&v, a), a)
 		// the value to_json cannot show, printed directly to pin the data loss
-		fmt.printf("merged-CropResidue-carbamid\t%s\n", fmt17(v.aom_carbamid_content, a))
+		fmt.printf("merged-CropResidue-carbamid\t%s\n", fmt17(v.aom_urea_content, a))
 	}
 	{
 		v: p.Organic_Fertilizer_Parameters
@@ -280,7 +280,7 @@ main :: proc() {
 			load(dir, "../organic-fertilisers/CAM.json", a),
 		)
 		dump("merged-OrganicFertilizer", p.organic_fertilizer_parameters_to_json(&v, a), a)
-		fmt.printf("merged-OrganicFertilizer-carbamid\t%s\n", fmt17(v.aom_carbamid_content, a))
+		fmt.printf("merged-OrganicFertilizer-carbamid\t%s\n", fmt17(v.aom_urea_content, a))
 	}
 
 	// ---- tranche 3b ------------------------------------------------------
@@ -337,7 +337,7 @@ main :: proc() {
 		v := p.make_crop_parameters()
 		_ = p.crop_parameters_merge(&v, j)
 		dump("merged-Crop-flag-true", p.crop_parameters_to_json(&v, a), a)
-		if val, ok := v.__enable_vernalisation_factor_fix__.?; ok {
+		if val, ok := v.enable_vernalization_factor_fix.?; ok {
 			fmt.printf("merged-Crop-flag-true-value\tset:%s\n", val ? "true" : "false")
 		} else {
 			fmt.printf("merged-Crop-flag-true-value\tunset\n")
@@ -348,7 +348,7 @@ main :: proc() {
 		j := parse(`{"species": {"SpeciesName": "x"}, "cultivar": {"CultivarName": "y"}}`, a)
 		v := p.make_crop_parameters()
 		_ = p.crop_parameters_merge(&v, j)
-		if val, ok := v.__enable_vernalisation_factor_fix__.?; ok {
+		if val, ok := v.enable_vernalization_factor_fix.?; ok {
 			fmt.printf("merged-Crop-flag-unset-value\tset:%s\n", val ? "true" : "false")
 		} else {
 			fmt.printf("merged-Crop-flag-unset-value\tunset\n")

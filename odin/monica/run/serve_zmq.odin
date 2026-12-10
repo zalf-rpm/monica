@@ -11,15 +11,12 @@
 // env.debugMode assignment itself is kept for structural parity even though
 // nothing downstream reads Env.debugMode.
 //
-// env.climateCSV/pathsToClimateCSV/csvViaHeaderOptions were dropped from the
-// Odin Env struct (run_monica.odin) because monica-run's CLI path always
-// resolves climate data into env["climateData"] before env_merge runs. The
-// ZMQ server doesn't have that luxury: real producers (see
-// installer/Hohenfinow2/python/run-producer.py) send pathToClimateCSV and
-// csvViaHeaderOptions and expect the server to read the CSV itself. So this
-// file reads those three keys directly off the incoming jx.Value message
-// rather than threading them through Env, mirroring what run-monica.cpp's
-// env_merge used to do with them.
+// A request is today's env ("type": "Env") or a format 2 document: env_merge
+// turns it into the resolved format 2 document (env_format2.odin), whose
+// climate (climate.files/text/data, read with climate.csv) read_env_climate
+// reads - real producers (installer/Hohenfinow2/python/run-producer.py) send
+// pathToClimateCSV and csvViaHeaderOptions and expect the server to read the
+// CSV itself.
 //
 // zmq::error_t exceptions (thrown by cppzmq on every failed bind/connect/
 // send/recv) have no Odin analogue; the vendored bindings return C rc codes
@@ -88,7 +85,8 @@ receive_msg :: proc(
 		str_msg = str_msg[topic_char_count:]
 	}
 
-	pr := jx.parse_json_string(str_msg, allocator)
+	// raw is in `allocator` already: the parser keeps slices of it
+	pr := jx.parse(str_msg, "", allocator, copy_text = false)
 	if tl.success(pr.errs) {
 		return Msg{json = pr.result, topic = topic, valid = true}
 	}
@@ -170,28 +168,6 @@ bind_or_connect_all :: proc(socket: ^zmq.Socket, addresses: []string, op: Socket
 	return true
 }
 
-// C++: (inline, run-monica.cpp:131-139) the pathToClimateCSV -> pathsToClimateCSV
-// extraction that used to live in Env::merge.
-@(private)
-extract_paths_to_climate_csv :: proc(j: jx.Value, allocator := context.allocator) -> [dynamic]string {
-	paths := make([dynamic]string, 0, allocator)
-	v := jx.get(j, "pathToClimateCSV")
-	if jx.is_string(v) {
-		s := jx.string_value_of(v)
-		if s != "" {
-			append(&paths, s)
-		}
-	} else if jx.is_array(v) {
-		for item in jx.array_items(v) {
-			s := jx.string_value_of(item)
-			if s != "" {
-				append(&paths, s)
-			}
-		}
-	}
-	return paths
-}
-
 // C++: the "Env" branch of serveZmqMonicaFull's message loop
 // (serve-monica-zmq.cpp:154-260), Intercropping/out2 already dropped.
 @(private)
@@ -199,10 +175,23 @@ handle_env_message :: proc(
 	msg_json: jx.Value,
 	path_to_soil_dir: string,
 	started_server_in_debug_mode: bool,
+	old_env_policy: Old_Env_Policy,
+	set_cache: ^Set_Cache,
 	allocator := context.allocator,
 ) -> mio.Output {
+	// The request's allocator (an arena in the servers) is also the ambient
+	// one for building the env and running the model, so that what MONICA
+	// allocates without naming an allocator - arrays and maps growing from
+	// their zero value - goes with the request instead of staying on the heap
+	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (tools.process_cache_allocator); nothing in here frees through the
+	// context what was allocated elsewhere. The same for temp allocations: the
+	// thread's temp allocator is never reset in a server (run_monica's day loop
+	// has its own).
+	context.allocator = allocator
+	context.temp_allocator = allocator
 	out: mio.Output
-	custom_id := jx.get(msg_json, "customId")
+	custom_id := request_custom_id(msg_json)
 	out.custom_id = custom_id
 	is_no_data_pass_through := jx.is_object(custom_id) && jx.bool_value_of(jx.get(custom_id, "nodata"))
 
@@ -210,39 +199,29 @@ handle_env_message :: proc(
 		return out
 	}
 
+	// format 2 natively, the old env converted (or refused: --old-env)
+	policy_errs := check_old_env(msg_json, old_env_policy, allocator)
+	if tl.failure(policy_errs) {
+		out.errors = policy_errs.errors
+		out.warnings = policy_errs.warnings
+		return out
+	}
+
 	env: Env
-	merge_errs := env_merge(&env, msg_json, path_to_soil_dir, allocator)
+	sets := Request_Sets{cache = set_cache, unknown = make([dynamic]string, allocator)}
+	merge_errs := env_merge(&env, msg_json, path_to_soil_dir, allocator, &sets)
+	tl.append_errors(&merge_errs, policy_errs)
 
 	if !tl.success(merge_errs) {
 		out.errors = merge_errs.errors
 		out.warnings = merge_errs.warnings
+		out.unknown_hashes = sets.unknown
 		return out
 	}
 
-	// C++: EResult<DataAccessor> eda; - default-constructed, i.e. success()
-	// stays true unless a climate read is actually attempted and fails.
-	eda: tl.EResult(clim.Data_Accessor)
-	eda.allocator = allocator
-
-	if !clim.data_accessor_is_valid(&env.climate_data) {
-		csv_opts := clim.make_csv_via_header_options()
-		_ = clim.csv_via_header_options_merge(&csv_opts, jx.get(msg_json, "csvViaHeaderOptions"), allocator)
-
-		climate_csv := jx.string_value_of(jx.get(msg_json, "climateCSV"))
-		if climate_csv != "" {
-			eda = clim.read_climate_data_from_csv_string_via_headers(climate_csv, csv_opts, allocator)
-		} else {
-			paths := extract_paths_to_climate_csv(msg_json, allocator)
-			if len(paths) > 0 {
-				eda = clim.read_climate_data_from_csv_files_via_headers(paths[:], csv_opts, allocator)
-			}
-		}
-	}
+	eda := read_env_climate(&env, allocator)
 
 	if tl.success(eda.errs) {
-		if !clim.data_accessor_is_valid(&env.climate_data) {
-			env.climate_data = eda.result
-		}
 		env.debug_mode = started_server_in_debug_mode && env.debug_mode
 		out = run_monica(&env, allocator)
 		out.custom_id = custom_id
@@ -259,6 +238,9 @@ handle_env_message :: proc(
 		out.warnings = make([dynamic]string, allocator)
 	}
 	append(&out.errors, ..eda.errs.errors[:])
+	// NOTE(deviation): the env's warnings too (format 2's, --old-env warn's);
+	// the C++ dropped them on success
+	append(&out.warnings, ..merge_errs.warnings[:])
 	append(&out.warnings, ..eda.errs.warnings[:])
 
 	return out
@@ -269,6 +251,8 @@ serve_zmq_monica_full :: proc(
 	zmq_context: ^zmq.Context,
 	socket_addresses: map[Socket_Role]Socket_Config,
 	activate_debug: bool,
+	old_env_policy: Old_Env_Policy = .Accept,
+	set_cache: ^Set_Cache = nil, // parameter sets by hash; nil: none
 ) {
 	started_server_in_debug_mode := activate_debug
 
@@ -373,6 +357,9 @@ serve_zmq_monica_full :: proc(
 		jx.arena_init(&msg_arena)
 		defer jx.arena_destroy(&msg_arena)
 		msg_allocator := jx.arena_allocator(&msg_arena)
+		// temp allocations of this message (e.g. jx.dump's sorted keys) go with
+		// it - the thread's temp allocator is never reset (PERFORMANCE.md O3)
+		context.temp_allocator = msg_allocator
 
 		msg: Msg
 		if int(poll_items[0].revents) & int(zmq.Poll_Event.POLLIN) != 0 {
@@ -404,14 +391,14 @@ serve_zmq_monica_full :: proc(
 			zmq.close(socket)
 
 			break
-		} else if msg_t == "Env" {
-			shared_id := jx.string_value_of(jx.get(msg.json, "sharedId"))
+		} else if is_run_request(msg.json) {
+			shared_id := request_shared_id(msg.json)
 			// Each message is an independent run, and msg_arena (destroyed at the
 			// end of this iteration) is what the previous one's cached values live
 			// in - so drop them before they become dangling. Without this the
 			// server died on its SECOND message; see reset_caches' own comment.
 			reset_caches()
-			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, msg_allocator)
+			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, set_cache, msg_allocator)
 
 			reply_socket := distinct_send_socket ? send_socket : socket
 			ok := true

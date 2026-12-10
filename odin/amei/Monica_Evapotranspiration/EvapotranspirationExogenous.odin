@@ -1,6 +1,6 @@
 package monica_evapotranspiration
 
-Et_Exogenous :: struct {
+Evapotranspiration_Exogenous :: struct {
 	global_radiation: f64 `unit:"MJ/m2"`, // global radiation
 	julian_day: int `unit:"day"`, // day of year
 	sunshine_hours: f64 `unit:"h"`, // number of sunshine hours
@@ -20,6 +20,6 @@ Et_Exogenous :: struct {
 	percentage_soil_coverage: f64 `unit:"m2/m2"`, // fraction of soil covered by crop
 }
 
-destroy_et_exogenous :: proc(x: ^Et_Exogenous) {
+destroy_evapotranspiration_exogenous :: proc(x: ^Evapotranspiration_Exogenous) {
 	delete(x.crop_transpiration)
 }

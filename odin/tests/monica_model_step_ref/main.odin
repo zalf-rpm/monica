@@ -28,9 +28,9 @@ dump_cm_basic :: proc(t: ^tr.Tracer, path: string, cm: ^run.Cultivation_Method) 
 }
 
 dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumIrrigationWater"}),
@@ -51,7 +51,7 @@ dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) 
 		strings.concatenate({path, ".currentCropModule"}),
 		model.current_crop_module != nil ? "<ptr:set>" : "<ptr:nil>",
 	)
-	tr.dump(t, strings.concatenate({path, ".vs_GroundwaterDepth"}), model.groundwater_depth_m)
+	tr.dump(t, strings.concatenate({path, ".vs_GroundwaterDepth"}), model.groundwater_depth)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".vw_AtmosphericCO2Concentration"}),
@@ -63,19 +63,19 @@ dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) 
 		model.atmospheric_o3_concentration,
 	)
 	tr.dump(t, strings.concatenate({path, ".p_daysWithCrop"}), model.days_with_crop)
-	tr.dump(t, strings.concatenate({path, ".p_accuNStress"}), model.accu_n_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuWaterStress"}), model.accu_water_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuHeatStress"}), model.accu_heat_stress)
-	tr.dump(t, strings.concatenate({path, ".p_accuOxygenStress"}), model.accu_oxygen_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuNStress"}), model.accumulated_n_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuWaterStress"}), model.accumulated_water_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuHeatStress"}), model.accumulated_heat_stress)
+	tr.dump(t, strings.concatenate({path, ".p_accuOxygenStress"}), model.accumulated_oxygen_stress)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".soilColumn->layers[0].vs_SoilTemperature"}),
-		model.soil_column.layers[0].soil_temperature,
+		model.soil_column.layers[0].temperature,
 	)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".soilColumn->layers[0].vs_SoilMoisture_m3"}),
-		model.soil_column.layers[0].soil_moisture_m3,
+		model.soil_column.layers[0].moisture,
 	)
 	if model.current_crop_module != nil {
 		tr.dump(
@@ -133,15 +133,16 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
-	simm[strings.clone("sim.json", a)] = jx.Value(jx.String(strings.clone(path_to_sim_json, a)))
+	jx.obj_set(&simm, "sim.json", jx.Value(jx.String(strings.clone(path_to_sim_json, a))), a)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, a: jx.Allocator) {
-		pth := jx.string_value_of(m[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(pth) {
-			m[strings.clone(key, a)] = jx.Value(jx.String(strings.concatenate({base, pth}, a)))
+			jx.obj_set(m, key, jx.Value(jx.String(strings.concatenate({base, pth}, a))), a)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, a)
@@ -350,15 +351,16 @@ main :: proc() {
 		current_date := clim.data_accessor_date_for_step(&da, day)
 		model.current_step_date = current_date
 
-		daily_map := make(map[clim.ACD]f64, 0, a)
-		daily_map[.tmin] = tmin
-		daily_map[.tmax] = tmax
-		daily_map[.tavg] = tavg
-		daily_map[.wind] = wind
-		daily_map[.globrad] = globrad
-		daily_map[.precip] = precip
-		daily_map[.relhumid] = relhumid
-		append(&model.climate_data, daily_map)
+		daily: [clim.ACD]f64
+		daily[.tmin] = tmin
+		daily[.tmax] = tmax
+		daily[.tavg] = tavg
+		daily[.wind] = wind
+		daily[.globrad] = globrad
+		daily[.precip] = precip
+		daily[.relhumid] = relhumid
+		append(&model.climate_data, daily)
+		model.climate_present = {.tmin, .tmax, .tavg, .wind, .globrad, .precip, .relhumid}
 
 		run.cultivation_method_apply_at_date(&cm, current_date, model, a)
 		run.cultivation_method_apply(&cm, model, true)

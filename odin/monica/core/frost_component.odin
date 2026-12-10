@@ -14,9 +14,9 @@ Frost_Component :: struct {
 	negative_degree_days:                 f64 `unit:"°C d" unit_guess:"high"`, // negative degree-days under snow
 	thaw_depth:                           f64 `unit:"m"`,
 	frost_days:                           int `unit:"d" unit_guess:"high"`,
-	lambda_redux:                         [dynamic]f64 `unit:"0-1" unit_guess:"high"`, // reduction factor for Lambda []
+	lambda_reduction:                     [dynamic]f64 `unit:"0-1" unit_guess:"high"`, // reduction factor for Lambda []
 	temperature_under_snow:               f64 `unit:"°C" unit_guess:"high"`,
-	hydraulic_conductivity_redux:         f64 `unit:"0-1" unit_guess:"high"`,
+	hydraulic_conductivity_reduction:     f64 `unit:"0-1" unit_guess:"high"`,
 	time_step:                            f64 `unit:"d" unit_guess:"high"`,
 	initial_hydraulic_conductivity_redux: f64 `unit:"0-1" unit_guess:"high"`,
 }
@@ -35,12 +35,12 @@ initialize_frost_component :: proc(
 	fc.negative_degree_days = 0.0
 	fc.thaw_depth = 0.0
 	fc.frost_days = 0
-	resize(&fc.lambda_redux, number_of_layers(soil_column) + 1)
-	for i in 0 ..< len(fc.lambda_redux) {
-		fc.lambda_redux[i] = 1.0
+	resize(&fc.lambda_reduction, number_of_layers(soil_column) + 1)
+	for i in 0 ..< len(fc.lambda_reduction) {
+		fc.lambda_reduction[i] = 1.0
 	}
 	fc.temperature_under_snow = 0.0
-	fc.hydraulic_conductivity_redux = initial_hydraulic_conductivity_redux
+	fc.hydraulic_conductivity_reduction = initial_hydraulic_conductivity_redux
 	fc.time_step = time_step
 	fc.initial_hydraulic_conductivity_redux = initial_hydraulic_conductivity_redux
 }
@@ -259,32 +259,32 @@ update_lambda_redux :: proc(fc: ^Frost_Component) {
 	nols := number_of_layers(sc)
 
 	for i in 0 ..< nols {
-		if f64(i) < libc.floor((fc.frost_depth / sc.layers[i].layer_thickness_m) + 0.5) {
+		if f64(i) < libc.floor((fc.frost_depth / sc.layers[i].thickness) + 0.5) {
 			// soil layer is frozen
-			sc.layers[i].soil_frozen = true
-			fc.lambda_redux[i] = 0.0
+			sc.layers[i].frozen = true
+			fc.lambda_reduction[i] = 0.0
 
 			if i == 0 {
-				fc.hydraulic_conductivity_redux = 0.0
+				fc.hydraulic_conductivity_reduction = 0.0
 			}
 		}
 
-		if f64(i) < libc.floor((fc.thaw_depth / sc.layers[i].layer_thickness_m) + 0.5) {
+		if f64(i) < libc.floor((fc.thaw_depth / sc.layers[i].thickness) + 0.5) {
 			// soil layer is thawing
-			if fc.thaw_depth < (f64(i + 1) * sc.layers[i].layer_thickness_m) &&
+			if fc.thaw_depth < (f64(i + 1) * sc.layers[i].thickness) &&
 			   (fc.thaw_depth < fc.frost_depth) {
 				// soil layer is thawing but there is more frost than thaw
-				sc.layers[i].soil_frozen = true
-				fc.lambda_redux[i] = 0.0
+				sc.layers[i].frozen = true
+				fc.lambda_reduction[i] = 0.0
 				if i == 0 {
-					fc.hydraulic_conductivity_redux = 0.0
+					fc.hydraulic_conductivity_reduction = 0.0
 				}
 			} else {
 				// soil is thawing
-				sc.layers[i].soil_frozen = false
-				fc.lambda_redux[i] = 1.0
+				sc.layers[i].frozen = false
+				fc.lambda_reduction[i] = 1.0
 				if i == 0 {
-					fc.hydraulic_conductivity_redux = 0.1
+					fc.hydraulic_conductivity_reduction = 0.1
 				}
 			}
 		}
@@ -296,10 +296,10 @@ update_lambda_redux :: proc(fc: ^Frost_Component) {
 			fc.negative_degree_days = 0.0
 			fc.frost_days = 0
 
-			fc.hydraulic_conductivity_redux = fc.initial_hydraulic_conductivity_redux
+			fc.hydraulic_conductivity_reduction = fc.initial_hydraulic_conductivity_redux
 			for j in 0 ..< nols {
-				sc.layers[j].soil_frozen = false
-				fc.lambda_redux[j] = 1.0
+				sc.layers[j].frozen = false
+				fc.lambda_reduction[j] = 1.0
 			}
 		}
 	}

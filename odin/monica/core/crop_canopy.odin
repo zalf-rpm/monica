@@ -32,7 +32,7 @@ Crop_Canopy :: struct {
 Canopy_Kc_In :: struct {
 	developmental_stage:     int `unit:"" src:"Phenology"`,
 	current_temperature_sum: []f64 `unit:"°C d" src:"Phenology"`, // per stage
-	bare_soil_kc_factor:     f64 `unit:"1" src:"site"`,
+	kc_factor_before_emergence: f64 `unit:"1" src:"site"`,
 }
 
 // C++: the Kc part of step() and fcKcFactor(const CropModule*, double
@@ -43,7 +43,7 @@ Canopy_Kc_In :: struct {
 canopy_kc_factor :: proc(c: ^Crop_Canopy, ps: ^p.Crop_Parameters, input: Canopy_Kc_In) {
 	stage := input.developmental_stage
 	if stage == 0 {
-		c.kc_factor = input.bare_soil_kc_factor // @todo Claas: muss hier etwas Genaueres hin, siehe FAO?
+		c.kc_factor = input.kc_factor_before_emergence // @todo Claas: muss hier etwas Genaueres hin, siehe FAO?
 		return
 	}
 	stage_temperature_sum := ps.cultivar_params.stage_temperature_sum[stage]

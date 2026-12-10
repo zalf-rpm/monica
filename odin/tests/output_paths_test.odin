@@ -13,11 +13,13 @@
 package tests
 
 import "core:os"
+import "core:slice"
 import "core:strings"
 import "core:testing"
 import mio "../monica/io"
 import mcore "../monica/core"
 import rp "../support/reflectpath"
+import jx "../support/jsonx"
 
 @(test)
 test_every_alias_compiles :: proc(t: ^testing.T) {
@@ -119,6 +121,10 @@ find_alias :: proc(name: string) -> (mio.Alias, bool) {
 
 _ :: strings
 
+// Names the Odin MONICA added (not in the C++), on purpose:
+@(private = "file")
+ODIN_ONLY_ALIASES := []string{"RootingDepth"}
+
 // An alias's key is the output name a sim.json asks for, so it must stay the
 // C++'s registered name - only its *path* follows Odin renames. A bulk
 // snake_case rename once rewrote three keys along with their paths
@@ -134,6 +140,9 @@ test_every_alias_is_a_cpp_output_name :: proc(t: ^testing.T) {
 	}
 	cpp := string(data)
 	for e in mio.g_alias_table {
+		if slice.contains(ODIN_ONLY_ALIASES, e.name) {
+			continue
+		}
 		needle := strings.concatenate({"id++, \"", e.name, "\""}, context.temp_allocator)
 		testing.expectf(
 			t,
@@ -142,4 +151,41 @@ test_every_alias_is_a_cpp_output_name :: proc(t: ^testing.T) {
 			e.name,
 		)
 	}
+}
+
+// A depth range ({"depth": [from, to, op]}) in m or with a length unit; its
+// op must aggregate (not NONE); anything else in the object is refused.
+@(test)
+test_output_depth_range :: proc(t: ^testing.T) {
+	jr := jx.parse_json_string(
+		`[["Mois", {"depth": [0, 0.3]}], ["NO3", {"depth": [[10, "cm"], [0.5, "m"], "SUM"]}],
+		  {"path": "soil_column.layers.temperature", "layers": {"depth": [0, 1, "MAX"]}},
+		  ["Mois", {"depth": [0.3, 0.3]}], ["Mois", {"depth": [0, 0.3, "NONE"]}],
+		  ["Mois", {"dept": [0, 1]}], ["Mois", {"depth": [0, [1, "kg"]]}]]`,
+		context.temp_allocator,
+	)
+	oids := mio.parse_output_ids(jx.array_items(jr.result), allocator = context.temp_allocator)
+	if !testing.expectf(t, len(oids) == 3, "3 of the 7 are valid, got %d", len(oids)) {
+		return
+	}
+	testing.expect(t, oids[0].from_depth == 0 && oids[0].to_depth == 0.3 && oids[0].layer_agg_op == .AVG)
+	testing.expect(t, abs(oids[1].from_depth - 0.1) < 1e-12 && oids[1].to_depth == 0.5 && oids[1].layer_agg_op == .SUM)
+	testing.expect(t, oids[2].to_depth == 1 && oids[2].layer_agg_op == .MAX)
+}
+
+// INT integrates over layers or a depth (value x thickness): the column's
+// unit times m; not over time, not over organs.
+@(test)
+test_output_int_op :: proc(t: ^testing.T) {
+	jr := jx.parse_json_string(
+		`[["NO3", [1, 3, "INT"]], ["Mois", {"depth": [0, 0.3, "INT"]}],
+		  ["Precip", "INT"], ["OrgBiom", ["Root", "INT"]]]`,
+		context.temp_allocator,
+	)
+	oids := mio.parse_output_ids(jx.array_items(jr.result), allocator = context.temp_allocator)
+	if !testing.expectf(t, len(oids) == 2, "2 of the 4 are valid, got %d", len(oids)) {
+		return
+	}
+	testing.expectf(t, oids[0].layer_agg_op == .INT && oids[0].unit == "kgN m-2", "NO3: %v [%s]", oids[0].layer_agg_op, oids[0].unit)
+	testing.expectf(t, oids[1].layer_agg_op == .INT && oids[1].unit == "m", "Mois: %v [%s]", oids[1].layer_agg_op, oids[1].unit)
 }

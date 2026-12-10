@@ -6,11 +6,8 @@
 // Number formatting: C++'s `ostream << double` with no precision/flags set
 // anywhere in csv-format.cpp uses the stream's default - 6 significant
 // digits, %g-style (scientific below 1e-4 or at/above 1e6, trailing zeros
-// trimmed). Verified empirically (build/ref/fmt_test.cpp vs a throwaway Odin
-// probe) that Odin's `fmt` "%.6g" verb reproduces this byte-for-byte across
-// representative magnitudes, including the exponent digit count (e+06, not
-// e+006) and negative zero ("-0"). That's the formatting this file uses for
-// every NUMBER value.
+// trimmed). Written by write_number (number_format.odin), byte for byte as
+// fmt's "%.6g" did before and as C's printf("%.6g") does.
 //
 // Line endings: the checked-in sim-min-out_section_*.csv baselines use \r\n
 // (the C++ side writes through a text-mode ofstream, which translates `endl`
@@ -20,7 +17,6 @@ package monica_io
 
 import "core:fmt"
 import "core:io"
-import "core:strconv"
 import "core:strings"
 import jx "../../support/jsonx"
 
@@ -136,12 +132,8 @@ write_output_header_rows :: proc(
 @(private)
 write_json_scalar :: proc(w: io.Writer, v: jx.Value, csv_sep, trailing: string, precision := 6) {
 	switch {
-	case jx.is_number(v) && precision == 6:
-		fmt.wprintf(w, "%.6g", jx.number_value(v))
 	case jx.is_number(v):
-		buf: [64]byte
-		s := strconv.write_float(buf[:], jx.number_value(v), 'g', precision, 64)
-		io.write_string(w, s[0] == '+' ? s[1:] : s)
+		write_number(w, jx.number_value(v), precision)
 	case jx.is_string(v):
 		s := jx.string_value_of(v)
 		if needs_quote(s, csv_sep) {
@@ -160,10 +152,13 @@ write_json_scalar :: proc(w: io.Writer, v: jx.Value, csv_sep, trailing: string, 
 }
 
 // C++: void monica::writeOutput(ostream&, const vector<OId>&, const vector<J11Array>&, string)
+//
+// From the columns (output_columns.odin) directly: numbers, layer rows and
+// strings without going through jx.Values.
 write_output :: proc(
 	w: io.Writer,
 	output_ids: []OId,
-	values: [][dynamic]jx.Value,
+	values: []Column,
 	csv_sep: string,
 	precision := 6,
 ) {
@@ -171,12 +166,33 @@ write_output :: proc(
 		return
 	}
 
-	size := len(values[0])
+	size := values[0].rows
 	oids_size := len(output_ids)
 	for k in 0 ..< size {
 		for i in 0 ..< oids_size {
 			csv_sep_ := i + 1 == oids_size ? "" : csv_sep
-			j := values[i][k]
+			c := &values[i]
+			if k >= c.rows {
+				panic("write_output: a column has fewer rows than the first") // as indexing the C++'s arrays would
+			}
+			switch c.kind {
+			case .Number:
+				write_number(w, c.nums[k], precision)
+				io.write_string(w, csv_sep_)
+				continue
+			case .Numbers:
+				for x, l in c.nums[k * c.width:][:c.width] {
+					write_number(w, x, precision)
+					io.write_string(w, l + 1 == c.width ? "" : csv_sep)
+				}
+				io.write_string(w, csv_sep_)
+				continue
+			case .String:
+				write_json_scalar(w, jx.Value(jx.String(c.strs[k])), csv_sep, csv_sep_, precision)
+				continue
+			case .Generic, .Empty:
+			}
+			j := c.vals[k]
 			if jx.is_array(j) {
 				items := jx.array_items(j)
 				j_size := len(items)
@@ -211,7 +227,7 @@ write_output_obj :: proc(
 		obj := jx.object_items(o)
 		for &oid, i in output_ids {
 			csv_sep_ := i + 1 == oids_size ? "" : csv_sep
-			j, found := obj[oid_output_name(&oid, context.temp_allocator)]
+			j, found := jx.obj_get_at(obj, oid_output_name(&oid, context.temp_allocator), i)
 			if !found {
 				continue
 			}

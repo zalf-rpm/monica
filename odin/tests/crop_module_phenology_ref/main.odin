@@ -29,10 +29,10 @@ jn :: proc(path, name: string) -> string {
 
 dump_crop_module_phenology :: proc(t: ^tr.Tracer, path: string, cm: ^core.Crop_Module) {
 	tr.dump(t, jn(path, "vc_Declination"), cm.declination)
-	tr.dump(t, jn(path, "vc_AstronomicDayLenght"), cm.astronomic_day_lenght)
+	tr.dump(t, jn(path, "vc_AstronomicDayLenght"), cm.astronomic_day_length)
 	tr.dump(t, jn(path, "vc_EffectiveDayLength"), cm.effective_day_length)
-	tr.dump(t, jn(path, "vc_PhotoperiodicDaylength"), cm.photoperiodic_daylength)
-	tr.dump(t, jn(path, "vc_PhotActRadiationMean"), cm.phot_act_radiation_mean)
+	tr.dump(t, jn(path, "vc_PhotoperiodicDaylength"), cm.photoperiodic_day_length)
+	tr.dump(t, jn(path, "vc_PhotActRadiationMean"), cm.mean_par)
 	tr.dump(t, jn(path, "vc_ClearDayRadiation"), cm.clear_day_radiation)
 	tr.dump(t, jn(path, "vc_OvercastDayRadiation"), cm.overcast_day_radiation)
 	tr.dump(t, jn(path, "vc_ExtraterrestrialRadiation"), cm.extraterrestrial_radiation)
@@ -48,21 +48,21 @@ dump_crop_module_phenology :: proc(t: ^tr.Tracer, path: string, cm: ^core.Crop_M
 	tr.dump(t, jn(path, "vc_ErrorMessage"), cm.error_message)
 	tr.dump(t, jn(path, "vc_GrowthCycleEnded"), cm.growth_cycle_ended)
 	tr.dump(t, jn(path, "noOfOrgans"), cm.no_of_organs)
-	tr.dump(t, jn(path, "noOfDevStages"), cm.no_of_dev_stages)
+	tr.dump(t, jn(path, "noOfDevStages"), cm.number_of_developmental_stages)
 	tr.dump(
 		t,
 		jn(path, "cropParams.cultivarParams.pc_CultivarId"),
-		cm.crop_params.cultivar_params.cultivar_id,
+		cm.crop_params.cultivar_params.name,
 	)
 
 	tr.dump(t, jn(path, "vc_AnthesisDay"), cm.anthesis_day)
 	tr.dump(t, jn(path, "vc_MaturityDay"), cm.maturity_day)
 	tr.dump(t, jn(path, "vc_MaturityReached"), cm.maturity_reached)
 
-	tr.dump(t, jn(path, "vc_DaylengthFactor"), cm.daylength_factor)
+	tr.dump(t, jn(path, "vc_DaylengthFactor"), cm.day_length_factor)
 
-	tr.dump(t, jn(path, "vc_VernalisationFactor"), cm.vernalisation_factor)
-	tr.dump(t, jn(path, "vc_VernalisationDays"), cm.vernalisation_days)
+	tr.dump(t, jn(path, "vc_VernalisationFactor"), cm.vernalization_factor)
+	tr.dump(t, jn(path, "vc_VernalisationDays"), cm.vernalization_days)
 
 	tr.dump(t, jn(path, "vc_RelativeTotalDevelopment"), cm.relative_total_development)
 
@@ -90,18 +90,18 @@ phenology_day_step :: proc(
 	critical_oxygen_content := cm.crop_params.species_params.critical_oxygen_content
 	daylength_requirement := cm.crop_params.cultivar_params.daylength_requirement
 	max_crop_height := cm.crop_params.cultivar_params.max_crop_height
-	perennial := cm.crop_params.cultivar_params.perennial
+	perennial := cm.crop_params.cultivar_params.is_perennial_crop
 	specific_leaf_area := cm.crop_params.cultivar_params.specific_leaf_area
 	stage_kc_factor := cm.crop_params.cultivar_params.stage_kc_factor
 	stage_temperature_sum := cm.crop_params.cultivar_params.stage_temperature_sum
-	vernalisation_requirement := cm.crop_params.cultivar_params.vernalisation_requirement
+	vernalisation_requirement := cm.crop_params.cultivar_params.vernalization_requirement
 	species_ps := &cm.crop_params.species_params
 
 	julian_day := julian_day_override >= 0 ? julian_day_override : int(d.julian_day(current_date))
 
 	cm.radiation = core.crop_radiation({f64(julian_day), cm.site_params.latitude, global_radiation, sunshine_hours})
 
-	core.stress_oxygen_deficiency(&cm.stress, {critical_oxygen_content = critical_oxygen_content[cm.developmental_stage], developmental_stage = cm.developmental_stage, rooting_depth = cm.rooting_depth, time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:], time_step = cm.time_step, soil_layers = cm.soil_column.layers[:]})
+	core.stress_oxygen_deficiency(&cm.stress, {critical_oxygen_content = critical_oxygen_content[cm.developmental_stage], developmental_stage = cm.developmental_stage, rooting_layers = cm.rooting_layers, time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:], time_step = cm.time_step, soil_layers = cm.soil_column.layers[:]})
 
 	old_developmental_stage := cm.developmental_stage
 
@@ -128,12 +128,12 @@ phenology_day_step :: proc(
 			reset_perennial, irregular := core.phenology_development(
 				&cm.phenology,
 				&cm.crop_params,
-				core.phenology_in(cm, mean_air_temperature, current_date, cm.transpiration_deficit, cm.crop_n_redux, cm.daylength_factor, cm.vernalisation_factor),
+				core.phenology_in(cm, mean_air_temperature, current_date, cm.transpiration_deficit, cm.crop_n_reduction, cm.day_length_factor, cm.vernalization_factor),
 			)
 			if irregular {cm.error_status = true; cm.error_message = "irregular developmental stage"}
 			if reset_perennial {
 				core.fc_update_crop_parameters_for_perennial(cm)
-				core.phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.no_of_dev_stages, current_date)
+				core.phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.number_of_developmental_stages, current_date)
 			}
 		}
 	}
@@ -145,9 +145,9 @@ phenology_day_step :: proc(
 		cm.maturity_reached = true
 	}
 
-	cm.daylength_factor = core.crop_daylength_factor({daylength_requirement = daylength_requirement[cm.developmental_stage], base_daylength = base_daylength[cm.developmental_stage], effective_day_length = cm.effective_day_length, photoperiodic_daylength = cm.photoperiodic_daylength})
+	cm.day_length_factor = core.crop_daylength_factor({daylength_requirement = daylength_requirement[cm.developmental_stage], base_daylength = base_daylength[cm.developmental_stage], effective_day_length = cm.effective_day_length, photoperiodic_day_length = cm.photoperiodic_day_length})
 
-	cm.vernalisation_factor, cm.vernalisation_days = core.crop_vernalisation_factor({mean_air_temperature = mean_air_temperature, vernalisation_requirement = vernalisation_requirement[cm.developmental_stage], vernalisation_days = cm.vernalisation_days, time_step = cm.time_step, enable_fix = core.vernalisation_factor_fix_enabled(cm)})
+	cm.vernalization_factor, cm.vernalization_days = core.crop_vernalisation_factor({mean_air_temperature = mean_air_temperature, vernalization_requirement = vernalisation_requirement[cm.developmental_stage], vernalization_days = cm.vernalization_days, time_step = cm.time_step, enable_fix = core.vernalisation_factor_fix_enabled(cm)})
 
 	if cm.total_temperature_sum == 0.0 {
 		cm.relative_total_development = 0.0
@@ -158,7 +158,7 @@ phenology_day_step :: proc(
 	core.canopy_kc_factor(
 		&cm.canopy,
 		&cm.crop_params,
-		{cm.developmental_stage, cm.current_temperature_sum[:], cm.site_params.bare_soil_kc_factor},
+		{cm.developmental_stage, cm.current_temperature_sum[:], cm.site_params.kc_factor_before_emergence},
 	)
 
 	if cm.developmental_stage > 0 {
@@ -175,7 +175,7 @@ phenology_day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.__enable_T_response_leaf_expansion__,
+				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -214,15 +214,16 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
-	simm[strings.clone("sim.json", a)] = jx.Value(jx.String(strings.clone(path_to_sim_json, a)))
+	jx.obj_set(&simm, "sim.json", jx.Value(jx.String(strings.clone(path_to_sim_json, a))), a)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, a: jx.Allocator) {
-		pth := jx.string_value_of(m[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(pth) {
-			m[strings.clone(key, a)] = jx.Value(jx.String(strings.concatenate({base, pth}, a)))
+			jx.obj_set(m, key, jx.Value(jx.String(strings.concatenate({base, pth}, a))), a)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, a)
@@ -249,7 +250,7 @@ main :: proc() {
 
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)
@@ -343,11 +344,11 @@ main :: proc() {
 	// === Scenario B: synthetic perennial/short-day/WangEngel/germination ===
 	{
 		synth_crop_params := wheat_crop_params
-		synth_crop_params.cultivar_params.perennial = true
-		synth_crop_params.cultivar_params.min_temp_dev_we = 0.0
-		synth_crop_params.cultivar_params.opt_temp_dev_we = 20.0
-		synth_crop_params.cultivar_params.max_temp_dev_we = 35.0
-		synth_crop_params.__enable_vernalisation_factor_fix__ = false
+		synth_crop_params.cultivar_params.is_perennial_crop = true
+		synth_crop_params.cultivar_params.min_development_temperature_wang_engel = 0.0
+		synth_crop_params.cultivar_params.opt_development_temperature_wang_engel = 20.0
+		synth_crop_params.cultivar_params.max_development_temperature_wang_engel = 35.0
+		synth_crop_params.enable_vernalization_factor_fix = false
 		synth_crop_params.species_params.dormancy_start_doy = 6
 		synth_crop_params.species_params.dormancy_end_doy = 3
 		synth_crop_params.cultivar_params.stage_temperature_sum = make(
@@ -368,11 +369,11 @@ main :: proc() {
 		}
 
 		perennial_next_season := synth_crop_params
-		perennial_next_season.cultivar_params.cultivar_id = "synthetic-next-season"
+		perennial_next_season.cultivar_params.name = "synthetic-next-season"
 
 		synth_crop_mod_params := cpp.crop_params
-		synth_crop_mod_params.__enable_Phenology_WangEngelTemperatureResponse__ = true
-		synth_crop_mod_params.__enable_vernalisation_factor_fix__ = true
+		synth_crop_mod_params.enable_phenology_wang_engel_temperature_response = true
+		synth_crop_mod_params.enable_vernalization_factor_fix = true
 
 		cm := core.make_crop_module(
 			&sc,
@@ -387,7 +388,7 @@ main :: proc() {
 		perennial_next_season_ptr := new(p.Crop_Parameters, a)
 		perennial_next_season_ptr^ = perennial_next_season
 		cm.perennial_crop_params = perennial_next_season_ptr
-		cm.crop_params.cultivar_params.cultivar_id = "synthetic-season-1"
+		cm.crop_params.cultivar_params.name = "synthetic-season-1"
 
 		Day :: struct {
 			mean_air_temperature, global_radiation, sunshine_hours: f64,
@@ -418,7 +419,7 @@ main :: proc() {
 
 		for day_data, day in days {
 			// rises above pc_BaseTemperature[0]=0 partway through
-			cm.soil_column.layers[0].soil_temperature = -3.0 + f64(day)
+			cm.soil_column.layers[0].temperature = -3.0 + f64(day)
 
 			current_date := d.make_date(u8(day_data.julian_day), 1, 2000, false, false, true)
 			phenology_day_step(

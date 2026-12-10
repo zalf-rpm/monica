@@ -226,7 +226,12 @@ async def main():
             print("FAIL - the server never called the Profile capability")
             sys.exit(1)
 
-        if json.dumps(baseline, sort_keys=True) == json.dumps(got, sort_keys=True):
+        # the data and errors; warnings may differ: the CSV reader's plausibility
+        # warnings (tmin > tmax, ...) aren't made for data from a TimeSeries
+        def comparable(r):
+            return json.dumps({k: r.get(k) for k in ("customId", "data", "errors")}, sort_keys=True)
+
+        if comparable(baseline) == comparable(got):
             print("\nOK - capability run is byte-identical to the inline-data run")
             return
         print("\nMISMATCH between the two runs:")
@@ -260,4 +265,5 @@ def diff(a, b):
                     shown += 1
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

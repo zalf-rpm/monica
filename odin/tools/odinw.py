@@ -60,6 +60,9 @@ ODIN_ASSETS = {
     "linux": (f"odin-linux-amd64-{ODIN_TAG}.tar.gz", VERSIONS["odin"]["sha256"]["linux"]),
     "win32": (f"odin-windows-amd64-{ODIN_TAG}.zip", VERSIONS["odin"]["sha256"]["win32"]),
 }
+# -o: levels for build and build-plugin (PERFORMANCE.md O1)
+OPT_LEVELS = ("none", "minimal", "size", "speed", "aggressive")
+
 ODIN_URL = "https://github.com/odin-lang/Odin/releases/download/{tag}/{asset}"
 
 # --- pinned portable-MSVC fetcher (Windows fallback only) ---------------------
@@ -104,7 +107,9 @@ TARGETS = {
 # Targets that link the Cap'n Proto dynamic-API shim
 # (support/capnp/shim_dynamic). Unlike libzmq, which conda-forge supplies, this
 # one is built from the submodule's own CMake project - see cmd_build.
-CAPNP_TARGETS = {"monica-capnp-server", "monica-capnp-fbp-component"}
+# monica-zmq-server, monica-run: for sturdy refs in requests (climate, soil
+# profile); `build --no-capnp` builds monica-run without (plain Odin).
+CAPNP_TARGETS = {"monica-capnp-server", "monica-capnp-fbp-component", "monica-zmq-server", "monica-run"}
 
 
 def die(msg: str) -> "NoReturn":  # type: ignore[name-defined]
@@ -573,9 +578,11 @@ def cmd_build(ns: argparse.Namespace) -> int:
     # (support/capnp/shim_dynamic), not something Odin can produce. `capnp-shim`
     # builds it; check here so the failure names the fix instead of surfacing as
     # an unresolved-externals link error.
+    # --no-capnp: monica-run without Cap'n Proto (plain Odin, no shim)
+    capnp_targets = CAPNP_TARGETS - {"monica-run"} if ns.no_capnp else CAPNP_TARGETS
     art = _capnp_shim_artifacts()
     static_capnp = ns.capnp_link == "static"
-    if any(n in CAPNP_TARGETS for n in wanted):
+    if any(n in capnp_targets for n in wanted):
         needed = art["static"] if static_capnp else art["dll_lib"]
         if not needed.exists():
             die(
@@ -588,16 +595,23 @@ def cmd_build(ns: argparse.Namespace) -> int:
             "build", TARGETS[name],
             f"-out:{(BUILD_DIR / (name + ext)).relative_to(ROOT).as_posix()}",
         ]
-        # Default to an unoptimized build: the port's acceptance test is
-        # byte-identical CSV against the C++ reference (CONVENTIONS.md §1), and
-        # that is what every regression run so far has validated. -o:speed is
-        # opt-in so any numeric drift it might introduce is a deliberate choice.
-        if ns.release:
-            args.append("-o:speed")
+        # -o:speed by default: it gives the same results as the unoptimized
+        # build (all suite simulations byte-identical, PERFORMANCE.md O1) -
+        # no fast-math, no FMA on generic x86-64, cr_math calls are external
+        # (CONVENTIONS.md §1). CI compares this build with the C++.
+        args.append(f"-o:{ns.opt}")
         linker_flags = _cr_math_linker_flags()
-        if name in CAPNP_TARGETS and static_capnp:
+        if name == "monica-run" and ns.no_capnp:
+            args.append("-define:MONICA_CAPNP=false")
+        if name in capnp_targets and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
-        if name in CAPNP_TARGETS and not static_capnp and not IS_WINDOWS:
+        if name in capnp_targets and static_capnp and not IS_WINDOWS:
+            # the combined archive is C++ without its runtime (Odin links with
+            # clang as a C linker): libstdc++ and libgcc statically, so the
+            # binary needs nothing but glibc - with the old sysroot's glibc,
+            # where pthread is still a library of its own
+            linker_flags += _static_cxx_runtime_flags()
+        if name in capnp_targets and not static_capnp and not IS_WINDOWS:
             # capnp_dynamic.odin's non-Windows dynamic branch imports the shim
             # as "system:mas_capnp_dynamic_shim" (Odin has no relative-path
             # .so import like Windows' relative .lib one), so the linker needs
@@ -628,7 +642,7 @@ def cmd_build(ns: argparse.Namespace) -> int:
         # The DLL variant resolves the shim at load time, so it has to sit next
         # to the exe. The static variant is self-contained - that is the whole
         # point of it (single-binary deployment).
-        if name in CAPNP_TARGETS and not static_capnp:
+        if name in capnp_targets and not static_capnp:
             shutil.copy2(art["dll"], BUILD_DIR / art["dll"].name)
             print(f"==> copied {art['dll'].name} next to the binaries")
 
@@ -660,8 +674,7 @@ def cmd_build_plugin(ns: argparse.Namespace) -> int:
         lib = out_dir / (name + (".dll" if IS_WINDOWS else ".so"))
         args = ["build", src.relative_to(ROOT).as_posix(), "-build-mode:shared",
                 f"-out:{lib.relative_to(ROOT).as_posix()}"]
-        if ns.release:
-            args.append("-o:speed")
+        args.append(f"-o:{ns.opt}")
         if linker_flags := _cr_math_linker_flags():
             args.append(f"-extra-linker-flags:{' '.join(linker_flags)}")
         args += ns.odin_args
@@ -830,6 +843,22 @@ def _capnp_shim_toolchain(env: dict) -> tuple[str, str] | None:
     return cxx, flags
 
 
+def _static_cxx_runtime_flags() -> list[str]:
+    """Linker flags for the C++ runtime of the static shim (Linux): libstdc++
+    and libgcc linked statically - the libstdc++ of the GCC version whose
+    headers the shim was compiled with (_capnp_shim_toolchain), which clang
+    doesn't search when it links C; pthread is still a library of its own in
+    the old sysroot's glibc. The binary then needs nothing but glibc."""
+    tc = _capnp_shim_toolchain(odin_env())
+    if tc is None:
+        die("the conda clang toolchain isn't on PATH - run this via `pixi run`")
+    header_dir = next(f[len("-isystem"):] for f in tc[1].split() if f.startswith("-isystem"))
+    gcc_dir = Path(header_dir).parent.parent  # lib/gcc/<triple>/<ver>/include/c++ -> <ver>
+    if not (gcc_dir / "libstdc++.a").exists():
+        die(f"{gcc_dir / 'libstdc++.a'} not found - the static C++ runtime the static shim needs")
+    return [f"-L{gcc_dir}", "-Wl,-Bstatic", "-lstdc++", "-Wl,-Bdynamic", "-static-libgcc", "-lpthread"]
+
+
 VCPKG_TRIPLET_DIR = BUILD_DIR / "vcpkg-triplets"  # generated, see _vcpkg_pixi_triplet
 VCPKG_PIXI_TRIPLET = "x64-linux-pixi"
 
@@ -955,9 +984,12 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
     for variant in variants:
         # Release for the static variant, matching capnp_dynamic.odin's foreign
         # import path and its reason: a Debug (/MTd) combined lib fails to link
-        # into an Odin exe with unresolved _CrtDbgReport.
+        # into an Odin exe with unresolved _CrtDbgReport. RelWithDebInfo for the
+        # DLL: optimized (and with vcpkg's release Cap'n Proto), still
+        # debuggable - a Debug shim made a capnp server request ~20 ms slower
+        # (PERFORMANCE.md, servers).
         build_dir = SHIM_DIR / ("build-static" if variant == "static" else "build")
-        config = "Release" if variant == "static" else "Debug"
+        config = "Release" if variant == "static" else "RelWithDebInfo"
         _drop_stale_build_dir(build_dir, env, target_cxx)
         configure = [
             "cmake", "-S", str(SHIM_DIR), "-B", str(build_dir),
@@ -1239,23 +1271,32 @@ def main() -> int:
 
     p = sub.add_parser("build", help="build the CLI binaries")
     p.add_argument("targets", nargs="*", help=f"default: {' '.join(TARGETS)}")
-    p.add_argument("--release", action="store_true", help="build with -o:speed")
+    p.add_argument("--opt", choices=OPT_LEVELS, default="speed", help="Odin optimization level (default: speed; minimal for debugging)")
     p.add_argument(
         "--capnp-link",
         choices=("dll", "static"),
         default="dll",
         help=(
-            "how monica-capnp-server links the Cap'n Proto shim: 'dll' (default,"
+            "how the Cap'n Proto targets link the shim: 'dll' (default,"
             " what you want while developing - the .dll is copied next to the exe)"
-            " or 'static', for a single self-contained binary. Both need"
+            " or 'static', for a single self-contained binary (needing only the system's"
+            " C library on Linux). Both need"
             " `capnp-shim` to have built the matching variant."
+        ),
+    )
+    p.add_argument(
+        "--no-capnp",
+        action="store_true",
+        help=(
+            "build monica-run without Cap'n Proto (-define:MONICA_CAPNP=false): plain"
+            " Odin, no shim needed, no sturdy refs (climate/soil services) in its documents"
         ),
     )
     p.set_defaults(fn=cmd_build)
 
     p = sub.add_parser("build-plugin", help="build module plugin libraries (plugins/, tests/plugins/) into build/plugins/")
     p.add_argument("plugins", nargs="*", help="default: all")
-    p.add_argument("--release", action="store_true", help="build with -o:speed")
+    p.add_argument("--opt", choices=OPT_LEVELS, default="speed", help="Odin optimization level (default: speed; minimal for debugging)")
     p.set_defaults(fn=cmd_build_plugin)
 
 
@@ -1266,7 +1307,7 @@ def main() -> int:
     p.add_argument(
         "--static",
         action="store_true",
-        help="build the combined static lib (Release) instead of the DLL (Debug)",
+        help="build the combined static lib (Release) instead of the DLL (RelWithDebInfo)",
     )
     p.add_argument("--all", action="store_true", help="build both variants")
     p.set_defaults(fn=cmd_capnp_shim)

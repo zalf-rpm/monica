@@ -38,7 +38,7 @@ All pins live in **`versions.json`**, which `odinw.py`, `../flake.nix` and the
    tests the pixi path on **Linux and Windows**, plus Nix and Docker. The
    Windows job is the only place the Windows side is actually compiled and
    linked, so wait for it to pass.
-5. If numerics could be affected (new Odin compiler, new libm, `-o:speed`), run
+5. If numerics could be affected (new Odin compiler, new libm, another `-o` level), run
    `diff_vs_cpp.sh` against the C++ MONICA. The port's acceptance criterion is
    byte-identical CSV (`CONVENTIONS.md` §1).
 
@@ -88,6 +88,8 @@ Watch out for:
 - **Your local vcpkg checkout** must be at least as new as the baseline. In
   manifest mode the override is resolved against the checkout's own versions
   database. `check-pins` reports this as `capnproto vcpkg version`.
+- **CI** checks vcpkg out at `vcpkg_baseline` (`.github/workflows/odin.yml`), so
+  moving the baseline also moves the vcpkg tool CI bootstraps.
 - **Nix:** `flake.nix` takes nixpkgs' `capnproto` recipe and swaps in our
   source. For a version far from what nixpkgs ships, the recipe may need
   adjustments (patches, CMake flags); `nix build` will show it. When our version

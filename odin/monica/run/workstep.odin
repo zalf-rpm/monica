@@ -30,6 +30,7 @@
 package run
 
 import clim "../../support/climate"
+import "../names"
 import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -65,7 +66,7 @@ Workstep_Type :: enum {
 // C++: struct SowingData
 Sowing_Data :: struct {
 	is_valid:                       bool,
-	sowing_date:                    d.Date,
+	sowing_date:                    d.Date, // set by an automatic sowing (not read: the workstep has "date")
 	harvest_date:                   d.Date,
 	is_perennial_crop:              Maybe(bool),
 	crop_params:                    p.Crop_Parameters,
@@ -92,13 +93,13 @@ Sowing_Data :: struct {
 // simply doesn't repeat sowing_merge's already-done "initialKcb" parse.
 Transplant_Data :: struct {
 	using sowing:          Sowing_Data,
-	initial_stage:         int `unit:"" unit_guess:"high"`, // C++ default: 2 (size_t)
-	initial_gdd:           f64 `unit:"°C d" unit_guess:"high"`,
-	init_root_mass:        f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_leaf_mass:        f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_shoot_mass:       f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
-	init_lai:              f64 `unit:"m2 m-2" unit_guess:"high"`,
-	post_transplant_delay: int `unit:"d" unit_guess:"high"`,
+	initial_stage:           int `unit:"" unit_guess:"high"`, // C++ default: 2 (size_t)
+	initial_temperature_sum: f64 `unit:"°C d" unit_guess:"high"`,
+	initial_root_biomass:    f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_leaf_biomass:    f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_shoot_biomass:   f64 `unit:"kgDM ha-1" unit_guess:"medium"`,
+	initial_lai:             f64 `unit:"m2 m-2" unit_guess:"high"`,
+	post_transplant_delay:   int `unit:"d" unit_guess:"high"`,
 }
 
 // C++: struct AutomaticSowingData : SowingData
@@ -117,14 +118,14 @@ Automatic_Sowing_Data :: struct {
 	earliest_date:                 d.Date,
 	latest_date:                   d.Date,
 	abs_latest_date:               d.Date,
-	min_temp_threshold:            f64 `unit:"°C" unit_guess:"high"`,
-	days_in_temp_window:           int `unit:"d" unit_guess:"high"`,
-	min_percent_asw:               f64 `unit:"%" unit_guess:"high"`,
-	max_percent_asw:               f64 `unit:"%" unit_guess:"high"`, // C++ default: 100
-	max_3day_precip_sum:           f64 `unit:"mm" unit_guess:"high"`,
-	max_current_day_precip_sum:    f64 `unit:"mm" unit_guess:"high"`,
-	temp_sum_above_base_temp:      f64 `unit:"°C d" unit_guess:"high"`,
-	base_temp:                     f64 `unit:"°C" unit_guess:"high"`,
+	min_temperature:               f64 `unit:"°C" unit_guess:"high"`,
+	days_in_temperature_window:    int `unit:"d" unit_guess:"high"`,
+	min_asw:                       f64 `unit:"0-1"`, // of the available soil water (the top layer's); the C++'s min-%-asw
+	max_asw:                       f64 `unit:"0-1"`, // C++ default: 100 %
+	max_precip_3_days:             f64 `unit:"mm" unit_guess:"high"`,
+	max_precip_current_day:        f64 `unit:"mm" unit_guess:"high"`,
+	temperature_sum_above_base:    f64 `unit:"°C d" unit_guess:"high"`,
+	base_temperature:              f64 `unit:"°C" unit_guess:"high"`,
 	check_for_soil_temperature:    bool,
 	soil_depth_for_averaging:      f64 `unit:"m" unit_guess:"high"`, // C++ default: 0.30
 	days_in_soil_temp_window:      int `unit:"d" unit_guess:"high"`,
@@ -136,24 +137,24 @@ Automatic_Sowing_Data :: struct {
 
 // C++: struct HarvestData
 Harvest_Data :: struct {
-	sowing:                    ^Sowing_Data, // non-owning, points into another workstep's variant payload
-	exported:                  bool, // C++ default: true
-	spec:                      core.Harvest_Spec,
-	opt_carb_mgmt_data:        core.Harvest_Opt_Carbon_Management_Data,
-	incorporate_into_layer_no: int `unit:"layer#" unit_guess:"medium"`, // C++ default: 1
+	sowing:             ^Sowing_Data, // non-owning, points into another workstep's variant payload
+	export:             bool, // C++ default: true
+	spec:               core.Harvest_Spec,
+	opt_carb_mgmt_data: core.Harvest_Opt_Carbon_Management_Data,
+	layer:              int `unit:"layer#" unit_guess:"medium"`, // C++ default: 1
 }
 
 // C++: struct AutomaticHarvestData : HarvestData
 Automatic_Harvest_Data :: struct {
 	using harvest:              Harvest_Data,
-	harvest_time:               string, // C++ default: "maturity"
-	latest_date:                d.Date,
-	abs_latest_date:            d.Date,
-	min_percent_asw:            f64 `unit:"%" unit_guess:"high"`,
-	max_percent_asw:            f64 `unit:"%" unit_guess:"high"`, // C++ default: 999
-	max_3day_precip_sum:        f64 `unit:"mm" unit_guess:"high"`, // C++ default: 9999
-	max_current_day_precip_sum: f64 `unit:"mm" unit_guess:"high"`, // C++ default: 9999
-	crop_harvested:             bool,
+	harvest_time:           string, // C++ default: "maturity"
+	latest_date:            d.Date,
+	abs_latest_date:        d.Date,
+	min_asw:                f64 `unit:"0-1"`, // of the available soil water (the top layer's); the C++'s min-%-asw
+	max_asw:                f64 `unit:"0-1"`, // C++ default: 999 %
+	max_precip_3_days:      f64 `unit:"mm" unit_guess:"high"`, // C++ default: 9999
+	max_precip_current_day: f64 `unit:"mm" unit_guess:"high"`, // C++ default: 9999
+	crop_harvested:         bool,
 }
 
 // C++: struct CuttingData - CuttingData::Value/Unit/CL are hoisted into
@@ -163,25 +164,25 @@ Cutting_Data :: struct {
 	organ_id_2_cutting_spec:            map[int]core.Cutting_Value,
 	organ_id_2_biom_after_cutting:      map[int]f64,
 	organ_id_2_export_fraction:         map[int]f64,
-	cut_max_assimilation_rate_fraction: f64 `unit:"0-1" unit_guess:"high"`, // C++ default: 1.0
+	max_assimilation_rate_after_cut:    f64 `unit:"0-1" unit_guess:"high"`, // of the rate before the cut; the C++'s cut-max-assimilation-rate (in %, default 100)
 }
 
 // C++: struct MineralFertilizationData
 Mineral_Fertilization_Data :: struct {
-	partition: p.Mineral_Fertilizer_Parameters,
-	amount:    f64 `unit:"kgN ha-1" unit_guess:"high"`,
+	fertilizer: p.Mineral_Fertilizer_Parameters,
+	amount:     f64 `unit:"kgN ha-1" unit_guess:"high"`,
 	// NOT in the C++: placed fertiliser, e.g. injected anhydrous ammonia.
 	// at_layer is 1-based, 0 = into the top layer as usual; or the depth [m]
 	// of the layer, used if at_layer isn't given (0 = the top layer). As
 	// Irrigation_Data's.
-	at_layer:  int `unit:"layer#" unit_guess:"medium"`,
-	depth:     f64 `unit:"m"`,
+	layer: int `unit:"layer#" unit_guess:"medium"`,
+	depth: f64 `unit:"m"`,
 }
 
 // C++: struct NDemandFertilizationData
 N_Demand_Fertilization_Data :: struct {
 	initial_date:       d.Date,
-	partition:          p.Mineral_Fertilizer_Parameters,
+	fertilizer:         p.Mineral_Fertilizer_Parameters,
 	n_demand:           f64 `unit:"kgN ha-1" unit_guess:"high"`,
 	depth:              f64 `unit:"m" unit_guess:"high"`,
 	stage:              int `unit:"" unit_guess:"high"`, // C++ default: 1
@@ -190,10 +191,10 @@ N_Demand_Fertilization_Data :: struct {
 
 // C++: struct OrganicFertilizationData
 Organic_Fertilization_Data :: struct {
-	params:                    p.Organic_Matter_Parameters,
-	amount:                    f64 `unit:"kgFM ha-1" unit_guess:"high"`,
-	incorporation:             bool,
-	incorporate_into_layer_no: int `unit:"layer#" unit_guess:"medium"`, // C++ default: 1
+	fertilizer:    p.Organic_Matter_Parameters,
+	amount:        f64 `unit:"kgFM ha-1" unit_guess:"high"`,
+	incorporation: bool,
+	layer:         int `unit:"layer#" unit_guess:"medium"`, // C++ default: 1
 }
 
 // C++: struct TillageData
@@ -203,14 +204,14 @@ Tillage_Data :: struct {
 
 // C++: struct IrrigationData
 Irrigation_Data :: struct {
-	amount:   f64 `unit:"mm" unit_guess:"high"`,
-	params:   p.Irrigation_Parameters,
+	amount: f64 `unit:"mm" unit_guess:"high"`,
+	params: p.Irrigation_Parameters,
 	// NOT in the C++ master (the AMEI branch's "atLayer", which never reached
 	// the soil column there): subsurface irrigation, e.g. buried drip lines.
 	// at_layer is 1-based, 0 = at the surface as usual; or the depth [m] of the
 	// layer, used if at_layer isn't given (0 = at the surface).
-	at_layer: int `unit:"layer#" unit_guess:"medium"`,
-	depth:    f64 `unit:"m"`,
+	layer: int `unit:"layer#" unit_guess:"medium"`,
+	depth: f64 `unit:"m"`,
 }
 
 // C++: struct AutomaticIrrigationData
@@ -274,8 +275,8 @@ Workstep_Data :: union {
 Workstep :: struct {
 	date:                             d.Date,
 	abs_date:                         d.Date,
-	apply_no_of_days_after_event:     int `unit:"d" unit_guess:"high"`,
-	after_event:                      string,
+	days:                             int `unit:"d" unit_guess:"high"`,
+	after:                            string,
 	days_after_event_count:           int `unit:"d" unit_guess:"high"`,
 	days_after_event_count_activated: bool,
 	is_active:                        bool, // C++ default: true
@@ -365,13 +366,13 @@ organ_name_from_id :: proc(organ_id: int) -> string {
 // C++: bool workstep::isSoilMoistureOk(MonicaModel*, double, double)
 is_soil_moisture_ok :: proc(
 	model: ^core.Monica_Model,
-	min_percent_asw, max_percent_asw: f64,
+	min_asw, max_asw: f64, // fractions of the available soil water
 ) -> bool {
 	pwp := model.soil_column.layers[0].permanent_wilting_point
-	sm := max(0.0, model.soil_column.layers[0].soil_moisture_m3 - pwp)
+	sm := max(0.0, model.soil_column.layers[0].moisture - pwp)
 	asw := model.soil_column.layers[0].field_capacity - pwp
-	current_percent_asw := sm / asw * 100.0
-	return min_percent_asw <= current_percent_asw && current_percent_asw <= max_percent_asw
+	current_asw := sm / asw
+	return min_asw <= current_asw && current_asw <= max_asw
 }
 
 // C++: bool workstep::isPrecipitationOk(const vector<map<ACD,double>>&,
@@ -381,15 +382,16 @@ is_soil_moisture_ok :: proc(
 // unclamped `climateData.rbegin(), climateData.rbegin() + 3` - reproduced
 // as-is; both sides only ever call this well past day 3 of a real run.
 is_precipitation_ok :: proc(
-	climate_data: [dynamic]map[clim.ACD]f64,
+	climate_data: [dynamic][clim.ACD]f64,
+	present: bit_set[clim.ACD],
 	max3day_precip_sum: f64,
 	max_current_day_precip_sum: f64,
 ) -> bool {
 	n := len(climate_data)
 	psum3d := 0.0
 	for i := n - 1; i >= n - 3; i -= 1 {
-		if v, ok := climate_data[i][.precip]; ok {
-			psum3d += v
+		if .precip in present {
+			psum3d += climate_data[i][.precip]
 		}
 	}
 	currentp := climate_data[n - 1][.precip]
@@ -398,18 +400,19 @@ is_precipitation_ok :: proc(
 
 // C++: Errors workstep::mergeCommon(Workstep*, json11::Json)
 workstep_merge_common :: proc(ws: ^Workstep, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Workstep, j)
 	res := p.default_merge(ws, j, workstep_merge_common)
 
 	jx.set_iso_date_value(&ws.date, j, "date")
 	// at is a shortcut for after=event and days=1
 	at := jx.string_value(j, "at")
 	if at != "" {
-		ws.after_event = at
-		ws.apply_no_of_days_after_event = 1
+		ws.after = at
+		ws.days = 1
 	}
-	jx.set_int_value(&ws.apply_no_of_days_after_event, j, "days")
-	jx.set_string_value(&ws.after_event, j, "after")
-	jx.set_bool_value(&ws.run_at_start_of_day, j, "runAtStartOfDay")
+	jx.set_int_value(&ws.days, j, "days")
+	jx.set_string_value(&ws.after, j, "after")
+	jx.set_bool_value(&ws.run_at_start_of_day, j, "run_at_start_of_day")
 
 	return res
 }
@@ -422,12 +425,12 @@ workstep_apply_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool 
 
 // C++: bool workstep::conditionCommon(Workstep*, MonicaModel*)
 workstep_condition_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
-	if ws.after_event == "" || ws.apply_no_of_days_after_event <= 0 {
+	if ws.after == "" || ws.days <= 0 {
 		return false
 	}
 
-	_, curr_ok := model.current_events[ws.after_event]
-	_, prev_ok := model.previous_days_events[ws.after_event]
+	_, curr_ok := model.current_events[ws.after]
+	_, prev_ok := model.previous_days_events[ws.after]
 
 	if ws.days_after_event_count_activated {
 		ws.days_after_event_count += 1
@@ -435,7 +438,7 @@ workstep_condition_common :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> b
 		ws.days_after_event_count_activated = true
 	}
 
-	return ws.days_after_event_count == ws.apply_no_of_days_after_event
+	return ws.days_after_event_count == ws.days
 }
 
 // C++: bool workstep::reinitCommon(Workstep*, Date, bool, bool)
@@ -616,15 +619,15 @@ workstep_is_active :: proc(ws: ^Workstep) -> bool {
 workstep_apply :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 	switch _ in ws.data {
 	case Sowing_Data:
-		return sowing_apply(&ws.data.(Sowing_Data), ws, model)
+		return sowing_apply(&ws.data.(Sowing_Data), ws, model, model.allocator)
 	case Automatic_Sowing_Data:
-		return automatic_sowing_apply(&ws.data.(Automatic_Sowing_Data), ws, model)
+		return automatic_sowing_apply(&ws.data.(Automatic_Sowing_Data), ws, model, model.allocator)
 	case Transplant_Data:
-		return transplant_apply(&ws.data.(Transplant_Data), ws, model)
+		return transplant_apply(&ws.data.(Transplant_Data), ws, model, model.allocator)
 	case Harvest_Data:
-		return harvest_apply(&ws.data.(Harvest_Data), ws, model)
+		return harvest_apply(&ws.data.(Harvest_Data), ws, model, model.allocator)
 	case Automatic_Harvest_Data:
-		return automatic_harvest_apply(&ws.data.(Automatic_Harvest_Data), ws, model)
+		return automatic_harvest_apply(&ws.data.(Automatic_Harvest_Data), ws, model, model.allocator)
 	case Cutting_Data:
 		return cutting_apply(&ws.data.(Cutting_Data), ws, model)
 	case Mineral_Fertilization_Data:
@@ -748,38 +751,33 @@ workstep_register_daily_function :: proc(
 // nil worksteps the same way cultivation-method.cpp's `if (!ws) continue;`
 // does.
 make_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep {
-	type := jx.string_value_of(jx.get(j, "type"))
-
-	switch type {
-	case "Sowing", "Seed":
+	_, kind, _ := names.workstep_type(jx.string_value_of(jx.get(j, "type")))
+	#partial switch kind {
+	case .Sowing:
 		return make_sowing_workstep(j, allocator)
-	case "Transplant":
+	case .Transplant:
 		return make_transplant_workstep(j, allocator)
-	case "AutomaticSowing":
+	case .Automatic_Sowing:
 		return make_automatic_sowing_workstep(j, allocator)
-	case "Harvest":
+	case .Harvest:
 		return make_harvest_workstep(j, allocator)
-	case "AutomaticHarvest":
+	case .Automatic_Harvest:
 		return make_automatic_harvest_workstep(j, allocator)
-	case "Cutting":
+	case .Cutting:
 		return make_cutting_workstep(j, allocator)
-	case "MineralFertilization", "MineralFertiliserApplication":
-		// deprecated name
+	case .Mineral_Fertilization:
 		return make_mineral_fertilization_workstep(j, allocator)
-	case "NDemandFertilization":
+	case .N_Demand_Fertilization:
 		return make_n_demand_fertilization_workstep(j, allocator)
-	case "OrganicFertilization", "OrganicFertiliserApplication":
-		// deprecated name
+	case .Organic_Fertilization:
 		return make_organic_fertilization_workstep(j, allocator)
-	case "Tillage", "TillageApplication":
-		// deprecated name
+	case .Tillage:
 		return make_tillage_workstep(j, allocator)
-	case "Irrigation", "IrrigationApplication":
-		// deprecated name
+	case .Irrigation_Workstep:
 		return make_irrigation_workstep(j, allocator)
-	case "AutomaticIrrigation":
+	case .Automatic_Irrigation:
 		return make_automatic_irrigation_workstep(j, allocator)
-	case "SetValue":
+	case .Set_Value:
 		return make_set_value_workstep(j, allocator)
 	}
 

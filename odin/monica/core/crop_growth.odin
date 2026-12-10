@@ -34,9 +34,9 @@ Crop_Growth :: struct {
 Growth_In :: struct {
 	assimilates:                 f64 `unit:"kgCH2O ha-1" src:"Photosynthesis"`,
 	k_tkc:                       f64 `unit:"1" src:"Photosynthesis"`,
-	crop_heat_redux:             f64 `unit:"0-1" src:"Stress"`,
+	crop_heat_reduction:         f64 `unit:"0-1" src:"Stress"`,
 	drought_impact_on_fertility: f64 `unit:"0-1" src:"Stress"`,
-	crop_n_redux:                f64 `unit:"0-1" src:"N_Status"`,
+	crop_n_reduction:            f64 `unit:"0-1" src:"N_Status"`,
 	critical_n_concentration:    f64 `unit:"kgN kgDM-1" src:"N_Status"`,
 	target_n_concentration:      f64 `unit:"kgN kgDM-1" src:"N_Status"`,
 	developmental_stage:         int `unit:"" src:"Phenology"`,
@@ -44,11 +44,11 @@ Growth_In :: struct {
 	n_concentration_root:        f64 `unit:"kgN kgDM-1" src:"N_Uptake" lag:"1d"`,
 	// N uptake's, read in place before N uptake runs (so yesterday's); growth
 	// subtracts the dead roots' N and returns the new value
-	total_biomass_n_content:     f64 `unit:"kgN ha-1" src:"N_Uptake" lag:"1d"`,
-	no_of_organs:                int `unit:"" src:"crop parameters"`,
-	storage_organ:               int `unit:"" src:"crop parameters"`, // the organ index
-	time_step:                   f64 `unit:"d"`,
-	max_crop_n_demand:           f64 `unit:"kgN ha-1" src:"crop module parameters"`, // per day
+	total_biomass_n_content: f64 `unit:"kgN ha-1" src:"N_Uptake" lag:"1d"`,
+	no_of_organs:            int `unit:"" src:"crop parameters"`,
+	storage_organ:           int `unit:"" src:"crop parameters"`, // the organ index
+	time_step:               f64 `unit:"d"`,
+	max_crop_n_demand:       f64 `unit:"kgN ha-1" src:"crop module parameters"`, // per day
 }
 
 // Fills Growth_In from the crop (crop_module_step and the test drivers).
@@ -56,9 +56,9 @@ growth_in :: proc(cm: ^Crop_Module, n_concentration_root: f64) -> Growth_In {
 	return {
 		assimilates = cm.assimilates,
 		k_tkc = cm.k_tkc,
-		crop_heat_redux = cm.crop_heat_redux,
+		crop_heat_reduction = cm.crop_heat_reduction,
 		drought_impact_on_fertility = cm.drought_impact_on_fertility,
-		crop_n_redux = cm.crop_n_redux,
+		crop_n_reduction = cm.crop_n_reduction,
 		critical_n_concentration = cm.critical_n_concentration,
 		target_n_concentration = cm.target_n_concentration,
 		developmental_stage = cm.developmental_stage,
@@ -98,7 +98,7 @@ growth_step :: proc(
 	assimilate_partitioning_coeff_arr := cultivar_ps.assimilate_partitioning_coeff
 	assimilate_reallocation := species_ps.assimilate_reallocation
 	organ_senescence_rate := cultivar_ps.organ_senescence_rate
-	perennial := cultivar_ps.perennial
+	perennial := cultivar_ps.is_perennial_crop
 	stage_temperature_sum := cultivar_ps.stage_temperature_sum
 	storage_organ := species_ps.storage_organ
 	// N uptake's, updated here by the dead roots' N and returned
@@ -113,16 +113,16 @@ growth_step :: proc(
 	g.net_photosynthesis = input.assimilates
 	// TMP_Regulatory_factor: computed but never read again afterward in the
 	// C++ either - a genuine dead store, kept for fidelity.
-	tmp_regulatory_factor := species_ps.stage_mobil_from_storage_coeff[input.developmental_stage]
+	tmp_regulatory_factor := species_ps.stage_mobilization_from_storage_coeff[input.developmental_stage]
 	if input.developmental_stage == 1 {
 		tmp_regulatory_factor =
-			species_ps.stage_mobil_from_storage_coeff[input.developmental_stage] * input.k_tkc
+			species_ps.stage_mobilization_from_storage_coeff[input.developmental_stage] * input.k_tkc
 	}
 	_ = tmp_regulatory_factor
 
 	mobilization_from_storage :=
 		g.organ_biomass[input.storage_organ] *
-		species_ps.stage_mobil_from_storage_coeff[input.developmental_stage] *
+		species_ps.stage_mobilization_from_storage_coeff[input.developmental_stage] *
 		input.k_tkc
 
 	g.reserve_assimilate_pool = 0.0
@@ -149,11 +149,11 @@ growth_step :: proc(
 		if storage_organ[i_organ] {
 			assimilate_partitioning_coeff_old =
 				assimilate_partitioning_coeff_old *
-				input.crop_heat_redux *
+				input.crop_heat_reduction *
 				input.drought_impact_on_fertility
 			assimilate_partitioning_coeff =
 				assimilate_partitioning_coeff *
-				input.crop_heat_redux *
+				input.crop_heat_reduction *
 				input.drought_impact_on_fertility
 		}
 
@@ -199,7 +199,7 @@ growth_step :: proc(
 							((assimilate_partitioning_coeff - assimilate_partitioning_coeff_old) *
 									(input.current_temperature_sum[input.developmental_stage] /
 											stage_temperature_sum[input.developmental_stage]))) *
-					input.crop_n_redux // [kg CH2O ha-1]
+					input.crop_n_reduction // [kg CH2O ha-1]
 
 				use_mobilization_from_storage := true
 				if use_mobilization_from_storage {
@@ -211,10 +211,10 @@ growth_step :: proc(
 												assimilate_partitioning_coeff_old) *
 											(input.current_temperature_sum[input.developmental_stage] /
 													stage_temperature_sum[input.developmental_stage]))) *
-							input.crop_n_redux
+							input.crop_n_reduction
 					} else {
 						g.organ_growth_increment[i_organ] -=
-							mobilization_from_storage * input.crop_n_redux
+							mobilization_from_storage * input.crop_n_reduction
 						g.organ_growth_increment[i_organ] +=
 							mobilization_from_storage *
 							(assimilate_partitioning_coeff_old +
@@ -222,7 +222,7 @@ growth_step :: proc(
 												assimilate_partitioning_coeff_old) *
 											(input.current_temperature_sum[input.developmental_stage] /
 													stage_temperature_sum[input.developmental_stage]))) *
-							input.crop_n_redux
+							input.crop_n_reduction
 					}
 				}
 			}
@@ -339,7 +339,7 @@ growth_limit_n_demand :: proc(g: ^Crop_Growth, ps: ^p.Crop_Parameters, input: Gr
 
 	// Limiting the maximum N-uptake to 26-13*10^-14 mol/cm root/sec
 	g.max_n_uptake =
-		species_ps.max_n_uptake_param -
+		species_ps.max_n_uptake_parameter -
 		(input.current_total_temperature_sum / input.total_temperature_sum) // [kg m root-1]
 
 	if (g.crop_n_demand / 10000.0) > (input.total_root_length * g.max_n_uptake * input.time_step) {
@@ -379,9 +379,9 @@ growth_cut :: proc(
 ) {
 	organs := organs
 	if len(organs) == 0 {
-		for yc in ps.cultivar_params.organ_ids_for_cutting {
+		for yc in ps.cultivar_params.cutting_components {
 			organs[yc.organ_id - 1] = Cutting_Value {
-				value = yc.yield_percentage,
+				value = yc.share,
 			}
 		}
 	}

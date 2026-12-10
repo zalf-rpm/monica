@@ -25,7 +25,7 @@
   },
   "vcpkg_baseline": "9e593bb18ea69cc5095e012465dcd675a822ed0d",
   "cpp_reference": {
-    "commit": "f66e0661de62e66ecc2bc815ec013229cf851d11",
+    "commit": "e3dec48f2037f7e9985ba45c6816412faa2d33b1",
     "ignore": [
       "hohenfinow2/sim-min-ic"
     ],
@@ -39,7 +39,7 @@
     "sources": {
       "SoilTemperatureModels": {
         "url": "https://github.com/AgriculturalModelExchangeInitiative/SoilTemperatureModels.git",
-        "commit": "a41686b02e42776f5a5e7fb3e259742e795e2c86",
+        "commit": "a227b1515eed1ac4ef94c295aeae7310a4ffc109",
         "path": "Models",
         "packages": [
           "Monica_SoilTemp",
@@ -55,7 +55,7 @@
       },
       "EvapoTranspirationModels": {
         "url": "https://github.com/AgriculturalModelExchangeInitiative/EvapoTranspirationModels.git",
-        "commit": "7f1aa35ef3c006193c27ccdd95cd82a00f741cd7",
+        "commit": "d9e950e4faea5b2bdc309f32fee9adf99ef76cb4",
         "path": "Monica",
         "packages": ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration", "Monica_Reference_Evapotranspiration", "Monica_Reference_Evapotranspiration_plus"]
       }

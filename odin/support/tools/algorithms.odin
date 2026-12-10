@@ -28,6 +28,21 @@ is_even :: proc(v: int) -> bool {
 	return v % 2 == 0
 }
 
+// 10^n. 10^0 .. 10^22 are exact doubles, and cr_math.pow is correctly rounded,
+// so the table gives the same bits as cr_math.pow(10, n) - without a call per
+// output value (round_or_not, PERFORMANCE.md O4). Other n: cr_math.pow.
+pow10 :: proc(n: int) -> f64 {
+	@(static, rodata)
+	table := [23]f64 {
+		1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+		1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+	}
+	if n >= 0 && n < len(table) {
+		return table[n]
+	}
+	return cr_math.pow(f64(10), f64(n))
+}
+
 // C++: template<typename T, is_floating_point> std::optional<T> round_to_digits(T value, int digits)
 //
 // Returns (value, false) where the C++ returns nullopt.
@@ -36,7 +51,7 @@ round_to_digits :: proc(value: f64, digits: int) -> (f64, bool) {
 		return 0, false
 	}
 	v := value
-	factor := cr_math.pow(f64(10), f64(abs(digits)))
+	factor := pow10(abs(digits))
 	if !is_finite(factor) || factor == 0 {
 		return 0, false
 	}
@@ -70,17 +85,17 @@ round :: proc(value: f64, round_to_digits_ := 0) -> f64 {
 // C++: double Tools::floor(double value, int digits, bool trailingDigits)
 floor :: proc(value: f64, digits := 0, trailing_digits := true) -> f64 {
 	if trailing_digits {
-		return math.floor(value * cr_math.pow(f64(10), f64(digits))) / cr_math.pow(f64(10), f64(digits))
+		return math.floor(value * pow10(digits)) / pow10(digits)
 	}
-	return math.floor(value / cr_math.pow(f64(10), f64(digits))) * cr_math.pow(f64(10), f64(digits))
+	return math.floor(value / pow10(digits)) * pow10(digits)
 }
 
 // C++: double Tools::ceil(double value, int digits, bool trailingDigits)
 ceil :: proc(value: f64, digits := 0, trailing_digits := true) -> f64 {
 	if trailing_digits {
-		return math.ceil(value * cr_math.pow(f64(10), f64(digits))) / cr_math.pow(f64(10), f64(digits))
+		return math.ceil(value * pow10(digits)) / pow10(digits)
 	}
-	return math.ceil(value / cr_math.pow(f64(10), f64(digits))) * cr_math.pow(f64(10), f64(digits))
+	return math.ceil(value / pow10(digits)) * pow10(digits)
 }
 
 // C++: template<typename ReturnType> ReturnType shiftDecimalPointRight(double value, uint8_t digits)
@@ -88,12 +103,12 @@ ceil :: proc(value: f64, digits := 0, trailing_digits := true) -> f64 {
 // The int specialisation. C++ double->int conversion truncates toward zero, as
 // does Odin's, so this matches.
 shift_decimal_point_right_int :: proc(value: f64, digits: u8) -> int {
-	return int(value * cr_math.pow(f64(10), f64(digits)))
+	return int(value * pow10(int(digits)))
 }
 
 // C++: template<typename ReturnType> ReturnType shiftDecimalPointLeft(double value, uint8_t digits)
 shift_decimal_point_left_int :: proc(value: f64, digits: u8) -> int {
-	return int(value / cr_math.pow(f64(10), f64(digits)))
+	return int(value / pow10(int(digits)))
 }
 
 // C++: int Tools::integerRound1stDigit(int value)

@@ -26,6 +26,7 @@ import p "../params"
 import "../soil"
 import libc "core:c/libc"
 import "core:fmt"
+import "core:math"
 import "../../support/cr_math"
 
 STOMATA_RESISTANCE :: 100 // FAO default value [s m-1]
@@ -50,7 +51,7 @@ Soil_Moisture :: struct {
 	capillary_water70:            [dynamic]f64 `unit:"mm"`,
 	evaporation:                  [dynamic]f64 `unit:"mm"`,
 	evapotranspiration:           [dynamic]f64 `unit:"mm"`,
-	field_capacity_below_m3_m3:   f64 `unit:"m3 m-3" unit_guess:"high"`,
+	field_capacity_below:         f64 `unit:"m3 m-3" unit_guess:"high"`,
 	gravitational_water:          [dynamic]f64 `unit:"mm" unit_guess:"high"`,
 	groundwater_added:            f64 `unit:"mm" unit_guess:"high"`,
 	groundwater_table_layer:      int `unit:"layer#" unit_guess:"high"`, // C++ size_t
@@ -59,24 +60,23 @@ Soil_Moisture :: struct {
 	interception:                 f64 `unit:"mm" unit_guess:"low"`,
 	kc_factor:                    f64 `unit:"1"`,
 	lambda_below:                 f64 `unit:"1" unit_guess:"high"`,
-	layer_thickness_m:            f64 `unit:"m" unit_guess:"high"`,
+	layer_thickness:              f64 `unit:"m" unit_guess:"high"`,
 	leaching_depth_layer_idx:     int `unit:"layer#" unit_guess:"high"`,
-	net_precipitation_mm:         f64 `unit:"mm" unit_guess:"high"`,
+	net_precipitation:            f64 `unit:"mm" unit_guess:"high"`,
 	last_wetting_was_rain:        bool,
 	ke:                           f64 `unit:"1"`,
-	irrig_fw_event:               f64 `unit:"0-1"`,
-	irrig_is_drip_event:          bool,
+	irrigation_wetted_fraction:   f64 `unit:"0-1"`,
+	irrigation_is_drip:           bool,
 	net_radiation:                f64 `unit:"MJ m-2"`,
-	soil_coverage_percent:        f64 `unit:"0-1"`,
+	soil_coverage:                f64 `unit:"0-1"`,
 	percolation_rate:             [dynamic]f64 `unit:"mm d-1"`,
 	reference_evapotranspiration: f64 `unit:"mm"`,
 	residual_evapotranspiration:  [dynamic]f64 `unit:"mm"`,
-	soil_moisture_below_m3_m3:    f64 `unit:"m3 m-3" unit_guess:"high"`,
-	soil_moisture_crit:           f64 `unit:"m3 m-3" unit_guess:"low"`,
+	moisture_below:               f64 `unit:"m3 m-3" unit_guess:"high"`,
 	soil_moisture_deficit:        f64 `unit:"m3 m-3"`,
-	pore_volume_below_m3_m3:      f64 `unit:"m3 m-3" unit_guess:"high"`,
-	surface_run_off:              f64 `unit:"mm"`,
-	sum_surface_run_off:          f64 `unit:"mm" unit_guess:"high"`,
+	pore_volume_below:            f64 `unit:"m3 m-3" unit_guess:"high"`,
+	surface_runoff:               f64 `unit:"mm"`,
+	sum_surface_runoff:           f64 `unit:"mm" unit_guess:"high"`,
 	total_water_removal:          f64 `unit:"m3" unit_guess:"low"`,
 	transpiration:                [dynamic]f64 `unit:"mm"`,
 	water_flux_below:             f64 `unit:"mm" unit_guess:"high"`,
@@ -105,7 +105,7 @@ make_soil_moisture :: proc(
 ) -> Soil_Moisture {
 	sm: Soil_Moisture
 	sm.kc_factor = 0.6
-	sm.irrig_fw_event = 1.0
+	sm.irrigation_wetted_fraction = 1.0
 	sm.reference_evapotranspiration = 6.0
 
 	sm.soil_column = soil_column
@@ -130,15 +130,15 @@ make_soil_moisture :: proc(
 	resize(&sm.residual_evapotranspiration, no_of_mois_layers)
 	resize(&sm.transpiration, no_of_mois_layers)
 
-	sm.layer_thickness_m = layer_thickness
+	sm.layer_thickness = layer_thickness
 	sm.leaching_depth_layer_idx =
-		int(libc.floor(0.5 + (sm.env_params.leaching_depth_m / layer_thickness))) - 1
+		int(libc.floor(0.5 + (sm.env_params.leaching_depth / layer_thickness))) - 1
 
 	initialize_snow_component(&sm.snow_component, sc, &sm.mod_params)
 	initialize_frost_component(
 		&sm.frost_component,
 		sc,
-		sm.mod_params.hydraulic_conductivity_redux,
+		sm.mod_params.hydraulic_conductivity_reduction,
 		sm.env_params.time_step,
 		allocator,
 	)
@@ -178,53 +178,53 @@ soil_moisture_step :: proc(
 	sc := sm.soil_column
 
 	for i in 0 ..< sm.no_of_soil_layers {
-		sc.layers[i].soil_water_flux = 0.0
+		sc.layers[i].water_flux = 0.0
 	}
 
-	sm.soil_moisture_below_m3_m3 = sc.layers[sm.no_of_soil_layers - 1].soil_moisture_m3
+	sm.moisture_below = sc.layers[sm.no_of_soil_layers - 1].moisture
 	sm.water_flux_below = 0.0
-	sm.field_capacity_below_m3_m3 = sc.layers[sm.no_of_soil_layers - 1].field_capacity
-	sm.pore_volume_below_m3_m3 = sc.layers[sm.no_of_soil_layers - 1].saturation
+	sm.field_capacity_below = sc.layers[sm.no_of_soil_layers - 1].field_capacity
+	sm.pore_volume_below = sc.layers[sm.no_of_soil_layers - 1].pore_volume
 	sm.lambda_below = sc.layers[sm.no_of_soil_layers - 1].lambda
 
 	dev_stage := 0
 	// C++: if (monica.isCropPlanted() && !monica.clearCropUponNextDay()): a
 	// harvested crop, whose step no longer runs, is no crop here
 	if crop.has_crop && !crop.being_cleared {
-		sm.soil_coverage_percent = crop.soil_coverage
+		sm.soil_coverage = crop.soil_coverage
 		sm.kc_factor = crop.kc_factor
 		dev_stage = crop.developmental_stage
 		if dev_stage > 0 {
-			sm.net_precipitation_mm = crop.net_precipitation
+			sm.net_precipitation = crop.net_precipitation
 		} else {
-			sm.net_precipitation_mm = precipitation_mm
+			sm.net_precipitation = precipitation_mm
 		}
 	} else {
-		sm.kc_factor = sm.mod_params.kc_factor
-		sm.net_precipitation_mm = precipitation_mm
-		sm.soil_coverage_percent = 0.0
+		sm.kc_factor = sm.mod_params.kc_factor_without_crop
+		sm.net_precipitation = precipitation_mm
+		sm.soil_coverage = 0.0
 	}
 
 	// Recalculates current depth of groundwater table
 	sm.groundwater_table_layer = sm.no_of_soil_layers + 2
 	for i := sm.no_of_soil_layers - 1;
 	    i >= 0 &&
-	    int(sc.layers[i].soil_moisture_m3 * 10000) == int(sc.layers[i].saturation * 10000); {
+	    int(sc.layers[i].moisture * 10000) == int(sc.layers[i].pore_volume * 10000); {
 		sm.groundwater_table_layer = i
 		i -= 1
 	}
 
-	oscill_ground_water_layer := int(groundwater_depth_m / sc.layers[0].layer_thickness_m)
+	oscill_ground_water_layer := int(groundwater_depth_m / sc.layers[0].thickness)
 	if (sm.groundwater_table_layer > oscill_ground_water_layer &&
 		   sm.groundwater_table_layer < sm.no_of_soil_layers + 2) ||
 	   sm.groundwater_table_layer >= sm.no_of_soil_layers + 2 {
 		sm.groundwater_table_layer = oscill_ground_water_layer
 	}
 
-	sc.groundwater_table_layer_idx = sm.groundwater_table_layer
+	sc.groundwater_table_layer = sm.groundwater_table_layer
 
 	// calculates snow layer water storage and release
-	calc_snow_layer(&sm.snow_component, avg_air_temp_deg_c, sm.net_precipitation_mm)
+	calc_snow_layer(&sm.snow_component, avg_air_temp_deg_c, sm.net_precipitation)
 
 	// Calculates frost and thaw depth and switches lambda
 	calc_soil_frost(&sm.frost_component, avg_air_temp_deg_c, sm.snow_component.snow_depth)
@@ -232,8 +232,11 @@ soil_moisture_step :: proc(
 	// calculates infiltration of water from surface
 	// NOTE(deviation): with infiltration_by_depth, what went straight into the
 	// layers below the top one (see infiltration)
-	deep_fill: [MAX_INFILTRATION_LAYERS]f64
-	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill[:])
+	deep_fill: []f64
+	if sm.mod_params.infiltration_by_depth {
+		deep_fill = make([]f64, sm.no_of_soil_layers, context.temp_allocator)
+	}
+	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill)
 
 	if 0.0 < groundwater_depth_m && groundwater_depth_m <= 10.0 {
 		percolation_with_groundwater(sm, oscill_ground_water_layer)
@@ -247,9 +250,9 @@ soil_moisture_step :: proc(
 	// boundaries of the layers it went to (soil transport moves solutes with it)
 	if sm.mod_params.infiltration_by_depth {
 		passed := 0.0
-		for j := min(MAX_INFILTRATION_LAYERS, sm.no_of_soil_layers) - 1; j >= 1; j -= 1 {
+		for j := len(deep_fill) - 1; j >= 1; j -= 1 {
 			passed += deep_fill[j]
-			sc.layers[j].soil_water_flux += passed
+			sc.layers[j].water_flux += passed
 		}
 	}
 
@@ -297,14 +300,11 @@ soil_moisture_step :: proc(
 	capillary_rise(sm, crop)
 }
 
-// the most layers infiltration_by_depth fills directly
-MAX_INFILTRATION_LAYERS :: 32
-
 // NOTE(deviation): the number of layers down to mod_params.infiltration_depth
 // (at least the top one)
 infiltration_layers :: proc(sm: ^Soil_Moisture) -> int {
-	n := int(sm.mod_params.infiltration_depth / sm.layer_thickness_m + 0.5)
-	return clamp(n, 1, min(sm.no_of_soil_layers, MAX_INFILTRATION_LAYERS))
+	n := int(sm.mod_params.infiltration_depth / sm.layer_thickness + 0.5)
+	return clamp(n, 1, sm.no_of_soil_layers)
 }
 
 // C++: void monica::soilmoisture::infiltration(SoilMoisture*, double)
@@ -320,7 +320,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 
 	sm.infiltration = 0.0
 	sm.interception = 0.0
-	sm.surface_run_off = 0.0
+	sm.surface_runoff = 0.0
 	sm.groundwater_added = 0.0
 	sm.actual_transpiration = 0.0
 
@@ -328,9 +328,9 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 
 	sc.surface_water_storage += water_to_infiltrate
 
-	sm.soil_moisture_deficit = (scl_0.saturation - scl_0.soil_moisture_m3) / scl_0.saturation
+	sm.soil_moisture_deficit = (scl_0.pore_volume - scl_0.moisture) / scl_0.pore_volume
 	// the free pore space the day's infiltration may fill [mm]
-	free_pore_space := (scl_0.saturation - scl_0.soil_moisture_m3) * 1000.0 * sm.layer_thickness_m
+	free_pore_space := (scl_0.pore_volume - scl_0.moisture) * 1000.0 * sm.layer_thickness
 	by_depth := sm.mod_params.infiltration_by_depth
 	n_inf := 1
 	if by_depth {
@@ -339,14 +339,14 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 		pore_volume := 0.0
 		for i in 0 ..< n_inf {
 			l := sc.layers[i]
-			free_pore_space += max(0.0, l.saturation - l.soil_moisture_m3) * 1000.0 * sm.layer_thickness_m
-			pore_volume += l.saturation * 1000.0 * sm.layer_thickness_m
+			free_pore_space += max(0.0, l.pore_volume - l.moisture) * 1000.0 * sm.layer_thickness
+			pore_volume += l.pore_volume * 1000.0 * sm.layer_thickness
 		}
 		sm.soil_moisture_deficit = free_pore_space / pore_volume
 	}
 	reduced_hydraulic_conductivity :=
 		sm.mod_params.saturated_hydraulic_conductivity *
-		sm.mod_params.hydraulic_conductivity_redux
+		sm.mod_params.hydraulic_conductivity_reduction
 
 	if reduced_hydraulic_conductivity > 0.0 {
 		potential_infiltration :=
@@ -371,21 +371,21 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 	if sc.surface_water_storage >
 	   (10.0 * sm.mod_params.surface_roughness / (sm.site_params.slope + 0.001)) {
 		run_off_factor :=
-			0.02 + (sm.mod_params.surface_roughness / 4.0) + (sm.soil_coverage_percent / 15.0)
+			0.02 + (sm.mod_params.surface_roughness / 4.0) + (sm.soil_coverage / 15.0)
 		if sm.site_params.slope < 0.0 || sm.site_params.slope > 1.0 {
 			fmt.eprintln("Slope value out ouf boundary")
 		} else if sm.site_params.slope == 0.0 {
-			sm.surface_run_off = 0.0
+			sm.surface_runoff = 0.0
 		} else if sm.site_params.slope > run_off_factor {
-			sm.surface_run_off += sc.surface_water_storage
+			sm.surface_runoff += sc.surface_water_storage
 		} else {
-			sm.surface_run_off +=
+			sm.surface_runoff +=
 				((sm.site_params.slope * run_off_factor) /
 					(run_off_factor * run_off_factor)) *
 				sc.surface_water_storage
 		}
 
-		sc.surface_water_storage -= sm.surface_run_off
+		sc.surface_water_storage -= sm.surface_runoff
 	}
 
 	if by_depth {
@@ -395,24 +395,24 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 			l := &sc.layers[i]
 			add := left
 			if i < n_inf - 1 {
-				add = min(left, max(0.0, l.saturation - l.soil_moisture_m3) * 1000.0 * sm.layer_thickness_m)
+				add = min(left, max(0.0, l.pore_volume - l.moisture) * 1000.0 * sm.layer_thickness)
 			}
-			l.soil_moisture_m3 += add / 1000.0 / sm.layer_thickness_m
+			l.moisture += add / 1000.0 / sm.layer_thickness
 			if i > 0 && i < len(deep_fill) {
 				deep_fill[i] = add
 			}
 			left -= add
 		}
 	} else {
-		scl_0.soil_moisture_m3 += (sm.infiltration / 1000.0 / sm.layer_thickness_m)
+		scl_0.moisture += (sm.infiltration / 1000.0 / sm.layer_thickness)
 	}
 
-	scl_0.soil_water_flux = sm.infiltration
+	scl_0.water_flux = sm.infiltration
 
-	if scl_0.soil_moisture_m3 > scl_0.field_capacity {
+	if scl_0.moisture > scl_0.field_capacity {
 		sm.gravitational_water[0] =
-			(scl_0.soil_moisture_m3 - scl_0.field_capacity) * 1000.0 * sm.layer_thickness_m
-		lambda_reduced := scl_0.lambda * sm.frost_component.lambda_redux[0]
+			(scl_0.moisture - scl_0.field_capacity) * 1000.0 * sm.layer_thickness
+		lambda_reduced := scl_0.lambda * sm.frost_component.lambda_reduction[0]
 		percolation_factor := 1 + lambda_reduced * sm.gravitational_water[0]
 		sm.percolation_rate[0] =
 			(sm.gravitational_water[0] * sm.gravitational_water[0] * lambda_reduced) /
@@ -423,8 +423,8 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 		sm.gravitational_water[0] = sm.gravitational_water[0] - sm.percolation_rate[0]
 		sm.gravitational_water[0] = max(0.0, sm.gravitational_water[0])
 
-		scl_0.soil_moisture_m3 =
-			scl_0.field_capacity + (sm.gravitational_water[0] / 1000.0 / sm.layer_thickness_m)
+		scl_0.moisture =
+			scl_0.field_capacity + (sm.gravitational_water[0] / 1000.0 / sm.layer_thickness)
 
 		if sm.groundwater_table_layer <= 1 {
 			sm.percolation_rate[0] = 0.0
@@ -433,14 +433,14 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 		if sm.groundwater_table_layer == 0 {
 			sm.percolation_rate[0] = 0.0
 
-			if scl_0.soil_moisture_m3 > scl_0.saturation {
-				sm.surface_run_off +=
-					(scl_0.soil_moisture_m3 - scl_0.saturation) * 1000.0 * sm.layer_thickness_m
-				scl_0.soil_moisture_m3 = scl_0.saturation
+			if scl_0.moisture > scl_0.pore_volume {
+				sm.surface_runoff +=
+					(scl_0.moisture - scl_0.pore_volume) * 1000.0 * sm.layer_thickness
+				scl_0.moisture = scl_0.pore_volume
 				return
 			}
 		}
-	} else if scl_0.soil_moisture_m3 <= scl_0.field_capacity {
+	} else if scl_0.moisture <= scl_0.field_capacity {
 		sm.percolation_rate[0] = 0.0
 		sm.gravitational_water[0] = 0.0
 	}
@@ -448,14 +448,14 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 	// Check water balance
 	if libc.fabs(
 		   (surface_water_storage_old + water_to_infiltrate) -
-		   (sm.surface_run_off + sm.infiltration + sc.surface_water_storage),
+		   (sm.surface_runoff + sm.infiltration + sc.surface_water_storage),
 	   ) >
 	   0.01 {
 		fmt.eprintln("water balance wrong!")
 	}
 
-	sc.layers[1].soil_water_flux = sm.percolation_rate[0]
-	sm.sum_surface_run_off += sm.surface_run_off
+	sc.layers[1].water_flux = sm.percolation_rate[0]
+	sm.sum_surface_runoff += sm.surface_runoff
 }
 
 // C++: void monica::soilmoisture::capillaryRise(SoilMoisture*)
@@ -464,7 +464,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := context.allocator) {
 	sc := sm.soil_column
 
-	rooting_depth := crop.has_crop ? crop.rooting_depth : 0
+	rooting_depth := crop.has_crop ? crop.rooting_layers : 0
 
 	// NOTE(c++-quirk): C++ computes this as size_t arithmetic
 	// (max(size_t(1), groundwater_table_layer - vc_RootingDepth)): if
@@ -478,11 +478,11 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 		uint(sm.groundwater_table_layer) - uint(rooting_depth),
 	)
 
-	if f64(groundwater_distance) * sm.layer_thickness_m <= 2.70 {
+	if f64(groundwater_distance) * sm.layer_thickness <= 2.70 {
 		for i in 0 ..< sm.no_of_soil_layers {
 			scl_i := &sc.layers[i]
 			sm.capillary_water[i] = scl_i.field_capacity - scl_i.permanent_wilting_point
-			sm.available_water[i] = scl_i.soil_moisture_m3 - scl_i.permanent_wilting_point
+			sm.available_water[i] = scl_i.moisture - scl_i.permanent_wilting_point
 
 			if sm.available_water[i] < 0.0 {
 				sm.available_water[i] = 0.0
@@ -495,20 +495,22 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 		cr := soil.read_capillary_rise_rates(allocator)
 		for i := start_layer_idx; i >= 0; i -= 1 {
 			scl_i := &sc.layers[i]
-			assert(len(scl_i.soil_texture) > 0)
+			assert(len(scl_i.ka5_texture_class) > 0)
 			capillary_rise_rate := min(
 				0.01,
 				soil.capillary_rise_rates_get_rate(
 					cr,
-					scl_i.soil_texture,
-					int(groundwater_distance),
+					scl_i.ka5_texture_class,
+					// NOTE(deviation): the distance in dm, as the table is
+					// (the C++: in layers, which is that with 10 cm layers)
+					max(1, int(libc.round(f64(groundwater_distance) * sm.layer_thickness * 10.0))),
 				),
 			)
 			if sm.available_water[i] < sm.capillary_water70[i] {
 				water_added_from_capillary_rise := capillary_rise_rate
-				scl_i.soil_moisture_m3 += water_added_from_capillary_rise / sm.layer_thickness_m
+				scl_i.moisture += water_added_from_capillary_rise / sm.layer_thickness
 				for j := start_layer_idx; j >= i; j -= 1 {
-					sc.layers[j].soil_water_flux -= water_added_from_capillary_rise * 1000.0
+					sc.layers[j].water_flux -= water_added_from_capillary_rise * 1000.0
 				}
 				break
 			}
@@ -525,31 +527,31 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 	for i in 0 ..< sm.no_of_soil_layers {
 		ib := i + 1
 
-		soil_moisture_ib := &sm.soil_moisture_below_m3_m3
+		soil_moisture_ib := &sm.moisture_below
 		water_flux_ib := &sm.water_flux_below
-		field_capacity_ib := &sm.field_capacity_below_m3_m3
+		field_capacity_ib := &sm.field_capacity_below
 		lambda_ib := &sm.lambda_below
-		pore_volume_ib := &sm.pore_volume_below_m3_m3
+		pore_volume_ib := &sm.pore_volume_below
 
 		if ib < sm.no_of_soil_layers {
 			scl_ib := &sc.layers[ib]
-			soil_moisture_ib = &scl_ib.soil_moisture_m3
-			water_flux_ib = &scl_ib.soil_water_flux
+			soil_moisture_ib = &scl_ib.moisture
+			water_flux_ib = &scl_ib.water_flux
 			field_capacity_ib = &scl_ib.field_capacity
 			lambda_ib = &scl_ib.lambda
-			pore_volume_ib = &scl_ib.saturation
+			pore_volume_ib = &scl_ib.pore_volume
 		}
 
 		if sm.groundwater_table_layer > ib {
 			// well above groundwater table
-			soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness_m
+			soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness
 			water_flux_ib^ = sm.percolation_rate[i]
 
 			if soil_moisture_ib^ > field_capacity_ib^ {
 				sm.gravitational_water[ib] =
-					(soil_moisture_ib^ - field_capacity_ib^) * 1000.0 * sm.layer_thickness_m
+					(soil_moisture_ib^ - field_capacity_ib^) * 1000.0 * sm.layer_thickness
 
-				lambda_reduced := lambda_ib^ * sm.frost_component.lambda_redux[ib]
+				lambda_reduced := lambda_ib^ * sm.frost_component.lambda_reduction[ib]
 				percolation_factor := 1 + lambda_reduced * sm.gravitational_water[ib]
 				sm.percolation_rate[ib] =
 					(sm.gravitational_water[ib] * sm.gravitational_water[ib] * lambda_reduced) /
@@ -563,11 +565,11 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 
 				soil_moisture_ib^ =
 					field_capacity_ib^ +
-					(sm.gravitational_water[ib] / 1000.0 / sm.layer_thickness_m)
+					(sm.gravitational_water[ib] / 1000.0 / sm.layer_thickness)
 
 				if soil_moisture_ib^ > pore_volume_ib^ {
 					sm.gravitational_water[ib] =
-						(soil_moisture_ib^ - pore_volume_ib^) * 1000.0 * sm.layer_thickness_m
+						(soil_moisture_ib^ - pore_volume_ib^) * 1000.0 * sm.layer_thickness
 					soil_moisture_ib^ = pore_volume_ib^
 					sm.percolation_rate[ib] += sm.gravitational_water[ib]
 				}
@@ -578,21 +580,21 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 		} else if sm.groundwater_table_layer == ib {
 			// when the layer directly above groundwater table is reached
 			if sm.groundwater_table_layer >= oscill_groundwater_layer {
-				soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness_m
+				soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness
 				sm.percolation_rate[ib] = groundwater_discharge
 				water_flux_ib^ = sm.percolation_rate[i]
 			} else {
 				soil_moisture_ib^ +=
 					(sm.percolation_rate[i] - groundwater_discharge) /
 					1000.0 /
-					sm.layer_thickness_m
+					sm.layer_thickness
 				sm.percolation_rate[ib] = groundwater_discharge
 				water_flux_ib^ = groundwater_discharge
 			}
 
 			if soil_moisture_ib^ >= pore_volume_ib^ {
 				sm.groundwater_added =
-					(soil_moisture_ib^ - pore_volume_ib^) * 1000.0 * sm.layer_thickness_m
+					(soil_moisture_ib^ - pore_volume_ib^) * 1000.0 * sm.layer_thickness
 
 				soil_moisture_ib^ = pore_volume_ib^
 
@@ -606,10 +608,10 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 
 			if sm.groundwater_table_layer >= oscill_groundwater_layer {
 				sm.percolation_rate[ib] = sm.percolation_rate[i]
-				sc.layers[i].soil_water_flux = sm.percolation_rate[ib]
+				sc.layers[i].water_flux = sm.percolation_rate[ib]
 			} else {
 				sm.percolation_rate[ib] = groundwater_discharge
-				sc.layers[i].soil_water_flux = groundwater_discharge
+				sc.layers[i].water_flux = groundwater_discharge
 			}
 		}
 	}
@@ -617,7 +619,7 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 	if sm.leaching_depth_layer_idx == sm.no_of_soil_layers {
 		sc.flux_at_lower_boundary = sm.water_flux_below
 	} else {
-		sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].soil_water_flux
+		sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].water_flux
 	}
 }
 
@@ -633,16 +635,16 @@ groundwater_replenishment :: proc(sm: ^Soil_Moisture) {
 	for i := start_layer; i >= 0; i -= 1 {
 		ib := i + 1
 
-		soil_moisture_i := &sc.layers[i].soil_moisture_m3
-		pore_volume_i := &sc.layers[i].saturation
+		soil_moisture_i := &sc.layers[i].moisture
+		pore_volume_i := &sc.layers[i].pore_volume
 
 		water_flux_ib := &sm.water_flux_below
 
 		if ib < sm.no_of_soil_layers {
-			water_flux_ib = &sc.layers[ib].soil_water_flux
+			water_flux_ib = &sc.layers[ib].water_flux
 		}
 
-		soil_moisture_i^ += sm.groundwater_added / 1000.0 / sm.layer_thickness_m
+		soil_moisture_i^ += sm.groundwater_added / 1000.0 / sm.layer_thickness
 
 		if i == start_layer {
 			sm.percolation_rate[i] = sm.mod_params.groundwater_discharge
@@ -653,7 +655,7 @@ groundwater_replenishment :: proc(sm: ^Soil_Moisture) {
 
 		if soil_moisture_i^ > pore_volume_i^ {
 			sm.groundwater_added =
-				(soil_moisture_i^ - pore_volume_i^) * 1000.0 * sm.layer_thickness_m
+				(soil_moisture_i^ - pore_volume_i^) * 1000.0 * sm.layer_thickness
 			soil_moisture_i^ = pore_volume_i^
 			sm.groundwater_table_layer -= 1 // Groundwater table rises
 
@@ -675,14 +677,14 @@ groundwater_replenishment :: proc(sm: ^Soil_Moisture) {
 				sc.flux_at_lower_boundary = sm.water_flux_below
 			} else {
 				sc.flux_at_lower_boundary =
-					sc.layers[sm.groundwater_table_layer - 1].soil_water_flux
+					sc.layers[sm.groundwater_table_layer - 1].water_flux
 			}
 		}
 	} else {
 		if sm.leaching_depth_layer_idx == sm.no_of_soil_layers {
 			sc.flux_at_lower_boundary = sm.water_flux_below
 		} else {
-			sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].soil_water_flux
+			sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].water_flux
 		}
 	}
 }
@@ -695,26 +697,26 @@ percolation_without_groundwater :: proc(sm: ^Soil_Moisture) {
 	for i in 0 ..< sm.no_of_soil_layers {
 		ib := i + 1
 
-		soil_moisture_ib := &sm.soil_moisture_below_m3_m3
+		soil_moisture_ib := &sm.moisture_below
 		water_flux_ib := &sm.water_flux_below
-		field_capacity_ib := &sm.field_capacity_below_m3_m3
+		field_capacity_ib := &sm.field_capacity_below
 		lambda_ib := &sm.lambda_below
 
 		if ib < sm.no_of_soil_layers {
 			scl_ib := &sc.layers[ib]
-			soil_moisture_ib = &scl_ib.soil_moisture_m3
-			water_flux_ib = &scl_ib.soil_water_flux
+			soil_moisture_ib = &scl_ib.moisture
+			water_flux_ib = &scl_ib.water_flux
 			field_capacity_ib = &scl_ib.field_capacity
 			lambda_ib = &scl_ib.lambda
 		}
 
-		soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness_m
+		soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness
 
 		if soil_moisture_ib^ > field_capacity_ib^ {
 			// too much water for this layer so some water is released to layers below
 			sm.gravitational_water[ib] =
-				(soil_moisture_ib^ - field_capacity_ib^) * 1000.0 * sm.layer_thickness_m
-			lambda_reduced := lambda_ib^ * sm.frost_component.lambda_redux[ib]
+				(soil_moisture_ib^ - field_capacity_ib^) * 1000.0 * sm.layer_thickness
+			lambda_reduced := lambda_ib^ * sm.frost_component.lambda_reduction[ib]
 			percolation_factor := 1.0 + (lambda_reduced * sm.gravitational_water[ib])
 			sm.percolation_rate[ib] =
 				(sm.gravitational_water[ib] * sm.gravitational_water[ib] * lambda_reduced) /
@@ -731,7 +733,7 @@ percolation_without_groundwater :: proc(sm: ^Soil_Moisture) {
 			}
 
 			soil_moisture_ib^ =
-				field_capacity_ib^ + (sm.gravitational_water[ib] / 1000.0 / sm.layer_thickness_m)
+				field_capacity_ib^ + (sm.gravitational_water[ib] / 1000.0 / sm.layer_thickness)
 		} else {
 			// no water will be released in other layers
 			sm.percolation_rate[ib] = 0.0
@@ -743,9 +745,9 @@ percolation_without_groundwater :: proc(sm: ^Soil_Moisture) {
 	}
 
 	if sm.leaching_depth_layer_idx > 0 && sm.leaching_depth_layer_idx < sm.no_of_soil_layers {
-		sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].soil_water_flux
+		sc.flux_at_lower_boundary = sc.layers[sm.leaching_depth_layer_idx].water_flux
 	} else {
-		sc.flux_at_lower_boundary = sc.layers[sm.no_of_soil_layers - 1].soil_water_flux
+		sc.flux_at_lower_boundary = sc.layers[sm.no_of_soil_layers - 1].water_flux
 	}
 }
 
@@ -760,7 +762,7 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 	// find first layer from top where the water content exceeds pore volume
 	for i in 0 ..< sm.no_of_soil_layers {
 		scl_i := &sc.layers[i]
-		if scl_i.soil_moisture_m3 > scl_i.saturation {
+		if scl_i.moisture > scl_i.pore_volume {
 			start_layer_idx = i
 			backwater_table = i
 		}
@@ -774,22 +776,22 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 	// Backwater replenishment upwards
 	for i := start_layer_idx; i >= 0; i -= 1 {
 
-		soil_moisture_i := &sm.soil_moisture_below_m3_m3
-		pore_volume_i := &sm.pore_volume_below_m3_m3
+		soil_moisture_i := &sm.moisture_below
+		pore_volume_i := &sm.pore_volume_below
 
 		if i < sm.no_of_soil_layers {
 			scl_i := &sc.layers[i]
-			soil_moisture_i = &scl_i.soil_moisture_m3
-			pore_volume_i = &scl_i.saturation
+			soil_moisture_i = &scl_i.moisture
+			pore_volume_i = &scl_i.pore_volume
 		}
 
-		soil_moisture_i^ += backwater_added / 1000.0 / sm.layer_thickness_m
+		soil_moisture_i^ += backwater_added / 1000.0 / sm.layer_thickness
 		if i > 0 {
-			sc.layers[i - 1].soil_water_flux -= backwater_added
+			sc.layers[i - 1].water_flux -= backwater_added
 		}
 
 		if soil_moisture_i^ > pore_volume_i^ {
-			backwater_added = (soil_moisture_i^ - pore_volume_i^) * 1000.0 * sm.layer_thickness_m
+			backwater_added = (soil_moisture_i^ - pore_volume_i^) * 1000.0 * sm.layer_thickness
 			soil_moisture_i^ = pore_volume_i^
 			backwater_table -= 1 // Backwater table rises
 
@@ -807,82 +809,58 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 // C++: double monica::soilmoisture::dualKcPrecomputation(SoilMoisture*, double,
 //        double, double)
 //
-// Only ever called with crop.has_crop (see evapotranspiration's useDualKc
-// guard), matching the C++'s unchecked `cropModule->` derefs below.
+// kcb and crop_height: the crop's (the C++ reads them from the crop module);
+// 0 and 0 for bare soil (dual_kc_without_crop, not in the C++).
 // daily_sum_irrigation_water stands in for `sm->monica.dailySumIrrigationWater`
 // - see the package comment.
 dual_kc_precomputation :: proc(
 	sm: ^Soil_Moisture,
 	wind_speed, tmin, tmax, precip: f64,
 	daily_sum_irrigation_water: f64,
-	crop: Crop_To_Soil,
+	kcb, crop_height: f64,
 ) -> f64 {
 	e_pot_dual_kc := 0.0 // [mm d-1] replaces (1-beta)*PET per layer
 
 	// ET0 is already in vm_ReferenceEvapotranspiration [mm d-1]
 	et0 := sm.reference_evapotranspiration
 
-	// --- Kcb: basal crop coefficient (interpolated in crop module) ---
-	kcb := crop.kcb_factor
-
 	// --- Calculate Depletion first (FAO-56 §8.3) to inform memory logic ---
 	scl_0 := &sm.soil_column.layers[0]
 	fc0 := scl_0.field_capacity
 	wp0 := scl_0.permanent_wilting_point
-	swc0 := scl_0.soil_moisture_m3
+	swc0 := scl_0.moisture
 	ze := 0.1 // evaporation depth [m], FAO-56 typical top layer
 	tew := 1000.0 * (fc0 - 0.5 * wp0) * ze
 
 	// A. Dynamic REW (FAO-56 Table 19 Mapping via Pedology)
 	//
-	// NOTE(c++-quirk): these comparisons are against mixed-case strings
-	// ("Ss", "Su2", ...) while real KA5 textures in this port's fixtures are
-	// always uppercase ("SS", "SU2", ...) - so none of these branches ever
-	// match on real data and REW always falls through to the FC0-based
-	// fallback below. Reproduced as-is, not fixed.
+	// NOTE(deviation): the KA5 classes are upper case (soil parameters), so are
+	// the cases now; the C++ compared mixed case ("Ss", "Su2", ...), matched
+	// nothing and always took the FC0-based fallback below. (Fixed in the C++
+	// master too.)
 	rew := 0.0
-	ka5_texture := scl_0.soil_texture
-
-	switch {
-	case ka5_texture == "Ss":
+	switch scl_0.ka5_texture_class {
+	case "SS":
 		rew = 2.5
-	case ka5_texture == "Su2" || ka5_texture == "Sl2":
+	case "SU2", "SL2":
 		rew = 3.5
-	case ka5_texture == "Su3" || ka5_texture == "Sl3":
+	case "SU3", "SL3":
 		rew = 4.5
-	case ka5_texture == "Su4" || ka5_texture == "Sl4" || ka5_texture == "St2":
+	case "SU4", "SL4", "ST2":
 		rew = 5.5
-	case ka5_texture == "St3" || ka5_texture == "Ls2" || ka5_texture == "Us2":
+	case "ST3", "LS2", "US2":
 		rew = 8.0
-	case ka5_texture == "Uu" ||
-	     ka5_texture == "Us3" ||
-	     ka5_texture == "Us4" ||
-	     ka5_texture == "Ul2" ||
-	     ka5_texture == "Ul3" ||
-	     ka5_texture == "Ul4":
+	case "UU", "US3", "US4", "UL2", "UL3", "UL4":
 		rew = 8.5
-	case ka5_texture == "Ls3" ||
-	     ka5_texture == "Ls4" ||
-	     ka5_texture == "Lu2" ||
-	     ka5_texture == "Lu3" ||
-	     ka5_texture == "Lu4":
+	case "LS3", "LS4", "LU2", "LU3", "LU4":
 		rew = 9.0
-	case ka5_texture == "Ut2" || ka5_texture == "Ut3":
+	case "UT2", "UT3":
 		rew = 9.5
-	case ka5_texture == "Ut4" ||
-	     ka5_texture == "Lt2" ||
-	     ka5_texture == "Lt3" ||
-	     ka5_texture == "Lts":
+	case "UT4", "LT2", "LT3", "LTS":
 		rew = 10.5
-	case ka5_texture == "Ts2" ||
-	     ka5_texture == "Ts3" ||
-	     ka5_texture == "Ts4" ||
-	     ka5_texture == "Tu2" ||
-	     ka5_texture == "Tu3" ||
-	     ka5_texture == "Tu4" ||
-	     ka5_texture == "Tl":
+	case "TS2", "TS3", "TS4", "TU2", "TU3", "TU4", "TL":
 		rew = 11.5
-	case ka5_texture == "Tt":
+	case "TT":
 		rew = 12.0
 	}
 
@@ -921,20 +899,22 @@ dual_kc_precomputation :: proc(
 	} else if de <= rew && sm.last_wetting_was_rain {
 		fw_today = 1.0 // still in Stage 1 drying from recent rain
 	} else {
-		fw_today = sm.irrig_fw_event // carry/use the last Irrigation workstep fw
+		fw_today = sm.irrigation_wetted_fraction // carry/use the last Irrigation workstep fw
 	}
 	fw_today = max(0.0, min(fw_today, 1.0))
 
 	// Drip irrigation shading adjustment (FAO-56 §8.3)
 	fw_adj := fw_today
-	if sm.irrig_is_drip_event && !sm.last_wetting_was_rain && precip == 0.0 {
-		fw_adj = fw_today * (1.0 - (2.0 / 3.0) * sm.soil_coverage_percent)
+	if sm.irrigation_is_drip && !sm.last_wetting_was_rain && precip == 0.0 {
+		fw_adj = fw_today * (1.0 - (2.0 / 3.0) * sm.soil_coverage)
 		fw_adj = max(0.0, min(fw_adj, 1.0))
 	}
 
 	// --- Kr: evaporation reduction coefficient (FAO-56 §8.3) ---
 	kr := 1.0
-	if de > rew {
+	if sm.mod_params.texture_kr && scl_0.sand >= 0.0 && scl_0.clay >= 0.0 {
+		kr = texture_kr(swc0, scl_0.pore_volume, scl_0.sand, scl_0.clay)
+	} else if de > rew {
 		if (tew - rew) > 0.0 {
 			kr = (tew - de) / (tew - rew)
 		} else {
@@ -949,12 +929,12 @@ dual_kc_precomputation :: proc(
 	eo_tmin := 0.6108 * cr_math.exp((17.27 * tmin) / (tmin + 237.3))
 	rh_min := max(5.0, min(100.0, (eo_tmin / eo_tmax) * 100.0))
 	baseline := 1.2 // FAO-56 §6 default for most crops
-	h := max(0.01, crop.crop_height) // native simulated height [m]
+	h := max(0.01, crop_height) // native simulated height [m]
 	kc_max := baseline + (0.04 * (u2 - 2.0) - 0.004 * (rh_min - 45.0)) * cr_math.pow(h / 3.0, 0.3)
 	kc_max = max(kc_max, kcb + 0.05)
 
 	// C. few: fraction of exposed and wetted soil (FAO-56 Eq. 74)
-	fc := max(0.0, min(sm.soil_coverage_percent, 0.99))
+	fc := max(0.0, min(sm.soil_coverage, 0.99))
 	few := min(1.0 - fc, fw_adj)
 	few = max(0.001, few) // guard against zero denominator
 
@@ -971,6 +951,30 @@ dual_kc_precomputation :: proc(
 	sm.ke = ke
 
 	return e_pot_dual_kc
+}
+
+// Not in the C++: the texture-based Kr of Amazirh et al. (2021), Agric. Water
+// Manag. 250, 106827, eqs. 9-11 (the soil evaporative efficiency of Merlin et
+// al. 2011, θ½ from the PTF of Merlin et al. 2016):
+//
+//   Kr = [0.5 - 0.5 cos(π θ / θsat)]^P   (θ < θsat; 1 above)
+//   P  = ln 0.5 / ln[0.5 - 0.5 cos(π θ½ / θsat)]   (Kr(θ½) = 0.5)
+//   θ½ = 0.20 + 0.28 clay - 0.16 sand
+//
+// θ: the top layer's moisture (calibrated with 0-5 cm), θsat its pore volume
+// [m3 m-3]; sand, clay [kg kg-1]. θ½ is kept inside (0, θsat) - a clay soil
+// with a small pore volume would otherwise give P = ∞.
+texture_kr :: proc(moisture, saturation, sand, clay: f64) -> f64 {
+	if saturation <= 0.0 || moisture >= saturation {
+		return 1.0
+	}
+	if moisture <= 0.0 {
+		return 0.0
+	}
+	theta_half := 0.20 + 0.28 * clay - 0.16 * sand // [m3 m-3]
+	theta_half = clamp(theta_half, 0.01 * saturation, 0.99 * saturation)
+	p := cr_math.log(0.5) / cr_math.log(0.5 - 0.5 * cr_math.cos(math.PI * theta_half / saturation))
+	return cr_math.pow(0.5 - 0.5 * cr_math.cos(math.PI * moisture / saturation), p)
 }
 
 // C++: void monica::soilmoisture::evapotranspiration(SoilMoisture*, double,
@@ -1070,7 +1074,7 @@ evapotranspiration :: proc(
 			// as open water (Kc 1.1, capped); the soil evaporates only from what
 			// the water leaves, and the crop's transpiration stays as the crop
 			// computed it (no evaporation_from_surface override below).
-			ground_share := 1.0 - clamp(sm.soil_coverage_percent, 0.0, 1.0)
+			ground_share := 1.0 - clamp(sm.soil_coverage, 0.0, 1.0)
 			pond_potential :=
 				ground_share *
 				min(
@@ -1111,11 +1115,16 @@ evapotranspiration :: proc(
 			// -----------------------------------------------------------------
 			// FAO-56 Dual Kc pathway - precompute potential soil evaporation
 			// (E_pot) using the Ke coefficient. Runs ONLY when dualKcMethod is
-			// enabled, a crop is present (vc_DevelopmentalStage > 0), and
-			// crop.has_crop. Otherwise the Single Kc loop runs unchanged.
+			// enabled and a crop has emerged (or, with dual_kc_without_crop, on
+			// every day). Otherwise the Single Kc loop runs unchanged.
 			// -----------------------------------------------------------------
 			e_pot_dual_kc := 0.0
-			use_dual_kc := dual_kc_method && developmental_stage > 0 && crop.has_crop
+			crop_emerged := developmental_stage > 0 && crop.has_crop
+			// NOTE(deviation): dual_kc_without_crop - also bare soil and a sown crop
+			// (Kcb 0, no height); the C++ only with an emerged crop
+			use_dual_kc :=
+				dual_kc_method &&
+				(crop_emerged || (developmental_stage <= 0 && sm.mod_params.dual_kc_without_crop))
 			if use_dual_kc {
 				e_pot_dual_kc = dual_kc_precomputation(
 					sm,
@@ -1124,7 +1133,8 @@ evapotranspiration :: proc(
 					max_air_temp_deg,
 					precip_mm,
 					daily_sum_irrigation_water_mm,
-					crop,
+					crop_emerged ? crop.kcb_factor : 0.0,
+					crop_emerged ? crop.crop_height : 0.0,
 				)
 			} else {
 				sm.ke = 0.0
@@ -1136,13 +1146,20 @@ evapotranspiration :: proc(
 				e_reducer_1 = get_e_reducer_1(
 					sm,
 					i_layer,
-					sm.soil_coverage_percent,
+					sm.soil_coverage,
 					potential_evapotranspiration,
 				)
+				// NOTE(deviation): hermes_reducer_with_dual_kc off - Kr alone reduces the
+				// dual Kc's soil evaporation for a dry soil
+				if use_dual_kc && !sm.mod_params.hermes_reducer_with_dual_kc {
+					e_reducer_1 = 1.0
+				}
 
 				scl_i := &sc.layers[i_layer]
 
-				if f64(i_layer) >= maximum_evaporation_impact_depth {
+				// NOTE(deviation): the layer's top depth [dm] (the C++: the
+				// layer's index, which is that with 10 cm layers)
+				if f64(i_layer) * (sm.layer_thickness * 10.0) >= maximum_evaporation_impact_depth {
 					// layer is too deep for evaporation
 					e_reducer_2 = 0.0
 				} else {
@@ -1150,12 +1167,12 @@ evapotranspiration :: proc(
 						i_layer + 1,
 						maximum_evaporation_impact_depth,
 						evaporation_zeta,
-						sm.layer_thickness_m,
+						sm.layer_thickness,
 					)
 				}
 
 				if i_layer > 0 {
-					if scl_i.soil_moisture_m3 < sc.layers[i_layer - 1].soil_moisture_m3 {
+					if scl_i.moisture < sc.layers[i_layer - 1].moisture {
 						e_reducer_3 = 0.1
 					} else {
 						e_reducer_3 = 1.0
@@ -1171,12 +1188,12 @@ evapotranspiration :: proc(
 						sm.evaporation[i_layer] = e_reducer * e_pot_dual_kc
 					} else {
 						// Single Kc: original (1 - beta) * EReducer * PET partitioning
-						if sm.soil_coverage_percent >= 0.0 && sm.soil_coverage_percent < 1.0 {
+						if sm.soil_coverage >= 0.0 && sm.soil_coverage < 1.0 {
 							sm.evaporation[i_layer] =
-								((1.0 - sm.soil_coverage_percent) * e_reducer) *
+								((1.0 - sm.soil_coverage) * e_reducer) *
 								potential_evapotranspiration
 						} else {
-							if sm.soil_coverage_percent >= 1.0 {
+							if sm.soil_coverage >= 1.0 {
 								sm.evaporation[i_layer] = 0.0
 							}
 						}
@@ -1195,12 +1212,15 @@ evapotranspiration :: proc(
 					// transpiration stays
 					if evaporation_from_surface {
 						sm.transpiration[i_layer] =
-							sm.soil_coverage_percent * e_reducer * potential_evapotranspiration
+							sm.soil_coverage * e_reducer * potential_evapotranspiration
 					}
 				} else {
-					// no vegetation present - Single Kc / bare soil, always unchanged
+					// no vegetation present - Single Kc / bare soil (or the dual Kc with
+					// dual_kc_without_crop)
 					if snow_depth > 0.0 {
 						sm.evaporation[i_layer] = 0.0
+					} else if use_dual_kc {
+						sm.evaporation[i_layer] = e_reducer * e_pot_dual_kc
 					} else {
 						sm.evaporation[i_layer] = potential_evapotranspiration * e_reducer
 					}
@@ -1210,12 +1230,12 @@ evapotranspiration :: proc(
 				sm.evaporation[i_layer] *= soil_evaporation_share
 				sm.evapotranspiration[i_layer] =
 					sm.evaporation[i_layer] + sm.transpiration[i_layer]
-				scl_i.soil_moisture_m3 -=
-					(sm.evapotranspiration[i_layer] / 1000.0 / sm.layer_thickness_m)
+				scl_i.moisture -=
+					(sm.evapotranspiration[i_layer] / 1000.0 / sm.layer_thickness)
 
 				// Generelle Begrenzung des Evaporationsentzuges
-				if scl_i.soil_moisture_m3 < 0.01 {
-					scl_i.soil_moisture_m3 = 0.01
+				if scl_i.moisture < 0.01 {
+					scl_i.moisture = 0.01
 				}
 
 				sm.actual_transpiration += sm.transpiration[i_layer]
@@ -1286,7 +1306,7 @@ reference_evapotranspiration :: proc(
 			mean_air_temperature = mean_air_temperature,
 			wind_speed = wind_speed,
 			wind_speed_height = wind_speed_height,
-			height_nn = sm.site_params.height_nn,
+			elevation = sm.site_params.elevation,
 			extraterrestrial_radiation = extraterrestrial_radiation,
 			global_radiation = radiation.global_radiation,
 			reference_albedo = sm.crop_mod_params.reference_albedo,
@@ -1316,7 +1336,7 @@ get_e_reducer_1 :: proc(
 	// infiltration and percolation. C++ used to read the soil column here,
 	// which it only writes back at the end of the step, so it saw the
 	// moisture of the start of the day (fixed in C++ master and AMEI).
-	soil_moisture_m3 := sm.soil_column.layers[i_layer].soil_moisture_m3
+	soil_moisture_m3 := sm.soil_column.layers[i_layer].moisture
 	pwp := sm.soil_column.layers[i_layer].permanent_wilting_point
 	fk := sm.soil_column.layers[i_layer].field_capacity
 	relative_evaporable_water: f64
@@ -1411,11 +1431,11 @@ mean_water_content_to_depth :: proc(sm: ^Soil_Moisture, depth_m: f64) -> f64 {
 
 	for i in 0 ..< sm.no_of_soil_layers {
 		count += 1
-		smm3 := sm.soil_column.layers[i].soil_moisture_m3
+		smm3 := sm.soil_column.layers[i].moisture
 		fc := sm.soil_column.layers[i].field_capacity
 		pwp := sm.soil_column.layers[i].permanent_wilting_point
 		sum += smm3 / (fc - pwp) //[%nFK]
-		lsum += sm.soil_column.layers[i].layer_thickness_m
+		lsum += sm.soil_column.layers[i].thickness
 		if lsum >= depth_m {
 			break
 		}
@@ -1435,7 +1455,7 @@ mean_water_content :: proc(sm: ^Soil_Moisture, layer, number_of_layers: int) -> 
 
 	for i in layer ..< layer + number_of_layers {
 		count += 1
-		smm3 := sm.soil_column.layers[i].soil_moisture_m3
+		smm3 := sm.soil_column.layers[i].moisture
 		fc := sm.soil_column.layers[i].field_capacity
 		pwp := sm.soil_column.layers[i].permanent_wilting_point
 		sum += smm3 / (fc - pwp) //[%nFK]

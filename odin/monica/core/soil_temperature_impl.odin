@@ -71,7 +71,7 @@ make_integrated_soil_temperature :: proc(
 	cpp: ^p.Central_Parameter_Provider,
 	allocator := context.allocator,
 ) -> Soil_Temperature_Impl {
-	return make_soil_temperature_module(model, cpp, model.sim_params.modules.soil_temperature.impl, allocator)
+	return make_soil_temperature_module(model, cpp, model.sim_params.modules.soil_temperature.module, allocator)
 }
 
 soil_temperature_constructor :: proc(name: string) -> (Soil_Temperature_Constructor, bool) {
@@ -97,12 +97,12 @@ check_modules_config :: proc(
 ) -> [dynamic]string {
 	errs := make([dynamic]string, allocator)
 	check_evapotranspiration_config(mc, dual_kc_method, &errs, allocator)
-	if _, ok := soil_temperature_constructor(mc.soil_temperature.impl); !ok {
+	if _, ok := soil_temperature_constructor(mc.soil_temperature.module); !ok {
 		append(
 			&errs,
 			fmt.aprintf(
-				"Error: Modules.SoilTemperature: unknown impl %q (known: %v)",
-				mc.soil_temperature.impl,
+				"Error: modules.soil_temperature: unknown module %q (known: %v)",
+				mc.soil_temperature.module,
 				soil_temperature_impl_names(context.temp_allocator),
 				allocator = allocator,
 			),
@@ -113,7 +113,7 @@ check_modules_config :: proc(
 			append(
 				&errs,
 				fmt.aprintf(
-					"Error: Modules.SoilTemperatureDrivers: unknown module %q (known: %v)",
+					"Error: modules.soil_temperature_drivers: unknown module %q (known: %v)",
 					name,
 					soil_temperature_module_names(context.temp_allocator),
 					allocator = allocator,
@@ -125,7 +125,7 @@ check_modules_config :: proc(
 				append(
 					&errs,
 					fmt.aprintf(
-						"Error: Modules.SoilTemperatureDrivers: %q is listed twice",
+						"Error: modules.soil_temperature_drivers: %q is listed twice",
 						name,
 						allocator = allocator,
 					),
@@ -170,34 +170,34 @@ soil_temperature_input_from_model :: proc(
 	in_.latitude = model.site_params.latitude
 	in_.albedo = model.env_params.albedo
 	in_.time_step = model.env_params.time_step
-	in_.kc_factor_bare_soil = cpp.soil_moisture_mod_params.kc_factor
+	in_.bare_soil_kc_factor = cpp.soil_moisture_mod_params.kc_factor_without_crop
 	in_.params = cpp.soil_temperature_mod_params
 	n := len(model.soil_column.layers)
 	in_.layer_thickness = make([]f64, n, allocator)
 	in_.bulk_density = make([]f64, n, allocator)
-	in_.saturation = make([]f64, n, allocator)
+	in_.pore_volume = make([]f64, n, allocator)
 	in_.organic_matter = make([]f64, n, allocator)
 	in_.organic_carbon = make([]f64, n, allocator)
 	in_.sand = make([]f64, n, allocator)
 	in_.clay = make([]f64, n, allocator)
 	in_.silt = make([]f64, n, allocator)
-	in_.stones = make([]f64, n, allocator)
+	in_.stone_content = make([]f64, n, allocator)
 	in_.field_capacity = make([]f64, n, allocator)
 	in_.permanent_wilting_point = make([]f64, n, allocator)
 	in_.soil_moisture = make([]f64, n, allocator)
 	for &l, i in model.soil_column.layers {
-		in_.layer_thickness[i] = l.layer_thickness_m
+		in_.layer_thickness[i] = l.thickness
 		in_.bulk_density[i] = soil_bulk_density(&l)
-		in_.saturation[i] = l.saturation
+		in_.pore_volume[i] = l.pore_volume
 		in_.organic_matter[i] = soil_organic_matter(&l)
 		in_.organic_carbon[i] = soil_organic_carbon(&l)
-		in_.sand[i] = l.soil_sand_content
-		in_.clay[i] = l.soil_clay_content
+		in_.sand[i] = l.sand
+		in_.clay[i] = l.clay
 		in_.silt[i] = soil_silt_content(&l)
-		in_.stones[i] = l.soil_stone_content
+		in_.stone_content[i] = l.stone_content
 		in_.field_capacity[i] = l.field_capacity
 		in_.permanent_wilting_point[i] = l.permanent_wilting_point
-		in_.soil_moisture[i] = l.soil_moisture_m3
+		in_.soil_moisture[i] = l.moisture
 	}
 }
 
@@ -210,27 +210,27 @@ Soil_Temperature_Daily :: stm.Daily
 soil_temperature_daily :: proc(
 	model: ^Monica_Model,
 	julian_day: int,
-	climate: map[clim.ACD]f64,
+	climate: clim.Day,
 	soil_coverage: f64,
 ) -> (
 	day: stm.Daily,
 ) {
-	day.julian_day = julian_day
-	day.tmin = climate[.tmin]
-	day.tavg = climate[.tavg]
-	day.tmax = climate[.tmax]
-	day.globrad = climate[.globrad]
-	day.precip = climate[.precip]
-	day.wind = climate[.wind]
-	day.air_pressure = climate[.airpress] or_else 1010 // as the C++ AMEI adapter
-	if dl, ok := climate[.daylength]; ok {
+	day.doy = julian_day
+	day.tmin = climate.values[.tmin]
+	day.tavg = climate.values[.tavg]
+	day.tmax = climate.values[.tmax]
+	day.globrad = climate.values[.globrad]
+	day.precip = climate.values[.precip]
+	day.wind = climate.values[.wind]
+	day.air_pressure = clim.day_get(climate, .airpress) or_else 1010 // as the C++ AMEI adapter
+	if dl, ok := clim.day_get(climate, .daylength); ok {
 		day.day_length = dl
 	} else {
 		day.day_length = d.day_lengths(model.site_params.latitude, f64(julian_day)).astronomic_day_length
 	}
 	day.irrigation = model.daily_sum_irrigation_water
 	sm := &model.soil_moisture
-	day.et0 = sm.reference_evapotranspiration
+	day.reference_evapotranspiration = sm.reference_evapotranspiration
 	day.kc_factor = sm.kc_factor
 	day.actual_evaporation = sm.actual_evaporation
 	day.soil_coverage = soil_coverage
@@ -238,7 +238,7 @@ soil_temperature_daily :: proc(
 	day.snow_water_equivalent = sm.snow_component.frozen_water_in_snow + sm.snow_component.liquid_water_in_snow
 	day.temperature_under_snow = sm.frost_component.temperature_under_snow
 	if crop := &model.crop_to_soil; crop.has_crop {
-		day.above_ground_biomass = crop.aboveground_biomass
+		day.aboveground_biomass = crop.aboveground_biomass
 		day.crop_height = crop.crop_height
 		day.lai = crop.leaf_area_index
 	}
@@ -355,7 +355,7 @@ soil_temperature_module_step :: proc(model: ^Monica_Model, m: ^Soil_Temperature_
 	in_ := &m.input
 	in_.daily = day^
 	for &l, i in model.soil_column.layers {
-		in_.soil_moisture[i] = l.soil_moisture_m3
+		in_.soil_moisture[i] = l.moisture
 	}
 	if !m.initialized {
 		m.entry.init(m.module, in_, ms.allocator) // run_monica refuses a run without soil layers
@@ -373,8 +373,8 @@ soil_temperature_module_step :: proc(model: ^Monica_Model, m: ^Soil_Temperature_
 // the rest of MONICA reads soil temperatures (§1.2), as MONICA's own step
 // writes them.
 soil_temperature_module_scatter :: proc(model: ^Monica_Model, m: ^Soil_Temperature_Module) {
-	model.soil_column.soil_surface_temperature = m.output.soil_surface_temperature
+	model.soil_column.surface_temperature = m.output.surface_temperature
 	for &l, i in model.soil_column.layers {
-		l.soil_temperature = m.output.layer_temperature[i]
+		l.temperature = m.output.layer_temperature[i]
 	}
 }

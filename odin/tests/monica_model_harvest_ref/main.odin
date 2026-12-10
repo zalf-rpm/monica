@@ -106,15 +106,16 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
-	simm[strings.clone("sim.json", a)] = jx.Value(jx.String(strings.clone(path_to_sim_json, a)))
+	jx.obj_set(&simm, "sim.json", jx.Value(jx.String(strings.clone(path_to_sim_json, a))), a)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, a: jx.Allocator) {
-		pth := jx.string_value_of(m[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(pth) {
-			m[strings.clone(key, a)] = jx.Value(jx.String(strings.concatenate({base, pth}, a)))
+			jx.obj_set(m, key, jx.Value(jx.String(strings.concatenate({base, pth}, a))), a)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, a)
@@ -233,7 +234,7 @@ main :: proc() {
 			(relhumid / 100.0),
 			tavg,
 			wind,
-			model.env_params.wind_speed_height_m,
+			model.env_params.wind_speed_height,
 			globrad,
 			julday,
 			et0,
@@ -249,7 +250,7 @@ main :: proc() {
 			current_date,
 			(relhumid / 100.0),
 			wind,
-			model.env_params.wind_speed_height_m,
+			model.env_params.wind_speed_height,
 			ATM_CO2,
 			ATM_O3,
 			precip,
@@ -321,12 +322,12 @@ main :: proc() {
 		spec: core.Harvest_Spec
 		spec.organ_to_spec_val = make(map[int]core.Harvest_Spec_Value, 0, a)
 		spec.organ_to_spec_val[1] = core.Harvest_Spec_Value {
-			export_percentage = 70.0,
-			incorporate      = true,
+			export_share = 0.7,
+			incorporate  = true,
 		}
 		spec.organ_to_spec_val[3] = core.Harvest_Spec_Value {
-			export_percentage = 90.0,
-			incorporate      = false,
+			export_share = 0.9,
+			incorporate  = false,
 		}
 		ocmd := core.Harvest_Opt_Carbon_Management_Data {
 			max_residue_recover_fraction = 1,

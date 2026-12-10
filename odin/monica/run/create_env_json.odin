@@ -11,9 +11,18 @@ import tl "../../support/tools"
 //
 // `params` carries the three parsed documents under the keys "crop", "site"
 // and "sim".
+//
+// resolve_all (the C++'s behaviour, the default for library use): every
+// reference in crop.json and site.json is resolved, also in parts the env
+// doesn't take (a script may use them as resolved templates). Without it
+// (monica-run, monica-module: nothing processes the documents afterwards)
+// only the keys the env takes are resolved - crops defined but not in the
+// rotation aren't read, and errors in them aren't reported. sim.json is
+// always resolved whole: all of it becomes simulationParameters.
 create_env_json_from_json_objects :: proc(
 	crop_in, site_in, sim_in: jx.Value,
 	allocator := context.allocator,
+	resolve_all := true,
 ) -> jx.Value {
 	// C++: for(auto& j : cropSiteSim) if(j.is_null()) return {};
 	if jx.is_null(crop_in) || jx.is_null(site_in) || jx.is_null(sim_in) {
@@ -32,12 +41,13 @@ create_env_json_from_json_objects :: proc(
 			return j
 		}
 		m := make(jx.Object, 0, allocator)
-		for k, v in jx.object_items(j) {
-			m[strings.clone(k, allocator)] = v
+		for _m in jx.object_items(j) {
+			k, v := _m.key, _m.value
+			jx.obj_set(&m, k, v, allocator)
 		}
-		m[strings.clone("include-file-base-path", allocator)] = jx.Value(
+		jx.obj_set(&m, "include-file-base-path", jx.Value(
 			jx.String(strings.clone(path_to_parameters, allocator)),
-		)
+		), allocator)
 		return jx.Value(m)
 	}
 
@@ -45,17 +55,30 @@ create_env_json_from_json_objects :: proc(
 	errors: tl.Errors
 	defer tl.errors_destroy(&errors)
 
+	// `only`: resolve just these keys (references in them still see the
+	// whole document); nil: all of it
 	resolve :: proc(
 		j_in: jx.Value,
 		path_to_parameters: string,
 		errors: ^tl.Errors,
 		allocator: Allocator,
+		only: []string = nil,
 	) -> (
 		jx.Value,
 		bool,
 	) {
 		j := add_base_path(j_in, path_to_parameters, allocator)
-		r := find_and_replace_references(j, j, allocator)
+		part := j
+		if only != nil {
+			o := jx.make_object(len(only), allocator)
+			for k in only {
+				if v, ok := jx.obj_get(jx.object_items(j), k); ok {
+					jx.obj_put(&o, k, v)
+				}
+			}
+			part = jx.Value(o)
+		}
+		r := find_and_replace_references(j, part, allocator)
 		if tl.success(r.errs) {
 			return r.result, true
 		}
@@ -63,8 +86,18 @@ create_env_json_from_json_objects :: proc(
 		return jx.Value{}, false
 	}
 
-	cropj, ok1 := resolve(crop_in, path_to_parameters, &errors, allocator)
-	sitej, ok2 := resolve(site_in, path_to_parameters, &errors, allocator)
+	crop_keys := []string{"CropParameters", "cropRotation", "cropRotation2", "cropRotations", "cropRotations2"}
+	site_keys := []string {
+		"EnvironmentParameters",
+		"SoilMoistureParameters",
+		"SoilTemperatureParameters",
+		"SoilTransportParameters",
+		"SoilOrganicParameters",
+		"SiteParameters",
+		"groundwaterInformation",
+	}
+	cropj, ok1 := resolve(crop_in, path_to_parameters, &errors, allocator, nil if resolve_all else crop_keys)
+	sitej, ok2 := resolve(site_in, path_to_parameters, &errors, allocator, nil if resolve_all else site_keys)
 	simj, ok3 := resolve(sim_in, path_to_parameters, &errors, allocator)
 
 	if !ok1 || !ok2 || !ok3 {
@@ -73,7 +106,7 @@ create_env_json_from_json_objects :: proc(
 	}
 
 	set :: proc(o: ^jx.Object, key: string, v: jx.Value, allocator: Allocator) {
-		o[strings.clone(key, allocator)] = v
+		jx.obj_set(o, key, v, allocator)
 	}
 	str :: proc(s: string, allocator: Allocator) -> jx.Value {
 		return jx.Value(jx.String(strings.clone(s, allocator)))
@@ -148,8 +181,9 @@ create_env_json_from_json_objects :: proc(
 	set(&env, "pathToClimateCSV", jx.get(simj, "climate.csv"), allocator)
 
 	csvos := make(jx.Object, 0, allocator)
-	for k, v in jx.object_items(jx.get(simj, "climate.csv-options")) {
-		csvos[strings.clone(k, allocator)] = v
+	for _m in jx.object_items(jx.get(simj, "climate.csv-options")) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&csvos, k, v, allocator)
 	}
 	set(
 		&csvos,
@@ -177,7 +211,7 @@ create_env_json_from_json_objects :: proc(
 				true,
 				allocator,
 			)
-			da := tl.print_possible_errors_r(eda, false)
+			da := tl.print_possible_errors_r(eda, true)
 			set(&env, "climateData", clim.data_accessor_to_json(&da, allocator), allocator)
 		}
 	} else if jx.is_array(climate_csv) && len(jx.array_items(climate_csv)) > 0 {
@@ -186,7 +220,7 @@ create_env_json_from_json_objects :: proc(
 			append(&paths, jx.string_value_of(v))
 		}
 		eda := clim.read_climate_data_from_csv_files_via_headers(paths[:], csv_opts, allocator)
-		da := tl.print_possible_errors_r(eda, false)
+		da := tl.print_possible_errors_r(eda, true)
 		set(&env, "climateData", clim.data_accessor_to_json(&da, allocator), allocator)
 	}
 

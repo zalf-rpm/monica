@@ -18,21 +18,38 @@
 package jsonx
 
 import "base:runtime"
-import "core:encoding/json"
 import "core:mem/virtual"
+import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
 import tl "../tools"
 
-Value :: json.Value
-Object :: json.Object
-Array :: json.Array
-Null :: json.Null
-Integer :: json.Integer
-Float :: json.Float
-Boolean :: json.Boolean
-String :: json.String
+// Own value types (no longer core:encoding/json's): an object is a list of
+// members in the order of the file, not a hash map, so nothing is reordered
+// between reading and writing a document. `dump` still sorts the keys, like
+// json11's std::map, wherever the C++'s output is to be reproduced.
+Null :: distinct rawptr
+Integer :: i64
+Float :: f64
+Boolean :: bool
+String :: string
+Array :: distinct [dynamic]Value
+Member :: struct {
+	key:   string,
+	value: Value,
+}
+Object :: distinct [dynamic]Member
+
+Value :: union {
+	Null,
+	Integer,
+	Float,
+	Boolean,
+	String,
+	Array,
+	Object,
+}
 
 // ---------------------------------------------------------------------------
 // arena
@@ -64,39 +81,37 @@ arena_destroy :: proc(a: ^Arena) {
 
 // C++: EResult<Json> Tools::parseJsonString(string jsonString)
 //
-// parse_integers is true so integer literals stay integers, matching json11's
-// JsonInt. Spec is .JSON5, a strict superset of JSON.
-//
-// On failure core:encoding/json does not unwind the partially built value, so
-// whatever it allocated stays allocated - harmless when parsing into the arena,
-// which is the only supported usage.
+// The parser in parse.odin: JSON plus comments, trailing commas and the rest
+// of JSON5. Integer literals stay integers (json11's JsonInt). Strings point
+// into a copy of the text in `allocator`, so the caller's text may go away.
 parse_json_string :: proc(
 	json_string: string,
 	allocator := context.allocator,
 ) -> tl.EResult(Value) {
-	res: tl.EResult(Value)
-	res.allocator = allocator
-
-	v, err := json.parse_string(json_string, .JSON5, true, allocator)
-	if err != nil {
-		tl.append_errorf(&res, "Error parsing JSON object: '%s' ", json_string)
-		res.result = v
-		return res
-	}
-	res.result = v
-	return res
+	return parse(json_string, "", allocator)
 }
 
 // C++: EResult<Json> Tools::readAndParseJsonFile(string path)
+//
+// A file ending in .json must be strict JSON; any other (.jsonc, ...) may have
+// comments, trailing commas and the other extras the parser reads.
+//
+// Reads the bytes as they are - not through tools.read_file, which drops the
+// line breaks like the C++ (a // comment would then run to the end of the
+// file, and the messages would have no line numbers).
 read_and_parse_json_file :: proc(path: string, allocator := context.allocator) -> tl.EResult(Value) {
-	r := tl.read_file(path, allocator)
-	if tl.success(r.errs) {
-		return parse_json_string(r.result, allocator)
+	fixed := tl.fix_system_separator(path, context.temp_allocator)
+	data, err := os.read_entire_file(fixed, allocator)
+	if err != nil {
+		res: tl.EResult(Value)
+		res.allocator = allocator
+		tl.append_errorf(&res, "Couldn't open file: '%s'", fixed)
+		return res
 	}
-	res: tl.EResult(Value)
-	res.allocator = allocator
-	tl.append_errors(&res, r.errs)
-	return res
+	// the text is in `allocator` already: no second copy. A .json file is
+	// strict JSON, comments and the like are for .jsonc (plan-format2.md).
+	strict := strings.has_suffix(strings.to_lower(fixed, context.temp_allocator), ".json")
+	return parse(string(data), fixed, allocator, copy_text = false, strict = strict)
 }
 
 // ---------------------------------------------------------------------------
@@ -107,9 +122,9 @@ read_and_parse_json_file :: proc(path: string, allocator := context.allocator) -
 // default-constructed json11::Json.
 is_null :: proc(v: Value) -> bool {
 	switch _ in v {
-	case json.Null:
+	case Null:
 		return true
-	case json.Integer, json.Float, json.Boolean, json.String, json.Array, json.Object:
+	case Integer, Float, Boolean, String, Array, Object:
 		return false
 	}
 	return true
@@ -117,31 +132,31 @@ is_null :: proc(v: Value) -> bool {
 
 is_number :: proc(v: Value) -> bool {
 	switch _ in v {
-	case json.Integer, json.Float:
+	case Integer, Float:
 		return true
-	case json.Null, json.Boolean, json.String, json.Array, json.Object:
+	case Null, Boolean, String, Array, Object:
 		return false
 	}
 	return false
 }
 
 is_bool :: proc(v: Value) -> bool {
-	_, ok := v.(json.Boolean)
+	_, ok := v.(Boolean)
 	return ok
 }
 
 is_string :: proc(v: Value) -> bool {
-	_, ok := v.(json.String)
+	_, ok := v.(String)
 	return ok
 }
 
 is_array :: proc(v: Value) -> bool {
-	_, ok := v.(json.Array)
+	_, ok := v.(Array)
 	return ok
 }
 
 is_object :: proc(v: Value) -> bool {
-	_, ok := v.(json.Object)
+	_, ok := v.(Object)
 	return ok
 }
 
@@ -154,15 +169,16 @@ is_object :: proc(v: Value) -> bool {
 // Returns a null Value if `v` is not an object or the key is absent. Chainable:
 // get(get(v, "a"), "b") never faults, exactly like json11.
 get :: proc(v: Value, key: string) -> Value {
-	o, ok := v.(json.Object)
+	o, ok := v.(Object)
 	if !ok {
 		return Value{}
 	}
-	child, found := o[key]
-	if !found {
-		return Value{}
+	for &m in o {
+		if m.key == key {
+			return m.value
+		}
 	}
-	return child
+	return Value{}
 }
 
 // Convenience for the common j["a"]["b"]["c"] chain.
@@ -176,7 +192,7 @@ get_path :: proc(v: Value, keys: ..string) -> Value {
 
 // C++: const Json& Json::operator[](size_t i) const
 at :: proc(v: Value, i: int) -> Value {
-	a, ok := v.(json.Array)
+	a, ok := v.(Array)
 	if !ok {
 		return Value{}
 	}
@@ -188,7 +204,7 @@ at :: proc(v: Value, i: int) -> Value {
 
 // C++: const array& Json::array_items() const - empty when not an array
 array_items :: proc(v: Value) -> []Value {
-	a, ok := v.(json.Array)
+	a, ok := v.(Array)
 	if !ok {
 		return nil
 	}
@@ -197,25 +213,23 @@ array_items :: proc(v: Value) -> []Value {
 
 // C++: const object& Json::object_items() const - empty when not an object
 object_items :: proc(v: Value) -> Object {
-	o, ok := v.(json.Object)
+	o, ok := v.(Object)
 	if !ok {
 		return nil
 	}
 	return o
 }
 
-// json11's object is a std::map, i.e. iteration is sorted by key; Odin's is a
-// hash map. Anywhere iteration order is observable, go through this.
+// json11's object is a std::map, i.e. iteration is sorted by key; here it is
+// the file's order. Where the C++'s order is observable, go through this.
 object_keys_sorted :: proc(v: Value, allocator := context.allocator) -> []string {
-	o, ok := v.(json.Object)
+	o, ok := v.(Object)
 	if !ok {
 		return nil
 	}
 	keys := make([]string, len(o), allocator)
-	i := 0
-	for k in o {
-		keys[i] = k
-		i += 1
+	for m, i in o {
+		keys[i] = m.key
 	}
 	slice.sort(keys)
 	return keys
@@ -229,11 +243,11 @@ object_keys_sorted :: proc(v: Value, allocator := context.allocator) -> []string
 // Accepts BOTH Integer and Float (see the header note).
 number_value :: proc(v: Value) -> f64 {
 	switch n in v {
-	case json.Integer:
+	case Integer:
 		return f64(n)
-	case json.Float:
+	case Float:
 		return f64(n)
-	case json.Null, json.Boolean, json.String, json.Array, json.Object:
+	case Null, Boolean, String, Array, Object:
 		return 0
 	}
 	return 0
@@ -244,11 +258,11 @@ number_value :: proc(v: Value) -> f64 {
 // is what Odin's f64 -> int conversion does too.
 int_value_of :: proc(v: Value) -> int {
 	switch n in v {
-	case json.Integer:
+	case Integer:
 		return int(n)
-	case json.Float:
+	case Float:
 		return int(n)
-	case json.Null, json.Boolean, json.String, json.Array, json.Object:
+	case Null, Boolean, String, Array, Object:
 		return 0
 	}
 	return 0
@@ -256,13 +270,13 @@ int_value_of :: proc(v: Value) -> int {
 
 // C++: bool Json::bool_value() const - false when not a bool
 bool_value_of :: proc(v: Value) -> bool {
-	b, ok := v.(json.Boolean)
+	b, ok := v.(Boolean)
 	return ok ? bool(b) : false
 }
 
 // C++: const std::string& Json::string_value() const - "" when not a string
 string_value_of :: proc(v: Value) -> string {
-	s, ok := v.(json.String)
+	s, ok := v.(String)
 	return ok ? string(s) : ""
 }
 
@@ -285,42 +299,95 @@ dump :: proc(v: Value, allocator := context.allocator) -> string {
 }
 
 dump_to :: proc(b: ^strings.Builder, v: Value) {
+	cache: Key_Order_Cache
+	dump_value(b, v, &cache)
+}
+
+// The key orders of the objects written so far, as (keys in the object's
+// order, the sorting permutation): an output's rows (obj-outputs) and its
+// output ids are many objects built with the same keys in the same order, so
+// the sort is done once instead of once per object (PERFORMANCE.md).
+@(private)
+Key_Order_Cache :: struct {
+	lists: [dynamic]Key_Order,
+}
+
+@(private)
+Key_Order :: struct {
+	keys:  []string,
+	order: []int,
+}
+
+// The indices of `o`'s members in key order - from the cache if an object
+// with the same keys in the same order was written before.
+@(private)
+sorted_order :: proc(o: Object, cache: ^Key_Order_Cache) -> []int {
+	list_loop: for ko in cache.lists {
+		if len(ko.keys) != len(o) {
+			continue
+		}
+		for k, i in ko.keys {
+			if k != o[i].key {
+				continue list_loop
+			}
+		}
+		return ko.order
+	}
+	Key_Index :: struct {
+		key: string,
+		i:   int,
+	}
+	keys := make([]string, len(o), context.temp_allocator)
+	by_key := make([]Key_Index, len(o), context.temp_allocator)
+	for m, i in o {
+		keys[i] = m.key
+		by_key[i] = {m.key, i}
+	}
+	slice.sort_by(by_key, proc(a, b: Key_Index) -> bool {return a.key < b.key})
+	order := make([]int, len(o), context.temp_allocator)
+	for ki, i in by_key {
+		order[i] = ki.i
+	}
+	if cache.lists == nil {
+		cache.lists = make([dynamic]Key_Order, 0, 8, context.temp_allocator)
+	}
+	if len(cache.lists) < 16 {
+		append(&cache.lists, Key_Order{keys, order})
+	}
+	return order
+}
+
+@(private)
+dump_value :: proc(b: ^strings.Builder, v: Value, cache: ^Key_Order_Cache) {
 	switch n in v {
-	case json.Null:
+	case Null:
 		strings.write_string(b, "null")
-	case json.Integer:
+	case Integer:
 		strings.write_i64(b, i64(n))
-	case json.Float:
+	case Float:
 		write_double_json11(b, f64(n))
-	case json.Boolean:
+	case Boolean:
 		strings.write_string(b, bool(n) ? "true" : "false")
-	case json.String:
+	case String:
 		write_string_json11(b, string(n))
-	case json.Array:
+	case Array:
 		strings.write_string(b, "[")
 		for item, i in n {
 			if i > 0 {
 				strings.write_string(b, ", ")
 			}
-			dump_to(b, item)
+			dump_value(b, item, cache)
 		}
 		strings.write_string(b, "]")
-	case json.Object:
+	case Object:
 		strings.write_string(b, "{")
-		keys := make([]string, len(n), context.temp_allocator)
-		i := 0
-		for k in n {
-			keys[i] = k
-			i += 1
-		}
-		slice.sort(keys)
-		for k, idx in keys {
+		for mi, idx in sorted_order(n, cache) {
 			if idx > 0 {
 				strings.write_string(b, ", ")
 			}
-			write_string_json11(b, k)
+			write_string_json11(b, n[mi].key)
 			strings.write_string(b, ": ")
-			dump_to(b, n[k])
+			dump_value(b, n[mi].value, cache)
 		}
 		strings.write_string(b, "}")
 	case:
@@ -341,11 +408,22 @@ write_double_json11 :: proc(b: ^strings.Builder, value: f64) {
 		return
 	}
 	buf: [64]byte
-	s := strconv.write_float(buf[:], value, 'g', 17, 64)
+	// exact integer path for most doubles (tools.format_g17_fast), strconv's
+	// arbitrary-precision decimal for the rest - the same text either way
+	if s, ok := tl.format_g17_fast(buf[:], value); ok {
+		strings.write_string(b, s)
+		return
+	}
+	strings.write_string(b, format_double_g17_exact(buf[:], value))
+}
+
+// %.17g through strconv (exact for every double), without the leading '+'.
+format_double_g17_exact :: proc(buf: []byte, value: f64) -> string {
+	s := strconv.write_float(buf, value, 'g', 17, 64)
 	if len(s) > 0 && s[0] == '+' {
 		s = s[1:]
 	}
-	strings.write_string(b, s)
+	return s
 }
 
 @(private)

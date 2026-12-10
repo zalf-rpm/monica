@@ -42,11 +42,11 @@ package core
 // and as the actual rates after limiting.
 Mineral_N_Rates :: struct {
 	hydrolysis:            [dynamic]f64 `unit:"kgN m-3 d-1"`, // carbamid -> NH4
-	mineralisation:        [dynamic]f64 `unit:"kgN m-3 d-1"`, // organic matter -> NH4
-	immobilisation_nh4:    [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> microbial biomass (committed)
-	immobilisation_no3:    [dynamic]f64 `unit:"kgN m-3 d-1"`, // NO3 -> microbial biomass (committed)
-	volatilisation_urea:   [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NH3, top layer
-	volatilisation_manure: [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NH3 after manure (ALFAM), top layer
+	mineralization:        [dynamic]f64 `unit:"kgN m-3 d-1"`, // organic matter -> NH4
+	immobilization_nh4:    [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> microbial biomass (committed)
+	immobilization_no3:    [dynamic]f64 `unit:"kgN m-3 d-1"`, // NO3 -> microbial biomass (committed)
+	volatilization_urea:   [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NH3, top layer
+	volatilization_manure: [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NH3 after manure (ALFAM), top layer
 	ammonia_oxidation:     [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NO2
 	nitrite_oxidation:     [dynamic]f64 `unit:"kgN m-3 d-1"`, // NO2 -> NO3
 	nitrification_direct:  [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 -> NO3 (STICS nitrification)
@@ -58,11 +58,11 @@ Mineral_N_Rates :: struct {
 make_mineral_n_rates :: proc(number_of_layers: int, allocator := context.allocator) -> Mineral_N_Rates {
 	r: Mineral_N_Rates
 	r.hydrolysis = make([dynamic]f64, number_of_layers, allocator)
-	r.mineralisation = make([dynamic]f64, number_of_layers, allocator)
-	r.immobilisation_nh4 = make([dynamic]f64, number_of_layers, allocator)
-	r.immobilisation_no3 = make([dynamic]f64, number_of_layers, allocator)
-	r.volatilisation_urea = make([dynamic]f64, number_of_layers, allocator)
-	r.volatilisation_manure = make([dynamic]f64, number_of_layers, allocator)
+	r.mineralization = make([dynamic]f64, number_of_layers, allocator)
+	r.immobilization_nh4 = make([dynamic]f64, number_of_layers, allocator)
+	r.immobilization_no3 = make([dynamic]f64, number_of_layers, allocator)
+	r.volatilization_urea = make([dynamic]f64, number_of_layers, allocator)
+	r.volatilization_manure = make([dynamic]f64, number_of_layers, allocator)
 	r.ammonia_oxidation = make([dynamic]f64, number_of_layers, allocator)
 	r.nitrite_oxidation = make([dynamic]f64, number_of_layers, allocator)
 	r.nitrification_direct = make([dynamic]f64, number_of_layers, allocator)
@@ -75,11 +75,11 @@ make_mineral_n_rates :: proc(number_of_layers: int, allocator := context.allocat
 mineral_n_rates_clear :: proc(r: ^Mineral_N_Rates) {
 	for i in 0 ..< len(r.hydrolysis) {
 		r.hydrolysis[i] = 0
-		r.mineralisation[i] = 0
-		r.immobilisation_nh4[i] = 0
-		r.immobilisation_no3[i] = 0
-		r.volatilisation_urea[i] = 0
-		r.volatilisation_manure[i] = 0
+		r.mineralization[i] = 0
+		r.immobilization_nh4[i] = 0
+		r.immobilization_no3[i] = 0
+		r.volatilization_urea[i] = 0
+		r.volatilization_manure[i] = 0
 		r.ammonia_oxidation[i] = 0
 		r.nitrite_oxidation[i] = 0
 		r.nitrification_direct[i] = 0
@@ -108,66 +108,66 @@ mineral_n_limit_factor :: proc(available, demand: f64) -> f64 {
 mineral_n_apply :: proc(layers: []Soil_Layer, d, a: ^Mineral_N_Rates) -> (balance_error: f64) {
 	for i in 0 ..< min(len(layers), len(d.hydrolysis)) {
 		l := &layers[i]
-		before := l.soil_carbamid + l.soil_nh4 + l.soil_no2 + l.soil_no3
+		before := l.urea + l.nh4 + l.no2 + l.no3
 
 		// carbamid: hydrolysis is its only consumer
-		a.hydrolysis[i] = min(d.hydrolysis[i], max(l.soil_carbamid, 0))
-		l.soil_carbamid -= a.hydrolysis[i]
+		a.hydrolysis[i] = min(d.hydrolysis[i], max(l.urea, 0))
+		l.urea -= a.hydrolysis[i]
 
 		// NH4
-		a.mineralisation[i] = d.mineralisation[i]
-		nh4_available := l.soil_nh4 + a.hydrolysis[i] + a.mineralisation[i]
-		fc := mineral_n_limit_factor(nh4_available, d.immobilisation_nh4[i])
-		a.immobilisation_nh4[i] = d.immobilisation_nh4[i] * fc
-		nh4_rest := nh4_available - a.immobilisation_nh4[i]
+		a.mineralization[i] = d.mineralization[i]
+		nh4_available := l.nh4 + a.hydrolysis[i] + a.mineralization[i]
+		fc := mineral_n_limit_factor(nh4_available, d.immobilization_nh4[i])
+		a.immobilization_nh4[i] = d.immobilization_nh4[i] * fc
+		nh4_rest := nh4_available - a.immobilization_nh4[i]
 		nh4_demand :=
-			d.volatilisation_urea[i] +
-			d.volatilisation_manure[i] +
+			d.volatilization_urea[i] +
+			d.volatilization_manure[i] +
 			d.ammonia_oxidation[i] +
 			d.nitrification_direct[i]
 		f := mineral_n_limit_factor(nh4_rest, nh4_demand)
-		a.volatilisation_urea[i] = d.volatilisation_urea[i] * f
-		a.volatilisation_manure[i] = d.volatilisation_manure[i] * f
+		a.volatilization_urea[i] = d.volatilization_urea[i] * f
+		a.volatilization_manure[i] = d.volatilization_manure[i] * f
 		a.ammonia_oxidation[i] = d.ammonia_oxidation[i] * f
 		a.nitrification_direct[i] = d.nitrification_direct[i] * f
 		if fc < 1 || f < 1 {
-			l.soil_nh4 = 0
+			l.nh4 = 0
 		} else {
-			l.soil_nh4 =
+			l.nh4 =
 				nh4_rest -
-				(a.volatilisation_urea[i] +
-						a.volatilisation_manure[i] +
+				(a.volatilization_urea[i] +
+						a.volatilization_manure[i] +
 						a.ammonia_oxidation[i] +
 						a.nitrification_direct[i])
 		}
 
 		// NO2
-		no2_available := l.soil_no2 + a.ammonia_oxidation[i]
+		no2_available := l.no2 + a.ammonia_oxidation[i]
 		f2 := mineral_n_limit_factor(no2_available, d.nitrite_oxidation[i])
 		a.nitrite_oxidation[i] = d.nitrite_oxidation[i] * f2
-		l.soil_no2 = f2 < 1 ? 0 : no2_available - a.nitrite_oxidation[i]
+		l.no2 = f2 < 1 ? 0 : no2_available - a.nitrite_oxidation[i]
 
 		// NO3
 		a.deposition[i] = d.deposition[i]
 		no3_available :=
-			l.soil_no3 + a.nitrite_oxidation[i] + a.nitrification_direct[i] + a.deposition[i]
-		fc3 := mineral_n_limit_factor(no3_available, d.immobilisation_no3[i] + d.crop_uptake[i])
-		a.immobilisation_no3[i] = d.immobilisation_no3[i] * fc3
+			l.no3 + a.nitrite_oxidation[i] + a.nitrification_direct[i] + a.deposition[i]
+		fc3 := mineral_n_limit_factor(no3_available, d.immobilization_no3[i] + d.crop_uptake[i])
+		a.immobilization_no3[i] = d.immobilization_no3[i] * fc3
 		a.crop_uptake[i] = d.crop_uptake[i] * fc3
-		no3_rest := no3_available - (a.immobilisation_no3[i] + a.crop_uptake[i])
+		no3_rest := no3_available - (a.immobilization_no3[i] + a.crop_uptake[i])
 		f3 := mineral_n_limit_factor(no3_rest, d.denitrification[i])
 		a.denitrification[i] = d.denitrification[i] * f3
-		l.soil_no3 = fc3 < 1 || f3 < 1 ? 0 : no3_rest - a.denitrification[i]
+		l.no3 = fc3 < 1 || f3 < 1 ? 0 : no3_rest - a.denitrification[i]
 
-		after := l.soil_carbamid + l.soil_nh4 + l.soil_no2 + l.soil_no3
+		after := l.urea + l.nh4 + l.no2 + l.no3
 		expected :=
 			before +
-			a.mineralisation[i] +
+			a.mineralization[i] +
 			a.deposition[i] -
-			(a.immobilisation_nh4[i] +
-					a.immobilisation_no3[i] +
-					a.volatilisation_urea[i] +
-					a.volatilisation_manure[i] +
+			(a.immobilization_nh4[i] +
+					a.immobilization_no3[i] +
+					a.volatilization_urea[i] +
+					a.volatilization_manure[i] +
 					a.denitrification[i] +
 					a.crop_uptake[i])
 		balance_error = max(balance_error, abs(after - expected))
@@ -193,7 +193,7 @@ soil_n_step_as_rates :: proc(
 	min_time_step_factor := soil_transport_prepare(st, crop)
 	demand.deposition[0] = soil_transport_deposition_rate(st)
 	for i in 0 ..< min(len(sc.layers), len(demand.crop_uptake)) {
-		demand.crop_uptake[i] = st.n_uptake_from_layer[i] / sc.layers[i].layer_thickness_m
+		demand.crop_uptake[i] = st.n_uptake_from_layer[i] / sc.layers[i].thickness
 	}
 
 	// 2. limit and apply
@@ -204,7 +204,7 @@ soil_n_step_as_rates :: proc(
 	// 3. the actual rates back to their reporters, then the rest of the step
 	crop_n_uptake := 0.0
 	for i in 0 ..< min(len(sc.layers), len(actual.crop_uptake)) {
-		st.n_uptake_from_layer[i] = actual.crop_uptake[i] * sc.layers[i].layer_thickness_m
+		st.n_uptake_from_layer[i] = actual.crop_uptake[i] * sc.layers[i].thickness
 		crop_n_uptake += st.n_uptake_from_layer[i]
 	}
 	sc.crop_n_uptake = crop_n_uptake // [kg m-2]

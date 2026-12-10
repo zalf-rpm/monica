@@ -71,14 +71,17 @@ clang = "*"
 
 [tasks]
 bootstrap = { cmd = "python tools/odinw.py bootstrap", description = "Download the pinned Odin compiler into .odin/" }
-build = { cmd = "python tools/odinw.py build", depends-on = ["bootstrap"], description = "Build monica-run, monica-zmq-server and monica-capnp-server into build/" }
-build-release = { cmd = "python tools/odinw.py build --release", depends-on = ["bootstrap"], description = "Build with -o:speed (re-validate numerics against the C++ baseline)" }
-test = { cmd = "python tools/odinw.py test", depends-on = ["bootstrap"], description = "Run the odin/tests unit suite from the repo root" }
+build = { cmd = "python tools/odinw.py build", depends-on = ["bootstrap"], description = "Build monica-run, monica-zmq-server and monica-capnp-server into build/ (-o:speed)" }
+build-debug = { cmd = "python tools/odinw.py build --opt none -- -debug", depends-on = ["bootstrap"], description = "Build unoptimized with debug info, for a debugger (the default build is -o:speed)" }
+test = { cmd = "python tools/odinw.py test", depends-on = ["bootstrap", "check-format2-names"], description = "Run the odin/tests unit suite from the repo root" }
+check-format2-names = { cmd = "python tools/check_format2_names.py", description = "Check that monica/names/names.odin (format 2's names) has every key the merge procedures read" }
 capnp-shim = { cmd = "python tools/odinw.py capnp-shim", description = "Build the Cap'n Proto C++ shim DLL (needs cmake + $VCPKG_ROOT)" }
 capnp-shim-static = { cmd = "python tools/odinw.py capnp-shim --static", description = "Build the Cap'n Proto shim as one combined static lib (for single-binary releases)" }
 clean = { cmd = "python tools/odinw.py clean", description = "Remove build/ and the Cap'n Proto shim's CMake build dirs" }
-build-standalone = { cmd = "python tools/odinw.py build monica-capnp-server --capnp-link static", depends-on = ["bootstrap"], description = "Build monica-capnp-server as a self-contained exe (needs capnp-shim-static first)" }
+build-standalone = { cmd = "python tools/odinw.py build monica-capnp-server monica-run --capnp-link static", depends-on = ["bootstrap"], description = "Build monica-capnp-server and monica-run as self-contained exes (needs capnp-shim-static first)" }
+build-plain = { cmd = "python tools/odinw.py build monica-run --no-capnp", depends-on = ["bootstrap"], description = "Build monica-run with plain Odin: no Cap'n Proto shim needed, no sturdy refs" }
 gen-amei = { cmd = "python tools/odinw.py gen-amei", description = "Regenerate amei/<package>/ from the pinned Crop2ML packages (PyCrop2ML runs in its own pixi env)" }
+check-format2-schema = { cmd = "pixi exec --spec 'python>=3.11' --spec jsonschema python tools/check_format2_schema.py", description = "Check format2/monica-format2.schema.json (monica-run --schema) and the example documents in format2/ against it" }
 check-components = { cmd = "python tools/component_check.py check", description = "Check the crop components' declared inputs (CONVENTIONS.md 9b): unused fields, previous-day values, order, sources" }
 gen-components-doc = { cmd = "python tools/component_check.py doc -o components.md", description = "Regenerate components.md (the crop components' graph, states and inputs) from the code" }
 odin = { cmd = "python tools/odinw.py exec", depends-on = ["bootstrap"], description = "Run the pinned odin, e.g. pixi run odin -- version" }

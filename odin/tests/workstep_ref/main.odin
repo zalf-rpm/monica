@@ -25,8 +25,8 @@ ATM_O3 :: 60.0
 dump_ws_common :: proc(t: ^tr.Tracer, path: string, ws: ^run.Workstep) {
 	tr.dump(t, strings.concatenate({path, ".date.isValid"}), d.is_valid(ws.date))
 	tr.dump(t, strings.concatenate({path, ".date.toIsoDateString"}), d.to_iso_date_string(ws.date))
-	tr.dump(t, strings.concatenate({path, ".applyNoOfDaysAfterEvent"}), ws.apply_no_of_days_after_event)
-	tr.dump(t, strings.concatenate({path, ".afterEvent"}), ws.after_event)
+	tr.dump(t, strings.concatenate({path, ".applyNoOfDaysAfterEvent"}), ws.days)
+	tr.dump(t, strings.concatenate({path, ".afterEvent"}), ws.after)
 	tr.dump(t, strings.concatenate({path, ".daysAfterEventCount"}), ws.days_after_event_count)
 	tr.dump(
 		t,
@@ -39,9 +39,9 @@ dump_ws_common :: proc(t: ^tr.Tracer, path: string, ws: ^run.Workstep) {
 }
 
 dump_model_bits :: proc(t: ^tr.Tracer, path: string, model: ^core.Monica_Model) {
-	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_fertiliser)
-	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_org_fertiliser)
+	tr.dump(t, strings.concatenate({path, ".sumFertiliser"}), model.sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".dailySumFertiliser"}), model.daily_sum_mineral_fertilizer)
+	tr.dump(t, strings.concatenate({path, ".sumOrgFertiliser"}), model.sum_organic_fertilizer)
 	tr.dump(
 		t,
 		strings.concatenate({path, ".dailySumIrrigationWater"}),
@@ -101,15 +101,16 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
-	simm[strings.clone("sim.json", a)] = jx.Value(jx.String(strings.clone(path_to_sim_json, a)))
+	jx.obj_set(&simm, "sim.json", jx.Value(jx.String(strings.clone(path_to_sim_json, a))), a)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, a: jx.Allocator) {
-		pth := jx.string_value_of(m[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(pth) {
-			m[strings.clone(key, a)] = jx.Value(jx.String(strings.concatenate({base, pth}, a)))
+			jx.obj_set(m, key, jx.Value(jx.String(strings.concatenate({base, pth}, a))), a)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, a)
@@ -309,13 +310,13 @@ main :: proc() {
 	dump_ws_common(&t, "wsIrrig", ws_irrig)
 	{
 		sd := &ws_sow.data.(run.Sowing_Data)
-		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.species_id)
+		tr.dump(&t, "wsSow.cropName", sd.crop_params.species_params.name)
 		tr.dump(&t, "wsSow.initialKcb", sd.initial_kcb)
 		tr.dump(&t, "wsSow.isValid", sd.is_valid)
 	}
 	{
 		td := &ws_transplant.data.(run.Transplant_Data)
-		tr.dump(&t, "wsTransplant.initialGDD", td.initial_gdd)
+		tr.dump(&t, "wsTransplant.initialGDD", td.initial_temperature_sum)
 		tr.dump(&t, "wsTransplant.initialStage", td.initial_stage)
 	}
 	{
@@ -326,7 +327,7 @@ main :: proc() {
 			tr.dump(&t, "wsCutting.spec.unit", int(v.unit))
 			tr.dump(&t, "wsCutting.spec.cut_or_left", int(v.cut_or_left))
 		}
-		tr.dump(&t, "wsCutting.cutMaxAssimilationRateFraction", cd.cut_max_assimilation_rate_fraction)
+		tr.dump(&t, "wsCutting.cutMaxAssimilationRateFraction", cd.max_assimilation_rate_after_cut)
 	}
 	{
 		aid := &ws_ai.data.(run.Automatic_Irrigation_Data)
@@ -334,7 +335,7 @@ main :: proc() {
 		tr.dump(&t, "wsAI.endStage", aid.end_stage)
 		tr.dump(&t, "wsAI.irrigateWhenCrop", aid.irrigate_when_crop)
 		tr.dump(&t, "wsAI.params.amount", aid.params.amount)
-		tr.dump(&t, "wsAI.params.threshold", aid.params.threshold)
+		tr.dump(&t, "wsAI.params.threshold", aid.params.trigger_below_nfc)
 	}
 	{
 		nd := &ws_nd1.data.(run.N_Demand_Fertilization_Data)
@@ -383,15 +384,16 @@ main :: proc() {
 		julday := clim.data_accessor_julian_day_for_step(&da, day)
 		model.current_step_date = current_date
 
-		daily_map := make(map[clim.ACD]f64, 0, a)
-		daily_map[.tmin] = tmin
-		daily_map[.tmax] = tmax
-		daily_map[.tavg] = tavg
-		daily_map[.wind] = wind
-		daily_map[.globrad] = globrad
-		daily_map[.precip] = precip
-		daily_map[.relhumid] = relhumid
-		append(&model.climate_data, daily_map)
+		daily: [clim.ACD]f64
+		daily[.tmin] = tmin
+		daily[.tmax] = tmax
+		daily[.tavg] = tavg
+		daily[.wind] = wind
+		daily[.globrad] = globrad
+		daily[.precip] = precip
+		daily[.relhumid] = relhumid
+		append(&model.climate_data, daily)
+		model.climate_present = {.tmin, .tmax, .tavg, .wind, .globrad, .precip, .relhumid}
 
 		groundwater_depth: f64 = (day % 40) < 15 ? 3.0 : 15.0
 		et0 := -1.0
@@ -415,7 +417,7 @@ main :: proc() {
 			(relhumid / 100.0),
 			tavg,
 			wind,
-			model.env_params.wind_speed_height_m,
+			model.env_params.wind_speed_height,
 			globrad,
 			julday,
 			et0,
@@ -447,7 +449,7 @@ main :: proc() {
 				current_date,
 				(relhumid / 100.0),
 				wind,
-				model.env_params.wind_speed_height_m,
+				model.env_params.wind_speed_height,
 				ATM_CO2,
 				ATM_O3,
 				precip,
@@ -518,7 +520,7 @@ main :: proc() {
 	tr.set_day(&t, 9002)
 	dump_model_bits(&t, "model", model)
 	tr.dump(&t, "sc.vs_SurfaceWaterStorage", model.soil_column.surface_water_storage)
-	tr.dump(&t, "sc.layers0.vs_SoilNO3", model.soil_column.layers[0].soil_no3)
+	tr.dump(&t, "sc.layers0.vs_SoilNO3", model.soil_column.layers[0].no3)
 
 	// Harvest - dump then apply on whatever crop module is currently present
 	// (the fixture's own crop, possibly already automatic-harvested above -

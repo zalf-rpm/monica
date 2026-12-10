@@ -2,6 +2,7 @@ package tests
 
 import "core:testing"
 import tl "../support/tools"
+import cr_math "../support/cr_math"
 
 // Ground truth: a 1:1 port of the round/roundShiftedInt assertions from
 // Tools::testRoundFloorCeil() in mas_cpp_misc/tools/algorithms.cpp.
@@ -228,4 +229,14 @@ test_eresult :: proc(t: ^testing.T) {
 	tl.append_error(&r.errs, "boom")
 	testing.expect(t, tl.failure(r.errs))
 	tl.errors_destroy(&r.errs)
+}
+
+// The table in tl.pow10 gives the same bits as cr_math.pow(10, n).
+@(test)
+test_pow10_same_as_cr_pow :: proc(t: ^testing.T) {
+	for n in -30 ..= 30 {
+		want := cr_math.pow(f64(10), f64(n))
+		got := tl.pow10(n)
+		testing.expectf(t, transmute(u64)got == transmute(u64)want, "pow10(%d) = %v, cr_math.pow = %v", n, got, want)
+	}
 }

@@ -10,11 +10,11 @@ import mcore "../monica/core"
 @(private = "file")
 one_layer :: proc(carbamid, nh4, no2, no3: f64) -> [1]mcore.Soil_Layer {
 	l: [1]mcore.Soil_Layer
-	l[0].layer_thickness_m = 0.1
-	l[0].soil_carbamid = carbamid
-	l[0].soil_nh4 = nh4
-	l[0].soil_no2 = no2
-	l[0].soil_no3 = no3
+	l[0].thickness = 0.1
+	l[0].urea = carbamid
+	l[0].nh4 = nh4
+	l[0].no2 = no2
+	l[0].no3 = no3
 	return l
 }
 
@@ -27,8 +27,8 @@ test_mineral_n_unlimited :: proc(t: ^testing.T) {
 	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
 	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
 	d.hydrolysis[0] = 0.001
-	d.mineralisation[0] = 0.0005
-	d.volatilisation_urea[0] = 0.0002
+	d.mineralization[0] = 0.0005
+	d.volatilization_urea[0] = 0.0002
 	d.ammonia_oxidation[0] = 0.001
 	d.nitrite_oxidation[0] = 0.0009
 	d.denitrification[0] = 0.0003
@@ -39,10 +39,10 @@ test_mineral_n_unlimited :: proc(t: ^testing.T) {
 	testing.expect(t, err < EPS)
 	testing.expect_value(t, a.ammonia_oxidation[0], d.ammonia_oxidation[0])
 	testing.expect_value(t, a.crop_uptake[0], d.crop_uptake[0])
-	testing.expect(t, abs(layers[0].soil_carbamid - 0.001) < EPS)
-	testing.expect(t, abs(layers[0].soil_nh4 - (0.010 + 0.001 + 0.0005 - 0.0002 - 0.001)) < EPS)
-	testing.expect(t, abs(layers[0].soil_no2 - (0.001 + 0.001 - 0.0009)) < EPS)
-	testing.expect(t, abs(layers[0].soil_no3 - (0.020 + 0.0009 + 0.00001 - 0.0003 - 0.002)) < EPS)
+	testing.expect(t, abs(layers[0].urea - 0.001) < EPS)
+	testing.expect(t, abs(layers[0].nh4 - (0.010 + 0.001 + 0.0005 - 0.0002 - 0.001)) < EPS)
+	testing.expect(t, abs(layers[0].no2 - (0.001 + 0.001 - 0.0009)) < EPS)
+	testing.expect(t, abs(layers[0].no3 - (0.020 + 0.0009 + 0.00001 - 0.0003 - 0.002)) < EPS)
 }
 
 // NH4 doesn't suffice: immobilisation (committed) is served first, the
@@ -53,18 +53,18 @@ test_mineral_n_limited_proportionally :: proc(t: ^testing.T) {
 	layers := one_layer(0, 0.010, 0, 0.020)
 	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
 	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	d.immobilisation_nh4[0] = 0.004
-	d.volatilisation_manure[0] = 0.003
+	d.immobilization_nh4[0] = 0.004
+	d.volatilization_manure[0] = 0.003
 	d.ammonia_oxidation[0] = 0.009 // with volatilisation 0.012 > the 0.006 left
 
 	err := mcore.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
-	testing.expect_value(t, a.immobilisation_nh4[0], 0.004)
-	testing.expect(t, abs(a.volatilisation_manure[0] - 0.0015) < EPS)
+	testing.expect_value(t, a.immobilization_nh4[0], 0.004)
+	testing.expect(t, abs(a.volatilization_manure[0] - 0.0015) < EPS)
 	testing.expect(t, abs(a.ammonia_oxidation[0] - 0.0045) < EPS)
-	testing.expect_value(t, layers[0].soil_nh4, 0.0)
+	testing.expect_value(t, layers[0].nh4, 0.0)
 	// the ammonia oxidised so far reaches NO2, nothing else
-	testing.expect(t, abs(layers[0].soil_no2 - 0.0045) < EPS)
+	testing.expect(t, abs(layers[0].no2 - 0.0045) < EPS)
 }
 
 // NO3: the committed claims (immobilisation, crop uptake) exceed the pool
@@ -74,16 +74,16 @@ test_mineral_n_committed_exceed :: proc(t: ^testing.T) {
 	layers := one_layer(0, 0, 0, 0.010)
 	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
 	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	d.immobilisation_no3[0] = 0.005
+	d.immobilization_no3[0] = 0.005
 	d.crop_uptake[0] = 0.015
 	d.denitrification[0] = 0.001
 
 	err := mcore.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
-	testing.expect(t, abs(a.immobilisation_no3[0] - 0.0025) < EPS)
+	testing.expect(t, abs(a.immobilization_no3[0] - 0.0025) < EPS)
 	testing.expect(t, abs(a.crop_uptake[0] - 0.0075) < EPS)
 	testing.expect_value(t, a.denitrification[0], 0.0)
-	testing.expect_value(t, layers[0].soil_no3, 0.0)
+	testing.expect_value(t, layers[0].no3, 0.0)
 }
 
 // Same-day inflows count: NO2 produced by ammonia oxidation can be oxidised
@@ -100,9 +100,9 @@ test_mineral_n_same_day_inflows :: proc(t: ^testing.T) {
 	err := mcore.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
 	testing.expect_value(t, a.nitrite_oxidation[0], 0.002)
-	testing.expect_value(t, layers[0].soil_no2, 0.0)
+	testing.expect_value(t, layers[0].no2, 0.0)
 	testing.expect_value(t, a.denitrification[0], 0.001)
-	testing.expect(t, abs(layers[0].soil_no3 - 0.001) < EPS)
+	testing.expect(t, abs(layers[0].no3 - 0.001) < EPS)
 }
 
 @(test)

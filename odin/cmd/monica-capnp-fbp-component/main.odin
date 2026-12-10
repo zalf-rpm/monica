@@ -35,7 +35,6 @@ APP_NAME :: "monica-capnp-fbp-component"
 VERSION :: "3.6.59.0"
 
 SCHEMA_DIR_ENV :: "MONICA_CAPNP_SCHEMA_DIR"
-SCHEMA_DIR_REL :: "../support/capnp/shim/external/mas_capnproto_schemas/zalfmas_capnp_schemas"
 
 // C++: FBPMain::inPortNames / outPortNames (the PORTS enum's names)
 PORT_CONFIG :: "conf"
@@ -110,9 +109,8 @@ print_help :: proc() {
 	fmt.println("      --config_in_sr [SR] ... sturdy ref to config channel")
 	fmt.println("      --result_out_sr [SR] ... sturdy ref to output channel")
 	fmt.printfln(
-		"      --schemas [DIR] (default: $%s, else <exe-dir>/%s) ... zalfmas_capnp_schemas directory",
+		"      --schemas [DIR] (default: $%s, else the schemas built in) ... a zalfmas_capnp_schemas directory to use instead of the built-in ones",
 		SCHEMA_DIR_ENV,
-		SCHEMA_DIR_REL,
 	)
 	fmt.println()
 	fmt.println("Accepted but ignored: -n | --name, -l | --log_level (see the file header).")
@@ -183,12 +181,19 @@ main :: proc() {
 		os.exit(0)
 	}
 
+	// the schemas built in (the ones this MONICA was built and tested with),
+	// or a directory given
 	if schema_root == "" {
-		schema_root = fmt.aprintf("%s/%s", filepath.dir(os.args[0]), SCHEMA_DIR_REL)
+		if _, err, ok := mcapnp.embedded_schema_paths(); !ok {
+			fmt.eprintfln("%s: the built-in Cap'n Proto schemas: %s", APP_NAME, err)
+			os.exit(1)
+		}
+		schema_root = capnp_dyn.EMBEDDED
 	}
 	fbp_schema := fbp.make_schema_paths(schema_root)
 	monica_schema := mcapnp.make_schema_paths(schema_root)
-	if !os.exists(fbp_schema.fbp) {
+	mcapnp.install_sturdy_ref_readers(monica_schema)
+	if schema_root != capnp_dyn.EMBEDDED && !os.exists(fbp_schema.fbp) {
 		fmt.eprintfln(
 			"%s: Cap'n Proto schema not found at %s.\n  Point --schemas (or $%s) at the zalfmas_capnp_schemas directory.",
 			APP_NAME,
@@ -318,12 +323,23 @@ run_loop :: proc(
 ) {
 	for fbp.port_connector_in_connected(ports, PORT_ENV) &&
 	    fbp.port_connector_out_connected(ports, PORT_RESULT) {
+		// this message's temp allocations - capnp_dyn copies every string it
+		// sends into the temp allocator, the result JSON too - go with it
+		// (PERFORMANCE.md O3)
+		iter_arena: jx.Arena
+		jx.arena_init(&iter_arena)
+		defer jx.arena_destroy(&iter_arena)
+		context.temp_allocator = jx.arena_allocator(&iter_arena)
+
 		msg, err, ok := capnp_dyn.call(fbp.port_connector_in(ports, PORT_ENV), "read", nil)
 		if !ok {
 			// C++: catch (const kj::Exception &e) around the whole loop
 			fmt.eprintfln("%s: exception reading the env port: %s", APP_NAME, err)
 			return
 		}
+		// what capnp_dyn decodes per message lives on the heap until freed
+		// (PERFORMANCE.md O3); deferred to the end of this iteration
+		defer mcapnp.free_params(msg)
 		// C++: if (msg.isDone()) break;
 		if _, done := capnp_dyn.field_get(msg, "done"); done {
 			return
@@ -332,6 +348,7 @@ run_loop :: proc(
 		if !has_ip {
 			continue
 		}
+		defer mcapnp.free_params(in_ip)
 
 		// C++: simply forward open and close brackets downstream
 		ip_t := fbp.ip_type(in_ip)
@@ -366,12 +383,16 @@ run_loop :: proc(
 			fmt.eprintfln("%s: env IP content is not an Env: %s", APP_NAME, as_err)
 			continue
 		}
+		defer mcapnp.free_params(env)
 
 		result_json, produced := run_one(monica, env, monica_schema)
 		if !produced {
 			continue
 		}
 		write_result(ports, in_ip, result_json, to_attr, schema)
+		if _, local := monica.(^mcapnp.Run_Monica); local {
+			delete(result_json) // run_one's copy out of its arena
+		}
 	}
 }
 
@@ -416,12 +437,19 @@ run_one :: proc(
 		return text, true
 
 	case ^mcapnp.Run_Monica:
-		out := mcapnp.run_monica_env_blocking(m, env, context.allocator)
-		text := jx.dump(mio.output_to_json(&out, context.allocator), context.allocator)
+		// one arena per run, gone after the run (PERFORMANCE.md O3); the
+		// result is copied out of it, the caller frees it
+		arena: jx.Arena
+		jx.arena_init(&arena)
+		defer jx.arena_destroy(&arena)
+		a := jx.arena_allocator(&arena)
+		context.temp_allocator = a
+		out := mcapnp.run_monica_env_blocking(m, env, a)
+		text := jx.dump(mio.output_to_json(&out, a), a)
 		if len(text) == 0 {
 			return "", false
 		}
-		return text, true
+		return strings.clone(text), true
 	}
 	return "", false
 }

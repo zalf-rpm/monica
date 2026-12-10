@@ -46,22 +46,101 @@ vu_int :: proc(v: int, unit: string, allocator: Allocator) -> Value {
 
 Allocator :: runtime.Allocator
 
-// Builds an object from key/value pairs. Keys are cloned; the dump sorts them,
-// so insertion order is irrelevant.
+// Builds an object from key/value pairs, in this order. Keys are cloned.
 Pair :: struct {
 	key: string,
 	val: Value,
 }
 
 obj :: proc(allocator: Allocator, pairs: ..Pair) -> Value {
-	o := make(Object, 0, allocator)
+	o := make(Object, 0, len(pairs), allocator)
 	for p in pairs {
-		o[strings.clone(p.key, allocator)] = p.val
+		obj_set(&o, p.key, p.val, allocator)
 	}
 	return Value(o)
 }
 
-// Sets one key on an existing object.
+// An empty object with room for `capacity` members.
+make_object :: proc(capacity: int, allocator: Allocator) -> Object {
+	return make(Object, 0, capacity, allocator)
+}
+
+// Sets one key on an existing object: replaces the value if the key is there
+// (in its place), appends it otherwise. The key is cloned.
 obj_set :: proc(o: ^Object, key: string, v: Value, allocator: Allocator) {
-	o[strings.clone(key, allocator)] = v
+	for &m in o {
+		if m.key == key {
+			m.value = v
+			return
+		}
+	}
+	append(o, Member{strings.clone(key, allocator), v})
+}
+
+// obj_set without cloning the key - for keys that outlive the object
+// (literals, keys of a parsed document in the same allocator).
+obj_put :: proc(o: ^Object, key: string, v: Value) {
+	for &m in o {
+		if m.key == key {
+			m.value = v
+			return
+		}
+	}
+	append(o, Member{key, v})
+}
+
+// The value of `key` in `o` and whether it's there.
+obj_get :: proc(o: Object, key: string) -> (Value, bool) {
+	for &m in o {
+		if m.key == key {
+			return m.value, true
+		}
+	}
+	return nil, false
+}
+
+// obj_get, trying member `hint` first - for objects built in a known order
+// (an output row has its columns in the order of the output ids).
+obj_get_at :: proc(o: Object, key: string, hint: int) -> (Value, bool) {
+	if hint >= 0 && hint < len(o) && o[hint].key == key {
+		return o[hint].value, true
+	}
+	return obj_get(o, key)
+}
+
+obj_has :: proc(o: Object, key: string) -> bool {
+	_, ok := obj_get(o, key)
+	return ok
+}
+
+// Removes `key` (keeping the order of the others); false if it wasn't there.
+obj_remove :: proc(o: ^Object, key: string) -> bool {
+	for m, i in o {
+		if m.key == key {
+			ordered_remove(o, i)
+			return true
+		}
+	}
+	return false
+}
+
+// A deep copy of v, all of it in `allocator`.
+clone :: proc(v: Value, allocator := context.allocator) -> Value {
+	#partial switch x in v {
+	case String:
+		return Value(String(strings.clone(string(x), allocator)))
+	case Array:
+		arr := make(Array, 0, len(x), allocator)
+		for it in x {
+			append(&arr, clone(it, allocator))
+		}
+		return Value(arr)
+	case Object:
+		obj := make(Object, len(x), len(x), allocator)
+		for m, i in x {
+			obj[i] = Member{strings.clone(m.key, allocator), clone(m.value, allocator)}
+		}
+		return Value(obj)
+	}
+	return v
 }

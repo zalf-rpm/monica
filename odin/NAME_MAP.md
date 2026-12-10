@@ -45,7 +45,7 @@ fixture), not for any running code.
 | `intercroppingOtherLAIt` | `intercropping_other_lait` |
 | `jjvEmissions` | `jjv_emissions` |
 | `noOfCropSteps` | `no_of_crop_steps` |
-| `noOfDevStages` | `no_of_dev_stages` |
+| `noOfDevStages` | `number_of_developmental_stages` |
 | `noOfOrgans` | `no_of_organs` |
 | `pc_CO2Method` | `pc_co2_method` |
 | `perennialCropDormancyPeriodEndDate` | `perennial_crop_dormancy_period_end_date` |
@@ -205,17 +205,17 @@ already lowercase/snake-shaped and needed no change.
 | --- | --- |
 | `vo_AOM_DryMatterContent` | `aom_dry_matter_content` |
 | `vo_AOM_Fast` | `aom_fast` |
-| `vo_AOM_FastDecCoeff` | `aom_fast_dec_coeff` |
+| `vo_AOM_FastDecCoeff` | `aom_fast_decomposition_coeff` |
 | `vo_AOM_FastDecCoeffStandard` | `aom_fast_dec_coeff_standard` |
-| `vo_AOM_FastDecRate_to_SMB_Fast` | `aom_fast_dec_rate_to_smb_fast` |
-| `vo_AOM_FastDecRate_to_SMB_Slow` | `aom_fast_dec_rate_to_smb_slow` |
+| `vo_AOM_FastDecRate_to_SMB_Fast` | `aom_fast_decomposition_rate_to_smb_fast` |
+| `vo_AOM_FastDecRate_to_SMB_Slow` | `aom_fast_decomposition_rate_to_smb_slow` |
 | `vo_AOM_FastDelta` | `aom_fast_delta` |
 | `vo_AOM_NH4Content` | `aom_nh4_content` |
 | `vo_AOM_Slow` | `aom_slow` |
-| `vo_AOM_SlowDecCoeff` | `aom_slow_dec_coeff` |
+| `vo_AOM_SlowDecCoeff` | `aom_slow_decomposition_coeff` |
 | `vo_AOM_SlowDecCoeffStandard` | `aom_slow_dec_coeff_standard` |
-| `vo_AOM_SlowDecRate_to_SMB_Fast` | `aom_slow_dec_rate_to_smb_fast` |
-| `vo_AOM_SlowDecRate_to_SMB_Slow` | `aom_slow_dec_rate_to_smb_slow` |
+| `vo_AOM_SlowDecRate_to_SMB_Fast` | `aom_slow_decomposition_rate_to_smb_fast` |
+| `vo_AOM_SlowDecRate_to_SMB_Slow` | `aom_slow_decomposition_rate_to_smb_slow` |
 | `vo_AOM_SlowDelta` | `aom_slow_delta` |
 | `vo_CN_Ratio_AOM_Fast` | `cn_ratio_aom_fast` |
 | `vo_CN_Ratio_AOM_Slow` | `cn_ratio_aom_slow` |
@@ -231,32 +231,32 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 | --- | --- |
 | `vs_FieldCapacity` | `field_capacity` |
 | `vs_Lambda` | `lambda` |
-| `vs_LayerThickness` | `layer_thickness` |
+| `vs_LayerThickness` | `thickness` |
 | `vs_PermanentWiltingPoint` | `permanent_wilting_point` |
-| `vs_Saturation` | `saturation` |
+| `vs_Saturation` | `pore_volume` |
 | `vs_SMB_Fast` | `smb_fast` |
 | `vs_SMB_Slow` | `smb_slow` |
-| `vs_Soil_CN_Ratio` | `soil_cn_ratio` |
-| `vs_SoilAmmonium` | `soil_ammonium` |
-| `vs_SoilBulkDensity` | `soil_bulk_density` |
-| `vs_SoilCarbamid` | `soil_carbamid` |
-| `vs_SoilClayContent` | `soil_clay_content` |
-| `vs_SoilFrozen` | `soil_frozen` |
-| `vs_SoilMoisture_m3` | `soil_moisture_m3` |
-| `vs_SoilMoisturePercentFC` | `soil_moisture_percent_fc` |
-| `vs_SoilNH4` | `soil_nh4` |
-| `vs_SoilNitrate` | `soil_nitrate` |
-| `vs_SoilNO2` | `soil_no2` |
-| `vs_SoilNO3` | `soil_no3` |
-| `vs_SoilOrganicCarbon` | `soil_organic_carbon` |
-| `vs_SoilOrganicMatter` | `soil_organic_matter` |
-| `vs_SoilpH` | `soil_ph` |
-| `vs_SoilRawDensity` | `soil_raw_density` |
-| `vs_SoilSandContent` | `soil_sand_content` |
-| `vs_SoilStoneContent` | `soil_stone_content` |
-| `vs_SoilTemperature` | `soil_temperature` |
-| `vs_SoilTexture` | `soil_texture` |
-| `vs_SoilWaterFlux` | `soil_water_flux` |
+| `vs_Soil_CN_Ratio` | `cn_ratio` |
+| `vs_SoilAmmonium` | (dropped: a copy of the parameter) |
+| `vs_SoilBulkDensity` | `bulk_density` |
+| `vs_SoilCarbamid` | `urea` |
+| `vs_SoilClayContent` | `clay` |
+| `vs_SoilFrozen` | `frozen` |
+| `vs_SoilMoisture_m3` | `moisture` |
+| `vs_SoilMoisturePercentFC` | (dropped: a copy of the parameter) |
+| `vs_SoilNH4` | `nh4` |
+| `vs_SoilNitrate` | (dropped: a copy of the parameter) |
+| `vs_SoilNO2` | `no2` |
+| `vs_SoilNO3` | `no3` |
+| `vs_SoilOrganicCarbon` | `organic_carbon` |
+| `vs_SoilOrganicMatter` | `organic_matter` |
+| `vs_SoilpH` | `ph` |
+| `vs_SoilRawDensity` | `raw_density` |
+| `vs_SoilSandContent` | `sand` |
+| `vs_SoilStoneContent` | `stone_content` |
+| `vs_SoilTemperature` | `temperature` |
+| `vs_SoilTexture` | `ka5_texture_class` |
+| `vs_SoilWaterFlux` | `water_flux` |
 | `vs_SOM_Fast` | `som_fast` |
 | `vs_SOM_Slow` | `som_slow` |
 | `vo_AOM_Pool` | `aom_pool` |
@@ -270,8 +270,8 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 | `vm_accumulatedFrostDepth` | `accumulated_frost_depth` |
 | `vm_FrostDays` | `frost_days` |
 | `vm_FrostDepth` | `frost_depth` |
-| `vm_HydraulicConductivityRedux` | `hydraulic_conductivity_redux` |
-| `vm_LambdaRedux` | `lambda_redux` |
+| `vm_HydraulicConductivityRedux` | `hydraulic_conductivity_reduction` |
+| `vm_LambdaRedux` | `lambda_reduction` |
 | `vm_NegativeDegreeDays` | `negative_degree_days` |
 | `vm_TemperatureUnderSnow` | `temperature_under_snow` |
 | `vm_ThawDepth` | `thaw_depth` |
@@ -312,9 +312,9 @@ Not renamed this round: `soilColumn` (no `vm_` prefix). Note Soil_Column has its
 | `pm_SaturatedHydraulicConductivity` | `saturated_hydraulic_conductivity` |
 | `pm_SurfaceRoughness` | `surface_roughness` |
 | `pm_GroundwaterDischarge` | `groundwater_discharge` |
-| `pm_HydraulicConductivityRedux` | `hydraulic_conductivity_redux` |
+| `pm_HydraulicConductivityRedux` | `hydraulic_conductivity_reduction` |
 | `pm_SnowAccumulationTresholdTemperature` | `snow_accumulation_threshold_temperature` |
-| `pm_KcFactor` | `kc_factor` |
+| `pm_KcFactor` | `kc_factor_without_crop` |
 | `pm_TemperatureLimitForLiquidWater` | `temperature_limit_for_liquid_water` |
 | `pm_CorrectionSnow` | `correction_snow` |
 | `pm_CorrectionRain` | `correction_rain` |
@@ -453,7 +453,7 @@ own with a `vo_` prefix.
 | `vq_PercolationRate` | `percolation_rate` |
 | `vq_PoreWaterVelocity` | `pore_water_velocity` |
 | `vq_SoilNO3` | `soil_no3` |
-| `vq_SoilNO3_aq` | `soil_no3_aq` |
+| `vq_SoilNO3_aq` | `no3_aqueous` |
 | `vq_TimeStep` | `time_step` |
 | `vq_TotalDispersion` | `total_dispersion` |
 
@@ -474,12 +474,12 @@ Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `c
 | `matrixPrimaryDiagonal` | `matrix_primary_diagonal` |
 | `matrixSecondaryDiagonal` | `matrix_secondary_diagonal` |
 | `noOfSoilLayers` | `no_of_soil_layers` |
-| `noOfTempLayers` | `no_of_temp_layers` |
+| `noOfTempLayers` | `number_of_temperature_layers` |
 | `soilColumn` | `soil_column` |
-| `soilColumnBottomLayer` | `soil_column_bottom_layer` |
-| `soilColumnGroundLayer` | `soil_column_ground_layer` |
-| `soilSurfaceTemperature` | `soil_surface_temperature` |
-| `soilTemperature` | `soil_temperature` |
+| `soilColumnBottomLayer` | `bottom_layer` |
+| `soilColumnGroundLayer` | `ground_layer` |
+| `soilSurfaceTemperature` | `surface_temperature` |
+| `soilTemperature` | `layer_temperature` |
 | `V` | `v` |
 | `volumeMatrix` | `volume_matrix` |
 | `volumeMatrixOld` | `volume_matrix_old` |
@@ -497,10 +497,10 @@ Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_cas
 | `currentCropModule` | `current_crop_module` |
 | `currentEvents` | `current_events` |
 | `currentStepDate` | `current_step_date` |
-| `dailySumFertiliser` | `daily_sum_fertiliser` |
+| `dailySumFertiliser` | `daily_sum_mineral_fertilizer` |
 | `dailySumIrrigationWater` | `daily_sum_irrigation_water` |
 | `dailySumOrganicFertilizerDM` | `daily_sum_organic_fertilizer_dm` |
-| `dailySumOrgFertiliser` | `daily_sum_org_fertiliser` |
+| `dailySumOrgFertiliser` | `daily_sum_organic_fertilizer` |
 | `envPs` | `env_ps` |
 | `groundwaterInformation` | `groundwater_information` |
 | `humusBalanceCarryOver` | `humus_balance_carry_over` |
@@ -519,10 +519,10 @@ Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_cas
 | `soilOrganic` | `soil_organic` |
 | `soilTemperature` | `soil_temperature` |
 | `soilTransport` | `soil_transport` |
-| `sumFertiliser` | `sum_fertiliser` |
+| `sumFertiliser` | `sum_mineral_fertilizer` |
 | `sumOrganicFertilizerDM` | `sum_organic_fertilizer_dm` |
-| `sumOrgFertiliser` | `sum_org_fertiliser` |
-| `vs_GroundwaterDepth` | `groundwater_depth_m` |
+| `sumOrgFertiliser` | `sum_organic_fertilizer` |
+| `vs_GroundwaterDepth` | `groundwater_depth` |
 | `vw_AtmosphericCO2Concentration` | `atmospheric_co2_concentration` |
 | `vw_AtmosphericO3Concentration` | `atmospheric_o3_concentration` |
 
@@ -543,7 +543,7 @@ and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed
 | `pc_BaseTemperature` | `base_temperature` |
 | `pc_CarboxylationPathway` | `carboxylation_pathway` |
 | `pc_CriticalOxygenContent` | `critical_oxygen_content` |
-| `pc_CuttingDelayDays` | `cutting_delay_days` |
+| `pc_CuttingDelayDays` | `cutting_delay` |
 | `pc_DefaultRadiationUseEfficiency` | `default_radiation_use_efficiency` |
 | `pc_DevelopmentAccelerationByNitrogenStress` | `development_acceleration_by_nitrogen_stress` |
 | `pc_DroughtImpactOnFertilityFactor` | `drought_impact_on_fertility_factor` |
@@ -662,8 +662,8 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | --- | --- |
 | `startDate` | `start_date` |
 | `endDate` | `end_date` |
-| `percentNFC` | `percent_nfc` |
-| `criticalMoistureDepthM` | `critical_moisture_depth_m` |
+| `percentNFC` | `fill_to_nfc` (a fraction) |
+| `criticalMoistureDepthM` | `critical_moisture_depth` |
 | `minDaysBetweenIrrigationEvents` | `min_days_between_irrigation_events` |
 
 `amount` and `threshold` were already bare, unprefixed short names - left as-is. `base` (the
@@ -690,7 +690,7 @@ embedded `Irrigation_Parameters`) is untouched.
 | `vs_MaxEffectiveRootingDepth` | `max_effective_rooting_depth` |
 | `vs_ImpenetrableLayerDepth` | `impenetrable_layer_depth` |
 | `vs_SoilSpecificHumusBalanceCorrection` | `soil_specific_humus_balance_correction` |
-| `bareSoilKcFactor` | `bare_soil_kc_factor` |
+| `bareSoilKcFactor` | `kc_factor_before_emergence` |
 | `numberOfLayers` | `number_of_layers` |
 | `layerThickness` | `layer_thickness` |
 | `vs_SoilParameters` | `soil_parameters` |
@@ -839,8 +839,8 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `absLatestDate` | `abs_latest_date` |
 | `minTempThreshold` | `min_temp_threshold` |
 | `daysInTempWindow` | `days_in_temp_window` |
-| `minPercentASW` | `min_percent_asw` |
-| `maxPercentASW` | `max_percent_asw` |
+| `minPercentASW` | `min_asw` (a fraction) |
+| `maxPercentASW` | `max_asw` (a fraction) |
 | `max3dayPrecipSum` | `max_3day_precip_sum` |
 | `maxCurrentDayPrecipSum` | `max_current_day_precip_sum` |
 | `tempSumAboveBaseTemp` | `temp_sum_above_base_temp` |
@@ -867,8 +867,8 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `harvestTime` | `harvest_time` |
 | `latestDate` | `latest_date` |
 | `absLatestDate` | `abs_latest_date` |
-| `minPercentASW` | `min_percent_asw` |
-| `maxPercentASW` | `max_percent_asw` |
+| `minPercentASW` | `min_asw` (a fraction) |
+| `maxPercentASW` | `max_asw` (a fraction) |
 | `max3dayPrecipSum` | `max_3day_precip_sum` |
 | `maxCurrentDayPrecipSum` | `max_current_day_precip_sum` |
 | `cropHarvested` | `crop_harvested` |
@@ -880,7 +880,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `organId2cuttingSpec` | `organ_id_2_cutting_spec` |
 | `organId2biomAfterCutting` | `organ_id_2_biom_after_cutting` |
 | `organId2exportFraction` | `organ_id_2_export_fraction` |
-| `cutMaxAssimilationRateFraction` | `cut_max_assimilation_rate_fraction` |
+| `cutMaxAssimilationRateFraction` | `max_assimilation_rate_after_cut` (a fraction) |
 
 ## `monica::NDemandFertilizationData` -> `run.N_Demand_Fertilization_Data` (odin/monica/run/workstep.odin)
 
@@ -949,7 +949,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 
 | C++ (`soilmoisture.h`) | Odin |
 | --- | --- |
-| `vc_PercentageSoilCoverage` | `soil_coverage_percent` |
+| `vc_PercentageSoilCoverage` | `soil_coverage` |
 
 ## `monica::RunMonica` -> `capnp.Run_Monica` (odin/monica/capnp/run_monica_capnp.odin)
 
@@ -972,7 +972,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 
 | C++ | Odin |
 | --- | --- |
-| `exportPercentage` | `export_percentage` |
+| `exportPercentage` | `export_share` (a fraction) |
 
 ## `HarvestData::Spec` -> `core.Harvest_Spec` (odin/monica/core/monica_model.odin)
 
@@ -1241,7 +1241,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `vs_SoilAmmonium` | `soil_ammonium` |
 | `vs_SoilNitrate` | `soil_nitrate` |
 | `vs_Soil_CN_Ratio` | `soil_cn_ratio` |
-| `vs_SoilMoisturePercentFC` | `soil_moisture_percent_fc` |
+| `vs_SoilMoisturePercentFC` | `initial_moisture_of_fc` (a fraction) |
 | `_vs_SoilRawDensity` | `soil_raw_density` |
 | `_vs_SoilBulkDensity` | `soil_bulk_density` |
 | `_vs_SoilOrganicCarbon` | `soil_organic_carbon` |

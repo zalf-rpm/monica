@@ -1,6 +1,6 @@
 package monica_evapotranspiration
 
-Et_Auxiliary :: struct {
+Evapotranspiration_Auxiliary :: struct {
 	use_external_vapor_pressure: bool `unit:"mm"`, // boolean condition to be met
 	external_vapor_pressure: f64 `unit:"kPa"`, // value to be returned if condition is true
 	calc_stomata_resistance: bool `unit:""`, // boolean condition to be met
@@ -19,6 +19,13 @@ Et_Auxiliary :: struct {
 	phot_act_radiation_mean: f64 `unit:"J/m2"`, // phot_act_radiation_mean
 	reference_evapotranspiration: f64 `unit:"mm"`, // reference evapotranspiration (ET0)
 	potential_evapotranspiration: f64 `unit:"mm"`, // the potential evapotranspiration
+	evaporated_from_surface: f64 `unit:"mm"`, // water evaporated from the surface water storage
+	actual_evaporation: f64 `unit:"mm"`, // actual evaporation
+	actual_transpiration: f64 `unit:"mm"`, // actual transpiration
+	actual_evapotranspiration: f64 `unit:"mm"`, // actual evapotranspiration
+	evaporation: [dynamic]f64 `unit:"mm"`, // evaporation array
+	transpiration: [dynamic]f64 `unit:"mm"`, // transpiration array
+	evapotranspiration: [dynamic]f64 `unit:"mm"`, // evapotranspiration array
 	vapor_pressure: f64 `unit:"kPa"`, // vapor pressure from relative humidity and saturated vapor pressure
 	internal_vapor_pressure: f64 `unit:"kPa"`, // value to be returned if condition is false
 	internal_et0: f64 `unit:"mm"`, // value to be returned if condition is false
@@ -30,5 +37,8 @@ Et_Auxiliary :: struct {
 	et0: f64 `unit:"mm"`, // the output value
 }
 
-destroy_et_auxiliary :: proc(x: ^Et_Auxiliary) {
+destroy_evapotranspiration_auxiliary :: proc(x: ^Evapotranspiration_Auxiliary) {
+	delete(x.evaporation)
+	delete(x.transpiration)
+	delete(x.evapotranspiration)
 }

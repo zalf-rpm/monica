@@ -9,7 +9,10 @@ Uses plain capnp.load() on the raw .capnp files the Odin server itself parses at
 runtime, rather than the generated mas.schema.* stubs, so both sides are provably
 talking about the same schema text.
 
-  python run_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> [out.json]
+  python run_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> [out.json] [request.json]
+
+With request.json that request is sent as it is instead - an old env or a
+format 2 document ("format": "monica/2"; monica-run --resolved writes one).
 """
 
 import json
@@ -24,7 +27,8 @@ from _target import open_monica
 
 SCHEMA_ROOT = sys.argv[1]
 TARGET = sys.argv[2]
-OUT_PATH = sys.argv[3] if len(sys.argv) > 3 else None
+OUT_PATH = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else None
+REQUEST_PATH = sys.argv[4] if len(sys.argv) > 4 else None
 
 FIXTURE = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "..", "installer", "Hohenfinow2")
@@ -50,7 +54,11 @@ def build_env():
 
 
 async def main():
-    env = build_env()
+    if REQUEST_PATH:
+        with open(REQUEST_PATH) as f:
+            env = json.load(f)
+    else:
+        env = build_env()
 
     async with capnp.kj_loop():
         s, monica = await open_monica(TARGET, SCHEMA_ROOT)

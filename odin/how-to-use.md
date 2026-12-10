@@ -95,7 +95,7 @@ Docker image load by default.
 
 ```json
 "Modules": {
-  "SoilTemperature": {"impl": "DSSAT_ST_standalone", "mode": "integrated"},
+  "SoilTemperature": {"impl": "DSSAT_ST_standalone"},
   "SoilTemperatureDrivers": ["Monica_SoilTemp", "ApsimCampbell"],
   "Evapotranspiration": {"impl": "internal"},
   "EvapotranspirationDrivers": ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration",
@@ -104,14 +104,215 @@ Docker image load by default.
 }
 ```
 
-- `impl`: `"internal"` (or no entry) for MONICA's own, or a module name;
-  `"mode"` is optional, `"integrated"` is the only one.
+- `impl`: `"internal"` (or no entry) for MONICA's own, or a module name. (In
+  format 2: `"modules": {"soil_temperature": {"module": "DSSAT_ST_standalone"},
+  "soil_temperature_drivers": [...], "evapotranspiration": {...},
+  "evapotranspiration_drivers": [...], "plugins": [...]}`; the messages use
+  these names. `"mode"` - only `"integrated"` existed - is gone.)
 - `...Drivers`: the modules to run alongside, in this order.
 - A wrong name, an integrated module that can't be integrated, or a module
   listed twice stops the run before it starts, with a message.
 
 `installer/Hohenfinow2/sim-min-amei.json` is a complete example, with the
 output columns below.
+
+Files named `.jsonc` (sim/crop/site, included parameter files, a format 2
+document) may have comments and trailing commas (JSONC), which the C++ MONICA
+can't read. A `.json` file must be strict JSON: a comment in it is an error
+that says to name it `.jsonc`. (An env sent to a server is read like a
+`.jsonc` file.)
+
+```jsonc
+{
+  // the start of the simulation
+  "climate.csv-options": {
+    "start-date": "1991-01-01", /* or leave it out */
+  },
+}
+```
+
+In Python, `json5` (`pip install json5`, `json5.loads`) or `pyjson5` read
+these files into the usual dicts. A parse error says where, e.g.
+`Error parsing JSON (crop.json:12:5): expected ',' or '}' after the value of
+"is-winter-crop", found '"cropParams"'`. A key twice in one object is an
+error. The keys keep the files' order (the C++ sorts them).
+
+### Format 2: one file
+
+    monica-run --convert sim.jsonc sim.json    # sim.json + crop.json + site.json -> one file
+    monica-run sim.jsonc                       # runs it
+
+A document with `"format": "monica/2"` is the whole simulation in one file,
+with snake_case names: `run`, `climate`, `site`, `parameters`, `library`
+(crops and fertilizers by id), `rotation`, `modules`, `output`. Complete
+example: `format2/hohenfinow2.jsonc`; the rules and the names:
+`plan-format2.md`. The old names are still read (with a warning), `x-...`
+keys are left alone (for scripts), any other unknown key is an error that
+names the closest known one. `--convert` writes it from today's files
+(`sim.json`'s `__` texts become comments); running the result gives the same
+output (checked for all the suite's simulations).
+
+Values are checked against the parameter they set: its type (number, whole
+number, `true`/`false`, text, date `"YYYY-MM-DD"`, list) and its unit. A
+number is in the parameter's unit; `[value, "unit"]` gives another one, which
+is converted if it fits (`[30, "cm"]` for a depth in m, `[1.4, "g cm-3"]` for
+a density in kg m-3, `[80, "%"]` for a fraction) and an error if it doesn't
+(`[40, "kg N"]` for an amount in kgN ha-1). A share is always a fraction (0-1);
+percent only as `[80, "%"]`. `--convert` writes today's values as MONICA 3 read
+them: where it ignored a unit, the plain number (with a warning if the unit
+said something else).
+
+For editors: `format2/monica-format2.schema.json` (a JSON Schema, written by
+`monica-run --schema FILE`) gives completion, every parameter's unit and the
+checks while typing - put `"$schema": "monica-format2.schema.json"` (the path
+to it) at the top of a document, or map `*.jsonc` to it in the editor's
+settings.
+
+Every parameter, its value, its unit and its old names: `format2/reference.md`
+(written by `monica-run --reference FILE`, from the same tables).
+
+### What runs: `--resolved`
+
+    monica-run --resolved env.jsonc sim.json    # writes env.jsonc, runs nothing
+    monica-run env.jsonc                        # runs it
+
+What MONICA runs is always a format 2 document, resolved: a sim.json (with
+its crop.json and site.json) and a server request in today's form (`"type":
+"Env"`) are converted first, as `--convert` does. `--resolved FILE` writes
+it: every include read, every `override` (today's `"="`) applied, library ids
+replaced by the entries, the output's defaults filled in, the command line
+(`-sd`, `-ed`, `-d`, `-w`, ...) applied - in the same structure, with the new
+names, the keys in the files' order. Keys MONICA doesn't read (a parameter
+file's `"type"`, its explanations) are left out. It doesn't contain the
+climate data, only the climate files' absolute paths (the output file's too),
+so it runs from any directory. Only what is used is in it: crops of the
+library that no rotation uses aren't.
+
+A script can change the file and run it again - the output is the same as
+from the sim.json (checked for Hohenfinow2). The paths into the model
+(`soil_column.layers.moisture`, `current_crop_module.crop_n_reduction`, ...)
+have the same names as the parameters (`plan-names.md`); the output ids
+(`Mois`, `NDef`, ...) are unchanged. `output."use-legacy-output-fns?"` (a
+debugging switch) isn't in format 2: `MONICA_LEGACY_OUTPUT_FNS=1` instead. monica-run also runs today's env
+files (a server request saved as a file); relative climate paths in them are
+relative to the file.
+
+One thing differs from before: the simulation's soil layers are the site's
+`layer_thickness` and `number_of_layers` (format 2 has them once). Before,
+sim.json and site.json each had their own: a request that set 42 × 0.05 m only
+in `siteParameters` got 42 soil layers of 0.1 m each (each layer's properties
+at twice its depth). Set only in sim.json: the same as before.
+
+### The servers: format 2 requests
+
+`monica-zmq-server` and `monica-capnp-server` (its `run`, the JSON in
+`env.rest`) take a format 2 document as the request, with everything inline or
+paths the server can read. Two keys are only for them:
+
+- `custom_id`: any value, returned in the reply as `customId`;
+  `{"nodata": true}` (ZeroMQ) returns at once without running.
+- `shared_id` (ZeroMQ): sent ahead of the reply (a router's frame).
+
+The reply is the same as before (`customId`, `data`, `errors`, `warnings`),
+also the env's warnings now (an old parameter name, ...).
+
+Today's env (`"type": "Env"`, with `customId`/`sharedId`) still works: the
+server converts it, the results are the same. The servers' `--old-env` option
+phases it out without changing the clients:
+
+    --old-env accept    # the default: converted, as before
+    --old-env warn      # converted, with a warning in each reply
+    --old-env reject    # refused with an error
+
+To move a script over, `monica-run --resolved request.json env.json` turns an
+env saved as a file into the format 2 request (with its `custom_id`). Tests:
+`tests/zmq_formats_client.py` (both formats, each policy), `tests/capnp/run_client.py`
+with a request file.
+
+### Parameter sets by hash
+
+Most of a request is parameter sets that are the same in every request (the
+soil profile, the general parameters, the crops). A request may give any of
+them - the `parameters`, `site.soil_profile` (the whole list or a layer), a
+crop's `species`/`cultivar`/`residue`, a fertilizer - as
+
+    {"sha256": "<hash>"}                          # the set the server has
+    {"sha256": "<hash>", "override": {...}}       # with some values changed
+
+where the hash is the sha256 of the set's canonical dump, the set as it would
+be sent: keys sorted, `", "` and `": "` as separators, integers as they are,
+other numbers `%.17g`, strings JSON-escaped except non-ASCII (`tests/set_hash.py`
+computes it; `python set_hash.py set.json` for a file).
+
+The server keeps every set it gets in full, by its hash, in one cache for all
+requests (the server computes the hash itself, so a hash is always the same
+content and nobody gets another's parameters). The cache is bounded,
+`--set-cache-mb N` (default 64, `0`: none), the least recently used set out
+first - a server may not have a set any more. A request with a hash the server
+doesn't have isn't run; the reply has an error and lists those hashes,
+
+    {"type": "Output", "customId": ..., "errors": [...], "unknown_hashes": ["5ae2..."]}
+
+and the client sends the request again with those sets in full. A client
+therefore remembers each set it sent by its hash and replaces the ones the
+server has seen - `set_hash.py`'s `by_hash(doc, server_has)` and
+`resend(doc, sets, unknown)` do that for a format 2 request. For clients:
+zalfmas_common's `zalfmas_common.model.monica_format2` (the same hash, tested
+against MONICA's), with `SetsByHash` - one per server, it sends the sets the
+server has by hash and resends on `unknown_hashes`:
+
+```python
+from zalfmas_common.model.monica_format2 import SetsByHash
+sets = SetsByHash()
+reply = sets.send(request, send)                # send: request dict -> reply dict
+reply = await sets.send_async(request, send)    # Cap'n Proto: an async send
+```
+
+Each server (each worker behind a ZeroMQ proxy) has its own cache: behind a
+proxy a request may reach a worker without the sets and is sent twice. With a
+pipeline (`-o`, the results go to another socket) the client doesn't get the
+reply - the sets are best sent in full there. For the
+Hohenfinow2 test request this is 15.8 KB in full, 4.6 KB by hash. Tests:
+`tests/zmq_hashes_client.py` (ZeroMQ), `tests/capnp/run_client.py` with a
+request file `by_hash` wrote (Cap'n Proto).
+
+`monica-run` has no cache: a set by hash is an error there.
+
+### Climate and soil from Cap'n Proto services (sturdy refs)
+
+A server request can name the services to read the climate and the soil profile
+from, instead of carrying the data:
+
+```jsonc
+"climate": {"capnp": "capnp://<vat id>@host:port/<token>"},   // or a list of them
+"site": {"soil_profile": "capnp://host:port", ...}
+```
+
+The server (`monica-zmq-server`, `monica-capnp-server`, the fbp component) -
+and `monica-run` for a document or sim.json (`climate.csv: "capnp://..."`) -
+connects, restores the token from the vat's Restorer (no token: the vat's
+bootstrap is the service) and reads a climate `TimeSeries` (`range`, `header`,
+`dataT`) or a soil `Profile` (`data`). The climate may also come from
+`climate.files`: the sturdy refs' data is merged in, and wins on days both have.
+Today's env does the same with a `capnp://...` among `pathToClimateCSV` and as
+`SoilProfileParameters` - as the C++ did (`INCLUDE_SR_SUPPORT`). The vat id
+isn't checked. A service that can't be reached is an error (in the reply).
+
+These programs link the Cap'n Proto shim (`libmas_capnp_dynamic_shim.so`/`.dll`,
+next to them in `build/`). `pixi run capnp-shim-static` and then
+`pixi run build-standalone` build `monica-run` and `monica-capnp-server` with it
+linked statically: single files, which on Linux need nothing but glibc (2.28 or
+newer).
+`pixi run build-plain` (`odinw.py build monica-run --no-capnp`,
+`-define:MONICA_CAPNP=false`) builds `monica-run` with plain Odin instead: no
+shim needed, nothing but the system libraries, and a sturdy ref is an error.
+
+The Cap'n Proto schemas are built into the binaries (the shim submodule's
+`zalfmas_capnp_schemas`, the version MONICA was built and tested with): no
+schema directory is needed. `--schemas DIR` (`monica-capnp-server`, the fbp
+component) or `MONICA_CAPNP_SCHEMA_DIR` use other ones. Test:
+`tests/capnp/sturdy_ref_services_client.py` (both servers, and `run` for
+`monica-run`).
 
 ## Modules from plugin libraries
 
@@ -147,22 +348,111 @@ process's `Input`/`Output` is refused, as is one whose module has a built-in
 module's name. Paths into a module's own state
 (`modules.<process>_drivers.<name>.module...`) work for both kinds.
 
+## Climate data (`climate.csv-options`)
+
+`"climate.csv"` names one file or a list of files (the later ones replace or add
+elements, `plan-climate-merge.md`); `"climate.csv-options"` says how to read
+them. MONICA needs a date and `tmin`, `tmax`, `precip` and `globrad` (or
+`sunhours`) per day, in °C, mm, MJ m-2 and h (all units: `ACD_UNITS` in
+`support/climate/climate_common.odin`); `tavg` is calculated from `tmin` and
+`tmax` if it's missing.
+
+The C++ options, all still as they were:
+
+| Key | |
+|---|---|
+| `csv-separator` | `","` (default), `";"`, `"\t"`; every character given separates |
+| `no-of-climate-file-header-lines`, `line-no-of-header-line`, `line-no-of-data-start`, `line-no-of-data-end` | where the header and the data are (1-based) |
+| `header` | the column names, if the file has no header line |
+| `start-date`, `end-date` | the days to read |
+| `header-to-acd-names` | the file's column names to MONICA's: `"Tx": "tmax"`; with arithmetic `"Rs": ["globrad", "/", 100]` (`*`, `/`, `+`, `-`); `"Date": ["pattern-date", "DD/MM/YYYY"]` |
+
+MONICA's names: `iso-date`, `de-date` (`31.12.2000`), `pattern-date`, `day`,
+`month`, `year`, `tmin`, `tavg`, `tmax`, `precip`, `globrad`, `wind`, `sunhours`,
+`relhumid`, `cloudamount`, `airpress`, `vaporpress`, `co2`, `o3`, `et0`,
+`daylength`, `x1`..`x10`, `skip`.
+
+Not in the C++ (the C++ MONICA ignores them):
+
+| Key | |
+|---|---|
+| `header-to-acd-names` as an object | `"Rs": {"name": "globrad", "unit": "J/cm2"}`, `"T": {"name": "tavg", "unit": "K"}`, `"Rain": {"name": "precip", "calc": ["+", "Snow"]}`, `"Date": {"name": "pattern-date", "pattern": "DD/MM/YYYY"}` |
+| `line-no-of-units-line` | a line of the file with each column's unit, e.g. `2`; used for the columns without a conversion in the sim.json |
+| `csv-separator: "whitespace"` | runs of blanks and tabs separate (fixed-width files) |
+| `decimal-separator: ","` | `1,5` instead of `1.5` (with another `csv-separator`) |
+| `missing-values` | e.g. `["NA", "", -9999]`: such a field is no value; a day missing a required element is dropped (and then reported as missing) |
+| `doy` | a day-of-year column, with a `year` column |
+| `tav`, `tamp` | the climate's annual mean temperature and amplitude, for less than a year of data |
+
+**Units** are converted into MONICA's: temperatures `°C`/`K`/`°F`; radiation
+`MJ/m2`, `kJ/m2`, `J/m2`, `J/cm2`, `Wh/m2`, `kWh/m2`, `W/m2` (daily mean),
+`cal/cm2` (langley); water `mm`, `cm`, `m`, `in`, `kg/m2`; wind `m/s`, `km/h`,
+`kn`, `mph`; durations `h`, `min`, `s`; `%`, `fraction` (0..1), `okta`;
+pressures `Pa`, `hPa`/`mbar`, `kPa`, `bar`, `mmHg`; `ppm`, `ppb`. The spelling is
+free in case, blanks and `_`, `J cm-2` is `J/cm2`, and a trailing per day
+(`MJ m-2 d-1`) may be given. `J/cm2` divides by 100, so it gives exactly the
+numbers of `["globrad", "/", 100]`.
+
+**`calc`** is the output columns' (below): a list of steps applied left to
+right, `[op, operand]` or `[op]`, with `+ - * / ^ % min max < <= > >= == !=`
+and `neg abs sqrt exp ln log10 floor ceil`. An operand is a number, another
+column of the file by its header name (in MONICA's unit, if it is mapped to an
+element), or `{"column": "x", "calc": [...]}` for brackets. The order is: the
+file's number, its unit, the array form's arithmetic, `calc`.
+
+In format 2 the columns are `climate.csv.columns`, keyed by MONICA's element:
+`"tmax": "Tx"` (the file's column), `"globrad": {"from": "Rs", "unit": "J/cm2"}`,
+`"x2": {"from": "Tx", "calc": [["*", 2]]}`; an element whose column has its name
+needs no entry. One column may feed several elements (`"tmax": "Tx", "x1": "Tx"`;
+the second one can't have its own unit). Elements not in the file are new
+columns: a constant, `"co2": {"value": 400}`, or a calc that starts with its start
+value (a column or a number), `"wind": {"calc": ["tmax", ["-", "tmin"]]}`. In a
+format 2 calc an operand may also name an element of the columns (it means that
+element's column, in MONICA's unit).
+
+Errors name the line, the column and the value that can't be read, the
+required elements without a column (with how each column was mapped), names in
+`header-to-acd-names` MONICA doesn't know, and the first missing day. Warnings
+(printed by `monica-run`) point at implausible values: `tmin > tmax`, negative
+`precip`, `globrad` beyond 0..50 MJ m-2, `relhumid` beyond 0..100 %.
+
 ## Getting the results out
+
+In format 2 the events go to `output.file`, each section under its name, or to
+stdout without one. An event with its own `"file"` (relative to the document)
+goes there, only its rows: `{"event": "crop", "file": "crops.csv", "columns":
+[...]}`. With `"file_per_event": true` every event without a file of its own
+gets one named after `output.file` and the event: `sim-out_daily.csv`,
+`sim-out_crop.csv`. (`monica-run -m` does that too, with a warning; it was
+`sim-out_section_daily.csv`.)
+
+A value per soil layer is given for layers, `["Mois", [1, 3]]` (one column
+each) or `["Mois", [1, 3, "AVG"]]` (one value), or for a depth range, whatever
+the layers: `["Mois", {"depth": [0, 0.3]}]` - the layers' parts in 0-0.3 m,
+averaged by their thickness (`AVG`, the default). `[from, to, op]` takes
+`INT` (integrates: value × thickness, summed - for values per volume, e.g.
+`NO3` [kgN m-3] gives kgN m-2, `Mois` m of water), `SUM` (each layer adds its
+share - for amounts per layer such as `Nmin` [kgN ha-1]), `MIN`, `MAX`,
+`MEDIAN`, `FIRST`, `LAST`; the depths are in m or e.g. `[30, "cm"]`. In the
+object form: `"layers": {"depth": [0, 0.3]}`. `INT` works for layers too,
+`["NO3", [1, 3, "INT"]]`. A warning points at `SUM` over a depth of a value
+per volume (more with thinner layers) and at `INT` of one that isn't.
+`RootDep` is the rooting depth in layers, `RootingDepth` in m.
 
 Output columns can name any value by path (`plan-reflective-outputs.md`), with
 its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
 
 | What | Path |
 |---|---|
-| MONICA's values (also with an integrated module) | e.g. `soil_column.layers.soil_temperature`, `soil_moisture.reference_evapotranspiration` |
+| MONICA's values (also with an integrated module) | e.g. `soil_column.layers.temperature`, `soil_moisture.reference_evapotranspiration` |
 | a driver's outputs | `modules.soil_temperature_drivers.<name>.output.layer_temperature`, `modules.evapotranspiration_drivers.<name>.output.reference_evapotranspiration` |
 | the inputs a driver got | `modules.<process>_drivers.<name>.input.<field>` (daily ones under `input.daily.<field>`) |
 | a driver's own internal state | e.g. `modules.soil_temperature_drivers.DSSAT_ST_standalone.module.Dssat_St.s.srftemp` |
 
 ```json
-{"path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.soil_surface_temperature",
+{"path": "modules.soil_temperature_drivers.DSSAT_ST_standalone.output.surface_temperature",
  "name": "DSSAT-Monica.Surf", "unit": "K",
- "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.soil_surface_temperature"]}
+ "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.surface_temperature"]}
 ```
 
 ## Which one do I want?
@@ -185,5 +475,5 @@ flowchart TB
   the move to Odin, kept until the move is complete and compared with the C++
   in CI (`how-to-build.md`). It has no modules either.
 - **The servers** (`monica-zmq-server`, `monica-capnp-server`) run the same
-  MONICA as `monica-run`, including the `"Modules"` section of the sim.json
-  (env) they get.
+  MONICA as `monica-run`, including the modules - from a format 2 request or
+  today's env (see "The servers: format 2 requests").

@@ -40,6 +40,7 @@
 package capnp
 
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
+import zalfmas_schemas "../../support/capnp/odin/zalfmas_schemas"
 import clim "../../support/climate"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -51,13 +52,24 @@ import "core:encoding/uuid"
 import "core:fmt"
 import "core:sync"
 
-// Disk locations of the raw .capnp files the shim parses at runtime. There is no
+// Where the shim parses the raw .capnp files from at runtime: the ones built in
+// (embedded_schema_paths, "embedded:/model/model.capnp") or a directory. There is no
 // codegen step, so these are needed by the running binary, not just at build time.
 Schema_Paths :: struct {
 	root:        string, // zalfmas_capnp_schemas/ - import root for "/common/common.capnp" etc
 	model:       string, // model/model.capnp             - declares EnvInstance
 	common:      string, // common/common.capnp           - declares StructuredText
 	persistence: string, // persistence/persistence.capnp - declares Restorer
+}
+
+// The schemas built into the program (the shim submodule's
+// zalfmas_capnp_schemas, support/capnp/odin/zalfmas_schemas): no schema
+// directory needed at runtime. Once per process.
+embedded_schema_paths :: proc(allocator := context.allocator) -> (schema: Schema_Paths, err: string, ok: bool) {
+	if err, ok = zalfmas_schemas.register(); !ok {
+		return
+	}
+	return make_schema_paths(capnp_dyn.EMBEDDED, allocator), "", true
 }
 
 make_schema_paths :: proc(root: string, allocator := context.allocator) -> Schema_Paths {
@@ -86,6 +98,10 @@ Run_Monica :: struct {
 	schema:                       Schema_Paths,
 	path_to_soil_dir:             string,
 	lock:                         sync.Mutex,
+	// Not in the C++: what an old env gets (format 2 is native; --old-env)
+	old_env_policy:               run.Old_Env_Policy,
+	// Not in the C++: parameter sets by hash (run/set_cache.odin); nil: none
+	set_cache:                    ^run.Set_Cache,
 }
 
 // C++: RunMonica::RunMonica(bool startedServerInDebugMode, Restorer*)
@@ -205,6 +221,9 @@ run_monica_run :: proc(
 		return "failed to allocate the per-call arena", false
 	}
 	call.allocator = jx.arena_allocator(&call.arena)
+	// this thread's temp allocator is never reset: the call's temp
+	// allocations (capnp_dyn's C strings) go with the call (PERFORMANCE.md O3)
+	context.temp_allocator = call.allocator
 
 	env_value, has_env := capnp_dyn.field_get(params, "env")
 	if !has_env {
@@ -246,6 +265,9 @@ run_monica_run :: proc(
 		)
 		return "", true
 	}
+	// decoded onto this thread's heap (context.allocator here); the JSON parser
+	// copies what it keeps
+	defer free_params(rest)
 
 	// C++: if (rest.getType() != StructuredText::Type::JSON)
 	//        return makeOutput("Error: 'rest' field is not valid JSON!");
@@ -419,6 +441,9 @@ run_call_abort :: proc(call: ^Run_Call, message: string) {
 // single KJ event loop thread.
 @(private)
 run_call_finish :: proc(call: ^Run_Call) {
+	// temp allocations of this call (e.g. jx.dump's sorted keys) go with it -
+	// the thread's temp allocator is never reset (PERFORMANCE.md O3)
+	context.temp_allocator = call.allocator
 	out: mio.Output
 	if call.rest_error != "" {
 		out = mio.make_output(call.rest_error, call.allocator)
@@ -521,12 +546,40 @@ run_monica_env :: proc(
 	soil_layers: jx.Value, // C++: J11Array soilLayers; a nil Value when absent
 	allocator := context.allocator,
 ) -> mio.Output {
+	// The request's allocator (an arena in the servers) is also the ambient
+	// one for building the env and running the model, so that what MONICA
+	// allocates without naming an allocator - arrays and maps growing from
+	// their zero value - goes with the request instead of staying on the heap
+	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (tools.process_cache_allocator); nothing in here frees through the
+	// context what was allocated elsewhere. The same for temp allocations: the
+	// thread's temp allocator is never reset in a server (run_monica's day loop
+	// has its own).
+	context.allocator = allocator
+	context.temp_allocator = allocator
 	env: run.Env
 
 	// C++ installs env.params.siteParameters.calculateAndSetPwpFcSatFunctions here;
 	// in this port those are selected inside central_parameter_provider_merge from
 	// path_to_soil_dir, so passing the directory to env_merge is the equivalent.
-	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator)
+	// format 2 natively, the old env converted (or refused: --old-env)
+	policy_errs := run.check_old_env(env_json, rm.old_env_policy, allocator)
+	if tl.failure(policy_errs) {
+		out := mio.Output{custom_id = run.request_custom_id(env_json)}
+		out.errors = policy_errs.errors
+		out.warnings = policy_errs.warnings
+		return out
+	}
+	sets := run.Request_Sets{cache = rm.set_cache, unknown = make([dynamic]string, allocator)}
+	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator, &sets)
+	tl.append_errors(&errors, policy_errs)
+	if len(sets.unknown) > 0 {
+		// the client sends those sets in full; nothing to run
+		out := mio.Output{custom_id = run.request_custom_id(env_json), unknown_hashes = sets.unknown}
+		out.errors = errors.errors
+		out.warnings = errors.warnings
+		return out
+	}
 
 	// C++: if (!soilLayers.empty()) { erase "Soil profile is empty!"; append
 	//        siteparameters::merge(..., {{"SoilProfileParameters", soilLayers}}) }
@@ -541,7 +594,7 @@ run_monica_env :: proc(
 			&errors,
 			p.site_parameters_merge(
 				&env.params.site_params,
-				jx.obj(allocator, {"SoilProfileParameters", soil_layers}),
+				jx.obj(allocator, {"soil_profile", soil_layers}),
 				rm.path_to_soil_dir,
 				allocator,
 			),
@@ -558,33 +611,11 @@ run_monica_env :: proc(
 	if clim.data_accessor_is_valid(&da) {
 		eda.result = da
 	} else if !clim.data_accessor_is_valid(&env.climate_data) {
-		// C++ reads env.climateCSV / env.pathsToClimateCSV, both dropped from this
-		// port's Env - so read them straight off the incoming JSON, exactly as
-		// run/serve_zmq.odin does and for the same reason (see its file header).
-		csv_opts := clim.make_csv_via_header_options()
-		_ = clim.csv_via_header_options_merge(
-			&csv_opts,
-			jx.get(env_json, "csvViaHeaderOptions"),
-			allocator,
-		)
-
-		climate_csv := jx.string_value_of(jx.get(env_json, "climateCSV"))
-		if climate_csv != "" {
-			eda = clim.read_climate_data_from_csv_string_via_headers(
-				climate_csv,
-				csv_opts,
-				allocator,
-			)
-		} else {
-			paths := extract_paths_to_climate_csv(jx.get(env_json, "pathToClimateCSV"), allocator)
-			if len(paths) > 0 {
-				eda = clim.read_climate_data_from_csv_files_via_headers(
-					paths[:],
-					csv_opts,
-					allocator,
-				)
-			}
-		}
+		// C++ reads env.climateCSV / env.pathsToClimateCSV: the env's
+		// climate.text / climate.files here
+		r := run.read_env_climate(&env, allocator)
+		tl.append_errors(&r.errs, errors)
+		eda = r
 	}
 
 	if tl.success(eda.errs) {
@@ -658,6 +689,8 @@ run_monica_env_blocking :: proc(
 			allocator,
 		)
 	}
+	// decoded with context.allocator; the JSON parser copies what it keeps
+	defer free_params(rest)
 	if !structured_text_is_json(rest) {
 		return mio.make_output("Error: 'rest' field is not valid JSON!", allocator)
 	}
@@ -769,31 +802,6 @@ capability_field :: proc(
 	return c, true
 }
 
-// C++: (inline, run-monica.cpp) the pathToClimateCSV -> pathsToClimateCSV
-// extraction that used to live in Env::merge. Same helper as run/serve_zmq.odin's
-// own private copy, which is not visible from this package.
-@(private)
-extract_paths_to_climate_csv :: proc(
-	v: jx.Value,
-	allocator := context.allocator,
-) -> [dynamic]string {
-	paths := make([dynamic]string, 0, allocator)
-	if jx.is_string(v) {
-		s := jx.string_value_of(v)
-		if s != "" {
-			append(&paths, s)
-		}
-	} else if jx.is_array(v) {
-		for item in jx.array_items(v) {
-			s := jx.string_value_of(item)
-			if s != "" {
-				append(&paths, s)
-			}
-		}
-	}
-	return paths
-}
-
 // C++: rest.getType() == mas::schema::common::StructuredText::Type::JSON
 @(private)
 structured_text_is_json :: proc(st: []capnp_dyn.Field) -> bool {
@@ -853,7 +861,8 @@ handle_call :: proc(
 //
 // Capability handles are NOT touched: they are plain handles the caller decides
 // the lifetime of, and run() holds on to them past the handler returning.
-@(private)
+// Also for anything else capnp_dyn decoded with the heap as context.allocator
+// (monica-capnp-fbp-component frees its messages with it).
 free_params :: proc(fields: []capnp_dyn.Field) {
 	for f in fields {
 		delete(f.name)

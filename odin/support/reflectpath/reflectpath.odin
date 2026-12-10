@@ -32,7 +32,9 @@
 //   climateData.#last.tavg
 //                      map segment: the next segment IS the key. Enum keys
 //                      are resolved by name at compile time, string keys are
-//                      taken literally, integer/bool keys are parsed.
+//                      taken literally, integer/bool keys are parsed. On an
+//                      enumerated array ([ACD]f64) the segment names the
+//                      enum value: a fixed index.
 //
 // Pointer and Maybe(T) segments are traversed automatically. On any other
 // union, a segment naming a variant's type (Dssat_St for ^Dssat_St) selects
@@ -115,7 +117,7 @@ Step :: struct {
 	// and so callers can introspect a plan without re-walking the types.
 	type:       typeid,
 	key:        []byte, // MAP_KEY: the key's raw bytes, encoded at compile time
-	key_type:   typeid, // MAP_KEY
+	key_type:   typeid, // MAP_KEY; INDEX into an enumerated array: the enum type
 	map_info:   ^runtime.Map_Info, // MAP_KEY
 	name:       string, // diagnostics only; points into Path_Plan.src
 	foreign_:   ^Foreign, // FOREIGN
@@ -348,6 +350,41 @@ compile :: proc(
 			}
 
 			#partial switch info in ti.variant {
+			case runtime.Type_Info_Enumerated_Array:
+				// an enum value's name: a fixed index
+				idx := -1
+				if ei, is_enum := runtime.type_info_base(info.index).variant.(runtime.Type_Info_Enum); is_enum && !info.is_sparse {
+					for name, k in ei.names {
+						if name == seg {
+							idx = int(ei.values[k]) - int(info.min_value)
+							break
+						}
+					}
+				}
+				if idx < 0 || idx >= info.count {
+					return plan, mkerr(
+						.UNKNOWN_MAP_KEY,
+						seg,
+						fmt.aprintf("%q is not a value of %v", seg, info.index.id, allocator = allocator),
+						allocator,
+					)
+				}
+				append(
+					&steps,
+					Step {
+						kind = .INDEX,
+						container = .FIXED,
+						index = idx,
+						elem_size = uintptr(info.elem_size),
+						count = info.count,
+						type = info.elem.id,
+						key_type = info.index.id,
+						name = seg,
+					},
+				)
+				cur = info.elem.id
+				continue seg_loop
+
 			case runtime.Type_Info_Struct:
 				f := struct_field_through_using(cur, seg)
 				if f.type == nil {

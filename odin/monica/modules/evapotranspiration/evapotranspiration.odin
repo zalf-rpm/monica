@@ -32,8 +32,8 @@ Allocator :: runtime.Allocator
 // down, one per MONICA layer.
 Input :: struct {
 	// site and parameters, constant over a run
-	latitude:                         f64 `unit:"deg"`,
-	height_nn:                        f64 `unit:"m"`,
+	latitude:                         f64 `unit:"°"`,
+	elevation:                        f64 `unit:"m"`,
 	reference_albedo:                 f64 `unit:"0-1"`, // MONICA's crop module parameter
 	evaporation_zeta:                 f64 `unit:"1"`, // MONICA's soil moisture parameters ...
 	maximum_evaporation_impact_depth: f64 `unit:"layer#"`,
@@ -47,18 +47,18 @@ Input :: struct {
 	layer_thickness:                  []f64 `unit:"m"`,
 	// daily too: MONICA's own reads them from the soil column every day, and
 	// a SetValue workstep can change them
-	permanent_wilting_point:          []f64 `unit:"m3 m-3"`,
-	field_capacity:                   []f64 `unit:"m3 m-3"`,
+	permanent_wilting_point: []f64 `unit:"m3 m-3"`,
+	field_capacity:          []f64 `unit:"m3 m-3"`,
 
 	using daily:                      Daily,
-	soil_moisture:                    []f64 `unit:"m3 m-3"`, // per layer, before the step
-	crop_transpiration:               []f64 `unit:"mm"`, // per layer, the crop's
+	soil_moisture:      []f64 `unit:"m3 m-3"`, // per layer, before the step
+	crop_transpiration: []f64 `unit:"mm"`, // per layer, the crop's
 }
 
 // The daily part of Input: what MONICA's own evapotranspiration has when it
 // runs.
 Daily :: struct {
-	julian_day:                         int `unit:"d"`,
+	doy: int `unit:"d"`,
 	tmin, tavg, tmax:                   f64 `unit:"°C"`,
 	globrad:                            f64 `unit:"MJ m-2 d-1"`,
 	relative_humidity:                  f64 `unit:"0-1"`, // [0-1], <= 0 without one in the climate data
@@ -73,7 +73,7 @@ Daily :: struct {
 	carboxylation_pathway:              int `unit:""`, // the crop's
 	crop_remaining_evapotranspiration:  f64 `unit:"mm"`,
 	crop_evaporated_from_intercept:     f64 `unit:"mm"`,
-	gross_photosynthesis_reference_mol: f64 `unit:"µmol m-2 s-1"`,
+	gross_photosynthesis_reference_mol: f64 `unit:"umol m-2 s-1"`,
 	soil_coverage:                      f64 `unit:"0-1"`,
 	kc_factor:                          f64 `unit:"1"`, // MONICA's current Kc
 	snow_depth:                         f64 `unit:"mm"`,

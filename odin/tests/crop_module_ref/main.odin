@@ -21,7 +21,7 @@ import "core:strings"
 
 dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.noOfOrgans", cm.no_of_organs)
-	tr.dump(t, "cropModule.noOfDevStages", cm.no_of_dev_stages)
+	tr.dump(t, "cropModule.noOfDevStages", cm.number_of_developmental_stages)
 
 	tr.dump(t, "cropModule.vc_TransplantShockDuration", cm.transplant_shock_duration)
 	tr.dump(t, "cropModule.vc_DaysSinceTransplant", cm.days_since_transplant)
@@ -31,7 +31,7 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_PotentialTranspirationDeficit", cm.potential_transpiration_deficit)
 	tr.dump(t, "cropModule.vc_ActualTranspirationDeficit", cm.actual_transpiration_deficit)
 	tr.dump(t, "cropModule.vc_TranspirationReduced", cm.transpiration_reduced)
-	tr.dump(t, "cropModule.rootNRedux", cm.root_n_redux)
+	tr.dump(t, "cropModule.rootNRedux", cm.root_n_reduction)
 	tr.dump(t, "cropModule.vc_TimeUnderAnoxia", cm.time_under_anoxia)
 
 	tr.dump(t, "cropModule.intercropping", cm.intercropping)
@@ -45,18 +45,18 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_ActualTranspiration", cm.actual_transpiration)
 	tr.dump(t, "cropModule.vc_Assimilates", cm.assimilates)
 	tr.dump(t, "cropModule.vc_AssimilationRate", cm.assimilation_rate)
-	tr.dump(t, "cropModule.vc_AstronomicDayLenght", cm.astronomic_day_lenght)
+	tr.dump(t, "cropModule.vc_AstronomicDayLenght", cm.astronomic_day_length)
 	tr.dump(t, "cropModule.vc_BelowgroundBiomass", cm.belowground_biomass)
 	tr.dump(t, "cropModule.vc_BelowgroundBiomassOld", cm.belowground_biomass_old)
 	tr.dump(t, "cropModule.vc_ClearDayRadiation", cm.clear_day_radiation)
 	tr.dump(t, "cropModule.pc_CO2Method", cm.co2_method)
 	tr.dump(t, "cropModule.vc_CriticalNConcentration", cm.critical_n_concentration)
 	tr.dump(t, "cropModule.vc_CropDiameter", cm.crop_diameter)
-	tr.dump(t, "cropModule.vc_CropFrostRedux", cm.crop_frost_redux)
-	tr.dump(t, "cropModule.vc_CropHeatRedux", cm.crop_heat_redux)
+	tr.dump(t, "cropModule.vc_CropFrostRedux", cm.crop_frost_reduction)
+	tr.dump(t, "cropModule.vc_CropHeatRedux", cm.crop_heat_reduction)
 	tr.dump(t, "cropModule.vc_CropHeight", cm.crop_height)
 	tr.dump(t, "cropModule.vc_CropNDemand", cm.crop_n_demand / 10000.0) // C++: kgN m-2 after the step
-	tr.dump(t, "cropModule.vc_CropNRedux", cm.crop_n_redux)
+	tr.dump(t, "cropModule.vc_CropNRedux", cm.crop_n_reduction)
 	tr.dump(t, "cropModule.vc_CropWaterUptake", cm.crop_water_uptake)
 	tr.dump(t, "cropModule.vc_CurrentTemperatureSum", cm.current_temperature_sum)
 	tr.dump(t, "cropModule.vc_CurrentTotalTemperatureSum", cm.current_total_temperature_sum)
@@ -65,7 +65,7 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 		"cropModule.vc_CurrentTotalTemperatureSumRoot",
 		cm.current_total_temperature_sum_root,
 	)
-	tr.dump(t, "cropModule.vc_DaylengthFactor", cm.daylength_factor)
+	tr.dump(t, "cropModule.vc_DaylengthFactor", cm.day_length_factor)
 	tr.dump(t, "cropModule.vc_DaysAfterBeginFlowering", cm.days_after_begin_flowering)
 	tr.dump(t, "cropModule.vc_Declination", cm.declination)
 	tr.dump(t, "cropModule.vc_DevelopmentalStage", cm.developmental_stage)
@@ -90,15 +90,15 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	)
 	tr.dump(t, "cropModule.vc_GrossPrimaryProduction", cm.gross_primary_production)
 	tr.dump(t, "cropModule.vc_GrowthCycleEnded", cm.growth_cycle_ended)
-	tr.dump(t, "cropModule.vc_GrowthRespirationAS", cm.growth_respiration_as)
+	tr.dump(t, "cropModule.vc_GrowthRespirationAS", cm.growth_respiration)
 	tr.dump(t, "cropModule.vc_InterceptionStorage", cm.interception_storage)
 	tr.dump(t, "cropModule.vc_KcFactor", cm.kc_factor)
 	tr.dump(t, "cropModule.vc_LeafAreaIndex", cm.leaf_area_index)
 	tr.dump(t, "cropModule.vc_sunlitLeafAreaIndex", cm.sunlit_leaf_area_index)
 	tr.dump(t, "cropModule.vc_shadedLeafAreaIndex", cm.shaded_leaf_area_index)
 	tr.dump(t, "cropModule.vc_LT50", cm.lt50)
-	tr.dump(t, "cropModule.vc_LT50M", cm.lt50_m)
-	tr.dump(t, "cropModule.vc_MaintenanceRespirationAS", cm.maintenance_respiration_as)
+	tr.dump(t, "cropModule.vc_LT50M", cm.lt50_min)
+	tr.dump(t, "cropModule.vc_MaintenanceRespirationAS", cm.maintenance_respiration)
 	tr.dump(t, "cropModule.vc_MaxNUptake", cm.max_n_uptake)
 	tr.dump(t, "cropModule.vc_MaxRootingDepth", cm.max_rooting_depth)
 	tr.dump(t, "cropModule.vc_NetMaintenanceRespiration", cm.net_maintenance_respiration)
@@ -126,8 +126,8 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_OrganSenescenceIncrement", cm.organ_senescence_increment)
 	tr.dump(t, "cropModule.vc_OvercastDayRadiation", cm.overcast_day_radiation)
 	tr.dump(t, "cropModule.vc_OxygenDeficit", cm.oxygen_deficit)
-	tr.dump(t, "cropModule.vc_PhotoperiodicDaylength", cm.photoperiodic_daylength)
-	tr.dump(t, "cropModule.vc_PhotActRadiationMean", cm.phot_act_radiation_mean)
+	tr.dump(t, "cropModule.vc_PhotoperiodicDaylength", cm.photoperiodic_day_length)
+	tr.dump(t, "cropModule.vc_PhotActRadiationMean", cm.mean_par)
 	tr.dump(t, "cropModule.vc_PotentialTranspiration", cm.potential_transpiration)
 	tr.dump(t, "cropModule.vc_ReferenceEvapotranspiration", cm.reference_evapotranspiration)
 	tr.dump(t, "cropModule.vc_RelativeTotalDevelopment", cm.relative_total_development)
@@ -138,8 +138,8 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_RootDensity", cm.root_density)
 	tr.dump(t, "cropModule.vc_RootDiameter", cm.root_diameter)
 	tr.dump(t, "cropModule.vc_RootEffectivity", cm.root_effectivity)
-	tr.dump(t, "cropModule.vc_RootingDepth", cm.rooting_depth)
-	tr.dump(t, "cropModule.vc_RootingDepth_m", cm.rooting_depth_m)
+	tr.dump(t, "cropModule.vc_RootingDepth", cm.rooting_layers)
+	tr.dump(t, "cropModule.vc_RootingDepth_m", cm.rooting_depth)
 	tr.dump(t, "cropModule.vc_RootingZone", cm.rooting_zone)
 	tr.dump(t, "cropModule.vc_SoilCoverage", cm.soil_coverage)
 	// tr.dump(t, "cropModule.vs_SoilMineralNContent", cm.vs_soil_mineral_n_content)
@@ -170,17 +170,17 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_TotalTemperatureSum", cm.total_temperature_sum)
 	tr.dump(t, "cropModule.vc_TemperatureSumToFlowering", cm.temperature_sum_to_flowering)
 	tr.dump(t, "cropModule.vc_Transpiration", cm.transpiration)
-	tr.dump(t, "cropModule.vc_TranspirationRedux", cm.transpiration_redux)
-	tr.dump(t, "cropModule.vc_VernalisationDays", cm.vernalisation_days)
-	tr.dump(t, "cropModule.vc_VernalisationFactor", cm.vernalisation_factor)
+	tr.dump(t, "cropModule.vc_TranspirationRedux", cm.transpiration_reduction)
+	tr.dump(t, "cropModule.vc_VernalisationDays", cm.vernalization_days)
+	tr.dump(t, "cropModule.vc_VernalisationFactor", cm.vernalization_factor)
 	tr.dump(t, "cropModule.dyingOut", cm.dying_out)
-	tr.dump(t, "cropModule.vc_AccumulatedETa", cm.accumulated_et_a)
+	tr.dump(t, "cropModule.vc_AccumulatedETa", cm.accumulated_actual_evapotranspiration)
 	tr.dump(t, "cropModule.vc_AccumulatedTranspiration", cm.accumulated_transpiration)
 	tr.dump(t, "cropModule.vc_sumExportedCutBiomass", cm.sum_exported_cut_biomass)
 	tr.dump(t, "cropModule.vc_exportedCutBiomass", cm.exported_cut_biomass)
 	tr.dump(t, "cropModule.vc_sumResidueCutBiomass", cm.sum_residue_cut_biomass)
 	tr.dump(t, "cropModule.vc_residueCutBiomass", cm.residue_cut_biomass)
-	tr.dump(t, "cropModule.vc_CuttingDelayDays", cm.cutting_delay_days)
+	tr.dump(t, "cropModule.vc_CuttingDelayDays", cm.cutting_delay)
 	tr.dump(t, "cropModule.vc_AnthesisDay", cm.anthesis_day)
 	tr.dump(t, "cropModule.vc_MaturityDay", cm.maturity_day)
 	tr.dump(t, "cropModule.vc_MaturityReached", cm.maturity_reached)
@@ -200,7 +200,7 @@ dump_crop_module :: proc(t: ^tr.Tracer, cm: ^core.Crop_Module) {
 	tr.dump(t, "cropModule.vc_O3_longTermDamage", cm.o3_long_term_damage)
 	tr.dump(t, "cropModule.vc_O3_senescence", cm.o3_senescence)
 	tr.dump(t, "cropModule.vc_O3_sumUptake", cm.o3_sum_uptake)
-	tr.dump(t, "cropModule.vc_O3_WStomatalClosure", cm.o3_w_stomatal_closure)
+	tr.dump(t, "cropModule.vc_O3_WStomatalClosure", cm.o3_water_stress_stomatal_closure)
 
 	tr.dump(t, "cropModule.assimilatePartCoeffsReduced", cm.assimilate_part_coeffs_reduced)
 	tr.dump(t, "cropModule.vc_KTkc", cm.k_tkc)
@@ -241,15 +241,16 @@ main :: proc() {
 	}
 
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
-	simm[strings.clone("sim.json", a)] = jx.Value(jx.String(strings.clone(path_to_sim_json, a)))
+	jx.obj_set(&simm, "sim.json", jx.Value(jx.String(strings.clone(path_to_sim_json, a))), a)
 
 	fixup :: proc(m: ^jx.Object, key: string, base: string, a: jx.Allocator) {
-		pth := jx.string_value_of(m[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(m^), key))
 		if !tl.is_absolute_path(pth) {
-			m[strings.clone(key, a)] = jx.Value(jx.String(strings.concatenate({base, pth}, a)))
+			jx.obj_set(m, key, jx.Value(jx.String(strings.concatenate({base, pth}, a))), a)
 		}
 	}
 	fixup(&simm, "crop.json", path_of_sim_json, a)
@@ -278,7 +279,7 @@ main :: proc() {
 	// no need for SoilTemperature/Moisture/Organic here ---
 	sc := core.make_soil_column(
 		cpp.sim_params.layer_thickness,
-		cpp.soil_organic_mod_params.max_mineralisation_depth,
+		cpp.soil_organic_mod_params.max_mineralization_depth,
 		cpp.site_params.soil_parameters[:],
 		a,
 	)
@@ -335,7 +336,7 @@ main :: proc() {
 	// --- scenario 1: adjust_root_depth_for_soil_props forced false ---
 	{
 		crop_mod_params := cpp.crop_params
-		crop_mod_params.adjust_root_depth_for_soil_props = false
+		crop_mod_params.adjust_root_depth_for_soil_properties = false
 		cm := core.make_crop_module(
 			&sc,
 			&wheat_crop_params,

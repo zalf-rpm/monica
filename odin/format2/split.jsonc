@@ -1,0 +1,58 @@
+// The same kind of simulation, with site and library from their own files
+// (the three-file layout, if wanted - but now each file is one section of
+// the result, not a document that's rearranged), and several rotations with
+// their own time ranges (was "cropRotations").
+{
+  "$schema": "monica-format2.schema.json", // for editors (MONICA ignores it)
+  "format": "monica/2",
+  "run": {"start": "1991-01-01", "end": "1997-12-31"},
+  "climate": {
+    "files": ["../../installer/Hohenfinow2/climate.csv"],
+    "csv": {"header_lines": 2, "separator": ";", "units_line": 2,
+            "columns": {"date": {"from": "DE-date", "pattern": "DD.MM.YYYY"}}}
+  },
+  "site": {"include": "site.jsonc"},
+  "library": {"include": "library.jsonc"},
+
+  // parameters left out: MONICA's defaults (general/*.json)
+  "parameters": {
+    "simulation": {"nitrogen_response_on": true, "water_deficit_response_on": true}
+  },
+
+  "rotations": [
+    {
+      "start": "1991-02-01",
+      "end": "1994-12-31",
+      "rotation": [
+        {"worksteps": [
+          {"type": "AutomaticSowing", "crop": "WW", "earliest_date": "0000-02-11", "latest_date": "0000-11-08",
+           "min_temperature": 18.5, "days_in_temperature_window": 14, "min_asw": 0, "max_asw": 1,
+           "max_precip_3_days": 2, "max_precip_current_day": 0.1, "temperature_sum_above_base": 0, "base_temperature": 0},
+          {"type": "AutomaticHarvest", "latest_date": "0001-10-03", "min_asw": 0, "max_asw": 1.5,
+           "max_precip_3_days": 999, "max_precip_current_day": 999, "harvest_time": "maturity"}
+        ]}
+      ]
+    },
+    {
+      "start": "1995-03-01",
+      "end": "1997-12-31",
+      "rotation": [
+        {"worksteps": [
+          {"date": "0000-09-23", "type": "Sowing", "crop": "WR"},
+          {"date": "0001-04-03", "type": "MineralFertilization", "amount": [40.0, "kgN ha-1"], "fertilizer": "AN"},
+          {"date": "0001-07-27", "type": "Harvest"}
+        ]}
+      ]
+    }
+  ],
+
+  "output": {
+    "file": "./sim-out.csv",
+    "events": [
+      {"event": "yearly", "columns": ["Year", ["NLeach", "SUM"], ["Recharge", "SUM"]]},
+      // in a file of its own
+      {"event": "crop", "file": "./crops.csv",
+       "columns": ["Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+    ]
+  }
+}

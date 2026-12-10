@@ -13,7 +13,7 @@ Crop_Management :: struct {
 	transplant_shock_duration: int `unit:"d" unit_guess:"high"`,
 	days_since_transplant:     int `unit:"d" unit_guess:"high"`,
 	transplant_efficiency:     f64 `unit:"0-1" unit_guess:"high"`,
-	cutting_delay_days:        int `unit:"d" unit_guess:"high"`,
+	cutting_delay:             int `unit:"d" unit_guess:"high"`,
 	exported_cut_biomass:      f64 `unit:"kgDM ha-1"`,
 	sum_exported_cut_biomass:  f64 `unit:"kgDM ha-1"`,
 	residue_cut_biomass:       f64 `unit:"kgDM ha-1"`,
@@ -63,7 +63,7 @@ management_cut :: proc(m: ^Crop_Management, ps: ^p.Crop_Parameters, sum_cut_biom
 	m.sum_exported_cut_biomass += m.exported_cut_biomass
 	m.residue_cut_biomass = sum_residue_biomass
 	m.sum_residue_cut_biomass += m.residue_cut_biomass
-	m.cutting_delay_days = ps.species_params.cutting_delay_days
+	m.cutting_delay = ps.species_params.cutting_delay
 }
 
 // C++: void monica::cropmodule::applyCutting(CropModule*,
@@ -128,8 +128,8 @@ apply_cutting :: proc(
 // Every day at the start of the crop step: the cutting delay counts down, the
 // transplant shock recovers.
 management_daily_step :: proc(m: ^Crop_Management) {
-	if m.cutting_delay_days > 0 {
-		m.cutting_delay_days -= 1
+	if m.cutting_delay > 0 {
+		m.cutting_delay -= 1
 	}
 
 	// [TRANSPLANT SHOCK] Daily stress recovery calculation. The daily

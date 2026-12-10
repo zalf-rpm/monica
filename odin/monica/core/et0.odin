@@ -21,7 +21,7 @@ Et0_In :: struct {
 	mean_air_temperature:       f64 `unit:"°C" src:"weather"`,
 	wind_speed:                 f64 `unit:"m s-1" src:"weather"`,
 	wind_speed_height:          f64 `unit:"m" src:"site"`,
-	height_nn:                  f64 `unit:"m" src:"site"`,
+	elevation:                  f64 `unit:"m" src:"site"`,
 	extraterrestrial_radiation: f64 `unit:"MJ m-2" src:"Radiation"`,
 	global_radiation:           f64 `unit:"MJ m-2" src:"weather"`,
 	reference_albedo:           f64 `unit:"0-1" src:"crop module parameters"`,
@@ -29,7 +29,7 @@ Et0_In :: struct {
 	// 0.408 = 1/λ, psychrometric constant 0.000665 * pressure); else 1/λ and
 	// FAO-56 eq. 8 with it (cp P / (ε λ))
 	latent_heat_of_vaporization: f64 `unit:"MJ kg-1" src:"crop module parameters"`,
-	// <= 0: from the pressure (height_nn) and λ; else this one
+	// <= 0: from the pressure (elevation) and λ; else this one
 	psychrometric_constant:      f64 `unit:"kPa °C-1" src:"crop module parameters"`,
 }
 
@@ -47,11 +47,11 @@ Et0_Terms :: struct {
 	latent_heat_of_vaporization:     f64 `unit:"MJ kg-1"`, // <= 0: MONICA's 0.408
 }
 
-// FAO-56's psychrometric constant [kPa °C-1] at `height_nn` [m]: MONICA's
+// FAO-56's psychrometric constant [kPa °C-1] at `elevation` [m]: MONICA's
 // 0.000665 * pressure without λ (<= 0), FAO-56 eq. 8 (cp P / (ε λ)) with one.
-fao56_psychrometric_constant :: proc(height_nn, latent_heat_of_vaporization: f64) -> f64 {
+fao56_psychrometric_constant :: proc(elevation, latent_heat_of_vaporization: f64) -> f64 {
 	// Calculation of atmospheric pressure
-	atmospheric_pressure := 101.3 * cr_math.pow((293.0 - (0.0065 * height_nn)) / 293.0, 5.26)
+	atmospheric_pressure := 101.3 * cr_math.pow((293.0 - (0.0065 * elevation)) / 293.0, 5.26)
 	if latent_heat_of_vaporization > 0 {
 		return 1.013e-3 * atmospheric_pressure / (0.622 * latent_heat_of_vaporization)
 	}
@@ -136,14 +136,14 @@ fao56_et0 :: proc(input: Et0_In, stomata_resistance: f64) -> (et0: f64, terms: E
 	max_air_temperature := input.max_air_temperature
 
 	psycrometer_constant :=
-		input.psychrometric_constant > 0 ? input.psychrometric_constant : fao56_psychrometric_constant(input.height_nn, input.latent_heat_of_vaporization)
+		input.psychrometric_constant > 0 ? input.psychrometric_constant : fao56_psychrometric_constant(input.elevation, input.latent_heat_of_vaporization)
 
 	vapour_pressure, saturated_vapour_pressure := et0_vapour_pressures(input)
 
 	saturated_vapour_pressure_slope := fao56_saturated_vapour_pressure_slope(mean_air_temperature)
 
 	clear_sky_shortwave_radiation :=
-		(0.75 + 0.00002 * input.height_nn) * input.extraterrestrial_radiation
+		(0.75 + 0.00002 * input.elevation) * input.extraterrestrial_radiation
 
 	// C++: capped at 1.0, as FAO-56 has it
 	relative_shortwave_radiation :=

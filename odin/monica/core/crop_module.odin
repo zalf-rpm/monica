@@ -57,20 +57,20 @@ Organ_Sugar :: 5
 // type. Owner = the procedure that computes a field; which procedures still
 // write another group's fields is listed in architecture.md.
 Crop_Module :: struct {
-	no_of_organs:          int `unit:"" unit_guess:"high"`, // C++ size_t
-	no_of_dev_stages:      int `unit:"" unit_guess:"high"`, // C++ size_t
-	storage_organ:         int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
+	no_of_organs:                   int `unit:"" unit_guess:"high"`, // C++ size_t
+	number_of_developmental_stages: int `unit:"" unit_guess:"high"`, // C++ size_t
+	storage_organ:                  int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
 	// C++: Intercropping *intercropping - Intercropping itself is dropped
 	// (Cap'n Proto RPC, see plan-odin.md's dropped table); every real use of
 	// this field is behind `if (isIntercropping)`, always false in every
 	// fixture in this repo, so it stays a typed-but-inert pointer.
-	intercropping:         rawptr,
-	soil_column:           ^Soil_Column,
-	site_params:           ^p.Site_Parameters,
-	sim_params:            ^p.Simulation_Parameters,
-	mod_params:            ^p.Crop_Module_Parameters,
-	crop_params:           p.Crop_Parameters,
-	residue_params:        p.Crop_Residue_Parameters,
+	intercropping:  rawptr,
+	soil_column:    ^Soil_Column,
+	site_params:    ^p.Site_Parameters,
+	sim_params:     ^p.Simulation_Parameters,
+	mod_params:     ^p.Crop_Module_Parameters,
+	crop_params:    p.Crop_Parameters,
+	residue_params: p.Crop_Residue_Parameters,
 	// NOTE(deviation): the soil moisture parameters' cap of the potential
 	// evapotranspiration (C++: the literal 6.5); set by the sowing workstep
 	max_potential_evapotranspiration: f64 `unit:"mm d-1"`,
@@ -111,19 +111,19 @@ make_crop_module_defaults :: proc() -> Crop_Module {
 		transplant_efficiency = 1.0,
 		transpiration_deficit = 1.0,
 		co2_method = 3,
-		crop_frost_redux = 1.0,
-		crop_heat_redux = 1.0,
-		crop_n_redux = 1.0,
+		crop_frost_reduction = 1.0,
+		crop_heat_reduction = 1.0,
+		crop_n_reduction = 1.0,
 		drought_impact_on_fertility = 1.0,
 		kc_factor = 0.6,
 		lt50 = -3.0,
-		lt50_m = -3.0,
+		lt50_min = -3.0,
 		kcb_factor = 0.15,
 		kcb_ini = 0.15,
 		storage_organ = 4,
 		time_step = 1.0,
 		time_under_anoxia_threshold_default = 4,
-		cutting_delay_days = 0,
+		cutting_delay = 0,
 		anthesis_day = -1,
 		maturity_day = -1,
 		step_size24 = 24,
@@ -131,7 +131,7 @@ make_crop_module_defaults :: proc() -> Crop_Module {
 		o3_short_term_damage = 1.0,
 		o3_long_term_damage = 1.0,
 		o3_senescence = 1.0,
-		o3_w_stomatal_closure = 1.0,
+		o3_water_stress_stomatal_closure = 1.0,
 		intercropping_other_crop_height = -1,
 		intercropping_other_lait = -1,
 		max_potential_evapotranspiration = p.DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION,
@@ -192,8 +192,8 @@ clone_species_parameters :: proc(
 	)
 	out.initial_organ_biomass = clone_f64_array(sp.initial_organ_biomass, allocator)
 	out.critical_oxygen_content = clone_f64_array(sp.critical_oxygen_content, allocator)
-	out.stage_mobil_from_storage_coeff = clone_f64_array(
-		sp.stage_mobil_from_storage_coeff,
+	out.stage_mobilization_from_storage_coeff = clone_f64_array(
+		sp.stage_mobilization_from_storage_coeff,
 		allocator,
 	)
 	out.aboveground_organ = clone_bool_array(sp.aboveground_organ, allocator)
@@ -219,16 +219,16 @@ clone_cultivar_parameters :: proc(
 	out.specific_leaf_area = clone_f64_array(cp.specific_leaf_area, allocator)
 	out.stage_kc_factor = clone_f64_array(cp.stage_kc_factor, allocator)
 	out.stage_temperature_sum = clone_f64_array(cp.stage_temperature_sum, allocator)
-	out.vernalisation_requirement = clone_f64_array(cp.vernalisation_requirement, allocator)
-	out.organ_ids_for_primary_yield = clone_yield_component_array(
-		cp.organ_ids_for_primary_yield,
+	out.vernalization_requirement = clone_f64_array(cp.vernalization_requirement, allocator)
+	out.primary_yield_components = clone_yield_component_array(
+		cp.primary_yield_components,
 		allocator,
 	)
-	out.organ_ids_for_secondary_yield = clone_yield_component_array(
-		cp.organ_ids_for_secondary_yield,
+	out.secondary_yield_components = clone_yield_component_array(
+		cp.secondary_yield_components,
 		allocator,
 	)
-	out.organ_ids_for_cutting = clone_yield_component_array(cp.organ_ids_for_cutting, allocator)
+	out.cutting_components = clone_yield_component_array(cp.cutting_components, allocator)
 	return out
 }
 
@@ -280,10 +280,10 @@ make_crop_module :: proc(
 	cm.residue_params = residue_params^
 
 	cm.no_of_organs = p.species_parameters_number_of_organs(&cm.crop_params.species_params)
-	cm.no_of_dev_stages = p.species_parameters_number_of_developmental_stages(
+	cm.number_of_developmental_stages = p.species_parameters_number_of_developmental_stages(
 		&cm.crop_params.species_params,
 	)
-	cm.current_temperature_sum = make([dynamic]f64, cm.no_of_dev_stages, allocator)
+	cm.current_temperature_sum = make([dynamic]f64, cm.number_of_developmental_stages, allocator)
 	cm.sunlit_leaf_area_index = make([dynamic]f64, 24, allocator)
 	cm.shaded_leaf_area_index = make([dynamic]f64, 24, allocator)
 	cm.n_uptake_from_layer = make([dynamic]f64, len(cm.soil_column.layers), allocator)
@@ -297,8 +297,8 @@ make_crop_module :: proc(
 	cm.root_effectivity = make([dynamic]f64, len(cm.soil_column.layers), allocator)
 	// cm.vs_soil_mineral_n_content = make([dynamic]f64, len(cm.soil_column.layers), allocator)
 	cm.transpiration = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	cm.transpiration_redux = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	for &v in cm.transpiration_redux {
+	cm.transpiration_reduction = make([dynamic]f64, len(cm.soil_column.layers), allocator)
+	for &v in cm.transpiration_reduction {
 		v = 1.0
 	}
 	cm.rad24 = make([dynamic]f64, cm.step_size24, allocator)
@@ -309,14 +309,14 @@ make_crop_module :: proc(
 	// Determining the total temperature sum of all developmental stages after
 	// emergence (that's why i_Stage starts with 1) until before senescence
 	stage_temp_sum := cm.crop_params.cultivar_params.stage_temperature_sum
-	for i_stage := 1; i_stage < cm.no_of_dev_stages - 1; i_stage += 1 {
+	for i_stage := 1; i_stage < cm.number_of_developmental_stages - 1; i_stage += 1 {
 		cm.total_temperature_sum += stage_temp_sum[i_stage]
-		if i_stage < cm.no_of_dev_stages - 3 {
+		if i_stage < cm.number_of_developmental_stages - 3 {
 			cm.temperature_sum_to_flowering += stage_temp_sum[i_stage]
 		}
 	}
 
-	cm.final_developmental_stage = cm.no_of_dev_stages - 1
+	cm.final_developmental_stage = cm.number_of_developmental_stages - 1
 
 	// Determining the initial crop organ's biomass
 	for i_organ := 0; i_organ < cm.no_of_organs; i_organ += 1 {
@@ -362,9 +362,9 @@ make_crop_module :: proc(
 		(cm.root_biomass * cm.n_concentration_root)
 
 	// Initialising the initial maximum rooting depth
-	if cm.mod_params.adjust_root_depth_for_soil_props {
+	if cm.mod_params.adjust_root_depth_for_soil_properties {
 		r_p_max := cm.crop_params.cultivar_params.crop_specific_max_rooting_depth
-		f_s := cm.soil_column.layers[0].soil_sand_content // [kg kg-1]
+		f_s := cm.soil_column.layers[0].sand // [kg kg-1]
 		r_s := (f_s - 0.5) * -0.6
 
 		rho_b := soil_bulk_density(&cm.soil_column.layers[0]) // [kg m-3]
@@ -455,7 +455,7 @@ get_total_temperature_sum :: proc(cm: ^Crop_Module) -> f64 {
 sum_stage_temperature_sums :: proc(cm: ^Crop_Module, start_at_stage, end_at_incl_stage: int) -> f64 {
 	ts := 0.0
 	end_at_incl_stage2 :=
-		end_at_incl_stage < 0 ? f64(cm.no_of_dev_stages + end_at_incl_stage + 1) : f64(end_at_incl_stage)
+		end_at_incl_stage < 0 ? f64(cm.number_of_developmental_stages + end_at_incl_stage + 1) : f64(end_at_incl_stage)
 	for s := start_at_stage; f64(s) < end_at_incl_stage2; s += 1 {
 		ts += cm.crop_params.cultivar_params.stage_temperature_sum[s]
 	}
@@ -470,7 +470,7 @@ fc_update_crop_parameters_for_perennial :: proc(cm: ^Crop_Module, allocator := c
 	cm.crop_params = clone_crop_parameters(cm.perennial_crop_params^, allocator)
 	cm.max_assimilation_rate = cm.crop_params.cultivar_params.max_assimilation_rate
 	cm.no_of_organs = p.species_parameters_number_of_organs(&cm.crop_params.species_params)
-	cm.no_of_dev_stages = p.species_parameters_number_of_developmental_stages(
+	cm.number_of_developmental_stages = p.species_parameters_number_of_developmental_stages(
 		&cm.crop_params.species_params,
 	)
 }
@@ -480,14 +480,14 @@ fc_update_crop_parameters_for_perennial :: proc(cm: ^Crop_Module, allocator := c
 //
 // Method is called after calculation of the developmental stage.
 is_anthesis_day :: proc(cm: ^Crop_Module, old_dev_stage, new_dev_stage: int) -> bool {
-	return is_anthesis_stage_change(cm.no_of_dev_stages, old_dev_stage, new_dev_stage)
+	return is_anthesis_stage_change(cm.number_of_developmental_stages, old_dev_stage, new_dev_stage)
 }
 
 // C++: kj::Tuple<int,int> monica::cropmodule::anthesisBetweenStages(const CropModule*)
 anthesis_between_stages :: proc(cm: ^Crop_Module) -> (int, int) {
-	if cm.no_of_dev_stages == 6 {
+	if cm.number_of_developmental_stages == 6 {
 		return 3, 4
-	} else if cm.no_of_dev_stages == 7 {
+	} else if cm.number_of_developmental_stages == 7 {
 		return 4, 5
 	}
 	return -1, -1
@@ -498,7 +498,7 @@ anthesis_between_stages :: proc(cm: ^Crop_Module) -> (int, int) {
 //
 // Method is called after calculation of the developmental stage.
 is_maturity_day :: proc(cm: ^Crop_Module, old_dev_stage, new_dev_stage: int) -> bool {
-	return is_maturity_stage_change(cm.no_of_dev_stages, old_dev_stage, new_dev_stage)
+	return is_maturity_stage_change(cm.number_of_developmental_stages, old_dev_stage, new_dev_stage)
 }
 
 // C++: int monica::cropmodule::getAnthesisDay(const CropModule*)
@@ -518,7 +518,7 @@ maturity_reached :: proc(cm: ^Crop_Module) -> bool {
 
 // C++: void monica::cropmodule::setStage(CropModule*, size_t newStage)
 set_stage :: proc(cm: ^Crop_Module, new_stage: int) {
-	phenology_set_stage(&cm.phenology, new_stage, cm.no_of_dev_stages)
+	phenology_set_stage(&cm.phenology, new_stage, cm.number_of_developmental_stages)
 }
 
 // ---------------------------------------------------------------------------
@@ -563,7 +563,7 @@ calculate_voc_emissions :: proc(
 //
 // Ported: fcHeatStressImpact, fcFrostKill, fcDroughtImpactOnFertility,
 // fcCropNitrogen (a prerequisite pulled forward from the "water + nitrogen"
-// bucket - it computes crop_n_redux/root_n_redux and, despite its name, most
+// bucket - it computes crop_n_reduction/root_n_reduction and, despite its name, most
 // of the crop's root-growth-rate machinery, which fcCropDryMatter's root
 // distribution genuinely depends on to be worth testing), fcCropDryMatter,
 // fcMoveDeadRootBiomassToSoil, addAndDistributeRootBiomassInSoil,
@@ -586,7 +586,7 @@ calc_root_density_factor_and_sum :: proc(
 	f64,
 ) {
 	return root_density_factor_and_sum(
-		cm.rooting_depth,
+		cm.rooting_layers,
 		cm.rooting_zone,
 		cm.crop_params.species_params.root_form_factor,
 		cm.soil_column.layers[:],
@@ -603,6 +603,7 @@ add_and_distribute_root_biomass_in_soil :: proc(
 	allocator := context.allocator,
 ) -> map[int]f64 {
 	root_density_factor, root_density_factor_sum := calc_root_density_factor_and_sum(cm, allocator)
+	defer delete(root_density_factor)
 	return dead_roots_per_layer(
 		root_biomass,
 		root_density_factor_sum,
@@ -629,14 +630,16 @@ add_and_distribute_root_biomass_in_soil :: proc(
 // C++: double monica::cropmodule::getEffectiveRootingDepth(const CropModule*)
 get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
 	nols := len(cm.soil_column.layers)
+	// [dm] per layer: 1 for 10 cm layers (the C++)
+	layer_dm := cm.soil_column.layers[0].thickness * 10.0
 
 	for i_layer := 0; i_layer < nols; i_layer += 1 {
 		if cm.root_effectivity[i_layer] == 0.0 {
-			return f64(i_layer + 1) / 10.0
+			return f64(i_layer + 1) * layer_dm / 10.0
 		}
 	}
 
-	return f64(nols + 1) / 10.0
+	return f64(nols + 1) * layer_dm / 10.0
 }
 
 // ---------------------------------------------------------------------------
@@ -694,11 +697,11 @@ frost_kill_in :: proc(cm: ^Crop_Module, max_air_temperature, min_air_temperature
 		max_air_temperature = max_air_temperature,
 		min_air_temperature = min_air_temperature,
 		snow = snow,
-		snow_depth_mm = cm.soil_column.snow_depth_mm,
-		soil_surface_temperature = cm.soil_column.soil_surface_temperature,
-		top_soil_temperature = cm.soil_column.layers[0].soil_temperature,
+		snow_depth = cm.soil_column.snow_depth,
+		surface_temperature = cm.soil_column.surface_temperature,
+		top_soil_temperature = cm.soil_column.layers[0].temperature,
 		developmental_stage = cm.developmental_stage,
-		vernalisation_factor = cm.vernalisation_factor,
+		vernalization_factor = cm.vernalization_factor,
 		current_temperature_sum = cm.current_temperature_sum[:],
 	}
 }
@@ -762,7 +765,7 @@ crop_module_step :: proc(
 		Oxygen_Deficiency_In {
 			critical_oxygen_content = species_ps.critical_oxygen_content[prev.developmental_stage],
 			developmental_stage = prev.developmental_stage,
-			rooting_depth = prev.rooting_depth,
+			rooting_layers = prev.rooting_layers,
 			time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:],
 			time_step = cm.time_step,
 			soil_layers = soil_column.layers[:],
@@ -772,7 +775,7 @@ crop_module_step :: proc(
 	old_developmental_stage := prev.developmental_stage
 
 	phenology_start_dormancy(&cm.phenology, &cm.crop_params, current_date)
-	if !cultivar_ps.perennial || d.ge(current_date, cm.perennial_crop_dormancy_period_end_date) {
+	if !cultivar_ps.is_perennial_crop || d.ge(current_date, cm.perennial_crop_dormancy_period_end_date) {
 		reset_perennial, irregular := phenology_development(
 			&cm.phenology,
 			&cm.crop_params,
@@ -782,8 +785,8 @@ crop_module_step :: proc(
 				current_date,
 				prev.water_stress,
 				prev.n_stress,
-				prev.daylength_factor,
-				prev.vernalisation_factor,
+				prev.day_length_factor,
+				prev.vernalization_factor,
 			),
 		)
 		if irregular {
@@ -795,7 +798,7 @@ crop_module_step :: proc(
 			// state, plan-component-interfaces.md F6), then resets phenology
 			// with the new ones - the C++ order
 			fc_update_crop_parameters_for_perennial(cm, allocator)
-			phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.no_of_dev_stages, current_date)
+			phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.number_of_developmental_stages, current_date)
 		}
 	}
 
@@ -805,30 +808,30 @@ crop_module_step :: proc(
 		Phenology_Events_In {
 			old_developmental_stage = old_developmental_stage,
 			julian_day = julian_day,
-			no_of_dev_stages = cm.no_of_dev_stages,
+			number_of_developmental_stages = cm.number_of_developmental_stages,
 		},
 	)
 
 	// NOTE(c++-quirk): the daylength and vernalisation factors are computed
 	// AFTER the stage, so fc_crop_developmental_stage above used yesterday's
-	// (prev.daylength_factor, prev.vernalisation_factor), and today's factors
+	// (prev.day_length_factor, prev.vernalization_factor), and today's factors
 	// are for today's - possibly new - stage. Probably not intended, but it is
 	// the C++ order, kept for identical results; it is visible in
 	// Crop_Carry_Over now instead of being a consequence of the call order.
-	cm.daylength_factor = crop_daylength_factor(
+	cm.day_length_factor = crop_daylength_factor(
 		Daylength_Factor_In {
 			daylength_requirement = cultivar_ps.daylength_requirement[cm.developmental_stage],
 			base_daylength = cultivar_ps.base_daylength[cm.developmental_stage],
 			effective_day_length = cm.effective_day_length,
-			photoperiodic_daylength = cm.photoperiodic_daylength,
+			photoperiodic_day_length = cm.photoperiodic_day_length,
 		},
 	)
 
-	cm.vernalisation_factor, cm.vernalisation_days = crop_vernalisation_factor(
+	cm.vernalization_factor, cm.vernalization_days = crop_vernalisation_factor(
 		Vernalisation_In {
 			mean_air_temperature = mean_air_temperature,
-			vernalisation_requirement = cultivar_ps.vernalisation_requirement[cm.developmental_stage],
-			vernalisation_days = cm.vernalisation_days,
+			vernalization_requirement = cultivar_ps.vernalization_requirement[cm.developmental_stage],
+			vernalization_days = cm.vernalization_days,
 			time_step = cm.time_step,
 			enable_fix = vernalisation_factor_fix_enabled(cm),
 		},
@@ -839,14 +842,14 @@ crop_module_step :: proc(
 	canopy_kc_in := Canopy_Kc_In {
 		developmental_stage     = cm.developmental_stage,
 		current_temperature_sum = cm.current_temperature_sum[:],
-		bare_soil_kc_factor     = cm.site_params.bare_soil_kc_factor,
+		kc_factor_before_emergence = cm.site_params.kc_factor_before_emergence,
 	}
 	canopy_kc_factor(&cm.canopy, &cm.crop_params, canopy_kc_in)
 	canopy_kcb_factor(&cm.canopy, &cm.crop_params, canopy_kc_in)
 
 	if cm.developmental_stage > 0 {
 		max_crop_height :=
-			cm.mod_params.is_intercropping && cm.intercropping_other_crop_height > prev.crop_height ? cultivar_ps.max_crop_height * cm.mod_params.intercropping_ph_redux : cultivar_ps.max_crop_height
+			cm.mod_params.is_intercropping && cm.intercropping_other_crop_height > prev.crop_height ? cultivar_ps.max_crop_height * cm.mod_params.intercropping_ph_reduction : cultivar_ps.max_crop_height
 
 		// the intercropping exchange (a no-op stub here) sits between crop size and
 		// green area in the C++
@@ -863,7 +866,7 @@ crop_module_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = prev.leaf_growth_increment,
 				leaf_senescence_increment = prev.leaf_senescence_increment,
-				enable_t_response_leaf_expansion = cm.mod_params.__enable_T_response_leaf_expansion__,
+				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -885,7 +888,7 @@ crop_module_step :: proc(
 				prev.water_stress,
 				prev.n_stress,
 				prev.frost_redux,
-				prev.rooting_depth,
+				prev.rooting_layers,
 				prev.reference_evapotranspiration,
 			),
 			allocator,
@@ -956,14 +959,14 @@ crop_module_step :: proc(
 				n_concentration_root = prev.n_concentration_root,
 				water_stress = water_stress,
 				developmental_stage = cm.developmental_stage,
-				no_of_dev_stages = cm.no_of_dev_stages,
+				number_of_developmental_stages = cm.number_of_developmental_stages,
 				mean_air_temperature = mean_air_temperature,
 				soil_layers = soil_column.layers[:],
 				number_of_organic_layers = soil_column.number_of_organic_layers,
 				impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 				max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
-				enable_pasw_root_penetration = cm.mod_params.__enable_PASW_root_penetration__,
-				disable_daily_root_biomass_to_soil = cm.mod_params.__disable_daily_root_biomass_to_soil__,
+				enable_pasw_root_penetration = cm.mod_params.enable_pasw_root_penetration,
+				disable_daily_root_biomass_to_soil = cm.mod_params.disable_daily_root_biomass_to_soil,
 			},
 			allocator,
 		)
@@ -977,6 +980,7 @@ crop_module_step :: proc(
 				prev.n_concentration_root,
 			)
 		}
+		delete(dead_roots) // daily (PERFORMANCE.md O3)
 
 		growth_limit_n_demand(
 			&cm.growth,
@@ -1045,7 +1049,7 @@ organ_ids_for_primary_yield :: proc(
 	allocator := context.allocator,
 ) -> map[int]bool {
 	ids := make(map[int]bool, 0, allocator)
-	for yc in cm.crop_params.cultivar_params.organ_ids_for_primary_yield {
+	for yc in cm.crop_params.cultivar_params.primary_yield_components {
 		ids[yc.organ_id] = true
 	}
 	return ids
@@ -1056,7 +1060,7 @@ organ_ids_for_primary_yield :: proc(
 calculate_crop_yield :: proc(ycs: [dynamic]p.Yield_Component, bmv: [dynamic]f64) -> f64 {
 	yield := 0.0
 	for yc in ycs {
-		yield += bmv[yc.organ_id - 1] * yc.yield_percentage
+		yield += bmv[yc.organ_id - 1] * yc.share
 	}
 	return yield
 }
@@ -1064,7 +1068,7 @@ calculate_crop_yield :: proc(ycs: [dynamic]p.Yield_Component, bmv: [dynamic]f64)
 // C++: double monica::cropmodule::getPrimaryCropYield(const CropModule*)
 get_primary_crop_yield :: proc(cm: ^Crop_Module) -> f64 {
 	return calculate_crop_yield(
-		cm.crop_params.cultivar_params.organ_ids_for_primary_yield,
+		cm.crop_params.cultivar_params.primary_yield_components,
 		cm.organ_biomass,
 	)
 }
@@ -1072,7 +1076,7 @@ get_primary_crop_yield :: proc(cm: ^Crop_Module) -> f64 {
 // C++: double monica::cropmodule::getSecondaryCropYield(const CropModule*)
 get_secondary_crop_yield :: proc(cm: ^Crop_Module) -> f64 {
 	return calculate_crop_yield(
-		cm.crop_params.cultivar_params.organ_ids_for_secondary_yield,
+		cm.crop_params.cultivar_params.secondary_yield_components,
 		cm.organ_biomass,
 	)
 }

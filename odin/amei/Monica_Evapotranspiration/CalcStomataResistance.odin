@@ -53,7 +53,7 @@ destroy_calc_stomata_resistance :: proc(m: ^Calc_Stomata_Resistance) {
 //                           ** max : 10000
 //                           ** min : 0
 //                           ** unit : s/m
-calc_stomata_resistance_calculate_model :: proc(m: ^Calc_Stomata_Resistance, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+calc_stomata_resistance_calculate_model :: proc(m: ^Calc_Stomata_Resistance, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if a.calc_stomata_resistance {
 		a.stomata_resistance = a.calculated_stomata_resistance

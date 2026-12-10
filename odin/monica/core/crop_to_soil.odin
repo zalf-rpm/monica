@@ -1,5 +1,6 @@
 package core
 
+import "base:runtime"
 import "core:fmt"
 
 // The crop -> soil interface (architecture.md section 9, plan-component-
@@ -22,29 +23,29 @@ import "core:fmt"
 // soil transport (N uptake), soil organic (NPP) and soil moisture's rooting
 // depth read the values anyway.
 Crop_To_Soil :: struct {
-	has_crop:                     bool,
-	being_cleared:                bool,
-	developmental_stage:          int `unit:"" unit_guess:"high"`,
+	has_crop:            bool,
+	being_cleared:       bool,
+	developmental_stage: int `unit:"" unit_guess:"high"`,
 	// canopy - soil moisture, soil temperature
-	soil_coverage:                f64 `unit:"0-1" unit_guess:"high"`,
-	kc_factor:                    f64 `unit:"1"`,
-	kcb_factor:                   f64 `unit:"1"`,
-	crop_height:                  f64 `unit:"m"`,
-	leaf_area_index:              f64 `unit:"m2 m-2"`,
-	aboveground_biomass:          f64 `unit:"kgDM ha-1"`,
+	soil_coverage:       f64 `unit:"0-1" unit_guess:"high"`,
+	kc_factor:           f64 `unit:"1"`,
+	kcb_factor:          f64 `unit:"1"`,
+	crop_height:         f64 `unit:"m"`,
+	leaf_area_index:     f64 `unit:"m2 m-2"`,
+	aboveground_biomass: f64 `unit:"kgDM ha-1"`,
 	// water - soil moisture
 	reference_evapotranspiration: f64 `unit:"mm"`,
 	net_radiation:                f64 `unit:"MJ m-2"`, // of reference_evapotranspiration
 	remaining_evapotranspiration: f64 `unit:"mm"`,
 	net_precipitation:            f64 `unit:"mm" unit_guess:"high"`,
 	evaporated_from_intercept:    f64 `unit:"mm"`,
-	rooting_depth:                int `unit:"layer#"`,
+	rooting_layers:               int `unit:"layer#"`,
 	// per layer; views of the crop's arrays (valid for the day they are filled)
-	transpiration:                []f64 `unit:"mm"`,
+	transpiration: []f64 `unit:"mm"`,
 	// nitrogen - soil transport; per layer, a view like transpiration
-	n_uptake_from_layer:          []f64 `unit:"kgN m-2" unit_guess:"high"`,
+	n_uptake_from_layer: []f64 `unit:"kgN m-2" unit_guess:"high"`,
 	// carbon - soil organic
-	net_primary_production:       f64 `unit:"kgC ha-1"`,
+	net_primary_production: f64 `unit:"kgC ha-1"`,
 }
 
 crop_to_soil_of :: proc(cm: ^Crop_Module, being_cleared: bool) -> (cts: Crop_To_Soil) {
@@ -65,7 +66,7 @@ crop_to_soil_of :: proc(cm: ^Crop_Module, being_cleared: bool) -> (cts: Crop_To_
 	cts.remaining_evapotranspiration = cm.remaining_evapotranspiration
 	cts.net_precipitation = cm.net_precipitation
 	cts.evaporated_from_intercept = cm.evaporated_from_intercept
-	cts.rooting_depth = cm.rooting_depth
+	cts.rooting_layers = cm.rooting_layers
 	cts.transpiration = cm.transpiration[:]
 	cts.n_uptake_from_layer = cm.n_uptake_from_layer[:]
 	cts.net_primary_production = cm.net_primary_production
@@ -106,15 +107,26 @@ Crop_Events :: struct {
 	stage:                  int `unit:"" unit_guess:"high"`, // "Stage-<stage>" (1-based) on a stage change or right after sowing; 0: none
 }
 
-// The C++ event names, in the order the C++ step fires them. "Stage-<n>" is
-// formatted with the temp allocator, as before.
+// The C++ event names, in the order the C++ step fires them. They stay in the
+// model's event maps until the next day, so they must outlive the day's temp
+// allocations: "Stage-<n>" comes from a table (formatted onto the heap beyond
+// it, a few bytes per stage change).
 crop_event_names :: proc(e: Crop_Events) -> (names: [5]string, n: int) {
 	if e.emergence {names[n] = "emergence"; n += 1}
 	if e.anthesis {names[n] = "anthesis"; n += 1}
 	if e.maturity {names[n] = "maturity"; n += 1}
 	if e.cereal_stem_elongation {names[n] = "cereal-stem-elongation"; n += 1}
-	if e.stage > 0 {names[n] = fmt.tprintf("Stage-%d", e.stage); n += 1}
+	if e.stage > 0 {
+		names[n] = e.stage < len(STAGE_EVENT_NAMES) ? STAGE_EVENT_NAMES[e.stage] : fmt.aprintf("Stage-%d", e.stage, allocator = runtime.heap_allocator())
+		n += 1
+	}
 	return
+}
+
+@(private = "file", rodata)
+STAGE_EVENT_NAMES := [?]string {
+	"", "Stage-1", "Stage-2", "Stage-3", "Stage-4", "Stage-5", "Stage-6", "Stage-7", "Stage-8",
+	"Stage-9", "Stage-10", "Stage-11", "Stage-12", "Stage-13", "Stage-14", "Stage-15", "Stage-16",
 }
 
 // What the crop's frost kill needs from soil moisture's snow and frost

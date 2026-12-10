@@ -37,9 +37,9 @@ flowchart LR
     Growth -.->|"organ_green_biomass"| Photosynthesis
     Growth -->|"dead_root_biomass, root_biomass"| Root_System
     Growth -.->|"leaf_green_biomass"| Voc
-    Management -->|"cutting_delay_days, transplant_efficiency"| Photosynthesis
+    Management -->|"cutting_delay, transplant_efficiency"| Photosynthesis
     Management -->|"transplant_efficiency"| Water_Uptake
-    N_Status -->|"critical_n_concentration, crop_n_redux, target_n_concentration"| Growth
+    N_Status -->|"critical_n_concentration, crop_n_reduction, target_n_concentration"| Growth
     N_Status -->|"n_concentration_aboveground_biomass_old"| N_Uptake
     N_Status -.->|"n_stress"| Phenology
     N_Status -.->|"n_stress"| Photosynthesis
@@ -51,7 +51,7 @@ flowchart LR
     Phenology -->|"4 values"| Growth
     Phenology -->|"developmental_stage, final_developmental_stage"| N_Uptake
     Phenology -->|"relative_total_development, temperature_sum_to_flowering, total_temperature_sum"| O3
-    Phenology -.->|"daylength_factor, vernalisation_factor"| Phenology
+    Phenology -.->|"day_length_factor, vernalization_factor"| Phenology
     Phenology -->|"4 values"| Photosynthesis
     Phenology -->|"developmental_stage"| Root_System
     Phenology -->|"4 values"| Stress
@@ -63,15 +63,15 @@ flowchart LR
     Photosynthesis -->|"shaded, sunlit"| O3
     Photosynthesis -->|"hours"| Voc
     Radiation -->|"extraterrestrial_radiation, global_radiation"| Et0
-    Radiation -->|"effective_day_length, photoperiodic_daylength"| Phenology
+    Radiation -->|"effective_day_length, photoperiodic_day_length"| Phenology
     Radiation -->|"radiation"| Photosynthesis
     Root_System -->|"total_root_length"| Growth
     Root_System -->|"5 values"| N_Uptake
-    Root_System -.->|"rooting_depth"| O3
-    Root_System -.->|"rooting_depth"| Photosynthesis
-    Root_System -.->|"rooting_depth"| Stress
-    Root_System -->|"root_density, rooting_depth, rooting_zone"| Water_Uptake
-    Stress -->|"crop_heat_redux, drought_impact_on_fertility"| Growth
+    Root_System -.->|"rooting_layers"| O3
+    Root_System -.->|"rooting_layers"| Photosynthesis
+    Root_System -.->|"rooting_layers"| Stress
+    Root_System -->|"root_density, rooting_layers, rooting_zone"| Water_Uptake
+    Stress -->|"crop_heat_reduction, drought_impact_on_fertility"| Growth
     Stress -->|"oxygen_deficit"| Phenology
     Stress -->|"oxygen_deficit"| Photosynthesis
     Stress -.->|"frost_redux"| Photosynthesis
@@ -93,13 +93,13 @@ State `Crop_Radiation`:
 | Field | Type | Unit |
 |---|---|---|
 | `declination` | `f64` | ° |
-| `astronomic_day_lenght` | `f64` | h |
+| `astronomic_day_length` | `f64` | h |
 | `effective_day_length` | `f64` | h |
-| `photoperiodic_daylength` | `f64` | h |
+| `photoperiodic_day_length` | `f64` | h |
 | `extraterrestrial_radiation` | `f64` | MJ m-2 |
 | `clear_day_radiation` | `f64` | J m-2 |
 | `overcast_day_radiation` | `f64` | J m-2 |
-| `phot_act_radiation_mean` | `f64` | J m-2 |
+| `mean_par` | `f64` | J m-2 |
 | `global_radiation` | `f64` | MJ m-2 |
 
 Input `Radiation_In`:
@@ -126,9 +126,9 @@ State `Crop_Phenology`:
 | `total_temperature_sum` | `f64` | °C d |
 | `temperature_sum_to_flowering` | `f64` | °C d |
 | `relative_total_development` | `f64` | 0-1 |
-| `daylength_factor` | `f64` | 0-1 |
-| `vernalisation_factor` | `f64` | 0-1 |
-| `vernalisation_days` | `f64` | d |
+| `day_length_factor` | `f64` | 0-1 |
+| `vernalization_factor` | `f64` | 0-1 |
+| `vernalization_days` | `f64` | d |
 | `growth_cycle_ended` | `bool` |  |
 | `perennial_crop_dormancy_period_end_date` | `d.Date` |  |
 | `no_of_crop_steps` | `int` | d |
@@ -145,7 +145,7 @@ Input `Daylength_Factor_In`:
 | `daylength_requirement` | `f64` | h | cultivar |  |  |
 | `base_daylength` | `f64` | h | cultivar |  |  |
 | `effective_day_length` | `f64` | h | Radiation |  |  |
-| `photoperiodic_daylength` | `f64` | h | Radiation |  |  |
+| `photoperiodic_day_length` | `f64` | h | Radiation |  |  |
 
 Input `Phenology_Events_In`:
 
@@ -153,7 +153,7 @@ Input `Phenology_Events_In`:
 |---|---|---|---|---|---|
 | `old_developmental_stage` | `int` |  |  |  | before today's development |
 | `julian_day` | `int` | d |  |  |  |
-| `no_of_dev_stages` | `int` |  | crop parameters |  |  |
+| `number_of_developmental_stages` | `int` |  | crop parameters |  |  |
 
 Input `Phenology_In`:
 
@@ -168,11 +168,11 @@ Input `Phenology_In`:
 | `surface_water_storage` | `f64` | mm | soil |  |  |
 | `water_stress` | `f64` | 0-1 | Water_Uptake | yes |  |
 | `n_stress` | `f64` | 0-1 | N_Status | yes |  |
-| `daylength_factor` | `f64` | 0-1 | Phenology | yes |  |
-| `vernalisation_factor` | `f64` | 0-1 | Phenology | yes |  |
+| `day_length_factor` | `f64` | 0-1 | Phenology | yes |  |
+| `vernalization_factor` | `f64` | 0-1 | Phenology | yes |  |
 | `oxygen_deficit` | `f64` | 0-1 | Stress |  |  |
 | `storage_organ` | `int` |  | crop parameters |  |  |
-| `no_of_dev_stages` | `int` |  | crop parameters |  |  |
+| `number_of_developmental_stages` | `int` |  | crop parameters |  |  |
 | `time_step` | `f64` | d |  |  |  |
 | `emergence_moisture_control_on` | `bool` |  | simulation parameters |  |  |
 | `emergence_flooding_control_on` | `bool` |  | simulation parameters |  |  |
@@ -183,8 +183,8 @@ Input `Vernalisation_In`:
 | Field | Type | Unit | From | Previous day | Note |
 |---|---|---|---|---|---|
 | `mean_air_temperature` | `f64` | °C | weather |  |  |
-| `vernalisation_requirement` | `f64` | d | cultivar |  |  |
-| `vernalisation_days` | `f64` | d | Phenology |  | so far |
+| `vernalization_requirement` | `f64` | d | cultivar |  |  |
+| `vernalization_days` | `f64` | d | Phenology |  | so far |
 | `time_step` | `f64` | d |  |  |  |
 | `enable_fix` | `bool` |  | crop parameters |  | vernalisation_factor_fix_enabled |
 
@@ -227,7 +227,7 @@ Input `Canopy_Kc_In`:
 |---|---|---|---|---|---|
 | `developmental_stage` | `int` |  | Phenology |  |  |
 | `current_temperature_sum` | `[]f64` | °C d | Phenology |  | per stage |
-| `bare_soil_kc_factor` | `f64` | 1 | site |  |  |
+| `kc_factor_before_emergence` | `f64` | 1 | site |  |  |
 
 ## Photosynthesis
 
@@ -238,14 +238,14 @@ State `Crop_Photosynthesis`:
 | Field | Type | Unit |
 |---|---|---|
 | `co2_method` | `int` |  |
-| `assimilation_rate` | `f64` | kg CO2 ha-1 h-1 |
+| `assimilation_rate` | `f64` | kgCO2 ha-1 h-1 |
 | `gross_photosynthesis` | `f64` | kgCH2O ha-1 |
 | `gross_photosynthesis_mol` | `f64` | mol m-2 s-1 |
 | `gross_photosynthesis_reference_mol` | `f64` | mol m-2 s-1 |
 | `gross_assimilates` | `f64` | kgCH2O ha-1 |
 | `assimilates` | `f64` | kgCH2O ha-1 |
-| `growth_respiration_as` | `f64` | kgCH2O ha-1 |
-| `maintenance_respiration_as` | `f64` | kgCH2O ha-1 |
+| `growth_respiration` | `f64` | kgCH2O ha-1 |
+| `maintenance_respiration` | `f64` | kgCH2O ha-1 |
 | `net_maintenance_respiration` | `f64` | kgCH2O ha-1 |
 | `total_respired` | `f64` | kgCH2O ha-1 |
 | `sunlit_leaf_area_index` | `[dynamic]f64` | m2 m-2 |
@@ -254,7 +254,7 @@ State `Crop_Photosynthesis`:
 | `k_tko` | `f64` | 1 |
 | `fraction_of_intercepted_radiation1` | `f64` | 0-1 |
 | `fraction_of_intercepted_radiation2` | `f64` | 0-1 |
-| `max_assimilation_rate` | `f64` | kg CO2 ha-1 h-1 |
+| `max_assimilation_rate` | `f64` | kgCO2 ha-1 h-1 |
 
 Input `Photosynthesis_In`:
 
@@ -271,7 +271,7 @@ Input `Photosynthesis_In`:
 | `water_stress` | `f64` | 0-1 | Water_Uptake | yes |  |
 | `n_stress` | `f64` | 0-1 | N_Status | yes |  |
 | `frost_redux` | `f64` | 0-1 | Stress | yes |  |
-| `rooting_depth` | `int` | layer# | Root_System | yes |  |
+| `rooting_layers` | `int` | layer# | Root_System | yes |  |
 | `reference_et0` | `f64` | mm | Et0 | yes |  |
 | `organ_green_biomass` | `[]f64` | kgDM ha-1 | Growth | yes | per organ |
 | `developmental_stage` | `int` |  | Phenology |  |  |
@@ -280,7 +280,7 @@ Input `Photosynthesis_In`:
 | `total_temperature_sum` | `f64` | °C d | Phenology |  |  |
 | `leaf_area_index` | `f64` | m2 m-2 | Canopy |  |  |
 | `oxygen_deficit` | `f64` | 0-1 | Stress |  |  |
-| `cutting_delay_days` | `int` | d | Management |  |  |
+| `cutting_delay` | `int` | d | Management |  |  |
 | `transplant_efficiency` | `f64` | 0-1 | Management |  |  |
 | `no_of_organs` | `int` |  | crop parameters |  |  |
 | `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
@@ -297,8 +297,8 @@ State `Crop_O3`:
 | `o3_short_term_damage` | `f64` | 0-1 |
 | `o3_long_term_damage` | `f64` | 0-1 |
 | `o3_senescence` | `f64` | 0-1 |
-| `o3_sum_uptake` | `f64` | µmol m-2 |
-| `o3_w_stomatal_closure` | `f64` | 0-1 |
+| `o3_sum_uptake` | `f64` | umol m-2 |
+| `o3_water_stress_stomatal_closure` | `f64` | 0-1 |
 
 Input `O3_Hourly_In`:
 
@@ -307,7 +307,7 @@ Input `O3_Hourly_In`:
 | `hour` | `int` | h |  |  |  |
 | `sunlit` | `Fvcb_Leaf_Fraction` |  | Photosynthesis |  |  |
 | `shaded` | `Fvcb_Leaf_Fraction` |  | Photosynthesis |  |  |
-| `rooting_depth` | `int` | layer# | Root_System | yes |  |
+| `rooting_layers` | `int` | layer# | Root_System | yes |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  | FC, PWP, soil moisture in the rooted zone |
 | `reference_et0` | `f64` | mm | Et0 | yes |  |
 | `atmospheric_o3_concentration` | `f64` | ppb | weather |  |  |
@@ -362,12 +362,12 @@ State `Crop_Stress`:
 | `oxygen_deficit` | `f64` | 0-1 |
 | `time_under_anoxia` | `int` | d |
 | `time_under_anoxia_threshold_default` | `int` | d |
-| `crop_heat_redux` | `f64` | 0-1 |
+| `crop_heat_reduction` | `f64` | 0-1 |
 | `days_after_begin_flowering` | `int` | d |
 | `total_crop_heat_impact` | `f64` | 0-1 |
-| `crop_frost_redux` | `f64` | 0-1 |
+| `crop_frost_reduction` | `f64` | 0-1 |
 | `lt50` | `f64` | °C |
-| `lt50_m` | `f64` | °C |
+| `lt50_min` | `f64` | °C |
 | `drought_impact_on_fertility` | `f64` | 0-1 |
 
 Input `Drought_Impact_In`:
@@ -385,11 +385,11 @@ Input `Frost_Kill_In`:
 | `max_air_temperature` | `f64` | °C | weather |  |  |
 | `min_air_temperature` | `f64` | °C | weather |  |  |
 | `snow` | `Snow_For_Crop` |  | soil moisture |  |  |
-| `snow_depth_mm` | `f64` | mm | soil |  | for the respiratory stress |
-| `soil_surface_temperature` | `f64` | °C | soil |  |  |
+| `snow_depth` | `f64` | mm | soil |  | for the respiratory stress |
+| `surface_temperature` | `f64` | °C | soil |  |  |
 | `top_soil_temperature` | `f64` | °C | soil |  | layer 0 |
 | `developmental_stage` | `int` |  | Phenology |  |  |
-| `vernalisation_factor` | `f64` | 0-1 | Phenology |  |  |
+| `vernalization_factor` | `f64` | 0-1 | Phenology |  |  |
 | `current_temperature_sum` | `[]f64` | °C d | Phenology |  | per stage |
 
 Input `Heat_Stress_In`:
@@ -406,7 +406,7 @@ Input `Oxygen_Deficiency_In`:
 |---|---|---|---|---|---|
 | `critical_oxygen_content` | `f64` | m3 m-3 | species | yes | at yesterday's stage |
 | `developmental_stage` | `int` |  | Phenology | yes |  |
-| `rooting_depth` | `int` | layer# | Root_System | yes |  |
+| `rooting_layers` | `int` | layer# | Root_System | yes |  |
 | `time_under_anoxia_threshold` | `[]int` | d | crop module parameters |  | per stage |
 | `time_step` | `f64` | d |  |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  | saturation, soil moisture |
@@ -421,8 +421,8 @@ State `Crop_N_Status`:
 |---|---|---|
 | `critical_n_concentration` | `f64` | kgN kgDM-1 |
 | `target_n_concentration` | `f64` | kgN kgDM-1 |
-| `crop_n_redux` | `f64` | 0-1 |
-| `root_n_redux` | `f64` | 0-1 |
+| `crop_n_reduction` | `f64` | 0-1 |
+| `root_n_reduction` | `f64` | 0-1 |
 | `n_concentration_aboveground_biomass_old` | `f64` | kgN kgDM-1 |
 | `n_concentration_root_old` | `f64` | kgN kgDM-1 |
 
@@ -467,9 +467,9 @@ Input `Growth_In`:
 |---|---|---|---|---|---|
 | `assimilates` | `f64` | kgCH2O ha-1 | Photosynthesis |  |  |
 | `k_tkc` | `f64` | 1 | Photosynthesis |  |  |
-| `crop_heat_redux` | `f64` | 0-1 | Stress |  |  |
+| `crop_heat_reduction` | `f64` | 0-1 | Stress |  |  |
 | `drought_impact_on_fertility` | `f64` | 0-1 | Stress |  |  |
-| `crop_n_redux` | `f64` | 0-1 | N_Status |  |  |
+| `crop_n_reduction` | `f64` | 0-1 | N_Status |  |  |
 | `critical_n_concentration` | `f64` | kgN kgDM-1 | N_Status |  |  |
 | `target_n_concentration` | `f64` | kgN kgDM-1 | N_Status |  |  |
 | `developmental_stage` | `int` |  | Phenology |  |  |
@@ -498,8 +498,8 @@ State `Crop_Root_System`:
 
 | Field | Type | Unit |
 |---|---|---|
-| `rooting_depth` | `int` | layer# |
-| `rooting_depth_m` | `f64` | m |
+| `rooting_layers` | `int` | layer# |
+| `rooting_depth` | `f64` | m |
 | `rooting_zone` | `int` | layer# |
 | `max_rooting_depth` | `f64` | m |
 | `soil_specific_max_rooting_depth` | `f64` | m |
@@ -519,7 +519,7 @@ Input `Root_System_In`:
 | `n_concentration_root` | `f64` | kgN kgDM-1 | N_Uptake | yes |  |
 | `water_stress` | `f64` | 0-1 | Water_Uptake | yes |  |
 | `developmental_stage` | `int` |  | Phenology |  |  |
-| `no_of_dev_stages` | `int` |  | crop parameters |  |  |
+| `number_of_developmental_stages` | `int` |  | crop parameters |  |  |
 | `mean_air_temperature` | `f64` | °C | weather |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
 | `number_of_organic_layers` | `int` |  | soil |  |  |
@@ -551,7 +551,7 @@ Input `Crop_Et0_In`:
 | `wind_speed` | `f64` | m s-1 | weather |  |  |
 | `wind_speed_height` | `f64` | m | site |  |  |
 | `atmospheric_co2_concentration` | `f64` | ppm | weather |  |  |
-| `height_nn` | `f64` | m | site |  |  |
+| `elevation` | `f64` | m | site |  |  |
 | `gross_photosynthesis_reference_mol` | `f64` | mol m-2 s-1 | Photosynthesis |  |  |
 | `extraterrestrial_radiation` | `f64` | MJ m-2 | Radiation |  |  |
 | `global_radiation` | `f64` | MJ m-2 | Radiation |  |  |
@@ -576,14 +576,14 @@ State `Crop_Water_Uptake`:
 | `potential_transpiration` | `f64` | mm |
 | `actual_transpiration` | `f64` | mm |
 | `transpiration` | `[dynamic]f64` | mm |
-| `transpiration_redux` | `[dynamic]f64` | 0-1 |
+| `transpiration_reduction` | `[dynamic]f64` | 0-1 |
 | `root_effectivity` | `[dynamic]f64` | 0-1 |
 | `crop_water_uptake` | `[dynamic]f64` | mm |
 | `transpiration_deficit` | `f64` | 0-1 |
 | `potential_transpiration_deficit` | `f64` | 0-1 |
 | `actual_transpiration_deficit` | `f64` | 0-1 |
 | `transpiration_reduced` | `f64` | mm |
-| `accumulated_et_a` | `f64` | mm |
+| `accumulated_actual_evapotranspiration` | `f64` | mm |
 | `accumulated_transpiration` | `f64` | mm |
 
 Input `Water_Uptake_In`:
@@ -591,7 +591,7 @@ Input `Water_Uptake_In`:
 | Field | Type | Unit | From | Previous day | Note |
 |---|---|---|---|---|---|
 | `gross_precipitation` | `f64` | mm | weather |  |  |
-| `groundwater_table_layer_idx` | `int` | layer# | soil |  |  |
+| `groundwater_table_layer` | `int` | layer# | soil |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
 | `current_total_temperature_sum` | `f64` | °C d | Phenology |  |  |
 | `total_temperature_sum` | `f64` | °C d | Phenology |  |  |
@@ -603,7 +603,7 @@ Input `Water_Uptake_In`:
 | `oxygen_deficit` | `f64` | 0-1 | Stress |  |  |
 | `reference_evapotranspiration` | `f64` | mm | Et0 |  | today's |
 | `root_density` | `[]f64` | m m-3 | Root_System |  | per layer |
-| `rooting_depth` | `int` | layer# | Root_System |  |  |
+| `rooting_layers` | `int` | layer# | Root_System |  |  |
 | `rooting_zone` | `int` | layer# | Root_System |  |  |
 | `transplant_efficiency` | `f64` | 0-1 | Management |  |  |
 | `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
@@ -632,7 +632,7 @@ Input `N_Uptake_In`:
 
 | Field | Type | Unit | From | Previous day | Note |
 |---|---|---|---|---|---|
-| `groundwater_table_layer_idx` | `int` | layer# | soil |  |  |
+| `groundwater_table_layer` | `int` | layer# | soil |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  | NO3, moisture |
 | `transpiration` | `[]f64` | mm | Water_Uptake |  | per layer, today's |
 | `crop_n_demand` | `f64` | kgN m-2 | Growth |  |  |
@@ -684,7 +684,7 @@ State `Crop_Management`:
 | `transplant_shock_duration` | `int` | d |
 | `days_since_transplant` | `int` | d |
 | `transplant_efficiency` | `f64` | 0-1 |
-| `cutting_delay_days` | `int` | d |
+| `cutting_delay` | `int` | d |
 | `exported_cut_biomass` | `f64` | kgDM ha-1 |
 | `sum_exported_cut_biomass` | `f64` | kgDM ha-1 |
 | `residue_cut_biomass` | `f64` | kgDM ha-1 |

@@ -64,7 +64,7 @@ bioma_parton_swat_step :: proc(b: ^Bioma_Parton_Swat, in_: ^stm.Input, out: ^stm
 	bioma_parton_swat_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	bps.surface_parton_soil_swatc_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.a.surface_soil_temperature
+	out.surface_temperature = b.a.surface_soil_temperature
 	copy(out.layer_temperature, b.s.soil_temperature_by_layers[:b.no_of_layers])
 }
 
@@ -74,7 +74,7 @@ bioma_parton_swat_exogenous :: proc(b: ^Bioma_Parton_Swat, in_: ^stm.Input) {
 	b.ex.air_temperature_maximum = in_.tmax
 	b.ex.global_solar_radiation = in_.globrad
 	b.ex.day_length = in_.day_length
-	b.ex.above_ground_biomass = in_.above_ground_biomass
+	b.ex.above_ground_biomass = in_.aboveground_biomass
 	for &w, i in b.ex.volumetric_water_content {
 		w = in_.soil_moisture[i] - in_.permanent_wilting_point[i]
 	}

@@ -90,7 +90,7 @@ destroy_stomata_resistance :: proc(m: ^Stomata_Resistance) {
 //                           ** max : 1000000
 //                           ** min : 0
 //                           ** unit : s/m
-stomata_resistance_calculate_model :: proc(m: ^Stomata_Resistance, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+stomata_resistance_calculate_model :: proc(m: ^Stomata_Resistance, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if m.carboxylation_pathway > 0 {
 		if a.gross_photosynthesis_reference_mol <= 0.0 {

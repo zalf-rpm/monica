@@ -76,7 +76,7 @@ simplace_step :: proc(b: ^Simplace, in_: ^stm.Input, out: ^stm.Output, allocator
 	simplace_exogenous(b, in_)
 	c2m.copy_state(&b.s1, &b.s, allocator) // the previous day's state, for `_t1` inputs
 	simp.soil_temperature_component_calculate_model(&b.c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
-	out.soil_surface_temperature = b.s.soil_surface_temperature
+	out.surface_temperature = b.s.soil_surface_temperature
 	copy(out.layer_temperature, b.s.soil_temp_array[:b.no_of_layers])
 }
 
@@ -88,7 +88,7 @@ simplace_exogenous :: proc(b: ^Simplace, in_: ^stm.Input) {
 	ex.i_global_solar_radiation = in_.globrad
 	ex.i_rain = in_.precip
 	ex.i_leaf_area_index = in_.lai
-	ex.i_potential_soil_evaporation = in_.et0 * in_.kc_factor_bare_soil
+	ex.i_potential_soil_evaporation = in_.reference_evapotranspiration * in_.bare_soil_kc_factor
 	water := 0.0
 	for sm, i in in_.soil_moisture {
 		water += sm * 10 * in_.layer_thickness[i] * 100 // m3 m-3 -> mm, as the adapter

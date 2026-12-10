@@ -75,7 +75,7 @@ destroy_potential_evapotranspiration :: proc(m: ^Potential_Evapotranspiration) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : mm
-potential_evapotranspiration_calculate_model :: proc(m: ^Potential_Evapotranspiration, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+potential_evapotranspiration_calculate_model :: proc(m: ^Potential_Evapotranspiration, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if ex.developmental_stage > 0 {
 		a.potential_evapotranspiration = ex.crop_remaining_evapotranspiration

@@ -24,6 +24,7 @@ OId_Op :: enum {
 	LAST,
 	NONE,
 	UNDEFINED_OP,
+	INT, // not in the C++: integrate over depth (value x thickness, summed)
 }
 
 // C++: enum OId::ORGAN
@@ -63,8 +64,15 @@ OId :: struct {
 	organ:           OId_Organ, // C++ default: UNDEFINED_ORGAN
 	from_layer:      int, // C++ default: -1
 	to_layer:        int, // C++ default: -1
+	// Not in the C++: a depth range [m], e.g. ["Mois", {"depth": [0, 0.3]}] -
+	// one value aggregated over the layers' parts inside it, whatever the
+	// layers (oid_is_depth_range). from_layer/to_layer then span all the
+	// layers (0, DEPTH_RANGE_TO_LAYER), so the organic outputs' clamp still
+	// applies.
+	from_depth:      f64, // -1 = no depth range
+	to_depth:        f64,
 
-	path:            string, // "" for lambda-backed oids
+	path:           string, // "" for lambda-backed oids
 	// OId is copied by value all over this port (`oid := oid_in`), so the
 	// plan MUST be a pointer into a setup-time allocation and never an owned
 	// value - see the risk register in plan-reflective-outputs.md §8.
@@ -86,6 +94,8 @@ make_default_oid :: proc() -> OId {
 		organ = .UNDEFINED_ORGAN,
 		from_layer = -1,
 		to_layer = -1,
+		from_depth = -1,
+		to_depth = -1,
 		round_to_digits = -1,
 		cast_to = .NONE,
 	}
@@ -94,6 +104,15 @@ make_default_oid :: proc() -> OId {
 // C++: inline bool oid::isRange(const OId*)
 oid_is_range :: proc(oid: ^OId) -> bool {
 	return oid.from_layer >= 0 && oid.to_layer >= 0
+}
+
+// a depth range's to_layer: all the layers (get_complex_values stops at the
+// column's last one)
+DEPTH_RANGE_TO_LAYER :: 1 << 30
+
+// Not in the C++: whether the oid is a depth range (from_depth/to_depth).
+oid_is_depth_range :: proc(oid: ^OId) -> bool {
+	return oid.from_depth >= 0 && oid.to_depth > oid.from_depth
 }
 
 // C++: inline bool oid::isOrgan(const OId*)
@@ -120,6 +139,8 @@ oid_op_to_string :: proc(op: OId_Op) -> string {
 		return "LAST"
 	case .NONE:
 		return "NONE"
+	case .INT:
+		return "INT"
 	case .UNDEFINED_OP:
 	}
 	return "undef"
@@ -157,6 +178,10 @@ oid_to_string :: proc(
 	if oid_is_organ(oid) {
 		strings.write_string(&b, ", ")
 		strings.write_string(&b, oid_organ_to_string(oid.organ))
+	} else if oid_is_depth_range(oid) {
+		fmt.sbprintf(&b, ", {{depth: [%g, %g, ", oid.from_depth, oid.to_depth)
+		strings.write_string(&b, oid_op_to_string(oid.layer_agg_op))
+		strings.write_string(&b, "]}")
 	} else if oid_is_range(oid) {
 		fmt.sbprintf(&b, ", [%d, %d", oid.from_layer + 1, oid.to_layer + 1)
 		if oid.layer_agg_op != .NONE {
@@ -191,11 +216,12 @@ oid_output_name :: proc(oid: ^OId, allocator := context.allocator) -> string {
 //
 // Exactly one of results / resultsObj is filled, depending on the env's
 // "obj-outputs?" (see run.env_return_obj_outputs): results is one column per
-// output id, resultsObj one JSON object per row, keyed by oid_output_name.
+// output id (output_columns.odin; the C++ has a JSON array each), resultsObj
+// one JSON object per row, keyed by oid_output_name.
 Output_Data :: struct {
 	orig_spec:   string,
 	output_ids:  [dynamic]OId,
-	results:     [dynamic][dynamic]jx.Value,
+	results:     [dynamic]Column,
 	results_obj: [dynamic]jx.Value,
 }
 
@@ -210,6 +236,9 @@ Output :: struct {
 	custom_id: jx.Value,
 	errors:    [dynamic]string,
 	warnings:  [dynamic]string,
+	// Not in the C++: a server request's parameter sets by hash the server
+	// didn't have (run/set_cache.odin) - the client sends them in full
+	unknown_hashes: [dynamic]string,
 }
 
 // C++: Output monica::makeOutput(std::string error)
@@ -225,7 +254,7 @@ make_output :: proc(error: string, allocator := context.allocator) -> Output {
 
 // C++: json11::Json oid::to_json(const OId*)
 oid_to_json :: proc(oid: ^OId, allocator := context.allocator) -> jx.Value {
-	return jx.obj(
+	j := jx.obj(
 		allocator,
 		{"type", jx.sl("OId")},
 		{"id", jx.i(oid.id)},
@@ -240,6 +269,13 @@ oid_to_json :: proc(oid: ^OId, allocator := context.allocator) -> jx.Value {
 		{"fromLayer", jx.i(oid.from_layer)},
 		{"toLayer", jx.i(oid.to_layer)},
 	)
+	if oid_is_depth_range(oid) { 	// not in the C++
+		o := j.(jx.Object)
+		jx.obj_put(&o, "fromDepth", jx.f(oid.from_depth))
+		jx.obj_put(&o, "toDepth", jx.f(oid.to_depth))
+		j = jx.Value(o)
+	}
+	return j
 }
 
 // C++: json11::Json output::to_json(const Output*)
@@ -248,9 +284,11 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 	for &dd in out.data {
 		rs := make(jx.Array, 0, max(len(dd.results), len(dd.results_obj)), allocator)
 		if len(dd.results) > 0 {
-			for r in dd.results {
-				row := make(jx.Array, 0, len(r), allocator)
-				append(&row, ..r[:])
+			for &r in dd.results {
+				row := make(jx.Array, 0, r.rows, allocator)
+				for k in 0 ..< r.rows {
+					append(&row, column_value(&r, k, allocator))
+				}
 				append(&rs, jx.Value(row))
 			}
 		} else {
@@ -280,7 +318,7 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 		append(&warns, jx.s(w, allocator))
 	}
 
-	return jx.obj(
+	j := jx.obj(
 		allocator,
 		{"type", jx.sl("Output")},
 		{"customId", out.custom_id},
@@ -288,4 +326,14 @@ output_to_json :: proc(out: ^Output, allocator := context.allocator) -> jx.Value
 		{"errors", jx.Value(errs)},
 		{"warnings", jx.Value(warns)},
 	)
+	if len(out.unknown_hashes) > 0 {
+		hs := make(jx.Array, 0, len(out.unknown_hashes), allocator)
+		for h in out.unknown_hashes {
+			append(&hs, jx.s(h, allocator))
+		}
+		o := j.(jx.Object)
+		jx.obj_put(&o, "unknown_hashes", jx.Value(hs))
+		j = jx.Value(o)
+	}
+	return j
 }

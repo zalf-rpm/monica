@@ -94,11 +94,20 @@ jobs:
           submodules: recursive
           path: monica
 
-      # Full history: the manifest's builtin-baseline is a commit that must be
-      # reachable, and check-pins reads the versions database.
+      # vcpkg at the pinned baseline (versions.json), not its master: master's
+      # bootstrap downloads whatever vcpkg tool was released last, which has
+      # failed on Windows (HTTP 618 for a release a day old). Full history: the
+      # manifest's builtin-baseline is a commit that must be reachable, and
+      # check-pins reads the versions database.
+      - name: vcpkg pin
+        id: vcpkg
+        shell: bash
+        run: echo "ref=$(jq -r .vcpkg_baseline monica/odin/versions.json)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         with:
           repository: microsoft/vcpkg
+          ref: ${{ steps.vcpkg.outputs.ref }}
           fetch-depth: 0
           path: vcpkg
 
@@ -145,6 +154,13 @@ jobs:
         run: |
           pixi run check-components
           pixi run python tools/component_check.py doc -o components.md --check
+
+      # Format 2's JSON Schema is valid and the example documents are valid
+      # under it (that it is current: the unit tests)
+      - name: Format 2 schema
+        if: runner.os == 'Linux'
+        working-directory: monica/odin
+        run: pixi run check-format2-schema
 
       # The C++ repo at the pinned commit, for its tests/ (run.py, the suite
       # definitions) and its monica-parameters submodule.
@@ -199,14 +215,23 @@ jobs:
           fi
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run bash tests/check_modules.sh
 
-      # Windows only: the single-binary release variant (static shim). Its
-      # combined lib is MSVC-only, see support/capnp/shim_dynamic/CMakeLists.txt.
-      - name: Build standalone monica-capnp-server
-        if: runner.os == 'Windows'
+      # The single-binary release variant (static shim): monica-capnp-server
+      # and monica-run. On Linux they may need nothing but glibc.
+      - name: Build standalone monica-capnp-server and monica-run
         working-directory: monica/odin
+        shell: bash
         run: |
           pixi run capnp-shim-static
           pixi run build-standalone
+          if [ "$RUNNER_OS" = Linux ]; then
+            for b in build/monica-run build/monica-capnp-server; do
+              ldd "$b"
+              if ldd "$b" | grep -vE 'linux-vdso|ld-linux|lib(c|m|dl|pthread)\.so' | grep -q '=>'; then
+                echo "::error::$b needs more than glibc"; exit 1
+              fi
+            done
+            ./build/monica-run --version
+          fi
 
   nix:
     runs-on: ubuntu-latest

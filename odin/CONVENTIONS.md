@@ -114,6 +114,29 @@ already hardcodes the C++-matching label as a string literal, independent of the
 actually being read (see `trace.odin`'s "the walk" section) — so only the output alias paths (§9)
 and any new `_ref` fixture need the mapping table, not the trace mechanism itself.
 
+**Names that are an interface** (the model's state reachable by a path - output specs,
+`SetValue` -, format 2's keys, the module interfaces; `../plan-names.md`, 2026-12-07):
+
+- the same quantity has the same name everywhere: a parameter, the state holding it, a
+  module's input (`pore_volume`, `nh4`, `elevation`, `stone_content`)
+- no unit in the name - the `unit:` tag says it (`moisture`, not `soil_moisture_m3`; `delay`,
+  not `delay_in_days`); a share of something names the something (`initial_moisture_of_fc`,
+  `fill_to_nfc`)
+- a share is a fraction (0-1): a plain number is a fraction, `[80, "%"]` is percent (read
+  with `transform_if_percent`); an old name in percent is converted to `[value, "%"]`
+  (`names.OLD_NAMES_IN_PERCENT`)
+- no prefix that repeats the struct (`Soil_Layer.clay`, not `soil_clay_content`)
+- American spelling (`fertilizer`, `-ization`), whole words (`_reduction`, not `_redux`;
+  `actual_`, not `act_`; `number_of_`, not `no_of_`); scientific symbols stay (`kc`, `lai`,
+  `ef_iso`), so do the `aom_`/`som_`/`smb_` pool prefixes
+- booleans: not unified (`*_on`, `use_*`, `enable_*`, `is_*` all occur)
+- units in tags in one style: glued substance (`kgN ha-1`, `kgDM ha-1`), negative exponents,
+  no slashes (`kg m-3`, `J kg-1 K-1`, `d-1`), `°`, `umol`, `kg L-1` (not `dm-3`: DM is dry
+  matter)
+
+A rename keeps the old name readable: format 2's table (`monica/names`) gets a row for it, the
+output ids (`Mois`, `NDef`, ...) and `NAME_MAP.md` follow the paths.
+
 **Correction to an earlier plan (superseded by what phase 3-4 actually built):** `src/core/`
 becomes **one** Odin package, `core` — per C++ *directory*, not per C++ *namespace* — not a separate
 Odin package per `monica::soilcolumn`/`monica::soiltemperature`/`monica::soilmoisture`/... the way
@@ -140,20 +163,22 @@ package of the same name, so the call site reads almost identically.
 - The model state (`MonicaModel` and its submodules) is heap-allocated **once** and never moved:
   submodules hold back-pointers to `SoilColumn`. Take pointers only after allocation.
 
-## 3a. JSON: known `core:encoding/json` divergences from json11
+## 3a. JSON: known divergences from json11
 
 Established in phase 1 by re-dumping 455 real MONICA parameter files through both
-implementations (`odin/tests/cpp_ref/run_json.sh`). Two behavioural differences exist; both are
-accepted rather than worked around, and both are pinned by tests so a core-library update that
-changes them is noticed.
+implementations (`odin/tests/cpp_ref/run_json.sh`), then with `core:encoding/json`. Since
+2026-12-03 jsonx has its own parser (`support/jsonx/parse.odin`), which keeps both
+differences, pinned by tests. Objects are member lists in the file's order, not hash maps;
+`dump` sorts the keys like json11's `std::map`. Beyond json11 it reads comments and trailing
+commas (JSONC) and what core:encoding/json's `.JSON5` read.
 
-1. **Empty object keys are silently dropped.** `core/encoding/json/parser.odin` has an explicit
-   `if key != ""` guard, so `{"": 13.1}` parses without error but loses the entry. Exactly one
+1. **Empty object keys are silently dropped.** As core:encoding/json did, so `{"": 13.1}`
+   parses without error but loses the entry. Exactly one
    parameter file hits this (`monica-parameters/projects/fnr-voce/maize.json`, evidently a typo),
    it is not part of the Hohenfinow2 fixture, and MONICA never looks up `""`. Only empty keys are
    affected — every other key is inserted normally.
-2. **Duplicate object keys are an error, not last-wins.** Odin returns `.Duplicate_Object_Key`;
-   json11 overwrites. No MONICA parameter file currently has duplicate keys (all 455 agreed on
+2. **Duplicate object keys are an error, not last-wins.** The message names the key and the
+   line; json11 overwrites. No MONICA parameter file currently has duplicate keys (all 455 agreed on
    parse success/failure), but a future one would fail loudly in Odin and silently in C++.
 
 Everything else matches byte for byte, including number classification, `%.17g` double formatting,
@@ -250,7 +275,7 @@ guard — the bootstrapped compiler's own `core` library legitimately calls `mat
 ## 9. Output ids: prefer a path over a lambda
 
 `monica/io/output_paths.odin` maps a legacy output name to a *path* into `Monica_Model`
-(`"soil_column.layers.soil_nh4"`), which `support/reflectpath` resolves. Adding an output that is
+(`"soil_column.layers.nh4"`), which `support/reflectpath` resolves. Adding an output that is
 just "read this field, round to N digits" is one table row, not a new proc - and
 `python odin/tools/gen_output_aliases.py` regenerates the whole table from
 `src/io/build-output.cpp`. Write a lambda in `build_output.odin` only when the value is genuinely

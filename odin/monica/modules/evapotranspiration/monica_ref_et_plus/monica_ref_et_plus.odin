@@ -50,14 +50,14 @@ destroy_monica_ref_et_plus :: proc(b: ^Monica_Ref_Et_Plus, allocator := context.
 // the reference albedo and λ (<= 0: MONICA's 0.408 and 0.000665 * pressure).
 monica_ref_et_plus_init :: proc(b: ^Monica_Ref_Et_Plus, in_: ^etm.Input, allocator := context.allocator) {
 	rep.amei_ref_et_plus_component_set_latitude(&b.c, in_.latitude)
-	rep.amei_ref_et_plus_component_set_height_nn(&b.c, in_.height_nn)
+	rep.amei_ref_et_plus_component_set_height_nn(&b.c, in_.elevation)
 	rep.amei_ref_et_plus_component_set_reference_albedo(&b.c, in_.reference_albedo)
 	rep.amei_ref_et_plus_component_set_latent_heat_of_vaporization(&b.c, max(in_.latent_heat_of_vaporization, 0))
 }
 
 monica_ref_et_plus_step :: proc(b: ^Monica_Ref_Et_Plus, in_: ^etm.Input, out: ^etm.Output, allocator := context.allocator) {
 	ex := &b.ex
-	ex.julian_day = in_.julian_day
+	ex.julian_day = in_.doy
 	ex.global_radiation = in_.globrad
 	ex.sunshine_hours = 0
 	ex.max_air_temperature = in_.tmax
@@ -84,7 +84,7 @@ monica_ref_et_plus_entry :: etm.Module_Entry {
 	destroy    = proc(m: etm.Module, a: etm.Allocator) {destroy_monica_ref_et_plus((^Monica_Ref_Et_Plus)(m.data), a)},
 	integrated = false,
 	inputs     = {
-		"julian_day",
+		"doy",
 		"tmin",
 		"tavg",
 		"tmax",

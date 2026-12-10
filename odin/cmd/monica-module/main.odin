@@ -1,8 +1,8 @@
 // monica-module: runs one implementation of one MONICA process standalone,
 // without MONICA (plan-crop2ml-modules.md §1.4, "standalone").
 //
-//   monica-module run SoilTemperature <impl> <input.json> [out.csv]
-//   monica-module run Evapotranspiration <impl> <input.json> [out.csv]
+//   monica-module run soil_temperature <module> <input.json> [out.csv]
+//   monica-module run evapotranspiration <module> <input.json> [out.csv]
 //   monica-module from-sim <sim.json> <input.json>
 //
 // Evapotranspiration: see evapotranspiration.odin. Below: soil temperature.
@@ -37,7 +37,7 @@
 //
 // The daily CSV has a header row; columns by name: date (ISO), tmin, tavg,
 // tmax [°C], globrad [MJ m-2 d-1], and optionally every other field of
-// monica/modules/soil_temperature's Daily (precip, wind, et0, snow_depth, lai,
+// monica/modules/soil_temperature's Daily (precip, wind, reference_evapotranspiration, snow_depth, lai,
 // ...; default 0, except day_length: the astronomic one, air_pressure: 1010,
 // kc_factor: KcFactor - as MONICA's gather has them) and soil_moisture_1 ...
 // soil_moisture_<n> [m3 m-3] (default: the layers' SoilMoisture).
@@ -62,8 +62,8 @@ import "core:strconv"
 import "core:strings"
 
 usage :: proc() {
-	fmt.eprintln("usage: monica-module run SoilTemperature <impl> <input.json> [out.csv]")
-	fmt.eprintln("       monica-module run Evapotranspiration <impl> <input.json> [out.csv]")
+	fmt.eprintln("usage: monica-module run soil_temperature <module> <input.json> [out.csv]")
+	fmt.eprintln("       monica-module run evapotranspiration <module> <input.json> [out.csv]")
 	fmt.eprintln("       monica-module from-sim <sim.json> <input.json>")
 	names := make([dynamic]string, context.temp_allocator)
 	append(&names, p.MODULE_IMPL_INTERNAL)
@@ -71,7 +71,7 @@ usage :: proc() {
 		append(&names, n)
 	}
 	fmt.eprintfln(
-		"SoilTemperature impls: %s",
+		"soil_temperature modules: %s",
 		strings.join(names[:], ", ", context.temp_allocator),
 	)
 	clear(&names)
@@ -79,7 +79,7 @@ usage :: proc() {
 		append(&names, n)
 	}
 	fmt.eprintfln(
-		"Evapotranspiration impls: %s",
+		"evapotranspiration modules: %s",
 		strings.join(names[:], ", ", context.temp_allocator),
 	)
 }
@@ -98,13 +98,13 @@ main :: proc() {
 		out_path := len(args) >= 6 ? args[5] : ""
 		err: string
 		switch args[2] {
-		case "SoilTemperature":
+		case "soil_temperature", "SoilTemperature":
 			err = run_soil_temperature(args[3], args[4], out_path)
-		case "Evapotranspiration":
+		case "evapotranspiration", "Evapotranspiration":
 			err = run_evapotranspiration(args[3], args[4], out_path)
 		case:
 			fmt.eprintfln(
-				"unknown process %q (known: SoilTemperature, Evapotranspiration)",
+				"unknown process %q (known: soil_temperature, evapotranspiration)",
 				args[2],
 			)
 			os.exit(2)
@@ -177,10 +177,10 @@ run_soil_temperature :: proc(impl, input_path, out_path: string) -> (err: string
 		sc.layers = make([dynamic]core.Soil_Layer, n)
 		for &l, i in sc.layers {
 			l = core.make_default_soil_layer()
-			l.layer_thickness_m = in_.layer_thickness[i]
-			l.soil_bulk_density = in_.bulk_density[i]
-			l.saturation = in_.saturation[i]
-			l.soil_organic_matter = in_.organic_matter[i]
+			l.thickness = in_.layer_thickness[i]
+			l.bulk_density = in_.bulk_density[i]
+			l.pore_volume = in_.pore_volume[i]
+			l.organic_matter = in_.organic_matter[i]
 		}
 		st := core.make_soil_temperature(&sc, in_.params, in_.time_step)
 		for &day in days {
@@ -194,9 +194,9 @@ run_soil_temperature :: proc(impl, input_path, out_path: string) -> (err: string
 				in_.snow_depth,
 				in_.temperature_under_snow,
 			)
-			out.soil_surface_temperature = st.soil_surface_temperature
+			out.surface_temperature = st.surface_temperature
 			for l, i in sc.layers {
-				out.layer_temperature[i] = l.soil_temperature
+				out.layer_temperature[i] = l.temperature
 			}
 			write_row(w, day.date, &out)
 		}
@@ -223,7 +223,7 @@ run_soil_temperature :: proc(impl, input_path, out_path: string) -> (err: string
 
 write_row :: proc(w: io.Writer, date: d.Date, out: ^stm.Output) {
 	io.write_string(w, d.to_iso_date_string(date, "", context.temp_allocator))
-	write_f64(w, out.soil_surface_temperature)
+	write_f64(w, out.surface_temperature)
 	for t in out.layer_temperature {
 		write_f64(w, t)
 	}
@@ -251,7 +251,7 @@ read_input :: proc(path: string) -> (in_: stm.Input, days: []Day, err: string) {
 	in_.tav = jx.double_value(j, "TAV")
 	in_.tamp = jx.double_value(j, "TAMP")
 	in_.time_step = jx.double_value_key_d(j, "TimeStep", 1.0)
-	in_.kc_factor_bare_soil = jx.double_value(j, "KcFactor")
+	in_.bare_soil_kc_factor = jx.double_value(j, "KcFactor")
 	in_.params = p.make_soil_temperature_module_parameters()
 	if jx.is_object(jx.get(j, "SoilTemperatureParameters")) {
 		_ = p.soil_temperature_module_parameters_merge(
@@ -266,26 +266,26 @@ read_input :: proc(path: string) -> (in_: stm.Input, days: []Day, err: string) {
 	}
 	in_.layer_thickness = make([]f64, n)
 	in_.bulk_density = make([]f64, n)
-	in_.saturation = make([]f64, n)
+	in_.pore_volume = make([]f64, n)
 	in_.organic_matter = make([]f64, n)
 	in_.organic_carbon = make([]f64, n)
 	in_.sand = make([]f64, n)
 	in_.clay = make([]f64, n)
 	in_.silt = make([]f64, n)
-	in_.stones = make([]f64, n)
+	in_.stone_content = make([]f64, n)
 	in_.field_capacity = make([]f64, n)
 	in_.permanent_wilting_point = make([]f64, n)
 	in_.soil_moisture = make([]f64, n)
 	for l, i in layers {
 		in_.layer_thickness[i] = jx.double_value(l, "Thickness")
 		in_.bulk_density[i] = jx.double_value(l, "BulkDensity")
-		in_.saturation[i] = jx.double_value(l, "Saturation")
+		in_.pore_volume[i] = jx.double_value(l, "Saturation")
 		in_.organic_matter[i] = jx.double_value(l, "OrganicMatter")
 		in_.organic_carbon[i] = jx.double_value(l, "OrganicCarbon")
 		in_.sand[i] = jx.double_value(l, "Sand")
 		in_.clay[i] = jx.double_value(l, "Clay")
 		in_.silt[i] = jx.double_value(l, "Silt")
-		in_.stones[i] = jx.double_value(l, "Stones")
+		in_.stone_content[i] = jx.double_value(l, "Stones")
 		in_.field_capacity[i] = jx.double_value(l, "FieldCapacity")
 		in_.permanent_wilting_point[i] = jx.double_value(l, "PermanentWiltingPoint")
 		in_.soil_moisture[i] = jx.double_value(l, "SoilMoisture")
@@ -295,7 +295,7 @@ read_input :: proc(path: string) -> (in_: stm.Input, days: []Day, err: string) {
 		dir, _ := tl.split_path_to_file(path)
 		daily = strings.concatenate({dir, daily})
 	}
-	days, err = read_daily(daily, n, in_.latitude, in_.kc_factor_bare_soil)
+	days, err = read_daily(daily, n, in_.latitude, in_.bare_soil_kc_factor)
 	return
 }
 
@@ -363,7 +363,7 @@ read_daily :: proc(
 		}
 		ok = ok && d.is_valid(day.date)
 		dy := &day.daily
-		dy.julian_day = int(d.julian_day(day.date))
+		dy.doy = int(d.julian_day(day.date))
 		// every f64 field of Daily, by name
 		for f in reflect.struct_fields_zipped(stm.Daily) {
 			if f.type.id == f64 {
@@ -371,7 +371,7 @@ read_daily :: proc(
 			}
 		}
 		if "day_length" not_in col {
-			dy.day_length = d.day_lengths(latitude, f64(dy.julian_day)).astronomic_day_length
+			dy.day_length = d.day_lengths(latitude, f64(dy.doy)).astronomic_day_length
 		}
 		if "air_pressure" not_in col {
 			dy.air_pressure = 1010
@@ -405,13 +405,14 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 		return fmt.aprintf("can't read %s: %v", sim_path, simr.errs.errors)
 	}
 	simm := make(jx.Object, 0, a)
-	for k, v in jx.object_items(simr.result) {
-		simm[strings.clone(k, a)] = v
+	for _m in jx.object_items(simr.result) {
+		k, v := _m.key, _m.value
+		jx.obj_set(&simm, k, v, a)
 	}
 	for key in ([]string{"crop.json", "site.json", "climate.csv"}) {
-		pth := jx.string_value_of(simm[key] or_else jx.Value{})
+		pth := jx.string_value_of(jx.get(jx.Value(simm), key))
 		if pth != "" && !tl.is_absolute_path(pth) {
-			simm[strings.clone(key, a)] = jx.s(strings.concatenate({sim_dir, pth}, a), a)
+			jx.obj_set(&simm, key, jx.s(strings.concatenate({sim_dir, pth}, a), a), a)
 		}
 	}
 	sim_v := jx.Value(simm)
@@ -420,7 +421,7 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 	if tl.failure(cropr.errs) || tl.failure(siter.errs) {
 		return "can't read the sim's crop.json or site.json"
 	}
-	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a)
+	env_json := run.create_env_json_from_json_objects(cropr.result, siter.result, sim_v, a, resolve_all = false)
 	path_to_soil_dir := tl.fix_system_separator(
 		tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", a),
 		a,
@@ -452,13 +453,13 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 				a,
 				{"Thickness", jx.f(in_.layer_thickness[i])},
 				{"BulkDensity", jx.f(in_.bulk_density[i])},
-				{"Saturation", jx.f(in_.saturation[i])},
+				{"Saturation", jx.f(in_.pore_volume[i])},
 				{"OrganicMatter", jx.f(in_.organic_matter[i])},
 				{"OrganicCarbon", jx.f(in_.organic_carbon[i])},
 				{"Sand", jx.f(in_.sand[i])},
 				{"Clay", jx.f(in_.clay[i])},
 				{"Silt", jx.f(in_.silt[i])},
-				{"Stones", jx.f(in_.stones[i])},
+				{"Stones", jx.f(in_.stone_content[i])},
 				{"FieldCapacity", jx.f(in_.field_capacity[i])},
 				{"PermanentWiltingPoint", jx.f(in_.permanent_wilting_point[i])},
 				{"SoilMoisture", jx.f(in_.soil_moisture[i])},
@@ -472,7 +473,7 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 		{"TimeStep", jx.f(in_.time_step)},
 		{"TAV", jx.f(in_.tav)},
 		{"TAMP", jx.f(in_.tamp)},
-		{"KcFactor", jx.f(in_.kc_factor_bare_soil)},
+		{"KcFactor", jx.f(in_.bare_soil_kc_factor)},
 		{
 			"SoilTemperatureParameters",
 			p.soil_temperature_module_parameters_to_json(&in_.params, a),
@@ -515,7 +516,7 @@ from_sim :: proc(sim_path, input_path: string) -> (err: string) {
 			buf[:],
 			has_airpress ? clim.data_accessor_data_for_timestep(da, .airpress, i) : 1010,
 		)
-		write(&b, buf[:], in_.kc_factor_bare_soil)
+		write(&b, buf[:], in_.bare_soil_kc_factor)
 		strings.write_string(&b, "\n")
 	}
 	if werr := os.write_entire_file(csv_path, transmute([]byte)strings.to_string(b)); werr != nil {

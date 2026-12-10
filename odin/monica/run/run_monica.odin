@@ -26,6 +26,7 @@ import core "../core"
 import mio "../io"
 import pl "../modules/plugin"
 import p "../params"
+import "core:mem"
 import "core:strconv"
 import "core:strings"
 
@@ -67,39 +68,6 @@ extract_and_store :: proc(
 	return es
 }
 
-// C++: Errors monica::extractAndStoreCropRotations(const Json&, vector<CropRotation>&) [private]
-@(private)
-extract_and_store_crop_rotations :: proc(
-	jv: jx.Value,
-	vec: ^[dynamic]Crop_Rotation,
-	allocator := context.allocator,
-) -> tl.Errors {
-	es: tl.Errors
-	clear(vec)
-	for crj in jx.array_items(jv) {
-		v: Crop_Rotation
-		tl.append_errors(&es, crop_rotation_merge(&v, crj, allocator))
-		append(vec, v)
-	}
-	return es
-}
-
-// C++: Errors monica::crop_rotation_merge(CropRotation*, Json)
-crop_rotation_merge :: proc(
-	cr: ^Crop_Rotation,
-	j: jx.Value,
-	allocator := context.allocator,
-) -> tl.Errors {
-	es: tl.Errors
-	jx.set_iso_date_value(&cr.start, j, "start")
-	jx.set_iso_date_value(&cr.end, j, "end")
-	tl.append_errors(
-		&es,
-		extract_and_store(jx.get(j, "cropRotation"), &cr.crop_rotation, allocator),
-	)
-	return es
-}
-
 // ---------------------------------------------------------------------------
 // Env
 // ---------------------------------------------------------------------------
@@ -114,6 +82,7 @@ Env :: struct {
 	custom_id:      jx.Value,
 	params:         p.Central_Parameter_Provider,
 	debug_mode:     bool,
+	doc:            jx.Value, // the resolved format 2 document (env_format2.odin)
 }
 
 // C++: Env monica::makeEnv(CentralParameterProvider&&)
@@ -122,64 +91,6 @@ make_env :: proc(cpp: p.Central_Parameter_Provider, allocator := context.allocat
 	env.params = cpp
 	env.climate_data = clim.make_data_accessor(allocator)
 	return env
-}
-
-// C++: Errors monica::env_merge(Env*, Json)
-//
-// path_to_soil_dir is threaded through to central_parameter_provider_merge -
-// see its own doc comment (site_sim_parameters.odin) for why this differs
-// from the C++ signature.
-env_merge :: proc(
-	env: ^Env,
-	j: jx.Value,
-	path_to_soil_dir: string,
-	allocator := context.allocator,
-) -> tl.Errors {
-	res: tl.Errors
-
-	// C++'s `Env env;` default-constructs `CentralParameterProvider params`
-	// with its own in-class member defaults (Site_Parameters.latitude=52.5
-	// etc - see site_sim_parameters.odin); a zero-value Odin Central_Parameter_Provider{}
-	// lacks those, so callers starting from a zero Env need this run explicitly.
-	env.params = p.make_central_parameter_provider(allocator)
-
-	tl.append_errors(
-		&res,
-		p.central_parameter_provider_merge(
-			&env.params,
-			jx.get(j, "params"),
-			path_to_soil_dir,
-			allocator,
-		),
-	)
-
-	env.climate_data = clim.make_data_accessor(allocator)
-	tl.append_errors(
-		&res,
-		clim.data_accessor_merge(&env.climate_data, jx.get(j, "climateData"), allocator),
-	)
-
-	env.events = jx.get(j, "events")
-	env.outputs = jx.get(j, "outputs")
-
-	tl.append_errors(
-		&res,
-		extract_and_store(jx.get(j, "cropRotation"), &env.crop_rotation, allocator),
-	)
-	tl.append_errors(
-		&res,
-		extract_and_store_crop_rotations(
-			jx.get(j, "cropRotations"),
-			&env.crop_rotations,
-			allocator,
-		),
-	)
-
-	jx.set_bool_value(&env.debug_mode, j, "debugMode")
-
-	env.custom_id = jx.get(j, "customId")
-
-	return res
 }
 
 // C++: bool monica::env_return_obj_outputs(const Env*)
@@ -332,80 +243,153 @@ spec_expr_eval :: proc(e: Spec_Expr, model: ^core.Monica_Model) -> bool {
 // ---------------------------------------------------------------------------
 
 // C++: struct monica::StoreData
+//
+// results / intermediate_results: one column per output id
+// (io/output_columns.odin), the C++ has a JSON array each. `scratch` holds
+// the jx.Values a day's outputs are fetched as, until they are copied into
+// the columns (reset after every store); `agg_buf` is aggregation scratch.
+// `allocator`: the run's (run_monica's), which every result is made with -
+// in the servers the request's arena, so that nothing of a request's results
+// stays on the heap after its reply (PERFORMANCE.md O3).
 Store_Data :: struct {
+	allocator:                    mem.Allocator,
 	within_event_start_end_range: Maybe(bool),
 	within_event_from_to_range:   Maybe(bool),
 	spec:                         Spec,
 	output_ids:                   [dynamic]mio.OId,
-	intermediate_results:         [dynamic][dynamic]jx.Value,
-	results:                      [dynamic][dynamic]jx.Value,
+	intermediate_results:         [dynamic]mio.Column,
+	results:                      [dynamic]mio.Column,
 	results_obj:                  [dynamic]jx.Value,
+	scratch:                      mem.Dynamic_Arena,
+	scratch_ready:                bool,
+	agg_buf:                      [dynamic]f64,
+}
+
+// Frees the scratch memory (not the results).
+store_data_destroy_scratch :: proc(sd: ^Store_Data) {
+	if sd.scratch_ready {
+		mem.dynamic_arena_destroy(&sd.scratch)
+		sd.scratch_ready = false
+	}
+	delete(sd.agg_buf)
+	sd.agg_buf = nil
+}
+
+// Validation builds (-define:MONICA_POISON_SCRATCH=true) overwrite scratch
+// memory before reusing it - the outputs' (store_results) and the day loop's
+// temp allocator (run_monica) - so anything still pointing into it shows up
+// as garbage in the results.
+@(private)
+POISON_SCRATCH :: #config(MONICA_POISON_SCRATCH, false)
+
+// Resets a scratch arena (poisoning it first in validation builds).
+@(private)
+reset_scratch :: proc(a: ^mem.Dynamic_Arena) {
+	when POISON_SCRATCH {
+		if a.current_block != nil {
+			mem.set(a.current_block, 0xff, a.block_size)
+		}
+		for b in a.used_blocks {
+			mem.set(b, 0xff, a.block_size)
+		}
+	}
+	mem.dynamic_arena_reset(a)
 }
 
 // C++: void storeResults(const vector<OId>&, vector<J11Array>&, const MonicaModel&) [private]
+//
+// The values are fetched with the scratch arena as context.allocator (the
+// output getters allocate arrays and strings) and copied into the columns,
+// which use the caller's allocator. No getter changes model state
+// (io/build_output.odin, output_paths.odin, output_calc.odin only read it),
+// which the poisoning build checks too.
 @(private)
 store_results :: proc(
-	output_ids: []mio.OId,
-	results: ^[dynamic][dynamic]jx.Value,
+	sd: ^Store_Data,
+	results: ^[dynamic]mio.Column,
 	model: ^core.Monica_Model,
 ) {
-	if len(results^) < len(output_ids) {
-		resize(results, len(output_ids))
+	allocator := store_data_allocator(sd)
+	if results^ == nil {
+		results^ = make([dynamic]mio.Column, 0, len(sd.output_ids), allocator)
 	}
-	for oid, i in output_ids {
-		// Reflection-backed oids (an alias or a raw path in sim.json) resolve
-		// their value by walking a plan compiled at setup; everything else is
-		// still a registered lambda. oid_get_value picks
-		// (plan-reflective-outputs.md §2.5), and reports false only when the
-		// oid has neither, in which case the C++ appends nothing either.
-		if v, ok := mio.oid_get_value(model, oid); ok {
-			append(&results^[i], v)
+	if len(results^) < len(sd.output_ids) {
+		resize(results, len(sd.output_ids))
+	}
+	if !sd.scratch_ready {
+		mem.dynamic_arena_init(&sd.scratch, allocator, allocator)
+		sd.scratch_ready = true
+	}
+	{
+		context.allocator = mem.dynamic_arena_allocator(&sd.scratch)
+		for oid, i in sd.output_ids {
+			// Reflection-backed oids (an alias or a raw path in sim.json) resolve
+			// their value by walking a plan compiled at setup; everything else is
+			// still a registered lambda. oid_get_value picks
+			// (plan-reflective-outputs.md §2.5), and reports false only when the
+			// oid has neither, in which case the C++ appends nothing either.
+			if v, ok := mio.oid_get_value(model, oid); ok {
+				mio.column_append(&results^[i], v, allocator)
+			}
 		}
 	}
+	reset_scratch(&sd.scratch)
+}
+
+// The allocator results are made with (Store_Data.allocator; a zero
+// Store_Data, as in the unit tests: context.allocator).
+@(private)
+store_data_allocator :: proc(sd: ^Store_Data) -> mem.Allocator {
+	return sd.allocator.procedure != nil ? sd.allocator : context.allocator
 }
 
 // C++: void storeResultsObj(const vector<OId>&, vector<J11Object>&, const MonicaModel&) [private]
+//
+// As store_results: fetched into the scratch arena, copied into the row.
 @(private)
-store_results_obj :: proc(
-	output_ids: []mio.OId,
-	results: ^[dynamic]jx.Value,
-	model: ^core.Monica_Model,
-	allocator := context.allocator,
-) {
+store_results_obj :: proc(sd: ^Store_Data, model: ^core.Monica_Model) {
+	allocator := store_data_allocator(sd)
+	if !sd.scratch_ready {
+		mem.dynamic_arena_init(&sd.scratch, allocator, allocator)
+		sd.scratch_ready = true
+	}
+	if sd.results_obj == nil {
+		sd.results_obj = make([dynamic]jx.Value, allocator)
+	}
 	result := make(jx.Object, allocator)
-	for &oid in output_ids {
-		if v, ok := mio.oid_get_value(model, oid); ok {
-			jx.obj_set(&result, mio.oid_output_name(&oid, context.temp_allocator), v, allocator)
+	{
+		context.allocator = mem.dynamic_arena_allocator(&sd.scratch)
+		for &oid in sd.output_ids {
+			if v, ok := mio.oid_get_value(model, oid); ok {
+				jx.obj_set(&result, mio.oid_output_name(&oid, context.temp_allocator), jx.clone(v, allocator), allocator)
+			}
 		}
 	}
-	append(results, jx.Value(result))
+	reset_scratch(&sd.scratch)
+	append(&sd.results_obj, jx.Value(result))
 }
 
 // C++: void monica::store_data_aggregate_results(StoreData*)
-store_data_aggregate_results :: proc(sd: ^Store_Data, allocator := context.allocator) {
+store_data_aggregate_results :: proc(sd: ^Store_Data) {
 	if len(sd.intermediate_results) == 0 {
 		return
+	}
+	allocator := store_data_allocator(sd)
+	if sd.results == nil {
+		sd.results = make([dynamic]mio.Column, 0, len(sd.intermediate_results), allocator)
+	}
+	if sd.agg_buf == nil {
+		sd.agg_buf = make([dynamic]f64, allocator)
 	}
 	if len(sd.results) < len(sd.intermediate_results) {
 		resize(&sd.results, len(sd.intermediate_results))
 	}
 
 	for oid, i in sd.output_ids {
-		ivs := sd.intermediate_results[i]
-		if len(ivs) > 0 {
-			if jx.is_string(ivs[0]) {
-				switch oid.time_agg_op {
-				case .FIRST:
-					append(&sd.results[i], ivs[0])
-				case .LAST:
-					append(&sd.results[i], ivs[len(ivs) - 1])
-				case .AVG, .MEDIAN, .SUM, .MIN, .MAX, .NONE, .UNDEFINED_OP:
-					append(&sd.results[i], ivs[0])
-				}
-			} else {
-				append(&sd.results[i], mio.apply_oid_op_json(oid.time_agg_op, ivs[:], allocator))
-			}
-			clear(&sd.intermediate_results[i])
+		ivs := &sd.intermediate_results[i]
+		if ivs.rows > 0 {
+			mio.column_aggregate_into(&sd.results[i], ivs, oid.time_agg_op, &sd.agg_buf, allocator)
+			mio.column_clear(ivs)
 		}
 	}
 }
@@ -419,34 +403,22 @@ store_data_aggregate_results :: proc(sd: ^Store_Data, allocator := context.alloc
 // was empty. run_monica's final aggregation pass therefore adds one empty
 // row ({}) to every while / from-to section whose last range was already
 // aggregated, which the array path doesn't. Reproduced.
-store_data_aggregate_results_obj :: proc(sd: ^Store_Data, allocator := context.allocator) {
+store_data_aggregate_results_obj :: proc(sd: ^Store_Data) {
 	if len(sd.intermediate_results) == 0 {
 		return
+	}
+	allocator := store_data_allocator(sd)
+	if sd.results_obj == nil {
+		sd.results_obj = make([dynamic]jx.Value, allocator)
 	}
 
 	result := make(jx.Object, allocator)
 	for &oid, i in sd.output_ids {
-		ivs := sd.intermediate_results[i]
-		if len(ivs) > 0 {
-			name := mio.oid_output_name(&oid, context.temp_allocator)
-			if jx.is_string(ivs[0]) {
-				switch oid.time_agg_op {
-				case .FIRST:
-					jx.obj_set(&result, name, ivs[0], allocator)
-				case .LAST:
-					jx.obj_set(&result, name, ivs[len(ivs) - 1], allocator)
-				case .AVG, .MEDIAN, .SUM, .MIN, .MAX, .NONE, .UNDEFINED_OP:
-					jx.obj_set(&result, name, ivs[0], allocator)
-				}
-			} else {
-				jx.obj_set(
-					&result,
-					name,
-					mio.apply_oid_op_json(oid.time_agg_op, ivs[:], allocator),
-					allocator,
-				)
-			}
-			clear(&sd.intermediate_results[i])
+		ivs := &sd.intermediate_results[i]
+		if v, ok := mio.column_aggregate_value(ivs, oid.time_agg_op, allocator); ok {
+			// copied: the column's rows are reused for the next range
+			jx.obj_set(&result, mio.oid_output_name(&oid, context.temp_allocator), jx.clone(v, allocator), allocator)
+			mio.column_clear(ivs)
 		}
 	}
 	append(&sd.results_obj, jx.Value(result))
@@ -510,9 +482,9 @@ store_data_store_results_if_spec_applies :: proc(
 		// check for at event
 		if spec_expr_is_set(spec.atf) && spec_expr_eval(spec.atf, model) {
 			if store_obj_outputs {
-				store_results_obj(sd.output_ids[:], &sd.results_obj, model)
+				store_results_obj(sd, model)
 			} else {
-				store_results(sd.output_ids[:], &sd.results, model)
+				store_results(sd, &sd.results, model)
 			}
 		} else if spec_expr_is_set(spec.fromf) && spec_expr_is_set(spec.tof) { 	// or from/to range event
 			is_currently_to_event := false
@@ -529,10 +501,10 @@ store_data_store_results_if_spec_applies :: proc(
 				// means the range specifies the extent of recording
 				if spec_expr_is_set(spec.whilef) {
 					if spec_expr_eval(spec.whilef, model) {
-						store_results(sd.output_ids[:], &sd.intermediate_results, model)
+						store_results(sd, &sd.intermediate_results, model)
 					}
 				} else {
-					store_results(sd.output_ids[:], &sd.intermediate_results, model)
+					store_results(sd, &sd.intermediate_results, model)
 				}
 				if is_currently_to_event {
 					if store_obj_outputs {
@@ -545,8 +517,8 @@ store_data_store_results_if_spec_applies :: proc(
 			}
 		} else if spec_expr_is_set(spec.whilef) { 	// or a single while aggregating expression
 			if spec_expr_eval(spec.whilef, model) {
-				store_results(sd.output_ids[:], &sd.intermediate_results, model)
-			} else if len(sd.intermediate_results) > 0 && len(sd.intermediate_results[0]) > 0 {
+				store_results(sd, &sd.intermediate_results, model)
+			} else if len(sd.intermediate_results) > 0 && sd.intermediate_results[0].rows > 0 {
 				// if while event was not successful but we got intermediate results,
 				// they should be aggregated
 				if store_obj_outputs {
@@ -598,6 +570,7 @@ setup_storage :: proc(
 		}
 
 		sd: Store_Data
+		sd.allocator = allocator
 		sd.spec.orig_spec = e2os[i]
 		spec := sd.spec.orig_spec
 
@@ -636,10 +609,11 @@ setup_storage :: proc(
 		   jx.is_null(jx.get(spec, "from")) &&
 		   jx.is_null(jx.get(spec, "to")) {
 			o := make(jx.Object, 0, allocator)
-			for k, v in jx.object_items(spec) {
-				o[strings.clone(k, allocator)] = v
+			for _m in jx.object_items(spec) {
+				k, v := _m.key, _m.value
+				jx.obj_set(&o, k, v, allocator)
 			}
-			o[strings.clone("at", allocator)] = jx.sl("xxxx-xx-xx")
+			jx.obj_set(&o, "at", jx.sl("xxxx-xx-xx"), allocator)
 			spec = jx.Value(o)
 		}
 
@@ -907,6 +881,16 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	)
 	model.current_events["run-started"] = true
 
+	// The day loop's temp allocations (the model's work arrays, formatting)
+	// go to an arena reset after every day (PERFORMANCE.md O2) - not the
+	// global temp allocator, which setup has allocated from. Nothing may keep
+	// a temp allocation from one day to the next.
+	day_temp: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&day_temp, allocator, allocator)
+	defer mem.dynamic_arena_destroy(&day_temp)
+	outer_temp_allocator := context.temp_allocator
+	context.temp_allocator = mem.dynamic_arena_allocator(&day_temp)
+
 	nods := clim.data_accessor_no_of_steps_possible(&env.climate_data)
 	for step_no in 0 ..< nods {
 		if check_and_init_shadow_of_next_crop_rotation(
@@ -928,15 +912,9 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		core.monica_model_daily_reset(model, allocator)
 
 		model.current_step_date = current_date
-		append(
-			&model.climate_data,
-			clim.data_accessor_all_data_for_step(
-				&env.climate_data,
-				step_no,
-				env.params.site_params.latitude,
-				allocator,
-			),
-		)
+		day := clim.data_accessor_all_data_for_step(&env.climate_data, step_no, env.params.site_params.latitude)
+		append(&model.climate_data, day.values)
+		model.climate_present = day.present
 
 		// test if monica's crop has been dying in the previous step; if yes, it
 		// will be incorporated into soil
@@ -995,7 +973,9 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		}
 
 		current_date = d.add(current_date, 1)
+		reset_scratch(&day_temp)
 	}
+	context.temp_allocator = outer_temp_allocator
 
 	for &sd in store {
 		// aggregate results of while events or unfinished other from/to ranges
@@ -1014,6 +994,7 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 				results_obj = sd.results_obj,
 			},
 		)
+		store_data_destroy_scratch(&sd)
 	}
 
 	return out
