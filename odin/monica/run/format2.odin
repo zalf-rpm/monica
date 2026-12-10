@@ -46,24 +46,20 @@ F2_CROP_KEYS :: []string{"is_winter_crop", "is_perennial_crop", "species", "cult
 F2_COLUMN_KEYS :: []string{"from", "unit", "calc", "pattern", "value"}
 F2_OUTPUT_KEYS :: []string{"write_file", "file", "file_per_event", "rows_as_objects", "csv", "events"}
 F2_EVENT_KEYS :: []string{"event", "columns", "file"}
-// default: the set a document that leaves it out gets, an include (relative
-// to include_base_path, by default ${MONICA_PARAMETERS}/) of MONICA's general
-// parameters - not the C++'s in-class defaults (CentralParameterProvider),
-// which aren't a usable parameter set: crops don't grow. Those are an empty
-// set, {}, which the converter writes for a set the old files didn't have.
-// The simulation's in-class defaults are its defaults (sim.json's keys).
+// A set a document leaves out is the struct's defaults, which are MONICA's
+// general parameters (monica-parameters/general/*.json,
+// tests/general_defaults_test.odin) - nothing is read for it.
 F2_PARAMS :: [?]struct {
-	key:     string,
-	kind:    nm.Names_Kind,
-	default: string,
+	key:  string,
+	kind: nm.Names_Kind,
 } {
-	{"simulation", .Simulation, ""},
-	{"crop_module", .Crop_Module, "general/crop.json"},
-	{"environment", .Environment, "general/environment.json"},
-	{"soil_moisture", .Soil_Moisture, "general/soil-moisture.json"},
-	{"soil_organic", .Soil_Organic, "general/soil-organic.json"},
-	{"soil_temperature", .Soil_Temperature, "general/soil-temperature.json"},
-	{"soil_transport", .Soil_Transport, "general/soil-transport.json"},
+	{"simulation", .Simulation},
+	{"crop_module", .Crop_Module},
+	{"environment", .Environment},
+	{"soil_moisture", .Soil_Moisture},
+	{"soil_organic", .Soil_Organic},
+	{"soil_temperature", .Soil_Temperature},
+	{"soil_transport", .Soil_Transport},
 }
 
 @(private = "file")
@@ -223,11 +219,7 @@ format2_resolve :: proc(
 		check_keys(&f, params, known[:], "parameters")
 		ps := make(jx.Object, 0, a)
 		for p in PARAMS {
-			v := jx.get(params, p.key)
-			if jx.is_null(v) && p.default != "" {
-				v = jx.obj(a, {"include", jx.s(p.default, a)})
-			}
-			if !jx.is_null(v) {
+			if v := jx.get(params, p.key); !jx.is_null(v) {
 				where_ := strings.concatenate({"parameters.", p.key}, a)
 				set := param_set(&f, v, p.kind, where_)
 				if !jx.is_object(set) && !is_hash_ref(v) {

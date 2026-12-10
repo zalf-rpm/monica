@@ -186,11 +186,6 @@ old_to_format2 :: proc(
 		root := s.from_crop ? crop : site
 		if v := jx.get(root, s.key); !jx.is_null(v) {
 			jx.obj_put(&params, s.new, conv_set(&c, v, s.kind, root, s.key))
-		} else {
-			// not in the old files: MONICA 3 used its built-in defaults, which
-			// is what an empty set gives - a set left out of a format 2
-			// document is general/*.json (format2.odin F2_PARAMS)
-			jx.obj_put(&params, s.new, jx.Value(make(jx.Object, 0, a)))
 		}
 		use(s.from_crop ? &used_crop : &used_site, s.key)
 	}

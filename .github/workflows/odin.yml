@@ -184,6 +184,13 @@ jobs:
           pixi run python "$GITHUB_WORKSPACE/cpp/tests/run.py" --monica "$exe" \
             --engine "odin-$RUNNER_OS" --out "$GITHUB_WORKSPACE/odin-results"
 
+      # the structs' defaults are monica-parameters/general/*.json
+      # (tests/general_defaults_test.odin; without MONICA_PARAMETERS it does nothing)
+      - name: General parameters are the defaults
+        working-directory: monica/odin
+        shell: bash
+        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run test
+
       - uses: actions/upload-artifact@v7
         with:
           name: suite-odin-${{ runner.os }}

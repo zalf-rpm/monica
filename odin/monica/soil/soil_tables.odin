@@ -13,9 +13,36 @@
 // mains that made the mutex necessary are out of scope, see plan-odin.md §7).
 package soil
 
+import "core:os"
 import "core:strings"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
+
+// The three tables are built in (tables/, monica-parameters/soil/ as of
+// 2fffb48, tests/general_defaults_test.odin checks they are the same): MONICA
+// needs no monica-parameters for them. A file of the same name in the soil
+// directory (${MONICA_PARAMETERS}/soil/) is read instead, as the C++ does.
+built_in_table :: proc(name: string) -> string {
+	switch name {
+	case "CapillaryRiseRates.json":
+		return #load("tables/CapillaryRiseRates.json", string)
+	case "SoilCharacteristicData.json":
+		return #load("tables/SoilCharacteristicData.json", string)
+	case "SoilCharacteristicModifier.json":
+		return #load("tables/SoilCharacteristicModifier.json", string)
+	}
+	return ""
+}
+
+// a table: the file in soil_dir if there is one, else the built-in one
+@(private)
+read_table :: proc(soil_dir, name: string, allocator := context.allocator) -> tl.EResult(jx.Value) {
+	path := strings.concatenate({soil_dir, name}, context.temp_allocator)
+	if os.is_file(tl.fix_system_separator(path, context.temp_allocator)) {
+		return jx.read_and_parse_json_file(path, allocator)
+	}
+	return jx.parse_json_string(built_in_table(name), allocator)
+}
 
 // C++: class Soil::CapillaryRiseRates
 Capillary_Rise_Rates :: struct {
@@ -73,8 +100,7 @@ g_capillary_rise_rates_initialized: bool
 read_capillary_rise_rates :: proc(allocator := context.allocator) -> ^Capillary_Rise_Rates {
 	if !g_capillary_rise_rates_initialized {
 		soil_dir := tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", allocator)
-		path := strings.concatenate({soil_dir, "CapillaryRiseRates.json"}, allocator)
-		r := jx.read_and_parse_json_file(path, allocator)
+		r := read_table(soil_dir, "CapillaryRiseRates.json", allocator)
 		if tl.success(r.errs) {
 			for item in jx.array_items(jx.get(r.result, "list")) {
 				soil_type := strings.to_upper(jx.string_value(item, "soilType"), allocator)
@@ -125,8 +151,7 @@ read_principal_soil_characteristic_data :: proc(
 		// NOT `allocator`, which for a server is one request's arena. See
 		// tools.process_cache_allocator.
 		cache_allocator := tl.process_cache_allocator()
-		path := strings.concatenate({path_to_soil_dir, "SoilCharacteristicData.json"}, cache_allocator)
-		r := jx.read_and_parse_json_file(path, cache_allocator)
+		r := read_table(path_to_soil_dir, "SoilCharacteristicData.json", cache_allocator)
 		if tl.success(r.errs) {
 			if g_soil_characteristic_data == nil {
 				g_soil_characteristic_data = make(map[string]map[int]Rpscd_Res, cache_allocator)
@@ -202,11 +227,7 @@ read_soil_characteristic_modifier :: proc(
 	if !g_soil_characteristic_modifier_initialized {
 		// Process-lifetime - see read_principal_soil_characteristic_data above.
 		cache_allocator := tl.process_cache_allocator()
-		path := strings.concatenate(
-			{path_to_soil_dir, "SoilCharacteristicModifier.json"},
-			cache_allocator,
-		)
-		r := jx.read_and_parse_json_file(path, cache_allocator)
+		r := read_table(path_to_soil_dir, "SoilCharacteristicModifier.json", cache_allocator)
 		if tl.success(r.errs) {
 			if g_soil_characteristic_modifier == nil {
 				g_soil_characteristic_modifier = make(map[string]map[int]Rpscd_Res, cache_allocator)

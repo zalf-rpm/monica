@@ -11,7 +11,7 @@ from `library.jsonc` (`{"include": "site.jsonc"}`) - files several
 simulations can share. It has two rotations with their own time ranges
 (`"rotations"`): automatic sowing and harvest of winter wheat until 1994, then
 winter rye with dates relative to the sowing year. The parameter sets it
-leaves out are MONICA's general ones. Writes `split-out.csv` (yearly) and
+leaves out are MONICA's defaults (the same as monica-parameters/general/). Writes `split-out.csv` (yearly) and
 `split-crops-out.csv` (an output event in a file of its own).
 
 ## A climate scenario, a calibrated cultivar

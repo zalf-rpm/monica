@@ -146,15 +146,22 @@ example: `format2/hohenfinow2.jsonc`; the rules and the names:
 `plan-format2.md`. The old names are still read (with a warning), `x-...`
 keys are left alone (for scripts), any other unknown key is an error that
 names the closest known one. A parameter set left out of `parameters` is
-MONICA's general one, `general/*.json` from `include_base_path` (by default
-`${MONICA_PARAMETERS}/`). `--convert` writes it from today's files
-(`sim.json`'s `__` texts become comments); running the result gives the same
-output (checked for all the suite's simulations) - a set the old files didn't
-have is written as `{}`, the built-in defaults MONICA 3 used for it.
+MONICA's defaults, which are its general parameters
+(`monica-parameters/general/*.json`; `tests/general_defaults_test.odin` checks
+they are the same) - nothing is read for it. `--convert` writes it from
+today's files (`sim.json`'s `__` texts become comments); running the result
+gives the same output (checked for all the suite's simulations).
 
 Without `MONICA_PARAMETERS`, MONICA looks for a `monica-parameters` directory
 next to the directory its binary is in, then in it (the release zips:
 `bin/` and `monica-parameters/` side by side).
+
+MONICA itself needs nothing of `monica-parameters`: the general parameters
+are its defaults, and the three soil tables (`soil/CapillaryRiseRates.json`,
+`SoilCharacteristicData.json`, `SoilCharacteristicModifier.json`) are built
+in (`monica/soil/tables/`; a file of that name in `${MONICA_PARAMETERS}/soil/`
+is read instead). Only what a document includes is read from it (crops,
+fertilizers, ...).
 
 Values are checked against the parameter they set: its type (number, whole
 number, `true`/`false`, text, date `"YYYY-MM-DD"`, list) and its unit. A

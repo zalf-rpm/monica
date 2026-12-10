@@ -729,9 +729,25 @@ Crop_Module_Parameters :: struct {
 	intercropping_writer_sr:                               string,
 }
 
-// C++ in-class initialisers, incl. time_under_anoxia_threshold{4,4,4,4,4,4,4}
+// The defaults are general/crop.json (the C++'s in-class ones are mostly
+// 0.0), and the C++'s for what the file hasn't
 make_crop_module_parameters :: proc(a: Allocator) -> Crop_Module_Parameters {
 	cmp := Crop_Module_Parameters {
+		canopy_reflection_coefficient         = 0.08,
+		reference_max_assimilation_rate       = 30,
+		reference_leaf_area_index             = 1.44,
+		maintenance_respiration_parameter1    = 0.08,
+		maintenance_respiration_parameter2    = 44,
+		minimum_n_concentration_root          = 0.005,
+		minimum_available_n                   = 7.5e-05,
+		reference_albedo                      = 0.23,
+		stomata_conductance_alpha             = 40,
+		saturation_beta                       = 2.5,
+		growth_respiration_reduction          = 0.7,
+		max_crop_n_demand                     = 6,
+		growth_respiration_parameter1         = 0.1,
+		growth_respiration_parameter2         = 38,
+		tortuosity                            = 0.002,
 		adjust_root_depth_for_soil_properties = true,
 		two_way_sync                     = true,
 		intercropping_ph_reduction           = 0.5,
@@ -917,9 +933,12 @@ Environment_Parameters :: struct {
 	min_groundwater_depth_month: int `unit:"" unit_guess:"high"`,
 }
 
-// The C++ in-class initialisers
+// The defaults are general/environment.json (the C++'s in-class ones lack
+// leaching_depth and time_step)
 make_environment_parameters :: proc() -> Environment_Parameters {
 	return Environment_Parameters {
+		leaching_depth = 1.6,
+		time_step = 1,
 		albedo = 0.23,
 		rcp = .RCP85,
 		wind_speed_height = 2.0,
@@ -1125,6 +1144,7 @@ make_central_parameter_provider :: proc(a: Allocator) -> Central_Parameter_Provi
 		soil_moisture_mod_params = make_soil_moisture_module_parameters(),
 		soil_temperature_mod_params = make_soil_temperature_module_parameters(),
 		soil_organic_mod_params = make_soil_organic_module_parameters(),
+		soil_transport_mod_params = make_soil_transport_module_parameters(),
 		sim_params = make_simulation_parameters(),
 		site_params = make_site_parameters(),
 	}

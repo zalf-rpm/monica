@@ -86,7 +86,7 @@
   // ---------------------------------------------------------------------------
   // MONICA's parameter sets. Each is an object, or {"include": file} or
   // {"include": file, "override": {...}} (the old "="). A set that's left out
-  // is general/*.json (crop.json, environment.json, soil-moisture.json, ...).
+  // is MONICA's default, the same as general/*.json (crop.json, ...).
   "parameters": {
     // the ~25 keys MONICA reads - was all of sim.json
     "simulation": {

@@ -113,10 +113,35 @@ DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION :: 6.5 // [mm d-1]
 // MONICA's original layer thickness, used with infiltration_by_depth
 DEFAULT_INFILTRATION_DEPTH :: 0.1 // [m]
 
-// all C++ defaults are 0.0, so the Odin zero value matches - except the cap,
-// the infiltration depth and hermes_reducer_with_dual_kc (not in the C++)
+// The defaults are MONICA's general parameters, monica-parameters/
+// general/soil-moisture.json (tests/general_defaults_test.odin) - a format 2
+// document that leaves the set out gets them. (The C++'s in-class defaults
+// are all 0.0.) Plus the cap, the infiltration depth and
+// hermes_reducer_with_dual_kc (not in the C++).
 make_soil_moisture_module_parameters :: proc() -> Soil_Moisture_Module_Parameters {
 	return {
+		saturated_hydraulic_conductivity = 8640,
+		surface_roughness = 0.02,
+		groundwater_discharge = 3,
+		hydraulic_conductivity_reduction = 0.1,
+		snow_accumulation_threshold_temperature = 1.8,
+		kc_factor_without_crop = 0.75,
+		temperature_limit_for_liquid_water = -3,
+		correction_snow = 1.14,
+		correction_rain = 1,
+		snow_max_additional_density = 0.25,
+		new_snow_density_min = 0.1,
+		snow_retention_capacity_min = 0.05,
+		refreeze_parameter1 = 1.5,
+		refreeze_parameter2 = 0.36,
+		refreeze_temperature = -1.7,
+		snow_melt_temperature = 0.31,
+		snow_packing = 0.01,
+		snow_retention_capacity_max = 0.17,
+		evaporation_zeta = 40,
+		xsa_critical_soil_moisture = 0.1,
+		maximum_evaporation_impact_depth = 5,
+		max_percolation_rate = 10,
 		max_potential_evapotranspiration = DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION,
 		infiltration_depth = DEFAULT_INFILTRATION_DEPTH,
 		hermes_reducer_with_dual_kc = true,
@@ -243,9 +268,24 @@ Soil_Temperature_Module_Parameters :: struct {
 	soil_moisture:                 f64 `unit:"m3 m-3" unit_guess:"high"`, // C++ default 0.25
 }
 
-// C++ default: pt_SoilMoisture{0.25}; everything else 0.0
+// The defaults are general/soil-temperature.json (the C++'s: soil_moisture
+// 0.25, everything else 0.0)
 make_soil_temperature_module_parameters :: proc() -> Soil_Temperature_Module_Parameters {
-	return Soil_Temperature_Module_Parameters{soil_moisture = 0.25}
+	return Soil_Temperature_Module_Parameters {
+		n_tau = 0.65,
+		initial_surface_temperature = 10,
+		base_temperature = 9.5,
+		quartz_density = 2650,
+		air_density = 1.25,
+		water_density = 1000,
+		humus_density = 1300,
+		specific_heat_capacity_air = 1005,
+		specific_heat_capacity_quartz = 750,
+		specific_heat_capacity_water = 4192,
+		specific_heat_capacity_humus = 1920,
+		soil_albedo = 0.7,
+		soil_moisture = 0.25,
+	}
 }
 
 // C++: Errors soiltemperaturemoduleparameters::merge(...)
@@ -307,6 +347,11 @@ Soil_Transport_Module_Parameters :: struct {
 	ad:                             f64 `unit:"1" unit_guess:"medium"`,
 	diffusion_coefficient_standard: f64 `unit:"m2 d-1" unit_guess:"medium"`,
 	n_deposition:                   f64 `unit:"kgN ha-1 y-1" unit_guess:"high"`,
+}
+
+// The defaults are general/soil-transport.json (the C++'s are 0.0)
+make_soil_transport_module_parameters :: proc() -> Soil_Transport_Module_Parameters {
+	return Soil_Transport_Module_Parameters{dispersion_length = 0.049, ad = 0.002, diffusion_coefficient_standard = 0.000214}
 }
 
 // C++: Errors soiltransportmoduleparameters::merge(...)
@@ -402,7 +447,7 @@ make_stics_parameters :: proc() -> Stics_Parameters {
 		phminnit = 4.0,
 		phmaxnit = 7.2,
 		nh4_min = 1.0,
-		phminden = 7.2,
+		phminden = 5.6, // general/soil-organic.json (the C++: 7.2)
 		phmaxden = 9.2,
 		wfpsc = 0.62,
 		tdenitopt_gauss = 47,
@@ -584,33 +629,34 @@ Soil_Organic_Module_Parameters :: struct {
 	mineral_n_as_rates: bool,
 }
 
-// The C++ in-class initialisers
+// The defaults are general/soil-organic.json (the C++'s in-class
+// initialisers differ in 15 values, e.g. q10_factor 2.9)
 make_soil_organic_module_parameters :: proc() -> Soil_Organic_Module_Parameters {
 	return Soil_Organic_Module_Parameters {
-		som_slow_decomposition_coeff_standard = 4.30e-5,
-		som_fast_decomposition_coeff_standard = 1.40e-4,
+		som_slow_decomposition_coeff_standard = 1.3e-05,
+		som_fast_decomposition_coeff_standard = 8.6e-05,
 		smb_slow_maint_rate_standard = 1.00e-3,
 		smb_fast_maint_rate_standard = 1.00e-2,
-		smb_slow_death_rate_standard = 1.00e-3,
-		smb_fast_death_rate_standard = 1.00e-2,
-		smb_utilization_efficiency = 0.60,
-		som_slow_utilization_efficiency = 0.40,
-		som_fast_utilization_efficiency = 0.50,
-		aom_slow_utilization_efficiency = 0.40,
-		aom_fast_utilization_efficiency = 0.10,
+		smb_slow_death_rate_standard = 0.0054,
+		smb_fast_death_rate_standard = 0.12,
+		smb_utilization_efficiency = 0.43,
+		som_slow_utilization_efficiency = 0.49,
+		som_fast_utilization_efficiency = 0.35,
+		aom_slow_utilization_efficiency = 0.16,
+		aom_fast_utilization_efficiency = 0.27,
 		aom_fast_max_c_to_n = 1000.0,
 		part_som_fast_to_som_slow = 0.30,
-		part_smb_slow_to_som_fast = 0.60,
-		part_smb_fast_to_som_fast = 0.60,
+		part_smb_slow_to_som_fast = 0.61,
+		part_smb_fast_to_som_fast = 0.66,
 		part_som_to_smb_slow = 0.0150,
 		part_som_to_smb_fast = 0.0002,
 		cn_ratio_smb = 6.70,
 		limit_clay_effect = 0.25,
-		q10_factor = 2.9,
-		temperature_decomposition_optimal = 38,
+		q10_factor = 3.15,
+		temperature_decomposition_optimal = 38.2,
 		moisture_decomposition_optimal = 0.45,
 		ammonia_oxidation_rate_coeff_standard = 1.0e-1,
-		nitrite_oxidation_rate_coeff_standard = 9.0e-1,
+		nitrite_oxidation_rate_coeff_standard = 0.2,
 		transport_rate_coeff = 0.1,
 		specific_anaerobic_denitrification = 0.1,
 		immobilization_rate_coeff_no3 = 0.5,
@@ -623,7 +669,7 @@ make_soil_organic_module_parameters :: proc() -> Soil_Organic_Module_Parameters 
 		hydrolysis_p1 = 4.259e-12,
 		hydrolysis_p2 = 1.408e-12,
 		atmospheric_resistance = 0.0025,
-		n2o_production_rate = 0.5,
+		n2o_production_rate = 0.015,
 		inhibitor_nh3 = 1.0,
 		max_mineralization_depth = 0.4,
 		enable_kaiteew_temperature_on_decomposition = true,

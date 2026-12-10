@@ -157,6 +157,8 @@ test_every_alias_is_a_cpp_output_name :: proc(t: ^testing.T) {
 // op must aggregate (not NONE); anything else in the object is refused.
 @(test)
 test_output_depth_range :: proc(t: ^testing.T) {
+	lock_output_tables()
+	defer unlock_output_tables()
 	jr := jx.parse_json_string(
 		`[["Mois", {"depth": [0, 0.3]}], ["NO3", {"depth": [[10, "cm"], [0.5, "m"], "SUM"]}],
 		  {"path": "soil_column.layers.temperature", "layers": {"depth": [0, 1, "MAX"]}},
@@ -177,6 +179,8 @@ test_output_depth_range :: proc(t: ^testing.T) {
 // unit times m; not over time, not over organs.
 @(test)
 test_output_int_op :: proc(t: ^testing.T) {
+	lock_output_tables()
+	defer unlock_output_tables()
 	jr := jx.parse_json_string(
 		`[["NO3", [1, 3, "INT"]], ["Mois", {"depth": [0, 0.3, "INT"]}],
 		  ["Precip", "INT"], ["OrgBiom", ["Root", "INT"]]]`,
