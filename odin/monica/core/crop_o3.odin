@@ -28,7 +28,7 @@ O3_Hourly_In :: struct {
 	relative_total_development:   f64 `unit:"0-1" src:"Phenology"`,
 	temperature_sum_to_flowering: f64 `unit:"°C d" src:"Phenology"`,
 	total_temperature_sum:        f64 `unit:"°C d" src:"Phenology"`,
-	water_deficit_response_on:    bool `unit:"" src:"simulation parameters"`,
+	use_water_deficit_response:    bool `unit:"" src:"simulation parameters"`,
 }
 
 o3_hourly_step :: proc(o: ^Crop_O3, input: O3_Hourly_In) {
@@ -71,7 +71,7 @@ o3_hourly_step :: proc(o: ^Crop_O3, input: O3_Hourly_In) {
 		o3_in.f_o3s_d_prev = o.o3_short_term_damage
 		o3_in.sum_o3_up = o.o3_sum_uptake
 
-		o3_res := o3_impact_hourly(o3_in, o3_par, input.water_deficit_response_on)
+		o3_res := o3_impact_hourly(o3_in, o3_par, input.use_water_deficit_response)
 
 		o.o3_short_term_damage = o3_res.f_o3s_d
 		o.o3_long_term_damage = o3_res.f_o3l

@@ -65,7 +65,7 @@ Photosynthesis_In :: struct {
 	cutting_delay:                int `unit:"d" src:"Management"`,
 	transplant_efficiency:        f64 `unit:"0-1" src:"Management"`,
 	no_of_organs:                 int `unit:"" src:"crop parameters"`,
-	water_deficit_response_on:    bool `unit:"" src:"simulation parameters"`,
+	use_water_deficit_response:    bool `unit:"" src:"simulation parameters"`,
 	soil_layers:                  []Soil_Layer `src:"soil"`, // for the O3 uptake
 }
 
@@ -104,7 +104,7 @@ photosynthesis_in :: proc(
 		cutting_delay = cm.cutting_delay,
 		transplant_efficiency = cm.transplant_efficiency,
 		no_of_organs = cm.no_of_organs,
-		water_deficit_response_on = cm.sim_params.water_deficit_response_on,
+		use_water_deficit_response = cm.sim_params.use_water_deficit_response,
 		soil_layers = cm.soil_column.layers[:],
 	}
 }
@@ -163,7 +163,7 @@ photosynthesis_step :: proc(
 	organ_growth_respiration := species_ps.organ_growth_respiration
 	organ_maintenance_respiration := species_ps.organ_maintenance_respiration
 	specific_leaf_area := cultivar_ps.specific_leaf_area
-	water_deficit_response_on := input.water_deficit_response_on
+	use_water_deficit_response := input.use_water_deficit_response
 	latitude := input.latitude
 
 	assimilation_rate_reference := 0.0
@@ -202,7 +202,7 @@ photosynthesis_step :: proc(
 
 			// OLD exponential response
 			k_tvmax: f64
-			if crop_ps.enable_photosynthesis_wang_engel_temperature_response {
+			if crop_ps.use_wang_engel_temperature_response_in_photosynthesis {
 				k_tvmax = max(
 					0.00001,
 					wang_engel_temperature_response(
@@ -498,7 +498,7 @@ photosynthesis_step :: proc(
 
 	julian_day := int(d.julian_day(current_date))
 	daily_gp := 0.0
-	if crop_ps.enable_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
+	if crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
 		hourly_globrads := make([dynamic]f64, 0, 24, context.temp_allocator)
 		hourly_extrarad := make([dynamic]f64, 0, 24, context.temp_allocator)
 		sunrise_h := 0
@@ -564,7 +564,7 @@ photosynthesis_step :: proc(
 					relative_total_development = input.relative_total_development,
 					temperature_sum_to_flowering = input.temperature_sum_to_flowering,
 					total_temperature_sum = input.total_temperature_sum,
-					water_deficit_response_on = water_deficit_response_on,
+					use_water_deficit_response = use_water_deficit_response,
 				},
 			)
 
@@ -596,7 +596,7 @@ photosynthesis_step :: proc(
 	}
 
 	gross_co2_assimilation =
-		crop_ps.enable_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 ? daily_gp : gross_co2_assimilation
+		crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 ? daily_gp : gross_co2_assimilation
 
 	ph.fraction_of_intercepted_radiation1 = fraction_of_intercepted_radiation
 

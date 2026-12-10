@@ -83,41 +83,41 @@ Soil_Moisture_Module_Parameters :: struct {
 	// replaces the crop's transpiration by coverage x evaporation reducer x what is
 	// left, which the crop module never learns about. Only MONICA's own ET (no
 	// Modules.Evapotranspiration).
-	pond_evaporation_by_coverage: bool,
+	use_pond_evaporation_by_coverage: bool,
 	// NOTE(deviation): not in the C++, off by default (= the C++). The daily
 	// infiltration is limited by the free pore space down to infiltration_depth
 	// (instead of the top layer's), with the moisture deficit averaged over that
 	// depth, and fills those layers from the top; so it no longer depends on the
 	// layer thickness.
-	infiltration_by_depth: bool,
+	use_infiltration_by_depth: bool,
 	infiltration_depth:    f64 `unit:"m"`,
 	// NOTE(deviation): not in the C++; the three only act with the FAO-56 dual Kc
 	// (evapotranspiration_method "FAO-56-Dual"); their defaults are the C++.
-	// dual_kc_without_crop: the soil evaporation also on days without an emerged
+	// use_dual_kc_without_crop: the soil evaporation also on days without an emerged
 	// crop (bare soil, sown) from the dual Kc - Ke = Kr x Kc_max with Kcb 0 - instead
 	// of the bare-soil Kc x the HERMES reducers (off = the C++: only with a crop).
-	dual_kc_without_crop:        bool,
-	// texture_kr: Kr from the top layer's texture (Amazirh et al. 2021, Merlin et
+	use_dual_kc_without_crop:        bool,
+	// use_texture_kr: Kr from the top layer's texture (Amazirh et al. 2021, Merlin et
 	// al. 2016): [0.5 - 0.5 cos(pi theta / theta_sat)]^P, P from theta_1/2 = 0.20 +
 	// 0.28 clay - 0.16 sand, instead of FAO-56's TEW/REW (off = the C++); the FAO
 	// Kr where sand or clay is unknown.
-	texture_kr:                  bool,
-	// hermes_reducer_with_dual_kc: the HERMES moisture reducer (e_reducer_1) also
+	use_texture_kr:                  bool,
+	// use_hermes_reducer_with_dual_kc: the HERMES moisture reducer (e_reducer_1) also
 	// on the dual Kc's soil evaporation, which Kr already reduces for a dry topsoil
 	// (on = the C++).
-	hermes_reducer_with_dual_kc: bool,
+	use_hermes_reducer_with_dual_kc: bool,
 }
 
 // HERMES' cap of the potential evapotranspiration, MONICA's literal 6.5 so far
 DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION :: 6.5 // [mm d-1]
-// MONICA's original layer thickness, used with infiltration_by_depth
+// MONICA's original layer thickness, used with use_infiltration_by_depth
 DEFAULT_INFILTRATION_DEPTH :: 0.1 // [m]
 
 // The defaults are MONICA's general parameters, monica-parameters/
 // general/soil-moisture.json (tests/general_defaults_test.odin) - a format 2
 // document that leaves the set out gets them. (The C++'s in-class defaults
 // are all 0.0.) Plus the cap, the infiltration depth and
-// hermes_reducer_with_dual_kc (not in the C++).
+// use_hermes_reducer_with_dual_kc (not in the C++).
 make_soil_moisture_module_parameters :: proc() -> Soil_Moisture_Module_Parameters {
 	return {
 		saturated_hydraulic_conductivity = 8640,
@@ -144,7 +144,7 @@ make_soil_moisture_module_parameters :: proc() -> Soil_Moisture_Module_Parameter
 		max_percolation_rate = 10,
 		max_potential_evapotranspiration = DEFAULT_MAX_POTENTIAL_EVAPOTRANSPIRATION,
 		infiltration_depth = DEFAULT_INFILTRATION_DEPTH,
-		hermes_reducer_with_dual_kc = true,
+		use_hermes_reducer_with_dual_kc = true,
 	}
 }
 
@@ -196,12 +196,12 @@ soil_moisture_module_parameters_merge :: proc(
 		j,
 		"max_potential_evapotranspiration",
 	)
-	jx.set_bool_value(&smp.pond_evaporation_by_coverage, j, "pond_evaporation_by_coverage")
-	jx.set_bool_value(&smp.infiltration_by_depth, j, "infiltration_by_depth")
+	jx.set_bool_value(&smp.use_pond_evaporation_by_coverage, j, "use_pond_evaporation_by_coverage")
+	jx.set_bool_value(&smp.use_infiltration_by_depth, j, "use_infiltration_by_depth")
 	jx.set_double_value(&smp.infiltration_depth, j, "infiltration_depth")
-	jx.set_bool_value(&smp.dual_kc_without_crop, j, "dual_kc_without_crop")
-	jx.set_bool_value(&smp.texture_kr, j, "texture_kr")
-	jx.set_bool_value(&smp.hermes_reducer_with_dual_kc, j, "hermes_reducer_with_dual_kc")
+	jx.set_bool_value(&smp.use_dual_kc_without_crop, j, "use_dual_kc_without_crop")
+	jx.set_bool_value(&smp.use_texture_kr, j, "use_texture_kr")
+	jx.set_bool_value(&smp.use_hermes_reducer_with_dual_kc, j, "use_hermes_reducer_with_dual_kc")
 
 	return res
 }
@@ -238,12 +238,12 @@ soil_moisture_module_parameters_to_json :: proc(
 		{"MaxPercolationRate", jx.f(smp.max_percolation_rate)},
 		{"MoistureInitValue", jx.f(smp.moisture_init_value)},
 		{"MaxPotentialEvapotranspiration", jx.f(smp.max_potential_evapotranspiration)},
-		{"PondEvaporationByCoverage", jx.b(smp.pond_evaporation_by_coverage)},
-		{"InfiltrationByDepth", jx.b(smp.infiltration_by_depth)},
+		{"PondEvaporationByCoverage", jx.b(smp.use_pond_evaporation_by_coverage)},
+		{"InfiltrationByDepth", jx.b(smp.use_infiltration_by_depth)},
 		{"InfiltrationDepth", jx.f(smp.infiltration_depth)},
-		{"dual_kc_without_crop", jx.b(smp.dual_kc_without_crop)},
-		{"texture_kr", jx.b(smp.texture_kr)},
-		{"hermes_reducer_with_dual_kc", jx.b(smp.hermes_reducer_with_dual_kc)},
+		{"use_dual_kc_without_crop", jx.b(smp.use_dual_kc_without_crop)},
+		{"use_texture_kr", jx.b(smp.use_texture_kr)},
+		{"use_hermes_reducer_with_dual_kc", jx.b(smp.use_hermes_reducer_with_dual_kc)},
 	)
 }
 
@@ -617,16 +617,16 @@ Soil_Organic_Module_Parameters :: struct {
 	n2o_production_rate:                         f64 `unit:"d-1"`,
 	inhibitor_nh3:                               f64 `unit:"kgN m-3"`,
 	max_mineralization_depth:                    f64 `unit:"m" unit_guess:"high"`,
-	enable_kaiteew_temperature_on_decomposition: bool,
-	enable_kaiteew_moisture_on_decomposition:    bool,
-	enable_kaiteew_clay_on_decomposition:        bool,
+	use_kaiteew_temperature_on_decomposition: bool,
+	use_kaiteew_moisture_on_decomposition:    bool,
+	use_kaiteew_clay_on_decomposition:        bool,
 	stics_params:                                Stics_Parameters,
 	// Odin only, not in the C++ (plan-component-interfaces.md phase I): soil
 	// mineral N as rate/state with explicit limiting (core/soil_mineral_n.odin)
 	// instead of the in-place sequence. JSON "MineralNAsRates"; the
 	// environment variable MONICA_MINERAL_N_AS_RATES=1 switches it on in
 	// monica-run for comparisons. Off by default.
-	mineral_n_as_rates: bool,
+	use_mineral_n_as_rates: bool,
 }
 
 // The defaults are general/soil-organic.json (the C++'s in-class
@@ -672,9 +672,9 @@ make_soil_organic_module_parameters :: proc() -> Soil_Organic_Module_Parameters 
 		n2o_production_rate = 0.015,
 		inhibitor_nh3 = 1.0,
 		max_mineralization_depth = 0.4,
-		enable_kaiteew_temperature_on_decomposition = true,
-		enable_kaiteew_moisture_on_decomposition = true,
-		enable_kaiteew_clay_on_decomposition = true,
+		use_kaiteew_temperature_on_decomposition = true,
+		use_kaiteew_moisture_on_decomposition = true,
+		use_kaiteew_clay_on_decomposition = true,
 		stics_params = make_stics_parameters(),
 	}
 }
@@ -736,22 +736,22 @@ soil_organic_module_parameters_merge :: proc(
 	jx.set_double_value(&sop.max_mineralization_depth, j, "max_mineralization_depth")
 
 	jx.set_bool_value(
-		&sop.enable_kaiteew_temperature_on_decomposition,
+		&sop.use_kaiteew_temperature_on_decomposition,
 		j,
-		"enable_kaiteew_temperature_on_decomposition",
+		"use_kaiteew_temperature_on_decomposition",
 	)
 	jx.set_bool_value(
-		&sop.enable_kaiteew_moisture_on_decomposition,
+		&sop.use_kaiteew_moisture_on_decomposition,
 		j,
-		"enable_kaiteew_moisture_on_decomposition",
+		"use_kaiteew_moisture_on_decomposition",
 	)
 	jx.set_bool_value(
-		&sop.enable_kaiteew_clay_on_decomposition,
+		&sop.use_kaiteew_clay_on_decomposition,
 		j,
-		"enable_kaiteew_clay_on_decomposition",
+		"use_kaiteew_clay_on_decomposition",
 	)
 
-	jx.set_bool_value(&sop.mineral_n_as_rates, j, "mineral_n_as_rates")
+	jx.set_bool_value(&sop.use_mineral_n_as_rates, j, "use_mineral_n_as_rates")
 
 	if jx.is_object(jx.get(j, "stics")) {
 		e := stics_parameters_merge(&sop.stics_params, jx.get(j, "stics"))

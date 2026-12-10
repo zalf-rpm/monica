@@ -1,14 +1,14 @@
 // Soil mineral N (urea/carbamid, NH4, NO2, NO3) as rate/state - phase I of
 // plan-component-interfaces.md, architecture.md section 11.
 //
-// The default path (`mineral_n_as_rates` off, the C++'s behaviour) changes the
+// The default path (`use_mineral_n_as_rates` off, the C++'s behaviour) changes the
 // pools in place, in sequence: urea hydrolysis, mineralisation/immobilisation,
 // volatilisation, nitrification, denitrification (soil_organic_step), then N
 // deposition and crop uptake (soil_transport_step). Each process sees what the
 // previous ones left and is capped at it, so the call order is a priority
 // nobody decided.
 //
-// With `mineral_n_as_rates` on (soil_n_step_as_rates):
+// With `use_mineral_n_as_rates` on (soil_n_step_as_rates):
 //
 // 1. Every process computes its rate from the state at the start of the
 //    general step and records it as a demand in `Mineral_N_Rates` - no
@@ -175,7 +175,7 @@ mineral_n_apply :: proc(layers: []Soil_Layer, d, a: ^Mineral_N_Rates) -> (balanc
 	return
 }
 
-// The general step's soil N part with `mineral_n_as_rates` on - replaces
+// The general step's soil N part with `use_mineral_n_as_rates` on - replaces
 // soil_organic_step + soil_transport_step (monica_model_general_step).
 soil_n_step_as_rates :: proc(
 	so: ^Soil_Organic,

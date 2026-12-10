@@ -336,7 +336,7 @@ main :: proc() {
 	// --- scenario 1: adjust_root_depth_for_soil_props forced false ---
 	{
 		crop_mod_params := cpp.crop_params
-		crop_mod_params.adjust_root_depth_for_soil_properties = false
+		crop_mod_params.use_root_depth_adjusted_to_soil = false
 		cm := core.make_crop_module(
 			&sc,
 			&wheat_crop_params,

@@ -11,7 +11,7 @@ are ours.
   on 2026-12-07:
 
   **Status 2026-12-08:** implemented as switches (Odin, defaults = today):
-  `dual_kc_without_crop`, `texture_kr`, `hermes_reducer_with_dual_kc`; the KA5
+  `use_dual_kc_without_crop`, `use_texture_kr`, `use_hermes_reducer_with_dual_kc`; the KA5
   REW bug fixed (Odin and the C++ master); sand/clay missing: the FAO Kr. Runs
   and analysis: `kc-evaporation-options.md`.
 
@@ -98,11 +98,6 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
 ## 3. Ours: format 2 and monica-run
 
-- **Booleans: one naming rule.** Proposal in `plan-booleans.md`: model
-  switches `use_...`, properties `is_...`, options of actions and files
-  without a prefix. No negative names (`disable_daily_root_biomass_to_soil`
-  becomes `use_daily_root_biomass_to_soil`). The current names stay readable.
-  Waiting for the decision.
 - **Named outputs instead of the legacy output procedures.** Today an output
   name is either an alias (125 of the C++'s 181 names: a path plus rounding,
   `monica/io/output_paths.odin`) or a computed one (56 procedures,
@@ -173,3 +168,5 @@ Branches on GitHub kept for reference:
   `${MONICA_PARAMETERS}/soil/` overrides.
 - **Housekeeping:** the Amazirh paper is cited by DOI (not open access, not in the repo); the C++ repo's run
   leftovers are deleted.
+- **Booleans:** one naming rule, flat with `use_` (`plan-booleans.md`); the old
+  names are still read.

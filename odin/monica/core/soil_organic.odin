@@ -67,7 +67,7 @@ Soil_Organic :: struct {
 	// below 0.001.
 	incorporation: bool,
 
-	// mineral_n_as_rates (soil_mineral_n.odin): the processes' demands and
+	// use_mineral_n_as_rates (soil_mineral_n.odin): the processes' demands and
 	// the actual rates after limiting, per layer of the whole column, and the
 	// day's largest mass-balance error [kg N m-3].
 	mineral_n_demand:        Mineral_N_Rates,
@@ -112,7 +112,7 @@ make_soil_organic :: proc(
 	resize(&so.som_fast_input, nools)
 	resize(&so.som_fast_delta, nools)
 	resize(&so.som_slow_delta, nools)
-	if params.mineral_n_as_rates {
+	if params.use_mineral_n_as_rates {
 		so.mineral_n_demand = make_mineral_n_rates(len(sc.layers))
 		so.mineral_n_actual = make_mineral_n_rates(len(sc.layers))
 	}
@@ -207,7 +207,7 @@ work_arrays :: proc(so: ^Soil_Organic, $count: int, n: int) -> (arrays: [count][
 }
 
 // C++: void monica::soilorganic::foUrea(SoilOrganic*)
-// `rates` non-nil (mineral_n_as_rates): records hydrolysis and the NH3
+// `rates` non-nil (use_mineral_n_as_rates): records hydrolysis and the NH3
 // volatilisation as demands instead of changing the pools; both then see the
 // start-of-step NH4.
 soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
@@ -365,7 +365,7 @@ soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 // variables here too, never touching `so.aom_fast_delta_sum`/
 // `so.aom_slow_delta_sum`.
 //
-// `rates` non-nil (mineral_n_as_rates): records net mineralisation and the
+// `rates` non-nil (use_mineral_n_as_rates): records net mineralisation and the
 // immobilisation from NH4 and NO3 as demands instead of changing the pools.
 // The C pools' deltas are the same either way.
 soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
@@ -431,13 +431,13 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
 		tod :=
-			params.enable_kaiteew_temperature_on_decomposition ? soil_organic_temp_on_decompostion_kaiteew(so, layi.temperature, params.q10_factor, params.temperature_decomposition_optimal) : soil_organic_temp_on_decompostion(so, layi.temperature) // prev code
+			params.use_kaiteew_temperature_on_decomposition ? soil_organic_temp_on_decompostion_kaiteew(so, layi.temperature, params.q10_factor, params.temperature_decomposition_optimal) : soil_organic_temp_on_decompostion(so, layi.temperature) // prev code
 
 		mod_ :=
-			params.enable_kaiteew_moisture_on_decomposition ? soil_organic_moist_on_decompostion_kaiteew(so, layi.moisture, layi.pore_volume, params.moisture_decomposition_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
+			params.use_kaiteew_moisture_on_decomposition ? soil_organic_moist_on_decompostion_kaiteew(so, layi.moisture, layi.pore_volume, params.moisture_decomposition_optimal) : soil_organic_moist_on_decompostion(so, soil_moisture_pf(layi)) // prev code
 
 		cod :=
-			params.enable_kaiteew_clay_on_decomposition ? soil_organic_clay_on_decompostion_kaiteew(so, layi.clay, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.clay, params.limit_clay_effect) // prev code
+			params.use_kaiteew_clay_on_decomposition ? soil_organic_clay_on_decompostion_kaiteew(so, layi.clay, params.limit_clay_effect) : soil_organic_clay_on_decompostion(so, layi.clay, params.limit_clay_effect) // prev code
 
 		som_slow_dec_coeff[i] = som_slow_dec_coeff_standard * tod * mod_
 		som_fast_dec_coeff[i] = som_fast_dec_coeff_standard * tod * mod_
@@ -1026,7 +1026,7 @@ soil_organic_volatilisation :: proc(
 		}
 
 		// update NH4 content of top soil layer with volatilisation balance
-		// (mineral_n_as_rates: recorded as the demand, limited by the owner,
+		// (use_mineral_n_as_rates: recorded as the demand, limited by the owner,
 		// which also keeps NH4 from going negative - the cap above compares
 		// kg m-3 with kg m-2)
 		if rates != nil {
@@ -1691,7 +1691,7 @@ soil_organic_net_ecosystem_exchange :: proc(
 // `crop`: the crop's NPP (crop_to_soil.odin), instead of the C++'s
 // `cropModule ? cropModule->vc_NetPrimaryProduction : 0`.
 //
-// The in-place path (the C++'s). With `mineral_n_as_rates` the general step
+// The in-place path (the C++'s). With `use_mineral_n_as_rates` the general step
 // calls soil_n_step_as_rates (soil_mineral_n.odin) instead, which uses the
 // two halves below.
 soil_organic_step :: proc(
@@ -1733,7 +1733,7 @@ soil_organic_n_processes :: proc(
 	}
 }
 
-// mineral_n_as_rates: the reported process rates and sums from the actual
+// use_mineral_n_as_rates: the reported process rates and sums from the actual
 // (limited) rates instead of the demands soil_organic_n_processes left.
 soil_organic_take_actual_rates :: proc(so: ^Soil_Organic, actual: ^Mineral_N_Rates) {
 	sc := so.soil_column

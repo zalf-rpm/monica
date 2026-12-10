@@ -85,20 +85,20 @@ In: `parameters.simulation`
 | name | value | unit | old names |
 |---|---|---|---|
 | `automatic_irrigation_parameters` | [Auto Irrigation](#auto-irrigation) |  | `AutoIrrigationParams`, `auto_irrigation_params` |
-| `emergence_flooding_control_on` | true/false |  | `EmergenceFloodingControlOn` |
-| `emergence_moisture_control_on` | true/false |  | `EmergenceMoistureControlOn` |
 | `evapotranspiration_method` | text: `"FAO-56-Dual"` (the dual Kc method) or `"Penman-Monteith"` (default) |  | `evapotranspiration-method` |
-| `frost_kill_on` | true/false |  | `FrostKillOn` |
 | `n_min_fertilizer` | [Mineral Fertilizer](#mineral-fertilizer) |  | `NMinFertiliserPartition`, `n_min_fertilizer_partition` |
 | `n_min_fertilizing_doy` | whole number |  | `JulianDayAutomaticFertilising`, `julian_day_automatic_fertilizing` |
 | `n_min_parameters` | [NMin Application](#nmin-application) |  | `NMinUserParams`, `n_min_user_params` |
-| `nitrogen_response_on` | true/false |  | `NitrogenResponseOn` |
 | `serialized_state` | [Serialized State](#serialized-state) |  | `serializedMonicaState`, `serialized_monica_state` |
 | `use_automatic_harvest_trigger` | true/false |  | `UseAutomaticHarvestTrigger` |
 | `use_automatic_irrigation` | true/false |  | `UseAutomaticIrrigation` |
+| `use_emergence_flooding_control` | true/false |  | `EmergenceFloodingControlOn`, `emergence_flooding_control_on` |
+| `use_emergence_moisture_control` | true/false |  | `EmergenceMoistureControlOn`, `emergence_moisture_control_on` |
+| `use_frost_kill` | true/false |  | `FrostKillOn`, `frost_kill_on` |
 | `use_n_min_fertilizing` | true/false |  | `UseNMinMineralFertilisingMethod`, `use_n_min_mineral_fertilizing_method` |
+| `use_nitrogen_response` | true/false |  | `NitrogenResponseOn`, `nitrogen_response_on` |
 | `use_secondary_yields` | true/false |  | `UseSecondaryYields` |
-| `water_deficit_response_on` | true/false |  | `WaterDeficitResponseOn` |
+| `use_water_deficit_response` | true/false |  | `WaterDeficitResponseOn`, `water_deficit_response_on` |
 
 ## Auto Irrigation
 
@@ -321,15 +321,7 @@ In: `parameters.crop_module`
 
 | name | value | unit | old names |
 |---|---|---|---|
-| `adjust_root_depth_for_soil_properties` | true/false |  | `AdjustRootDepthForSoilProps`, `adjust_root_depth_for_soil_props` |
 | `canopy_reflection_coefficient` | number | 0-1 | `CanopyReflectionCoefficient` |
-| `disable_daily_root_biomass_to_soil` | true/false |  | `__disable_daily_root_biomass_to_soil__` |
-| `enable_hourly_fvcb_photosynthesis` | true/false |  | `__enable_hourly_FvCB_photosynthesis__` |
-| `enable_pasw_root_penetration` | true/false |  | `__enable_PASW_root_penetration__` |
-| `enable_phenology_wang_engel_temperature_response` | true/false |  | `__enable_Phenology_WangEngelTemperatureResponse__` |
-| `enable_photosynthesis_wang_engel_temperature_response` | true/false |  | `__enable_Photosynthesis_WangEngelTemperatureResponse__` |
-| `enable_t_response_leaf_expansion` | true/false |  | `__enable_T_response_leaf_expansion__` |
-| `enable_vernalization_factor_fix` | true/false |  | `__enable_vernalisation_factor_fix__`, `enable_vernalisation_factor_fix` |
 | `growth_respiration_parameter1` | number | 1 *(guess)* | `GrowthRespirationParameter1` |
 | `growth_respiration_parameter2` | number | °C *(guess)* | `GrowthRespirationParameter2` |
 | `growth_respiration_reduction` | number | 0-1 *(guess)* | `GrowthRespirationRedux`, `growth_respiration_redux` |
@@ -347,6 +339,14 @@ In: `parameters.crop_module`
 | `stomata_conductance_alpha` | number | 1 *(guess)* | `StomataConductanceAlpha` |
 | `time_under_anoxia_threshold` | list of numbers | d | `TimeUnderAnoxiaThreshold` |
 | `tortuosity` | number | 1 *(guess)* | `Tortuosity` |
+| `use_daily_root_biomass_to_soil` | true/false |  | `__disable_daily_root_biomass_to_soil__` (inverted), `disable_daily_root_biomass_to_soil` (inverted) |
+| `use_hourly_fvcb_photosynthesis` | true/false |  | `__enable_hourly_FvCB_photosynthesis__`, `enable_hourly_fvcb_photosynthesis` |
+| `use_pasw_root_penetration` | true/false |  | `__enable_PASW_root_penetration__`, `enable_pasw_root_penetration` |
+| `use_root_depth_adjusted_to_soil` | true/false |  | `AdjustRootDepthForSoilProps`, `adjust_root_depth_for_soil_props`, `adjust_root_depth_for_soil_properties` |
+| `use_temperature_response_of_leaf_expansion` | true/false |  | `__enable_T_response_leaf_expansion__`, `enable_t_response_leaf_expansion` |
+| `use_vernalization_factor_fix` | true/false |  | `__enable_vernalisation_factor_fix__`, `enable_vernalisation_factor_fix`, `enable_vernalization_factor_fix` |
+| `use_wang_engel_temperature_response_in_phenology` | true/false |  | `__enable_Phenology_WangEngelTemperatureResponse__`, `enable_phenology_wang_engel_temperature_response` |
+| `use_wang_engel_temperature_response_in_photosynthesis` | true/false |  | `__enable_Photosynthesis_WangEngelTemperatureResponse__`, `enable_photosynthesis_wang_engel_temperature_response` |
 
 ## Environment
 
@@ -375,12 +375,9 @@ In: `parameters.soil_moisture`
 |---|---|---|---|
 | `correction_rain` | number | 1 | `CorrectionRain` |
 | `correction_snow` | number | 1 | `CorrectionSnow` |
-| `dual_kc_without_crop` | true/false |  |  |
 | `evaporation_zeta` | number | 1 *(guess)* | `EvaporationZeta` |
 | `groundwater_discharge` | number | 1 *(guess)* | `GroundwaterDischarge` |
-| `hermes_reducer_with_dual_kc` | true/false |  |  |
 | `hydraulic_conductivity_reduction` | number | 0-1 | `HydraulicConductivityRedux`, `hydraulic_conductivity_redux` |
-| `infiltration_by_depth` | true/false |  | `InfiltrationByDepth` |
 | `infiltration_depth` | number | m | `InfiltrationDepth` |
 | `kc_factor_without_crop` | number | 1 | `KcFactor`, `kc_factor` |
 | `max_percolation_rate` | number | mm d-1 | `MaxPercolationRate` |
@@ -388,7 +385,6 @@ In: `parameters.soil_moisture`
 | `maximum_evaporation_impact_depth` | number | layer# *(guess)* | `MaximumEvaporationImpactDepth` |
 | `moisture_init_value` | number | 0-1 *(guess)* | `MoistureInitValue` |
 | `new_snow_density_min` | number | kg L-1 *(guess)* | `NewSnowDensityMin` |
-| `pond_evaporation_by_coverage` | true/false |  | `PondEvaporationByCoverage` |
 | `refreeze_parameter1` | number | 1 *(guess)* | `RefreezeParameter1` |
 | `refreeze_parameter2` | number | 1 *(guess)* | `RefreezeParameter2` |
 | `refreeze_temperature` | number | °C | `RefreezeTemperature` |
@@ -401,7 +397,11 @@ In: `parameters.soil_moisture`
 | `snow_retention_capacity_min` | number | 0-1 *(guess)* | `SnowRetentionCapacityMin` |
 | `surface_roughness` | number | m *(guess)* | `SurfaceRoughness` |
 | `temperature_limit_for_liquid_water` | number | °C | `TemperatureLimitForLiquidWater` |
-| `texture_kr` | true/false |  |  |
+| `use_dual_kc_without_crop` | true/false |  | `dual_kc_without_crop` |
+| `use_hermes_reducer_with_dual_kc` | true/false |  | `hermes_reducer_with_dual_kc` |
+| `use_infiltration_by_depth` | true/false |  | `InfiltrationByDepth`, `infiltration_by_depth` |
+| `use_pond_evaporation_by_coverage` | true/false |  | `PondEvaporationByCoverage`, `pond_evaporation_by_coverage` |
+| `use_texture_kr` | true/false |  | `texture_kr` |
 | `xsa_critical_soil_moisture` | number | 1 *(guess)* | `XSACriticalSoilMoisture` |
 
 ## Soil Temperature
@@ -450,9 +450,6 @@ In: `parameters.soil_organic`
 | `denit1` | number | 1 *(guess)* | `Denit1` |
 | `denit2` | number | 1 *(guess)* | `Denit2` |
 | `denit3` | number | 1 *(guess)* | `Denit3` |
-| `enable_kaiteew_clay_on_decomposition` | true/false |  | `__enable_kaiteew_ClayOnDecompostion__`, `enable_kaiteew_clay_on_decompostion` |
-| `enable_kaiteew_moisture_on_decomposition` | true/false |  | `__enable_kaiteew_MoistOnDecompostion__`, `enable_kaiteew_moist_on_decompostion` |
-| `enable_kaiteew_temperature_on_decomposition` | true/false |  | `__enable_kaiteew_TempOnDecompostion__`, `enable_kaiteew_temp_on_decompostion` |
 | `hydrolysis_km` | number | mol L-1 *(guess)* | `HydrolysisKM` |
 | `hydrolysis_p1` | number | 1 *(guess)* | `HydrolysisP1` |
 | `hydrolysis_p2` | number | 1 *(guess)* | `HydrolysisP2` |
@@ -461,7 +458,6 @@ In: `parameters.soil_organic`
 | `inhibitor_nh3` | number | kgN m-3 | `Inhibitor_NH3` |
 | `limit_clay_effect` | number | kg kg-1 | `LimitClayEffect` |
 | `max_mineralization_depth` | number | m | `MaxMineralisationDepth`, `max_mineralisation_depth` |
-| `mineral_n_as_rates` | true/false |  | `MineralNAsRates` |
 | `moisture_decomposition_optimal` | number | 0-1 | `MoistureDecOptimal`, `moisture_dec_optimal` |
 | `n2o_production_rate` | number | d-1 | `N2OProductionRate` |
 | `nitrite_oxidation_rate_coeff_standard` | number | d-1 | `NitriteOxidationRateCoeffStandard` |
@@ -484,6 +480,10 @@ In: `parameters.soil_organic`
 | `stics` | [Stics](#stics) |  |  |
 | `temperature_decomposition_optimal` | number | °C | `TempDecOptimal`, `temp_dec_optimal` |
 | `transport_rate_coeff` | number | d-1 | `TransportRateCoeff` |
+| `use_kaiteew_clay_on_decomposition` | true/false |  | `__enable_kaiteew_ClayOnDecompostion__`, `enable_kaiteew_clay_on_decompostion`, `enable_kaiteew_clay_on_decomposition` |
+| `use_kaiteew_moisture_on_decomposition` | true/false |  | `__enable_kaiteew_MoistOnDecompostion__`, `enable_kaiteew_moist_on_decompostion`, `enable_kaiteew_moisture_on_decomposition` |
+| `use_kaiteew_temperature_on_decomposition` | true/false |  | `__enable_kaiteew_TempOnDecompostion__`, `enable_kaiteew_temp_on_decompostion`, `enable_kaiteew_temperature_on_decomposition` |
+| `use_mineral_n_as_rates` | true/false |  | `MineralNAsRates`, `mineral_n_as_rates` |
 
 ## Stics
 
@@ -629,7 +629,7 @@ With the keys of every [Workstep](#workstep).
 | `layer` | whole number | layer# *(guess)* | `incorporateIntoLayerNo`, `incorporate_into_layer_no` |
 | `leaf` | [Harvest Organ](#harvest-organ) |  | `Leaf` |
 | `max_residue_recover_fraction` | number | 0-1 | `max-residue-recover-fraction` |
-| `opt_carbon_conservation` | true/false |  | `opt-carbon-conservation` |
+| `optimize_carbon_conservation` | true/false |  | `opt-carbon-conservation`, `opt_carbon_conservation` |
 | `organic_fertilizer_heq` | number | Heq tDM-1 *(guess)* | `organic-fertilizer-heq` |
 | `residue_heq` | number | Heq tDM-1 *(guess)* | `residue-heq` |
 | `shoot` | [Harvest Organ](#harvest-organ) |  | `Shoot` |
@@ -657,7 +657,7 @@ With the keys of every [Workstep](#workstep).
 | `max_precip_current_day` | number | mm | `max-curr-day-precip`, `max_current_day_precip_sum` |
 | `max_residue_recover_fraction` | number | 0-1 | `max-residue-recover-fraction` |
 | `min_asw` | number | 0-1 | `min-%-asw`, `min_percent_asw` |
-| `opt_carbon_conservation` | true/false |  | `opt-carbon-conservation` |
+| `optimize_carbon_conservation` | true/false |  | `opt-carbon-conservation`, `opt_carbon_conservation` |
 | `organic_fertilizer_heq` | number | Heq tDM-1 *(guess)* | `organic-fertilizer-heq` |
 | `residue_heq` | number | Heq tDM-1 *(guess)* | `residue-heq` |
 | `shoot` | [Harvest Organ](#harvest-organ) |  | `Shoot` |
@@ -713,7 +713,7 @@ With the keys of every [Workstep](#workstep).
 |---|---|---|---|
 | `amount` | number | kgFM ha-1 |  |
 | `fertilizer` | [Organic Fertilizer](#organic-fertilizer) |  | `parameters` |
-| `incorporation` | true/false |  |  |
+| `incorporate` | true/false |  | `incorporation` |
 | `layer` | whole number | layer# *(guess)* | `incorporateIntoLayerNo`, `incorporate_into_layer_no` |
 
 ## Tillage
@@ -837,15 +837,15 @@ In: [Crop Module](#crop-module) `intercropping`
 
 | name | value | unit | old names |
 |---|---|---|---|
-| `auto_ph_reduction` | true/false |  | `auto_PHredux`, `auto_ph_redux` |
 | `dvs_ph_reduction` | number |  | `DVS_PHr`, `dvs_ph_redux` |
-| `is_intercropping` | true/false |  |  |
 | `k_s` | number | 1 *(guess)* |  |
 | `k_t` | number | 1 *(guess)* |  |
 | `ph_reduction` | number | 0-1 *(guess)* | `PHredux`, `ph_redux` |
 | `reader_sr` | text |  |  |
-| `sequential_water_use` | true/false |  |  |
-| `two_way_sync` | true/false |  |  |
+| `use_auto_ph_reduction` | true/false |  | `auto_PHredux`, `auto_ph_redux`, `auto_ph_reduction` |
+| `use_intercropping` | true/false |  | `is_intercropping` |
+| `use_sequential_water_use` | true/false |  | `sequential_water_use` |
+| `use_two_way_sync` | true/false |  | `two_way_sync` |
 | `writer_sr` | text |  |  |
 
 ## Harvest Organ

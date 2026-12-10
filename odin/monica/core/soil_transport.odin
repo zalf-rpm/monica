@@ -79,7 +79,7 @@ make_soil_transport :: proc(
 // `crop`: the crop's N uptake per layer (crop_to_soil.odin), instead of the
 // C++'s read through the crop module.
 //
-// The in-place path (the C++'s). With `mineral_n_as_rates` deposition and
+// The in-place path (the C++'s). With `use_mineral_n_as_rates` deposition and
 // crop uptake are demands on the soil mineral N owner (soil_mineral_n.odin),
 // which uses soil_transport_prepare/_deposition_rate/_set_no3_aq/_transport.
 soil_transport_step :: proc(st: ^Soil_Transport, crop: Crop_To_Soil) {
@@ -157,7 +157,7 @@ soil_transport_deposition_rate :: proc(st: ^Soil_Transport) -> f64 {
 	return daily_n_deposition / (10000.0 * st.soil_column.layers[0].thickness)
 }
 
-// mineral_n_as_rates: the solute NO3 concentration from the soil NO3 after
+// use_mineral_n_as_rates: the solute NO3 concentration from the soil NO3 after
 // the owner applied the day's rates (n_uptake does this in place).
 soil_transport_set_no3_aq :: proc(st: ^Soil_Transport) {
 	for i in 0 ..< len(st.soil_column.layers) {

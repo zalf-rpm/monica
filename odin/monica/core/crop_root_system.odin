@@ -40,8 +40,8 @@ Root_System_In :: struct {
 	number_of_organic_layers:           int `unit:"" src:"soil"`,
 	impenetrable_layer_depth:           f64 `unit:"m" src:"site"`,
 	max_effective_rooting_depth:        f64 `unit:"m" src:"site"`,
-	enable_pasw_root_penetration:       bool `unit:"" src:"crop module parameters"`,
-	disable_daily_root_biomass_to_soil: bool `unit:"" src:"crop module parameters"`,
+	use_pasw_root_penetration:       bool `unit:"" src:"crop module parameters"`,
+	use_daily_root_biomass_to_soil: bool `unit:"" src:"crop module parameters"`,
 }
 
 // The second part of the C++ fcCropDryMatter. Returns the day's dead root
@@ -75,7 +75,7 @@ root_system_step :: proc(
 
 	layer_index_below_rooting_depth := min(r.rooting_layers, nols - 1)
 	available_water_percentage := 0.0
-	if input.enable_pasw_root_penetration {
+	if input.use_pasw_root_penetration {
 		// In case of drought stress the root will grow deeper
 		available_water :=
 			input.soil_layers[layer_index_below_rooting_depth].field_capacity -
@@ -135,7 +135,7 @@ root_system_step :: proc(
 	} else {
 		root_penetration_rate = species_ps.root_penetration_rate
 	}
-	if input.enable_pasw_root_penetration {
+	if input.use_pasw_root_penetration {
 		if available_water_percentage <= 0.25 {
 			root_penetration_rate =
 				min(1.0, 4 * available_water_percentage) * root_penetration_rate
@@ -178,7 +178,7 @@ root_system_step :: proc(
 
 	// calculate the distribution of dead root biomass (for later addition
 	// into AOM pools in soil-organic)
-	if !input.disable_daily_root_biomass_to_soil {
+	if input.use_daily_root_biomass_to_soil {
 		dead_roots = dead_roots_per_layer(
 			input.dead_root_biomass,
 			root_density_factor_sum,

@@ -481,7 +481,7 @@ Harvest_Spec :: struct {
 
 // C++: struct HarvestData::OptCarbonManagementData
 Harvest_Opt_Carbon_Management_Data :: struct {
-	opt_carbon_conservation:      bool,
+	optimize_carbon_conservation:      bool,
 	crop_impact_on_humus_balance: f64 `unit:"Heq ha-1" unit_guess:"medium"`,
 	max_residue_recover_fraction: f64 `unit:"0-1" unit_guess:"high"`, // C++ in-class default: 1
 	crop_usage:                   Harvest_Crop_Usage, // C++ in-class default: biomassProduction
@@ -536,7 +536,7 @@ monica_model_harvest_current_crop :: proc(
 		delete(roots)
 
 		if exported && len(spec.organ_to_spec_val) == 0 {
-			if opt_carb_mgmt_data.opt_carbon_conservation {
+			if opt_carb_mgmt_data.optimize_carbon_conservation {
 				residue_biomass := get_residue_biomass(cm, false, -1)
 				// kg ha-1, secondary yield is ignored with this approach
 				crop_contrib_to_humus := opt_carb_mgmt_data.crop_impact_on_humus_balance
@@ -866,7 +866,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		sunshine_hours = sunhours,
 	)
 
-	if model.soil_organic.mod_params.mineral_n_as_rates {
+	if model.soil_organic.mod_params.use_mineral_n_as_rates {
 		soil_n_step_as_rates(
 			&model.soil_organic,
 			&model.soil_transport,

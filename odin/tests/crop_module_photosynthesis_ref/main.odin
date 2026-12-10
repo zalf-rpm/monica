@@ -175,7 +175,7 @@ day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
+				use_temperature_response_of_leaf_expansion = cm.mod_params.use_temperature_response_of_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -345,7 +345,7 @@ main :: proc() {
 	// === Scenario B: real wheat, hourly FvCB forced on, rooted ===
 	{
 		hourly_crop_mod_params := cpp.crop_params
-		hourly_crop_mod_params.enable_hourly_fvcb_photosynthesis = true
+		hourly_crop_mod_params.use_hourly_fvcb_photosynthesis = true
 
 		cm := core.make_crop_module(
 			&sc,

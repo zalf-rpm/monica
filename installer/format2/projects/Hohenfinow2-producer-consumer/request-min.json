@@ -16,12 +16,12 @@
   "parameters": {
     "simulation": {
       "use_secondary_yields": true,
-      "nitrogen_response_on": true,
-      "water_deficit_response_on": true,
-      "emergence_moisture_control_on": false,
-      "emergence_flooding_control_on": false
+      "use_nitrogen_response": true,
+      "use_water_deficit_response": true,
+      "use_emergence_moisture_control": false,
+      "use_emergence_flooding_control": false
     },
-    "crop_module": {"include": "general/crop.json", "override": {"enable_vernalization_factor_fix": true}},
+    "crop_module": {"include": "general/crop.json", "override": {"use_vernalization_factor_fix": true}},
     "environment": {"include": "general/environment.json", "override": {"leaching_depth": [2.0, "m"], "wind_speed_height": [2.5, "m"]}}
   },
   "library": {
@@ -70,7 +70,7 @@
           "after": "Harvest",
           "amount": [15000, "kgFM ha-1"],
           "fertilizer": "CAM",
-          "incorporation": true
+          "incorporate": true
         }
       ]
     }

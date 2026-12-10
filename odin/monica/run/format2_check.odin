@@ -138,7 +138,7 @@ FIELD_ALIASES := [?]struct {
 	{.Intercropping, "k_t", "intercropping_k_t"},
 	{.Intercropping, "ph_reduction", "intercropping_ph_reduction"},
 	{.Intercropping, "dvs_ph_reduction", "intercropping_dvs_ph_reduction"},
-	{.Intercropping, "auto_ph_reduction", "intercropping_auto_ph_reduction"},
+	{.Intercropping, "use_auto_ph_reduction", "intercropping_auto_ph_reduction"},
 	{.Intercropping, "reader_sr", "intercropping_reader_sr"},
 	{.Intercropping, "writer_sr", "intercropping_writer_sr"},
 	{.Serialized_Load, "at_start", "load_serialized_monica_state_at_start"},

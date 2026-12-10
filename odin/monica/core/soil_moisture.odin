@@ -230,10 +230,10 @@ soil_moisture_step :: proc(
 	calc_soil_frost(&sm.frost_component, avg_air_temp_deg_c, sm.snow_component.snow_depth)
 
 	// calculates infiltration of water from surface
-	// NOTE(deviation): with infiltration_by_depth, what went straight into the
+	// NOTE(deviation): with use_infiltration_by_depth, what went straight into the
 	// layers below the top one (see infiltration)
 	deep_fill: []f64
-	if sm.mod_params.infiltration_by_depth {
+	if sm.mod_params.use_infiltration_by_depth {
 		deep_fill = make([]f64, sm.no_of_soil_layers, context.temp_allocator)
 	}
 	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill)
@@ -248,7 +248,7 @@ soil_moisture_step :: proc(
 
 	// the water that went straight into deeper layers passed the upper
 	// boundaries of the layers it went to (soil transport moves solutes with it)
-	if sm.mod_params.infiltration_by_depth {
+	if sm.mod_params.use_infiltration_by_depth {
 		passed := 0.0
 		for j := len(deep_fill) - 1; j >= 1; j -= 1 {
 			passed += deep_fill[j]
@@ -309,7 +309,7 @@ infiltration_layers :: proc(sm: ^Soil_Moisture) -> int {
 
 // C++: void monica::soilmoisture::infiltration(SoilMoisture*, double)
 //
-// NOTE(deviation): with mod_params.infiltration_by_depth the infiltration is
+// NOTE(deviation): with mod_params.use_infiltration_by_depth the infiltration is
 // limited by the free pore space down to infiltration_depth instead of the top
 // layer's, the moisture deficit is the mean over that depth, and the water
 // fills these layers from the top; deep_fill gets what went into each layer
@@ -331,7 +331,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 	sm.soil_moisture_deficit = (scl_0.pore_volume - scl_0.moisture) / scl_0.pore_volume
 	// the free pore space the day's infiltration may fill [mm]
 	free_pore_space := (scl_0.pore_volume - scl_0.moisture) * 1000.0 * sm.layer_thickness
-	by_depth := sm.mod_params.infiltration_by_depth
+	by_depth := sm.mod_params.use_infiltration_by_depth
 	n_inf := 1
 	if by_depth {
 		n_inf = infiltration_layers(sm)
@@ -810,7 +810,7 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 //        double, double)
 //
 // kcb and crop_height: the crop's (the C++ reads them from the crop module);
-// 0 and 0 for bare soil (dual_kc_without_crop, not in the C++).
+// 0 and 0 for bare soil (use_dual_kc_without_crop, not in the C++).
 // daily_sum_irrigation_water stands in for `sm->monica.dailySumIrrigationWater`
 // - see the package comment.
 dual_kc_precomputation :: proc(
@@ -912,7 +912,7 @@ dual_kc_precomputation :: proc(
 
 	// --- Kr: evaporation reduction coefficient (FAO-56 §8.3) ---
 	kr := 1.0
-	if sm.mod_params.texture_kr && scl_0.sand >= 0.0 && scl_0.clay >= 0.0 {
+	if sm.mod_params.use_texture_kr && scl_0.sand >= 0.0 && scl_0.clay >= 0.0 {
 		kr = texture_kr(swc0, scl_0.pore_volume, scl_0.sand, scl_0.clay)
 	} else if de > rew {
 		if (tew - rew) > 0.0 {
@@ -1064,11 +1064,11 @@ evapotranspiration :: proc(
 	}
 
 	// the share of the soil evaporation left once standing water has evaporated
-	// (pond_evaporation_by_coverage; 1 otherwise)
+	// (use_pond_evaporation_by_coverage; 1 otherwise)
 	soil_evaporation_share := 1.0
 
 	if potential_evapotranspiration > 0.0 {
-		if sc.surface_water_storage > 0.0 && sm.mod_params.pond_evaporation_by_coverage {
+		if sc.surface_water_storage > 0.0 && sm.mod_params.use_pond_evaporation_by_coverage {
 			// NOTE(deviation): the standing water takes the soil's place, not the
 			// crop's: it gets the share of the potential that reaches the ground,
 			// as open water (Kc 1.1, capped); the soil evaporates only from what
@@ -1115,16 +1115,16 @@ evapotranspiration :: proc(
 			// -----------------------------------------------------------------
 			// FAO-56 Dual Kc pathway - precompute potential soil evaporation
 			// (E_pot) using the Ke coefficient. Runs ONLY when dualKcMethod is
-			// enabled and a crop has emerged (or, with dual_kc_without_crop, on
+			// enabled and a crop has emerged (or, with use_dual_kc_without_crop, on
 			// every day). Otherwise the Single Kc loop runs unchanged.
 			// -----------------------------------------------------------------
 			e_pot_dual_kc := 0.0
 			crop_emerged := developmental_stage > 0 && crop.has_crop
-			// NOTE(deviation): dual_kc_without_crop - also bare soil and a sown crop
+			// NOTE(deviation): use_dual_kc_without_crop - also bare soil and a sown crop
 			// (Kcb 0, no height); the C++ only with an emerged crop
 			use_dual_kc :=
 				dual_kc_method &&
-				(crop_emerged || (developmental_stage <= 0 && sm.mod_params.dual_kc_without_crop))
+				(crop_emerged || (developmental_stage <= 0 && sm.mod_params.use_dual_kc_without_crop))
 			if use_dual_kc {
 				e_pot_dual_kc = dual_kc_precomputation(
 					sm,
@@ -1149,9 +1149,9 @@ evapotranspiration :: proc(
 					sm.soil_coverage,
 					potential_evapotranspiration,
 				)
-				// NOTE(deviation): hermes_reducer_with_dual_kc off - Kr alone reduces the
+				// NOTE(deviation): use_hermes_reducer_with_dual_kc off - Kr alone reduces the
 				// dual Kc's soil evaporation for a dry soil
-				if use_dual_kc && !sm.mod_params.hermes_reducer_with_dual_kc {
+				if use_dual_kc && !sm.mod_params.use_hermes_reducer_with_dual_kc {
 					e_reducer_1 = 1.0
 				}
 
@@ -1207,7 +1207,7 @@ evapotranspiration :: proc(
 
 					// Transpiration is capped in case potential ET after surface
 					// and interception evaporation has occurred on same day
-					// NOTE(deviation): never with pond_evaporation_by_coverage, whose
+					// NOTE(deviation): never with use_pond_evaporation_by_coverage, whose
 					// branch above leaves evaporation_from_surface false, so the crop's
 					// transpiration stays
 					if evaporation_from_surface {
@@ -1216,7 +1216,7 @@ evapotranspiration :: proc(
 					}
 				} else {
 					// no vegetation present - Single Kc / bare soil (or the dual Kc with
-					// dual_kc_without_crop)
+					// use_dual_kc_without_crop)
 					if snow_depth > 0.0 {
 						sm.evaporation[i_layer] = 0.0
 					} else if use_dual_kc {

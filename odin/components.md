@@ -174,8 +174,8 @@ Input `Phenology_In`:
 | `storage_organ` | `int` |  | crop parameters |  |  |
 | `number_of_developmental_stages` | `int` |  | crop parameters |  |  |
 | `time_step` | `f64` | d |  |  |  |
-| `emergence_moisture_control_on` | `bool` |  | simulation parameters |  |  |
-| `emergence_flooding_control_on` | `bool` |  | simulation parameters |  |  |
+| `use_emergence_moisture_control` | `bool` |  | simulation parameters |  |  |
+| `use_emergence_flooding_control` | `bool` |  | simulation parameters |  |  |
 | `enable_wang_engel_temperature_response` | `bool` |  | crop module parameters |  |  |
 
 Input `Vernalisation_In`:
@@ -218,7 +218,7 @@ Input `Canopy_Growth_In`:
 | `current_temperature_sum` | `[]f64` | °C d | Phenology |  | per stage |
 | `leaf_growth_increment` | `f64` | kgDM ha-1 | Growth | yes |  |
 | `leaf_senescence_increment` | `f64` | kgDM ha-1 | Growth | yes |  |
-| `enable_t_response_leaf_expansion` | `bool` |  | crop module parameters |  |  |
+| `use_temperature_response_of_leaf_expansion` | `bool` |  | crop module parameters |  |  |
 | `time_step` | `f64` | d |  |  |  |
 
 Input `Canopy_Kc_In`:
@@ -283,7 +283,7 @@ Input `Photosynthesis_In`:
 | `cutting_delay` | `int` | d | Management |  |  |
 | `transplant_efficiency` | `f64` | 0-1 | Management |  |  |
 | `no_of_organs` | `int` |  | crop parameters |  |  |
-| `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
+| `use_water_deficit_response` | `bool` |  | simulation parameters |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  | for the O3 uptake |
 
 ## O3
@@ -314,7 +314,7 @@ Input `O3_Hourly_In`:
 | `relative_total_development` | `f64` | 0-1 | Phenology |  |  |
 | `temperature_sum_to_flowering` | `f64` | °C d | Phenology |  |  |
 | `total_temperature_sum` | `f64` | °C d | Phenology |  |  |
-| `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
+| `use_water_deficit_response` | `bool` |  | simulation parameters |  |  |
 
 ## Voc
 
@@ -434,7 +434,7 @@ Input `N_Status_In`:
 | `belowground_biomass` | `f64` | kgDM ha-1 | Growth | yes |  |
 | `n_concentration_aboveground_biomass` | `f64` | kgN kgDM-1 | N_Uptake | yes |  |
 | `n_concentration_root` | `f64` | kgN kgDM-1 | N_Uptake | yes |  |
-| `nitrogen_response_on` | `bool` |  | simulation parameters |  |  |
+| `use_nitrogen_response` | `bool` |  | simulation parameters |  |  |
 
 ## Growth
 
@@ -525,8 +525,8 @@ Input `Root_System_In`:
 | `number_of_organic_layers` | `int` |  | soil |  |  |
 | `impenetrable_layer_depth` | `f64` | m | site |  |  |
 | `max_effective_rooting_depth` | `f64` | m | site |  |  |
-| `enable_pasw_root_penetration` | `bool` |  | crop module parameters |  |  |
-| `disable_daily_root_biomass_to_soil` | `bool` |  | crop module parameters |  |  |
+| `use_pasw_root_penetration` | `bool` |  | crop module parameters |  |  |
+| `use_daily_root_biomass_to_soil` | `bool` |  | crop module parameters |  |  |
 
 ## Et0
 
@@ -605,7 +605,7 @@ Input `Water_Uptake_In`:
 | `rooting_layers` | `int` | layer# | Root_System |  |  |
 | `rooting_zone` | `int` | layer# | Root_System |  |  |
 | `transplant_efficiency` | `f64` | 0-1 | Management |  |  |
-| `water_deficit_response_on` | `bool` |  | simulation parameters |  |  |
+| `use_water_deficit_response` | `bool` |  | simulation parameters |  |  |
 | `max_potential_evapotranspiration` | `f64` | mm d-1 | soil moisture parameters |  |  |
 | `max_effective_rooting_depth` | `f64` | m | site |  |  |
 

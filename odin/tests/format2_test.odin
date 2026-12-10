@@ -7,6 +7,7 @@ import "core:os"
 import "core:strings"
 import "core:testing"
 import p "../monica/params"
+import nm "../monica/names"
 import run "../monica/run"
 import jx "../support/jsonx"
 import tl "../support/tools"
@@ -81,7 +82,7 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 			`"mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}`,
 			`"override": {"begin_sensitive_phase_heat_stress": 600}`,
 			`"override": {"leaching_depth": 2}`,
-			`"enable_vernalization_factor_fix": true`,
+			`"use_vernalization_factor_fix": true`,
 			`"globrad": {"from": "Strahlung", "calc": [["/", 100]]}`,
 			`"file": "./out.csv"`,
 			`{"event": "crop", "columns": [["Yield", "LAST"]]}`,
@@ -127,7 +128,7 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 	testing.expect_value(t, jx.string_value(jx.get(sowing_crop, "species"), "name"), "wheat")
 	testing.expect(t, jx.is_object(jx.get(sowing_crop, "residue")))
 	testing.expect(t, jx.is_object(jx.get(ws[1], "fertilizer"))) // AN.json, from the library
-	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "crop_module", "enable_vernalization_factor_fix")))
+	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "crop_module", "use_vernalization_factor_fix")))
 	env_params := jx.get_path(env, "parameters", "environment")
 	testing.expect_value(t, jx.int_value_of(jx.get(env_params, "leaching_depth")), 2)
 	testing.expect_value(t, jx.double_value(env_params, "albedo"), 0.23) // from general/environment.json
@@ -168,16 +169,16 @@ test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
 	for text in ([]string {
 			`{"UseSecondaryYields": false, "NitrogenResponseOn": false,
 			  "serializedMonicaState": {"save": {"atEnd": true, "noOfPreviousDaysSerializedClimateData": 3}}}`,
-			`{"use_secondary_yields": false, "nitrogen_response_on": false,
+			`{"use_secondary_yields": false, "use_nitrogen_response": false,
 			  "serialized_monica_state": {"save": {"at_end": true, "no_of_previous_days_serialized_climate_data": 3}}}`,
-			`{"=": {"UseSecondaryYields": false, "nitrogen_response_on": false},
+			`{"=": {"UseSecondaryYields": false, "use_nitrogen_response": false},
 			  "serializedMonicaState": {"save": {"at_end": true, "noOfPreviousDaysSerializedClimateData": 3}}}`,
 		}) {
 		sp := p.make_simulation_parameters()
 		errs := p.simulation_parameters_merge(&sp, parse(t, text))
 		testing.expectf(t, tl.success(errs), "%v", errs.errors)
 		testing.expectf(t, !sp.use_secondary_yields, "%s", text)
-		testing.expectf(t, !sp.nitrogen_response_on, "%s", text)
+		testing.expectf(t, !sp.use_nitrogen_response, "%s", text)
 		testing.expectf(t, sp.serialize_monica_state_at_end, "%s", text)
 		testing.expect_value(t, sp.no_of_previous_days_serialized_climate_data, 3)
 	}
@@ -228,12 +229,12 @@ test_merges_read_old_and_new_names :: proc(t: ^testing.T) {
 test_nested_names :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	for text in ([]string {
-			`{"intercropping": {"is_intercropping": true, "k_s": 0.5, "PHredux": 0.3, "DVS_PHr": 1.2}}`,
-			`{"intercropping": {"is_intercropping": true, "k_s": 0.5, "ph_redux": 0.3, "dvs_ph_redux": 1.2}}`,
+			`{"intercropping": {"use_intercropping": true, "k_s": 0.5, "PHredux": 0.3, "DVS_PHr": 1.2}}`,
+			`{"intercropping": {"use_intercropping": true, "k_s": 0.5, "ph_redux": 0.3, "dvs_ph_redux": 1.2}}`,
 		}) {
 		cmp := p.make_crop_module_parameters(context.temp_allocator)
 		_ = p.crop_module_parameters_merge(&cmp, parse(t, text))
-		testing.expectf(t, cmp.is_intercropping, "%s", text)
+		testing.expectf(t, cmp.use_intercropping, "%s", text)
 		testing.expect_value(t, cmp.intercropping_k_s, 0.5)
 		testing.expect_value(t, cmp.intercropping_ph_reduction, 0.3)
 		testing.expect_value(t, cmp.intercropping_dvs_ph_reduction, 1.2)
@@ -725,4 +726,33 @@ test_left_out_sets :: proc(t: ^testing.T) {
 value_with_unit :: proc(v: jx.Value, x: f64, unit: string) -> bool {
 	arr, ok := v.(jx.Array)
 	return ok && len(arr) == 2 && jx.is_number(arr[0]) && jx.number_value(arr[0]) == x && jx.string_value_of(arr[1]) == unit
+}
+
+// The true/false keys' names (plan-booleans.md): today's format 2 names are
+// old names now, read with a warning; a negative old name's value is inverted.
+@(test)
+test_boolean_renames :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	doc := parse(t, `{"format": "monica/2", "parameters": {
+		"simulation": {"frost_kill_on": false, "nitrogen_response_on": false},
+		"crop_module": {"disable_daily_root_biomass_to_soil": true, "enable_vernalization_factor_fix": true},
+		"soil_moisture": {"texture_kr": true}}}`)
+	env, errs := run.format2_resolve(doc, "")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	testing.expectf(t, has_message(errs.warnings, "frost_kill_on"), "%v", errs.warnings)
+	sim := jx.get_path(env, "parameters", "simulation")
+	testing.expect(t, jx.is_bool(jx.get(sim, "use_frost_kill")) && !jx.bool_value_of(jx.get(sim, "use_frost_kill")))
+	testing.expect(t, jx.is_bool(jx.get(sim, "use_nitrogen_response")) && !jx.bool_value_of(jx.get(sim, "use_nitrogen_response")))
+	cm := jx.get_path(env, "parameters", "crop_module")
+	testing.expect(t, jx.is_bool(jx.get(cm, "use_daily_root_biomass_to_soil")) && !jx.bool_value_of(jx.get(cm, "use_daily_root_biomass_to_soil")))
+	testing.expect(t, jx.bool_value_of(jx.get(cm, "use_vernalization_factor_fix")))
+	testing.expect(t, jx.bool_value_of(jx.get_path(env, "parameters", "soil_moisture", "use_texture_kr")))
+
+	// the C++ names (today's files) through the merge
+	cmp := p.make_crop_module_parameters(context.allocator)
+	testing.expect(t, cmp.use_daily_root_biomass_to_soil) // the default
+	p.crop_module_parameters_merge(&cmp, nm.to_new(.Crop_Module, parse(t, `{"__disable_daily_root_biomass_to_soil__": true}`)))
+	testing.expect(t, !cmp.use_daily_root_biomass_to_soil)
+	p.crop_module_parameters_merge(&cmp, nm.to_new(.Crop_Module, parse(t, `{"__disable_daily_root_biomass_to_soil__": false}`)))
+	testing.expect(t, cmp.use_daily_root_biomass_to_soil)
 }

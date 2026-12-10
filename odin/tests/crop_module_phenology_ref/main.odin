@@ -175,7 +175,7 @@ phenology_day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
+				use_temperature_response_of_leaf_expansion = cm.mod_params.use_temperature_response_of_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -348,7 +348,7 @@ main :: proc() {
 		synth_crop_params.cultivar_params.min_development_temperature_wang_engel = 0.0
 		synth_crop_params.cultivar_params.opt_development_temperature_wang_engel = 20.0
 		synth_crop_params.cultivar_params.max_development_temperature_wang_engel = 35.0
-		synth_crop_params.enable_vernalization_factor_fix = false
+		synth_crop_params.use_vernalization_factor_fix = false
 		synth_crop_params.species_params.dormancy_start_doy = 6
 		synth_crop_params.species_params.dormancy_end_doy = 3
 		synth_crop_params.cultivar_params.stage_temperature_sum = make(
@@ -372,8 +372,8 @@ main :: proc() {
 		perennial_next_season.cultivar_params.name = "synthetic-next-season"
 
 		synth_crop_mod_params := cpp.crop_params
-		synth_crop_mod_params.enable_phenology_wang_engel_temperature_response = true
-		synth_crop_mod_params.enable_vernalization_factor_fix = true
+		synth_crop_mod_params.use_wang_engel_temperature_response_in_phenology = true
+		synth_crop_mod_params.use_vernalization_factor_fix = true
 
 		cm := core.make_crop_module(
 			&sc,

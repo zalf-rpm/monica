@@ -337,7 +337,7 @@ main :: proc() {
 		v := p.make_crop_parameters()
 		_ = p.crop_parameters_merge(&v, j)
 		dump("merged-Crop-flag-true", p.crop_parameters_to_json(&v, a), a)
-		if val, ok := v.enable_vernalization_factor_fix.?; ok {
+		if val, ok := v.use_vernalization_factor_fix.?; ok {
 			fmt.printf("merged-Crop-flag-true-value\tset:%s\n", val ? "true" : "false")
 		} else {
 			fmt.printf("merged-Crop-flag-true-value\tunset\n")
@@ -348,7 +348,7 @@ main :: proc() {
 		j := parse(`{"species": {"SpeciesName": "x"}, "cultivar": {"CultivarName": "y"}}`, a)
 		v := p.make_crop_parameters()
 		_ = p.crop_parameters_merge(&v, j)
-		if val, ok := v.enable_vernalization_factor_fix.?; ok {
+		if val, ok := v.use_vernalization_factor_fix.?; ok {
 			fmt.printf("merged-Crop-flag-unset-value\tset:%s\n", val ? "true" : "false")
 		} else {
 			fmt.printf("merged-Crop-flag-unset-value\tunset\n")

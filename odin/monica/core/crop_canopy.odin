@@ -146,7 +146,7 @@ Canopy_Growth_In :: struct {
 	current_temperature_sum:          []f64 `unit:"°C d" src:"Phenology"`, // per stage
 	leaf_growth_increment:            f64 `unit:"kgDM ha-1" src:"Growth" lag:"1d"`,
 	leaf_senescence_increment:        f64 `unit:"kgDM ha-1" src:"Growth" lag:"1d"`,
-	enable_t_response_leaf_expansion: bool `unit:"" src:"crop module parameters"`,
+	use_temperature_response_of_leaf_expansion: bool `unit:"" src:"crop module parameters"`,
 	time_step:                        f64 `unit:"d"`,
 }
 
@@ -219,7 +219,7 @@ canopy_green_area :: proc(c: ^Crop_Canopy, ps: ^p.Crop_Parameters, input: Canopy
 	current_temperature_sum := input.current_temperature_sum[stage]
 
 	temp_response_expansion := 1.0
-	if input.enable_t_response_leaf_expansion {
+	if input.use_temperature_response_of_leaf_expansion {
 		// Stage switch T response leaf exp (wheat = 2, maize = -1 (deactivated))
 		if stage + 1 <= ps.species_params.transition_stage_leaf_exp {
 			// Early stages leaf expansion T response

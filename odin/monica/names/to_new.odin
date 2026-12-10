@@ -87,11 +87,27 @@ to_new :: proc(kind: Names_Kind, j: jx.Value, allocator := context.allocator) ->
 	return out
 }
 
-// An old name's value as the new name has it: a number in percent where the
+// An old name's value as the new name has it: true/false inverted for a
+// negative old name (OLD_NAMES_INVERTED); a number in percent where the
 // new name's is a fraction becomes [number, "%"] (which the merges read as
 // percent) - also [number, "unit"] with another unit (the C++ read it as
 // percent whatever the unit); anything else stays as it is.
 old_value :: proc(kind: Names_Kind, key: string, v: jx.Value, allocator := context.allocator) -> jx.Value {
+	for o in OLD_NAMES_INVERTED {
+		if o.kind == kind && o.old == key {
+			if b, is_bool := v.(jx.Boolean); is_bool {
+				return jx.b(!bool(b))
+			}
+			if s, is_str := v.(jx.String); is_str {
+				switch string(s) {
+				case "true", "TRUE", "True":
+					return jx.b(false)
+				case "false", "FALSE", "False":
+					return jx.b(true)
+				}
+			}
+		}
+	}
 	for o in OLD_NAMES_IN_PERCENT {
 		if o.kind != kind || o.old != key {
 			continue

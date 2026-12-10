@@ -91,10 +91,10 @@
     // the ~25 keys MONICA reads - was all of sim.json
     "simulation": {
       "use_secondary_yields": true,
-      "nitrogen_response_on": true,
-      "water_deficit_response_on": true,
-      "emergence_moisture_control_on": true,
-      "emergence_flooding_control_on": true,
+      "use_nitrogen_response": true,
+      "use_water_deficit_response": true,
+      "use_emergence_moisture_control": true,
+      "use_emergence_flooding_control": true,
 
       // MONICA's automatic irrigation
       "use_automatic_irrigation": false,
@@ -221,7 +221,7 @@
         {"date": "1993-05-04", "type": "Sowing", "crop": "SM"},
         {"date": "1993-05-10", "type": "MineralFertilization", "amount": [60, "kgN ha-1"], "fertilizer": "AN"},
         {"date": "1993-09-23", "type": "Harvest"},
-        {"date": "1993-12-16", "type": "OrganicFertilization", "amount": [30000, "kgFM ha-1"], "fertilizer": "CADLM", "incorporation": true},
+        {"date": "1993-12-16", "type": "OrganicFertilization", "amount": [30000, "kgFM ha-1"], "fertilizer": "CADLM", "incorporate": true},
         {"date": "1993-12-22", "type": "Tillage", "depth": [0.1, "m"]}
       ]
     },

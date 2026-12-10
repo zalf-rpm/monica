@@ -50,8 +50,8 @@ Phenology_In :: struct {
 	storage_organ:                          int `unit:"" src:"crop parameters"`,
 	number_of_developmental_stages:         int `unit:"" src:"crop parameters"`,
 	time_step:                              f64 `unit:"d"`,
-	emergence_moisture_control_on:          bool `unit:"" src:"simulation parameters"`,
-	emergence_flooding_control_on:          bool `unit:"" src:"simulation parameters"`,
+	use_emergence_moisture_control:          bool `unit:"" src:"simulation parameters"`,
+	use_emergence_flooding_control:          bool `unit:"" src:"simulation parameters"`,
 	enable_wang_engel_temperature_response: bool `unit:"" src:"crop module parameters"`,
 }
 
@@ -80,9 +80,9 @@ phenology_in :: proc(
 		storage_organ = cm.storage_organ,
 		number_of_developmental_stages = cm.number_of_developmental_stages,
 		time_step = cm.time_step,
-		emergence_moisture_control_on = cm.sim_params.emergence_moisture_control_on,
-		emergence_flooding_control_on = cm.sim_params.emergence_flooding_control_on,
-		enable_wang_engel_temperature_response = cm.mod_params.enable_phenology_wang_engel_temperature_response,
+		use_emergence_moisture_control = cm.sim_params.use_emergence_moisture_control,
+		use_emergence_flooding_control = cm.sim_params.use_emergence_flooding_control,
+		enable_wang_engel_temperature_response = cm.mod_params.use_wang_engel_temperature_response_in_phenology,
 	}
 }
 
@@ -165,7 +165,7 @@ phenology_development :: proc(
 				emergence_condition := true
 				// Germination only if soil water content in top layer exceeds
 				// 20% of capillary water, but is not beyond field capacity
-				if input.emergence_moisture_control_on {
+				if input.use_emergence_moisture_control {
 					capillary_water := field_capacity - permanent_wilting_point
 					emergence_condition =
 						emergence_condition &&
@@ -173,7 +173,7 @@ phenology_development :: proc(
 						soil_moisture_m3 <= field_capacity
 				}
 				// Germination only if no water is stored on the soil surface.
-				if input.emergence_flooding_control_on {
+				if input.use_emergence_flooding_control {
 					emergence_condition =
 						emergence_condition && input.surface_water_storage < 0.001
 				}
@@ -463,9 +463,9 @@ Vernalisation_In :: struct {
 // The crop's own `__enable_vernalisation_factor_fix__`, else the crop module
 // parameters' (the C++ reads it inside fcVernalisationFactor).
 vernalisation_factor_fix_enabled :: proc(cm: ^Crop_Module) -> bool {
-	enable, ok := cm.crop_params.enable_vernalization_factor_fix.?
+	enable, ok := cm.crop_params.use_vernalization_factor_fix.?
 	if !ok {
-		enable = cm.mod_params.enable_vernalization_factor_fix
+		enable = cm.mod_params.use_vernalization_factor_fix
 	}
 	return enable
 }

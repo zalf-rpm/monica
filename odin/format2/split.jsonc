@@ -16,7 +16,7 @@
 
   // parameters left out: MONICA's defaults (general/*.json)
   "parameters": {
-    "simulation": {"nitrogen_response_on": true, "water_deficit_response_on": true}
+    "simulation": {"use_nitrogen_response": true, "use_water_deficit_response": true}
   },
 
   "rotations": [

@@ -362,7 +362,7 @@ make_crop_module :: proc(
 		(cm.root_biomass * cm.n_concentration_root)
 
 	// Initialising the initial maximum rooting depth
-	if cm.mod_params.adjust_root_depth_for_soil_properties {
+	if cm.mod_params.use_root_depth_adjusted_to_soil {
 		r_p_max := cm.crop_params.cultivar_params.crop_specific_max_rooting_depth
 		f_s := cm.soil_column.layers[0].sand // [kg kg-1]
 		r_s := (f_s - 0.5) * -0.6
@@ -679,13 +679,13 @@ set_perennial_crop_parameters :: proc(
 
 // C++: the icSendRcv lambda inside step(). The intercropping RPC exchange
 // body is unreachable (Intercropping is a dropped feature, see
-// plan-odin.md's "Explicitly dropped" table; crop_mod_params.is_intercropping
+// plan-odin.md's "Explicitly dropped" table; crop_mod_params.use_intercropping
 // is false in every fixture in this repo) and is not ported, matching
 // checkpoint 4's fcCropPhotosynthesis precedent. Kept as a real, callable
 // no-op so step()'s call sites and control flow stay literal.
 @(private)
 crop_module_ic_send_rcv :: proc(cm: ^Crop_Module, outmsg: string) {
-	if cm.mod_params.is_intercropping {
+	if cm.mod_params.use_intercropping {
 		// intercropping RPC exchange - dropped feature, not ported.
 	}
 }
@@ -849,7 +849,7 @@ crop_module_step :: proc(
 
 	if cm.developmental_stage > 0 {
 		max_crop_height :=
-			cm.mod_params.is_intercropping && cm.intercropping_other_crop_height > prev.crop_height ? cultivar_ps.max_crop_height * cm.mod_params.intercropping_ph_reduction : cultivar_ps.max_crop_height
+			cm.mod_params.use_intercropping && cm.intercropping_other_crop_height > prev.crop_height ? cultivar_ps.max_crop_height * cm.mod_params.intercropping_ph_reduction : cultivar_ps.max_crop_height
 
 		// the intercropping exchange (a no-op stub here) sits between crop size and
 		// green area in the C++
@@ -866,7 +866,7 @@ crop_module_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = prev.leaf_growth_increment,
 				leaf_senescence_increment = prev.leaf_senescence_increment,
-				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
+				use_temperature_response_of_leaf_expansion = cm.mod_params.use_temperature_response_of_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -904,7 +904,7 @@ crop_module_step :: proc(
 			},
 		)
 
-		if cm.sim_params.frost_kill_on {
+		if cm.sim_params.use_frost_kill {
 			stress_frost_kill(&cm.stress, &cm.crop_params, frost_kill_in(cm, max_air_temperature, min_air_temperature, snow))
 		}
 
@@ -934,7 +934,7 @@ crop_module_step :: proc(
 				belowground_biomass = prev.belowground_biomass,
 				n_concentration_aboveground_biomass = prev.n_concentration_aboveground_biomass,
 				n_concentration_root = prev.n_concentration_root,
-				nitrogen_response_on = cm.sim_params.nitrogen_response_on,
+				use_nitrogen_response = cm.sim_params.use_nitrogen_response,
 			},
 		)
 
@@ -965,8 +965,8 @@ crop_module_step :: proc(
 				number_of_organic_layers = soil_column.number_of_organic_layers,
 				impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 				max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
-				enable_pasw_root_penetration = cm.mod_params.enable_pasw_root_penetration,
-				disable_daily_root_biomass_to_soil = cm.mod_params.disable_daily_root_biomass_to_soil,
+				use_pasw_root_penetration = cm.mod_params.use_pasw_root_penetration,
+				use_daily_root_biomass_to_soil = cm.mod_params.use_daily_root_biomass_to_soil,
 			},
 			allocator,
 		)

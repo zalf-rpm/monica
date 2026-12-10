@@ -180,7 +180,11 @@ write_kind :: proc(b: ^strings.Builder, kind: nm.Names_Kind, places: []string) {
 				sub = n.sub
 			}
 			if n.old != n.new && !slice.contains(olds[:], n.old) {
-				append(&olds, fmt.tprintf("`%s`", n.old))
+				inverted := false
+				for o in nm.OLD_NAMES_INVERTED {
+					inverted ||= o.kind == kind && o.old == n.old
+				}
+				append(&olds, fmt.tprintf(inverted ? "`%s` (inverted)" : "`%s`", n.old))
 			}
 		}
 		value, unit := "", ""

@@ -243,7 +243,7 @@ main :: proc() {
 	// Odin only: switch on soil mineral N as rate/state (plan phase I) for
 	// comparison runs without editing the simulation's parameter files.
 	if os.get_env("MONICA_MINERAL_N_AS_RATES", a) == "1" {
-		env.params.soil_organic_mod_params.mineral_n_as_rates = true
+		env.params.soil_organic_mod_params.use_mineral_n_as_rates = true
 	}
 
 	out := run.run_monica(&env, a)

@@ -109,11 +109,16 @@ NAMES_SOIL_LAYER := [?]Name{
 
 @(rodata)
 NAMES_SIMULATION := [?]Name{
-	{"nitrogen_response_on", "NitrogenResponseOn", .None},
-	{"water_deficit_response_on", "WaterDeficitResponseOn", .None},
-	{"emergence_flooding_control_on", "EmergenceFloodingControlOn", .None},
-	{"emergence_moisture_control_on", "EmergenceMoistureControlOn", .None},
-	{"frost_kill_on", "FrostKillOn", .None},
+	{"use_nitrogen_response", "NitrogenResponseOn", .None},
+	{"use_nitrogen_response", "nitrogen_response_on", .None},
+	{"use_water_deficit_response", "WaterDeficitResponseOn", .None},
+	{"use_water_deficit_response", "water_deficit_response_on", .None},
+	{"use_emergence_flooding_control", "EmergenceFloodingControlOn", .None},
+	{"use_emergence_flooding_control", "emergence_flooding_control_on", .None},
+	{"use_emergence_moisture_control", "EmergenceMoistureControlOn", .None},
+	{"use_emergence_moisture_control", "emergence_moisture_control_on", .None},
+	{"use_frost_kill", "FrostKillOn", .None},
+	{"use_frost_kill", "frost_kill_on", .None},
 	{"use_automatic_irrigation", "UseAutomaticIrrigation", .None},
 	{"use_n_min_fertilizing", "UseNMinMineralFertilisingMethod", .None},
 	{"use_n_min_fertilizing", "use_n_min_mineral_fertilizing_method", .None},
@@ -370,33 +375,42 @@ NAMES_CROP_MODULE := [?]Name{
 	{"growth_respiration_parameter1", "GrowthRespirationParameter1", .None},
 	{"growth_respiration_parameter2", "GrowthRespirationParameter2", .None},
 	{"tortuosity", "Tortuosity", .None},
-	{"adjust_root_depth_for_soil_properties", "AdjustRootDepthForSoilProps", .None},
-	{"adjust_root_depth_for_soil_properties", "adjust_root_depth_for_soil_props", .None},
-	{"enable_photosynthesis_wang_engel_temperature_response", "__enable_Photosynthesis_WangEngelTemperatureResponse__", .None},
-	{"enable_phenology_wang_engel_temperature_response", "__enable_Phenology_WangEngelTemperatureResponse__", .None},
-	{"enable_hourly_fvcb_photosynthesis", "__enable_hourly_FvCB_photosynthesis__", .None},
-	{"enable_t_response_leaf_expansion", "__enable_T_response_leaf_expansion__", .None},
-	{"disable_daily_root_biomass_to_soil", "__disable_daily_root_biomass_to_soil__", .None},
-	{"enable_vernalization_factor_fix", "__enable_vernalisation_factor_fix__", .None},
-	{"enable_vernalization_factor_fix", "enable_vernalisation_factor_fix", .None},
-	{"enable_pasw_root_penetration", "__enable_PASW_root_penetration__", .None},
+	{"use_root_depth_adjusted_to_soil", "AdjustRootDepthForSoilProps", .None},
+	{"use_root_depth_adjusted_to_soil", "adjust_root_depth_for_soil_props", .None},
+	{"use_root_depth_adjusted_to_soil", "adjust_root_depth_for_soil_properties", .None},
+	{"use_wang_engel_temperature_response_in_photosynthesis", "__enable_Photosynthesis_WangEngelTemperatureResponse__", .None},
+	{"use_wang_engel_temperature_response_in_photosynthesis", "enable_photosynthesis_wang_engel_temperature_response", .None},
+	{"use_wang_engel_temperature_response_in_phenology", "__enable_Phenology_WangEngelTemperatureResponse__", .None},
+	{"use_wang_engel_temperature_response_in_phenology", "enable_phenology_wang_engel_temperature_response", .None},
+	{"use_hourly_fvcb_photosynthesis", "__enable_hourly_FvCB_photosynthesis__", .None},
+	{"use_hourly_fvcb_photosynthesis", "enable_hourly_fvcb_photosynthesis", .None},
+	{"use_temperature_response_of_leaf_expansion", "__enable_T_response_leaf_expansion__", .None},
+	{"use_temperature_response_of_leaf_expansion", "enable_t_response_leaf_expansion", .None},
+	{"use_daily_root_biomass_to_soil", "__disable_daily_root_biomass_to_soil__", .None},
+	{"use_daily_root_biomass_to_soil", "disable_daily_root_biomass_to_soil", .None},
+	{"use_vernalization_factor_fix", "__enable_vernalisation_factor_fix__", .None},
+	{"use_vernalization_factor_fix", "enable_vernalisation_factor_fix", .None},
+	{"use_vernalization_factor_fix", "enable_vernalization_factor_fix", .None},
+	{"use_pasw_root_penetration", "__enable_PASW_root_penetration__", .None},
+	{"use_pasw_root_penetration", "enable_pasw_root_penetration", .None},
 	{"time_under_anoxia_threshold", "TimeUnderAnoxiaThreshold", .None},
 	{"intercropping", "intercropping", .Intercropping},
 }
 
 @(rodata)
 NAMES_INTERCROPPING := [?]Name{
-	{"is_intercropping", "is_intercropping", .None},
-	{"sequential_water_use", "sequential_water_use", .None},
-	{"two_way_sync", "two_way_sync", .None},
+	{"use_intercropping", "is_intercropping", .None},
+	{"use_sequential_water_use", "sequential_water_use", .None},
+	{"use_two_way_sync", "two_way_sync", .None},
 	{"k_s", "k_s", .None},
 	{"k_t", "k_t", .None},
 	{"ph_reduction", "PHredux", .None},
 	{"ph_reduction", "ph_redux", .None},
 	{"dvs_ph_reduction", "DVS_PHr", .None},
 	{"dvs_ph_reduction", "dvs_ph_redux", .None},
-	{"auto_ph_reduction", "auto_PHredux", .None},
-	{"auto_ph_reduction", "auto_ph_redux", .None},
+	{"use_auto_ph_reduction", "auto_PHredux", .None},
+	{"use_auto_ph_reduction", "auto_ph_redux", .None},
+	{"use_auto_ph_reduction", "auto_ph_reduction", .None},
 	{"reader_sr", "reader_sr", .None},
 	{"writer_sr", "writer_sr", .None},
 }
@@ -447,12 +461,14 @@ NAMES_SOIL_MOISTURE := [?]Name{
 	{"max_percolation_rate", "MaxPercolationRate", .None},
 	{"moisture_init_value", "MoistureInitValue", .None},
 	{"max_potential_evapotranspiration", "MaxPotentialEvapotranspiration", .None},
-	{"pond_evaporation_by_coverage", "PondEvaporationByCoverage", .None},
-	{"infiltration_by_depth", "InfiltrationByDepth", .None},
+	{"use_pond_evaporation_by_coverage", "PondEvaporationByCoverage", .None},
+	{"use_pond_evaporation_by_coverage", "pond_evaporation_by_coverage", .None},
+	{"use_infiltration_by_depth", "InfiltrationByDepth", .None},
+	{"use_infiltration_by_depth", "infiltration_by_depth", .None},
 	{"infiltration_depth", "InfiltrationDepth", .None},
-	{"dual_kc_without_crop", "dual_kc_without_crop", .None},
-	{"texture_kr", "texture_kr", .None},
-	{"hermes_reducer_with_dual_kc", "hermes_reducer_with_dual_kc", .None},
+	{"use_dual_kc_without_crop", "dual_kc_without_crop", .None},
+	{"use_texture_kr", "texture_kr", .None},
+	{"use_hermes_reducer_with_dual_kc", "hermes_reducer_with_dual_kc", .None},
 }
 
 @(rodata)
@@ -533,13 +549,17 @@ NAMES_SOIL_ORGANIC := [?]Name{
 	{"inhibitor_nh3", "Inhibitor_NH3", .None},
 	{"max_mineralization_depth", "MaxMineralisationDepth", .None},
 	{"max_mineralization_depth", "max_mineralisation_depth", .None},
-	{"enable_kaiteew_temperature_on_decomposition", "__enable_kaiteew_TempOnDecompostion__", .None},
-	{"enable_kaiteew_temperature_on_decomposition", "enable_kaiteew_temp_on_decompostion", .None},
-	{"enable_kaiteew_moisture_on_decomposition", "__enable_kaiteew_MoistOnDecompostion__", .None},
-	{"enable_kaiteew_moisture_on_decomposition", "enable_kaiteew_moist_on_decompostion", .None},
-	{"enable_kaiteew_clay_on_decomposition", "__enable_kaiteew_ClayOnDecompostion__", .None},
-	{"enable_kaiteew_clay_on_decomposition", "enable_kaiteew_clay_on_decompostion", .None},
-	{"mineral_n_as_rates", "MineralNAsRates", .None},
+	{"use_kaiteew_temperature_on_decomposition", "__enable_kaiteew_TempOnDecompostion__", .None},
+	{"use_kaiteew_temperature_on_decomposition", "enable_kaiteew_temp_on_decompostion", .None},
+	{"use_kaiteew_temperature_on_decomposition", "enable_kaiteew_temperature_on_decomposition", .None},
+	{"use_kaiteew_moisture_on_decomposition", "__enable_kaiteew_MoistOnDecompostion__", .None},
+	{"use_kaiteew_moisture_on_decomposition", "enable_kaiteew_moist_on_decompostion", .None},
+	{"use_kaiteew_moisture_on_decomposition", "enable_kaiteew_moisture_on_decomposition", .None},
+	{"use_kaiteew_clay_on_decomposition", "__enable_kaiteew_ClayOnDecompostion__", .None},
+	{"use_kaiteew_clay_on_decomposition", "enable_kaiteew_clay_on_decompostion", .None},
+	{"use_kaiteew_clay_on_decomposition", "enable_kaiteew_clay_on_decomposition", .None},
+	{"use_mineral_n_as_rates", "MineralNAsRates", .None},
+	{"use_mineral_n_as_rates", "mineral_n_as_rates", .None},
 	{"stics", "stics", .Stics},
 }
 
@@ -663,7 +683,8 @@ NAMES_HARVEST := [?]Name{
 	{"layer", "incorporateIntoLayerNo", .None},
 	{"layer", "incorporate_into_layer_no", .None},
 	{"export", "exported", .None},
-	{"opt_carbon_conservation", "opt-carbon-conservation", .None},
+	{"optimize_carbon_conservation", "opt-carbon-conservation", .None},
+	{"optimize_carbon_conservation", "opt_carbon_conservation", .None},
 	{"crop_impact_on_humus_balance", "crop-impact-on-humus-balance", .None},
 	{"residue_heq", "residue-heq", .None},
 	{"organic_fertilizer_heq", "organic-fertilizer-heq", .None},
@@ -681,7 +702,8 @@ NAMES_AUTOMATIC_HARVEST := [?]Name{
 	{"layer", "incorporateIntoLayerNo", .None},
 	{"layer", "incorporate_into_layer_no", .None},
 	{"export", "exported", .None},
-	{"opt_carbon_conservation", "opt-carbon-conservation", .None},
+	{"optimize_carbon_conservation", "opt-carbon-conservation", .None},
+	{"optimize_carbon_conservation", "opt_carbon_conservation", .None},
 	{"crop_impact_on_humus_balance", "crop-impact-on-humus-balance", .None},
 	{"residue_heq", "residue-heq", .None},
 	{"organic_fertilizer_heq", "organic-fertilizer-heq", .None},
@@ -738,7 +760,7 @@ NAMES_ORGANIC_FERTILIZATION := [?]Name{
 	{"amount", "amount", .None},
 	{"layer", "incorporateIntoLayerNo", .None},
 	{"layer", "incorporate_into_layer_no", .None},
-	{"incorporation", "incorporation", .None},
+	{"incorporate", "incorporation", .None},
 }
 
 @(rodata)
@@ -1003,4 +1025,16 @@ names_of :: proc(kind: Names_Kind) -> []Name {
 		return NAMES_HARVEST_ORGAN[:]
 	}
 	return nil
+}
+
+// Old names whose true/false means the opposite of the new name's (a negative
+// name turned around: plan-booleans.md) - to_new, the converter and format 2's
+// reader invert their value
+@(rodata)
+OLD_NAMES_INVERTED := [?]struct {
+	kind: Names_Kind,
+	old:  string,
+}{
+	{.Crop_Module, "__disable_daily_root_biomass_to_soil__"},
+	{.Crop_Module, "disable_daily_root_biomass_to_soil"},
 }

@@ -193,7 +193,7 @@ N_Demand_Fertilization_Data :: struct {
 Organic_Fertilization_Data :: struct {
 	fertilizer:    p.Organic_Matter_Parameters,
 	amount:        f64 `unit:"kgFM ha-1" unit_guess:"high"`,
-	incorporation: bool,
+	incorporate:   bool,
 	layer:         int `unit:"layer#" unit_guess:"medium"`, // C++ default: 1
 }
 

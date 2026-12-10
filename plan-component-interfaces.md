@@ -435,7 +435,7 @@ Not bit-compatible: it is validated, not diffed.
 
 ### What was done (branch `soil-n-rates`)
 
-- **A switch, not a replacement.** `Soil_Organic_Module_Parameters.mineral_n_as_rates`
+- **A switch, not a replacement.** `Soil_Organic_Module_Parameters.use_mineral_n_as_rates`
   (JSON `"MineralNAsRates"` in the soil organic parameters; for comparison runs
   `MONICA_MINERAL_N_AS_RATES=1` in monica-run's environment), off by default.
   Off is the C++'s in-place path, unchanged: the refactoring gate passes

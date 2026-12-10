@@ -1,5 +1,5 @@
 """The runs of kc-evaporation-options.md (repo root): the FAO-56 dual Kc's
-switches (dual_kc_without_crop, texture_kr, hermes_reducer_with_dual_kc) on
+switches (use_dual_kc_without_crop, use_texture_kr, use_hermes_reducer_with_dual_kc) on
 Hohenfinow2, 1991-1997, three topsoil textures, ten scenarios - writes the
 documents, runs monica-run on them and prints the tables (Markdown).
 
@@ -34,14 +34,14 @@ SCENARIOS = {
     "S0": ("Penman-Monteith", {}),
     "D0bug": ("FAO-56-Dual", {}),
     "D1": ("FAO-56-Dual", {}),
-    "D2": ("FAO-56-Dual", {"hermes_reducer_with_dual_kc": False}),
-    "D3": ("FAO-56-Dual", {"texture_kr": True}),
-    "D4": ("FAO-56-Dual", {"texture_kr": True, "hermes_reducer_with_dual_kc": False}),
-    "B1": ("FAO-56-Dual", {"dual_kc_without_crop": True}),
-    "B2": ("FAO-56-Dual", {"dual_kc_without_crop": True, "hermes_reducer_with_dual_kc": False}),
-    "B3": ("FAO-56-Dual", {"dual_kc_without_crop": True, "texture_kr": True}),
-    "B4": ("FAO-56-Dual", {"dual_kc_without_crop": True, "texture_kr": True,
-                           "hermes_reducer_with_dual_kc": False}),
+    "D2": ("FAO-56-Dual", {"use_hermes_reducer_with_dual_kc": False}),
+    "D3": ("FAO-56-Dual", {"use_texture_kr": True}),
+    "D4": ("FAO-56-Dual", {"use_texture_kr": True, "use_hermes_reducer_with_dual_kc": False}),
+    "B1": ("FAO-56-Dual", {"use_dual_kc_without_crop": True}),
+    "B2": ("FAO-56-Dual", {"use_dual_kc_without_crop": True, "use_hermes_reducer_with_dual_kc": False}),
+    "B3": ("FAO-56-Dual", {"use_dual_kc_without_crop": True, "use_texture_kr": True}),
+    "B4": ("FAO-56-Dual", {"use_dual_kc_without_crop": True, "use_texture_kr": True,
+                           "use_hermes_reducer_with_dual_kc": False}),
 }
 
 EVENTS = """      {"event": "daily", "columns": ["Date", "Crop", "Stage", "Precip", "Act_Ev", "Tra", "Act_ET", "Recharge",

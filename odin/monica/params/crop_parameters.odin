@@ -528,7 +528,7 @@ Crop_Parameters :: struct {
 	cultivar_params: Cultivar_Parameters,
 	// Maybe, because unset should fall back to CropModuleParameters'
 	// __enable_vernalisation_factor_fix__ default, not to false.
-	enable_vernalization_factor_fix: Maybe(bool),
+	use_vernalization_factor_fix: Maybe(bool),
 }
 
 make_crop_parameters :: proc() -> Crop_Parameters {
@@ -542,7 +542,7 @@ make_crop_parameters :: proc() -> Crop_Parameters {
 crop_parameters_merge :: proc(cp: ^Crop_Parameters, j: jx.Value) -> tl.Errors {
 	evff := jx.get(j, "__enable_vernalisation_factor_fix__")
 	if !jx.is_null(evff) && jx.is_bool(evff) {
-		cp.enable_vernalization_factor_fix = jx.bool_value_of(evff)
+		cp.use_vernalization_factor_fix = jx.bool_value_of(evff)
 	}
 	return crop_parameters_merge_sj_cj(cp, jx.get(j, "species"), jx.get(j, "cultivar"))
 }

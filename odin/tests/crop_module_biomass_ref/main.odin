@@ -121,7 +121,7 @@ day_step :: proc(
 	mean_air_temperature, max_air_temperature, min_air_temperature: f64,
 	global_radiation, sunshine_hours: f64,
 	current_date: d.Date,
-	frost_kill_on: bool,
+	use_frost_kill: bool,
 	allocator := context.allocator,
 ) {
 	base_daylength := cm.crop_params.cultivar_params.base_daylength
@@ -212,7 +212,7 @@ day_step :: proc(
 				current_temperature_sum = cm.current_temperature_sum[:],
 				leaf_growth_increment = cm.organ_growth_increment[core.Organ_Leaf],
 				leaf_senescence_increment = cm.organ_senescence_increment[core.Organ_Leaf],
-				enable_t_response_leaf_expansion = cm.mod_params.enable_t_response_leaf_expansion,
+				use_temperature_response_of_leaf_expansion = cm.mod_params.use_temperature_response_of_leaf_expansion,
 				time_step = cm.time_step,
 			},
 		)
@@ -221,7 +221,7 @@ day_step :: proc(
 
 		core.stress_heat(&cm.stress, &cm.crop_params, {max_air_temperature, min_air_temperature, cm.current_total_temperature_sum})
 
-		if frost_kill_on {
+		if use_frost_kill {
 			core.stress_frost_kill(&cm.stress, &cm.crop_params, core.frost_kill_in(cm, max_air_temperature, min_air_temperature, core.snow_for_crop(g_soil_moisture)))
 		}
 
@@ -232,7 +232,7 @@ day_step :: proc(
 			&cm.n_status,
 			&cm.crop_params,
 			{cm.aboveground_biomass, cm.belowground_biomass, cm.n_concentration_aboveground_biomass,
-			 cm.n_concentration_root, cm.sim_params.nitrogen_response_on},
+			 cm.n_concentration_root, cm.sim_params.use_nitrogen_response},
 		)
 
 		{
@@ -259,8 +259,8 @@ day_step :: proc(
 					number_of_organic_layers = cm.soil_column.number_of_organic_layers,
 					impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 					max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
-					enable_pasw_root_penetration = cm.mod_params.enable_pasw_root_penetration,
-					disable_daily_root_biomass_to_soil = cm.mod_params.disable_daily_root_biomass_to_soil,
+					use_pasw_root_penetration = cm.mod_params.use_pasw_root_penetration,
+					use_daily_root_biomass_to_soil = cm.mod_params.use_daily_root_biomass_to_soil,
 				},
 				allocator,
 			)
@@ -425,7 +425,7 @@ main :: proc() {
 		n = num_days_int
 	}
 
-	frost_kill_on := cpp.sim_params.frost_kill_on
+	use_frost_kill := cpp.sim_params.use_frost_kill
 
 	t := tr.make_tracer(os.to_stream(os.stdout), a)
 	defer tr.destroy_tracer(&t)
@@ -469,7 +469,7 @@ main :: proc() {
 			et0,
 		)
 
-		day_step(&cm, tavg, tmax, tmin, globrad, 0.0, current_date, frost_kill_on, a)
+		day_step(&cm, tavg, tmax, tmin, globrad, 0.0, current_date, use_frost_kill, a)
 
 		tr.set_day(&t, day)
 		dump_crop_module_biomass(&t, "cropModule", &cm)
@@ -594,7 +594,7 @@ main :: proc() {
 				et0,
 			)
 
-			day_step(&cm_b, tavg, tmax, tmin, globrad, 0.0, current_date, frost_kill_on, a)
+			day_step(&cm_b, tavg, tmax, tmin, globrad, 0.0, current_date, use_frost_kill, a)
 
 			tr.set_day(&t, day)
 			tr.dump(&t, "cropModuleB.vc_OrganDeadBiomass[0]", cm_b.organ_dead_biomass[0])

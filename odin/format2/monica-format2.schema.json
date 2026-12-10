@@ -784,10 +784,7 @@
         "automatic_irrigation_parameters": {
           "anyOf": [{"$ref": "#/definitions/Auto_Irrigation"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
         },
-        "emergence_flooding_control_on": {"type": "boolean"},
-        "emergence_moisture_control_on": {"type": "boolean"},
         "evapotranspiration_method": {},
-        "frost_kill_on": {"type": "boolean"},
         "n_min_fertilizer": {
           "anyOf": [
             {"$ref": "#/definitions/Mineral_Fertilizer"},
@@ -800,20 +797,28 @@
         "n_min_parameters": {
           "anyOf": [{"$ref": "#/definitions/NMin_Application"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
         },
-        "nitrogen_response_on": {"type": "boolean"},
         "serialized_state": {
           "anyOf": [{"$ref": "#/definitions/Serialized_State"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
         },
         "use_automatic_harvest_trigger": {"type": "boolean"},
         "use_automatic_irrigation": {"type": "boolean"},
+        "use_emergence_flooding_control": {"type": "boolean"},
+        "use_emergence_moisture_control": {"type": "boolean"},
+        "use_frost_kill": {"type": "boolean"},
         "use_n_min_fertilizing": {"type": "boolean"},
+        "use_nitrogen_response": {"type": "boolean"},
         "use_secondary_yields": {"type": "boolean"},
-        "water_deficit_response_on": {"type": "boolean"},
-        "NitrogenResponseOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'nitrogen_response_on'"},
-        "WaterDeficitResponseOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'water_deficit_response_on'"},
-        "EmergenceFloodingControlOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'emergence_flooding_control_on'"},
-        "EmergenceMoistureControlOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'emergence_moisture_control_on'"},
-        "FrostKillOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'frost_kill_on'"},
+        "use_water_deficit_response": {"type": "boolean"},
+        "NitrogenResponseOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_nitrogen_response'"},
+        "nitrogen_response_on": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_nitrogen_response'"},
+        "WaterDeficitResponseOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_water_deficit_response'"},
+        "water_deficit_response_on": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_water_deficit_response'"},
+        "EmergenceFloodingControlOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_emergence_flooding_control'"},
+        "emergence_flooding_control_on": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_emergence_flooding_control'"},
+        "EmergenceMoistureControlOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_emergence_moisture_control'"},
+        "emergence_moisture_control_on": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_emergence_moisture_control'"},
+        "FrostKillOn": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_frost_kill'"},
+        "frost_kill_on": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_frost_kill'"},
         "UseAutomaticIrrigation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_automatic_irrigation'"},
         "UseNMinMineralFertilisingMethod": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_n_min_fertilizing'"},
         "use_n_min_mineral_fertilizing_method": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_n_min_fertilizing'"},
@@ -2178,15 +2183,7 @@
     "Crop_Module": {
       "type": "object",
       "properties": {
-        "adjust_root_depth_for_soil_properties": {"type": "boolean"},
         "canopy_reflection_coefficient": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-        "disable_daily_root_biomass_to_soil": {"type": "boolean"},
-        "enable_hourly_fvcb_photosynthesis": {"type": "boolean"},
-        "enable_pasw_root_penetration": {"type": "boolean"},
-        "enable_phenology_wang_engel_temperature_response": {"type": "boolean"},
-        "enable_photosynthesis_wang_engel_temperature_response": {"type": "boolean"},
-        "enable_t_response_leaf_expansion": {"type": "boolean"},
-        "enable_vernalization_factor_fix": {"type": "boolean"},
         "growth_respiration_parameter1": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "growth_respiration_parameter2": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C (a guess)"},
         "growth_respiration_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
@@ -2209,6 +2206,14 @@
         "stomata_conductance_alpha": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "time_under_anoxia_threshold": {"anyOf": [{"type": "array"}, {"$ref": "#/definitions/numbers_with_unit"}], "description": "unit: d"},
         "tortuosity": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "use_daily_root_biomass_to_soil": {"type": "boolean"},
+        "use_hourly_fvcb_photosynthesis": {"type": "boolean"},
+        "use_pasw_root_penetration": {"type": "boolean"},
+        "use_root_depth_adjusted_to_soil": {"type": "boolean"},
+        "use_temperature_response_of_leaf_expansion": {"type": "boolean"},
+        "use_vernalization_factor_fix": {"type": "boolean"},
+        "use_wang_engel_temperature_response_in_phenology": {"type": "boolean"},
+        "use_wang_engel_temperature_response_in_photosynthesis": {"type": "boolean"},
         "CanopyReflectionCoefficient": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: 0-1",
@@ -2311,36 +2316,48 @@
           "deprecated": true,
           "deprecationMessage": "the old name of 'tortuosity'"
         },
-        "AdjustRootDepthForSoilProps": {
-          "type": "boolean",
-          "deprecated": true,
-          "deprecationMessage": "the old name of 'adjust_root_depth_for_soil_properties'"
-        },
-        "adjust_root_depth_for_soil_props": {
-          "type": "boolean",
-          "deprecated": true,
-          "deprecationMessage": "the old name of 'adjust_root_depth_for_soil_properties'"
-        },
+        "AdjustRootDepthForSoilProps": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_root_depth_adjusted_to_soil'"},
+        "adjust_root_depth_for_soil_props": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_root_depth_adjusted_to_soil'"},
+        "adjust_root_depth_for_soil_properties": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_root_depth_adjusted_to_soil'"},
         "__enable_Photosynthesis_WangEngelTemperatureResponse__": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_photosynthesis_wang_engel_temperature_response'"
+          "deprecationMessage": "the old name of 'use_wang_engel_temperature_response_in_photosynthesis'"
+        },
+        "enable_photosynthesis_wang_engel_temperature_response": {
+          "type": "boolean",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'use_wang_engel_temperature_response_in_photosynthesis'"
         },
         "__enable_Phenology_WangEngelTemperatureResponse__": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_phenology_wang_engel_temperature_response'"
+          "deprecationMessage": "the old name of 'use_wang_engel_temperature_response_in_phenology'"
         },
-        "__enable_hourly_FvCB_photosynthesis__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'enable_hourly_fvcb_photosynthesis'"},
-        "__enable_T_response_leaf_expansion__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'enable_t_response_leaf_expansion'"},
-        "__disable_daily_root_biomass_to_soil__": {
+        "enable_phenology_wang_engel_temperature_response": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'disable_daily_root_biomass_to_soil'"
+          "deprecationMessage": "the old name of 'use_wang_engel_temperature_response_in_phenology'"
         },
-        "__enable_vernalisation_factor_fix__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'enable_vernalization_factor_fix'"},
-        "enable_vernalisation_factor_fix": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'enable_vernalization_factor_fix'"},
-        "__enable_PASW_root_penetration__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'enable_pasw_root_penetration'"},
+        "__enable_hourly_FvCB_photosynthesis__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_hourly_fvcb_photosynthesis'"},
+        "enable_hourly_fvcb_photosynthesis": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_hourly_fvcb_photosynthesis'"},
+        "__enable_T_response_leaf_expansion__": {
+          "type": "boolean",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'use_temperature_response_of_leaf_expansion'"
+        },
+        "enable_t_response_leaf_expansion": {
+          "type": "boolean",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'use_temperature_response_of_leaf_expansion'"
+        },
+        "__disable_daily_root_biomass_to_soil__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_daily_root_biomass_to_soil'"},
+        "disable_daily_root_biomass_to_soil": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_daily_root_biomass_to_soil'"},
+        "__enable_vernalisation_factor_fix__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_vernalization_factor_fix'"},
+        "enable_vernalisation_factor_fix": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_vernalization_factor_fix'"},
+        "enable_vernalization_factor_fix": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_vernalization_factor_fix'"},
+        "__enable_PASW_root_penetration__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_pasw_root_penetration'"},
+        "enable_pasw_root_penetration": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_pasw_root_penetration'"},
         "TimeUnderAnoxiaThreshold": {
           "anyOf": [{"type": "array"}, {"$ref": "#/definitions/numbers_with_unit"}],
           "description": "unit: d",
@@ -2432,12 +2449,9 @@
       "properties": {
         "correction_rain": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "correction_snow": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
-        "dual_kc_without_crop": {"type": "boolean"},
         "evaporation_zeta": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "groundwater_discharge": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
-        "hermes_reducer_with_dual_kc": {"type": "boolean"},
         "hydraulic_conductivity_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-        "infiltration_by_depth": {"type": "boolean"},
         "infiltration_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m"},
         "kc_factor_without_crop": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "max_percolation_rate": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm d-1"},
@@ -2445,7 +2459,6 @@
         "maximum_evaporation_impact_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: layer# (a guess)"},
         "moisture_init_value": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
         "new_snow_density_min": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kg L-1 (a guess)"},
-        "pond_evaporation_by_coverage": {"type": "boolean"},
         "refreeze_parameter1": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "refreeze_parameter2": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "refreeze_temperature": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
@@ -2458,7 +2471,11 @@
         "snow_retention_capacity_min": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
         "surface_roughness": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m (a guess)"},
         "temperature_limit_for_liquid_water": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
-        "texture_kr": {"type": "boolean"},
+        "use_dual_kc_without_crop": {"type": "boolean"},
+        "use_hermes_reducer_with_dual_kc": {"type": "boolean"},
+        "use_infiltration_by_depth": {"type": "boolean"},
+        "use_pond_evaporation_by_coverage": {"type": "boolean"},
+        "use_texture_kr": {"type": "boolean"},
         "xsa_critical_soil_moisture": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "SaturatedHydraulicConductivity": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
@@ -2616,14 +2633,19 @@
           "deprecated": true,
           "deprecationMessage": "the old name of 'max_potential_evapotranspiration'"
         },
-        "PondEvaporationByCoverage": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'pond_evaporation_by_coverage'"},
-        "InfiltrationByDepth": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'infiltration_by_depth'"},
+        "PondEvaporationByCoverage": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_pond_evaporation_by_coverage'"},
+        "pond_evaporation_by_coverage": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_pond_evaporation_by_coverage'"},
+        "InfiltrationByDepth": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_infiltration_by_depth'"},
+        "infiltration_by_depth": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_infiltration_by_depth'"},
         "InfiltrationDepth": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: m",
           "deprecated": true,
           "deprecationMessage": "the old name of 'infiltration_depth'"
-        }
+        },
+        "dual_kc_without_crop": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_dual_kc_without_crop'"},
+        "texture_kr": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_texture_kr'"},
+        "hermes_reducer_with_dual_kc": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_hermes_reducer_with_dual_kc'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -2791,9 +2813,6 @@
         "denit1": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "denit2": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "denit3": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
-        "enable_kaiteew_clay_on_decomposition": {"type": "boolean"},
-        "enable_kaiteew_moisture_on_decomposition": {"type": "boolean"},
-        "enable_kaiteew_temperature_on_decomposition": {"type": "boolean"},
         "hydrolysis_km": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mol L-1 (a guess)"},
         "hydrolysis_p1": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "hydrolysis_p2": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
@@ -2802,7 +2821,6 @@
         "inhibitor_nh3": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kgN m-3"},
         "limit_clay_effect": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kg kg-1"},
         "max_mineralization_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m"},
-        "mineral_n_as_rates": {"type": "boolean"},
         "moisture_decomposition_optimal": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "n2o_production_rate": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d-1"},
         "nitrite_oxidation_rate_coeff_standard": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d-1"},
@@ -2825,6 +2843,10 @@
         "stics": {"anyOf": [{"$ref": "#/definitions/Stics"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]},
         "temperature_decomposition_optimal": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C"},
         "transport_rate_coeff": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d-1"},
+        "use_kaiteew_clay_on_decomposition": {"type": "boolean"},
+        "use_kaiteew_moisture_on_decomposition": {"type": "boolean"},
+        "use_kaiteew_temperature_on_decomposition": {"type": "boolean"},
+        "use_mineral_n_as_rates": {"type": "boolean"},
         "SOM_SlowDecCoeffStandard": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: d-1",
@@ -3116,34 +3138,38 @@
         "__enable_kaiteew_TempOnDecompostion__": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_temperature_on_decomposition'"
+          "deprecationMessage": "the old name of 'use_kaiteew_temperature_on_decomposition'"
         },
         "enable_kaiteew_temp_on_decompostion": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_temperature_on_decomposition'"
+          "deprecationMessage": "the old name of 'use_kaiteew_temperature_on_decomposition'"
+        },
+        "enable_kaiteew_temperature_on_decomposition": {
+          "type": "boolean",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'use_kaiteew_temperature_on_decomposition'"
         },
         "__enable_kaiteew_MoistOnDecompostion__": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_moisture_on_decomposition'"
+          "deprecationMessage": "the old name of 'use_kaiteew_moisture_on_decomposition'"
         },
         "enable_kaiteew_moist_on_decompostion": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_moisture_on_decomposition'"
+          "deprecationMessage": "the old name of 'use_kaiteew_moisture_on_decomposition'"
         },
-        "__enable_kaiteew_ClayOnDecompostion__": {
+        "enable_kaiteew_moisture_on_decomposition": {
           "type": "boolean",
           "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_clay_on_decomposition'"
+          "deprecationMessage": "the old name of 'use_kaiteew_moisture_on_decomposition'"
         },
-        "enable_kaiteew_clay_on_decompostion": {
-          "type": "boolean",
-          "deprecated": true,
-          "deprecationMessage": "the old name of 'enable_kaiteew_clay_on_decomposition'"
-        },
-        "MineralNAsRates": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'mineral_n_as_rates'"}
+        "__enable_kaiteew_ClayOnDecompostion__": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_kaiteew_clay_on_decomposition'"},
+        "enable_kaiteew_clay_on_decompostion": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_kaiteew_clay_on_decomposition'"},
+        "enable_kaiteew_clay_on_decomposition": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_kaiteew_clay_on_decomposition'"},
+        "MineralNAsRates": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_mineral_n_as_rates'"},
+        "mineral_n_as_rates": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_mineral_n_as_rates'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -3567,7 +3593,7 @@
           "anyOf": [{"$ref": "#/definitions/Harvest_Organ"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
         },
         "max_residue_recover_fraction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-        "opt_carbon_conservation": {"type": "boolean"},
+        "optimize_carbon_conservation": {"type": "boolean"},
         "organic_fertilizer_heq": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: Heq tDM-1 (a guess)"
@@ -3598,7 +3624,8 @@
           "deprecationMessage": "the old name of 'layer'"
         },
         "exported": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'export'"},
-        "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'opt_carbon_conservation'"},
+        "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
+        "opt_carbon_conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
         "crop-impact-on-humus-balance": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: Heq ha-1 (a guess)",
@@ -3676,7 +3703,7 @@
         "max_precip_current_day": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm"},
         "max_residue_recover_fraction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "min_asw": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-        "opt_carbon_conservation": {"type": "boolean"},
+        "optimize_carbon_conservation": {"type": "boolean"},
         "organic_fertilizer_heq": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: Heq tDM-1 (a guess)"
@@ -3707,7 +3734,8 @@
           "deprecationMessage": "the old name of 'layer'"
         },
         "exported": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'export'"},
-        "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'opt_carbon_conservation'"},
+        "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
+        "opt_carbon_conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
         "crop-impact-on-humus-balance": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: Heq ha-1 (a guess)",
@@ -3921,7 +3949,7 @@
             {"type": "string", "description": "an id in library.organic_fertilizers"}
           ]
         },
-        "incorporation": {"type": "boolean"},
+        "incorporate": {"type": "boolean"},
         "layer": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: layer# (a guess)"},
         "parameters": {
           "anyOf": [
@@ -3944,7 +3972,8 @@
           "description": "unit: layer# (a guess)",
           "deprecated": true,
           "deprecationMessage": "the old name of 'layer'"
-        }
+        },
+        "incorporation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'incorporate'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -4199,16 +4228,19 @@
     "Intercropping": {
       "type": "object",
       "properties": {
-        "auto_ph_reduction": {"type": "boolean"},
         "dvs_ph_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}]},
-        "is_intercropping": {"type": "boolean"},
         "k_s": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "k_t": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "ph_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
         "reader_sr": {"type": "string"},
-        "sequential_water_use": {"type": "boolean"},
-        "two_way_sync": {"type": "boolean"},
+        "use_auto_ph_reduction": {"type": "boolean"},
+        "use_intercropping": {"type": "boolean"},
+        "use_sequential_water_use": {"type": "boolean"},
+        "use_two_way_sync": {"type": "boolean"},
         "writer_sr": {"type": "string"},
+        "is_intercropping": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_intercropping'"},
+        "sequential_water_use": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_sequential_water_use'"},
+        "two_way_sync": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_two_way_sync'"},
         "PHredux": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
           "description": "unit: 0-1 (a guess)",
@@ -4231,8 +4263,9 @@
           "deprecated": true,
           "deprecationMessage": "the old name of 'dvs_ph_reduction'"
         },
-        "auto_PHredux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"},
-        "auto_ph_redux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'auto_ph_reduction'"}
+        "auto_PHredux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_auto_ph_reduction'"},
+        "auto_ph_redux": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_auto_ph_reduction'"},
+        "auto_ph_reduction": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_auto_ph_reduction'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
@@ -4611,7 +4644,7 @@
                 "anyOf": [{"$ref": "#/definitions/Harvest_Organ"}, {"$ref": "#/definitions/include"}, {"$ref": "#/definitions/sha256"}]
               },
               "max_residue_recover_fraction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-              "opt_carbon_conservation": {"type": "boolean"},
+              "optimize_carbon_conservation": {"type": "boolean"},
               "organic_fertilizer_heq": {
                 "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
                 "description": "unit: Heq tDM-1 (a guess)"
@@ -4642,7 +4675,8 @@
                 "deprecationMessage": "the old name of 'layer'"
               },
               "exported": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'export'"},
-              "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'opt_carbon_conservation'"},
+              "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
+              "opt_carbon_conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
               "crop-impact-on-humus-balance": {
                 "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
                 "description": "unit: Heq ha-1 (a guess)",
@@ -4733,7 +4767,7 @@
               "max_precip_current_day": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm"},
               "max_residue_recover_fraction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
               "min_asw": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
-              "opt_carbon_conservation": {"type": "boolean"},
+              "optimize_carbon_conservation": {"type": "boolean"},
               "organic_fertilizer_heq": {
                 "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
                 "description": "unit: Heq tDM-1 (a guess)"
@@ -4764,7 +4798,8 @@
                 "deprecationMessage": "the old name of 'layer'"
               },
               "exported": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'export'"},
-              "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'opt_carbon_conservation'"},
+              "opt-carbon-conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
+              "opt_carbon_conservation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'optimize_carbon_conservation'"},
               "crop-impact-on-humus-balance": {
                 "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
                 "description": "unit: Heq ha-1 (a guess)",
@@ -5021,7 +5056,7 @@
                   {"type": "string", "description": "an id in library.organic_fertilizers"}
                 ]
               },
-              "incorporation": {"type": "boolean"},
+              "incorporate": {"type": "boolean"},
               "layer": {
                 "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
                 "description": "unit: layer# (a guess)"
@@ -5047,7 +5082,8 @@
                 "description": "unit: layer# (a guess)",
                 "deprecated": true,
                 "deprecationMessage": "the old name of 'layer'"
-              }
+              },
+              "incorporation": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'incorporate'"}
             },
             "additionalProperties": false,
             "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}

@@ -708,11 +708,11 @@ Confirmed by reading both call sites' receiver types before touching anything ou
 | --- | --- |
 | `startDate` | `start_date` |
 | `endDate` | `end_date` |
-| `pc_NitrogenResponseOn` | `nitrogen_response_on` |
-| `pc_WaterDeficitResponseOn` | `water_deficit_response_on` |
-| `pc_EmergenceFloodingControlOn` | `emergence_flooding_control_on` |
-| `pc_EmergenceMoistureControlOn` | `emergence_moisture_control_on` |
-| `pc_FrostKillOn` | `frost_kill_on` |
+| `pc_NitrogenResponseOn` | `use_nitrogen_response` |
+| `pc_WaterDeficitResponseOn` | `use_water_deficit_response` |
+| `pc_EmergenceFloodingControlOn` | `use_emergence_flooding_control` |
+| `pc_EmergenceMoistureControlOn` | `use_emergence_moisture_control` |
+| `pc_FrostKillOn` | `use_frost_kill` |
 | `p_UseAutomaticIrrigation` | `use_automatic_irrigation` |
 | `p_AutoIrrigationParams` | `auto_irrigation_params` |
 | `p_UseNMinMineralFertilisingMethod` | `use_n_min_mineral_fertilising_method` |
@@ -758,9 +758,9 @@ structs above) - those string literals are untouched, only the Odin identifiers 
 | `pc_Tortuosity` | `tortuosity` |
 | `pc_AdjustRootDepthForSoilProps` | `adjust_root_depth_for_soil_props` |
 | `pc_TimeUnderAnoxiaThreshold` | `time_under_anoxia_threshold` |
-| `isIntercropping` | `is_intercropping` |
-| `sequentialWaterUse` | `sequential_water_use` |
-| `twoWaySync` | `two_way_sync` |
+| `isIntercropping` | `use_intercropping` |
+| `sequentialWaterUse` | `use_sequential_water_use` |
+| `twoWaySync` | `use_two_way_sync` |
 | `pc_intercropping_k_s` | `intercropping_k_s` |
 | `pc_intercropping_k_t` | `intercropping_k_t` |
 | `pc_intercropping_phRedux` | `intercropping_ph_redux` |
@@ -984,7 +984,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 
 | C++ | Odin |
 | --- | --- |
-| `optCarbonConservation` | `opt_carbon_conservation` |
+| `optCarbonConservation` | `optimize_carbon_conservation` |
 | `cropImpactOnHumusBalance` | `crop_impact_on_humus_balance` |
 | `maxResidueRecoverFraction` | `max_residue_recover_fraction` |
 | `cropUsage` | `crop_usage` |

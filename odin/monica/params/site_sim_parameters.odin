@@ -507,11 +507,11 @@ site_parameters_to_json :: proc(sp: ^Site_Parameters, a: Allocator) -> jx.Value 
 Simulation_Parameters :: struct {
 	start_date:                                  d.Date,
 	end_date:                                    d.Date,
-	nitrogen_response_on:                        bool,
-	water_deficit_response_on:                   bool,
-	emergence_flooding_control_on:               bool,
-	emergence_moisture_control_on:               bool,
-	frost_kill_on:                               bool,
+	use_nitrogen_response:                        bool,
+	use_water_deficit_response:                   bool,
+	use_emergence_flooding_control:               bool,
+	use_emergence_moisture_control:               bool,
+	use_frost_kill:                               bool,
 	use_automatic_irrigation:                    bool,
 	automatic_irrigation_parameters:             Automatic_Irrigation_Parameters,
 	use_n_min_fertilizing:                       bool,
@@ -537,11 +537,11 @@ Simulation_Parameters :: struct {
 // The C++ in-class initialisers
 make_simulation_parameters :: proc() -> Simulation_Parameters {
 	return Simulation_Parameters {
-		nitrogen_response_on = true,
-		water_deficit_response_on = true,
-		emergence_flooding_control_on = true,
-		emergence_moisture_control_on = true,
-		frost_kill_on = true,
+		use_nitrogen_response = true,
+		use_water_deficit_response = true,
+		use_emergence_flooding_control = true,
+		use_emergence_moisture_control = true,
+		use_frost_kill = true,
 		automatic_irrigation_parameters = make_automatic_irrigation_parameters(),
 		use_secondary_yields = true,
 		number_of_layers = 20,
@@ -557,11 +557,11 @@ simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> 
 	jx.set_iso_date_value(&sp.start_date, j, "startDate")
 	jx.set_iso_date_value(&sp.end_date, j, "endDate")
 
-	jx.set_bool_value(&sp.nitrogen_response_on, j, "nitrogen_response_on")
-	jx.set_bool_value(&sp.water_deficit_response_on, j, "water_deficit_response_on")
-	jx.set_bool_value(&sp.emergence_flooding_control_on, j, "emergence_flooding_control_on")
-	jx.set_bool_value(&sp.emergence_moisture_control_on, j, "emergence_moisture_control_on")
-	jx.set_bool_value(&sp.frost_kill_on, j, "frost_kill_on")
+	jx.set_bool_value(&sp.use_nitrogen_response, j, "use_nitrogen_response")
+	jx.set_bool_value(&sp.use_water_deficit_response, j, "use_water_deficit_response")
+	jx.set_bool_value(&sp.use_emergence_flooding_control, j, "use_emergence_flooding_control")
+	jx.set_bool_value(&sp.use_emergence_moisture_control, j, "use_emergence_moisture_control")
+	jx.set_bool_value(&sp.use_frost_kill, j, "use_frost_kill")
 
 	jx.set_bool_value(&sp.use_automatic_irrigation, j, "use_automatic_irrigation")
 	// the C++ discards this merge's errors
@@ -647,11 +647,11 @@ simulation_parameters_to_json :: proc(sp: ^Simulation_Parameters, a: Allocator) 
 		{"type", jx.sl("SimulationParameters")},
 		{"startDate", jx.s(start_iso, a)},
 		{"endDate", jx.s(end_iso, a)},
-		{"NitrogenResponseOn", jx.b(sp.nitrogen_response_on)},
-		{"WaterDeficitResponseOn", jx.b(sp.water_deficit_response_on)},
-		{"EmergenceFloodingControlOn", jx.b(sp.emergence_flooding_control_on)},
-		{"EmergenceMoistureControlOn", jx.b(sp.emergence_moisture_control_on)},
-		{"FrostKillOn", jx.b(sp.frost_kill_on)},
+		{"NitrogenResponseOn", jx.b(sp.use_nitrogen_response)},
+		{"WaterDeficitResponseOn", jx.b(sp.use_water_deficit_response)},
+		{"EmergenceFloodingControlOn", jx.b(sp.use_emergence_flooding_control)},
+		{"EmergenceMoistureControlOn", jx.b(sp.use_emergence_moisture_control)},
+		{"FrostKillOn", jx.b(sp.use_frost_kill)},
 		{"UseAutomaticIrrigation", jx.b(sp.use_automatic_irrigation)},
 		{
 			"AutoIrrigationParams",
@@ -708,18 +708,18 @@ Crop_Module_Parameters :: struct {
 	growth_respiration_parameter1:                         f64 `unit:"1" unit_guess:"low"`,
 	growth_respiration_parameter2:                         f64 `unit:"°C" unit_guess:"medium"`,
 	tortuosity:                                            f64 `unit:"1" unit_guess:"medium"`, // old AD
-	adjust_root_depth_for_soil_properties:                 bool,
+	use_root_depth_adjusted_to_soil:                 bool,
 	time_under_anoxia_threshold:                           [dynamic]int `unit:"d" unit_guess:"high"`,
-	enable_phenology_wang_engel_temperature_response:      bool,
-	enable_photosynthesis_wang_engel_temperature_response: bool,
-	enable_hourly_fvcb_photosynthesis:                     bool,
-	enable_t_response_leaf_expansion:                      bool,
-	disable_daily_root_biomass_to_soil:                    bool,
-	enable_vernalization_factor_fix:                       bool,
-	enable_pasw_root_penetration:                          bool,
-	is_intercropping:                                      bool,
-	sequential_water_use:                                  bool,
-	two_way_sync:                                          bool,
+	use_wang_engel_temperature_response_in_phenology:      bool,
+	use_wang_engel_temperature_response_in_photosynthesis: bool,
+	use_hourly_fvcb_photosynthesis:                     bool,
+	use_temperature_response_of_leaf_expansion:                      bool,
+	use_daily_root_biomass_to_soil:                    bool,
+	use_vernalization_factor_fix:                       bool,
+	use_pasw_root_penetration:                          bool,
+	use_intercropping:                                      bool,
+	use_sequential_water_use:                                  bool,
+	use_two_way_sync:                                          bool,
 	intercropping_k_s:                                     f64 `unit:"1" unit_guess:"low"`,
 	intercropping_k_t:                                     f64 `unit:"1" unit_guess:"low"`,
 	intercropping_ph_reduction:                            f64 `unit:"0-1" unit_guess:"low"`,
@@ -748,8 +748,9 @@ make_crop_module_parameters :: proc(a: Allocator) -> Crop_Module_Parameters {
 		growth_respiration_parameter1         = 0.1,
 		growth_respiration_parameter2         = 38,
 		tortuosity                            = 0.002,
-		adjust_root_depth_for_soil_properties = true,
-		two_way_sync                     = true,
+		use_root_depth_adjusted_to_soil = true,
+		use_daily_root_biomass_to_soil = true,
+		use_two_way_sync                     = true,
 		intercropping_ph_reduction           = 0.5,
 		intercropping_dvs_ph_reduction            = 5.791262,
 		intercropping_auto_ph_reduction      = true,
@@ -790,7 +791,7 @@ crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) 
 	jx.set_double_value(&cmp.growth_respiration_parameter1, j, "growth_respiration_parameter1")
 	jx.set_double_value(&cmp.growth_respiration_parameter2, j, "growth_respiration_parameter2")
 	jx.set_double_value(&cmp.tortuosity, j, "tortuosity")
-	jx.set_bool_value(&cmp.adjust_root_depth_for_soil_properties, j, "adjust_root_depth_for_soil_properties")
+	jx.set_bool_value(&cmp.use_root_depth_adjusted_to_soil, j, "use_root_depth_adjusted_to_soil")
 
 	// a bare number fills every element; otherwise it is read as a vector
 	if jx.is_number(jx.get(j, "time_under_anoxia_threshold")) {
@@ -808,46 +809,46 @@ crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) 
 	}
 
 	jx.set_bool_value(
-		&cmp.enable_photosynthesis_wang_engel_temperature_response,
+		&cmp.use_wang_engel_temperature_response_in_photosynthesis,
 		j,
-		"enable_photosynthesis_wang_engel_temperature_response",
+		"use_wang_engel_temperature_response_in_photosynthesis",
 	)
 	jx.set_bool_value(
-		&cmp.enable_phenology_wang_engel_temperature_response,
+		&cmp.use_wang_engel_temperature_response_in_phenology,
 		j,
-		"enable_phenology_wang_engel_temperature_response",
+		"use_wang_engel_temperature_response_in_phenology",
 	)
 	jx.set_bool_value(
-		&cmp.enable_hourly_fvcb_photosynthesis,
+		&cmp.use_hourly_fvcb_photosynthesis,
 		j,
-		"enable_hourly_fvcb_photosynthesis",
+		"use_hourly_fvcb_photosynthesis",
 	)
 	jx.set_bool_value(
-		&cmp.enable_t_response_leaf_expansion,
+		&cmp.use_temperature_response_of_leaf_expansion,
 		j,
-		"enable_t_response_leaf_expansion",
+		"use_temperature_response_of_leaf_expansion",
 	)
 	jx.set_bool_value(
-		&cmp.disable_daily_root_biomass_to_soil,
+		&cmp.use_daily_root_biomass_to_soil,
 		j,
-		"disable_daily_root_biomass_to_soil",
+		"use_daily_root_biomass_to_soil",
 	)
 	jx.set_bool_value(
-		&cmp.enable_vernalization_factor_fix,
+		&cmp.use_vernalization_factor_fix,
 		j,
-		"enable_vernalization_factor_fix",
+		"use_vernalization_factor_fix",
 	)
-	jx.set_bool_value(&cmp.enable_pasw_root_penetration, j, "enable_pasw_root_penetration")
+	jx.set_bool_value(&cmp.use_pasw_root_penetration, j, "use_pasw_root_penetration")
 
 	ic := names.to_new(.Intercropping, jx.get(j, "intercropping"))
-	jx.set_bool_value(&cmp.is_intercropping, ic, "is_intercropping")
-	jx.set_bool_value(&cmp.sequential_water_use, ic, "sequential_water_use")
-	jx.set_bool_value(&cmp.two_way_sync, ic, "two_way_sync")
+	jx.set_bool_value(&cmp.use_intercropping, ic, "use_intercropping")
+	jx.set_bool_value(&cmp.use_sequential_water_use, ic, "use_sequential_water_use")
+	jx.set_bool_value(&cmp.use_two_way_sync, ic, "use_two_way_sync")
 	jx.set_double_value(&cmp.intercropping_k_s, ic, "k_s")
 	jx.set_double_value(&cmp.intercropping_k_t, ic, "k_t")
 	jx.set_double_value(&cmp.intercropping_ph_reduction, ic, "ph_reduction")
 	jx.set_double_value(&cmp.intercropping_dvs_ph_reduction, ic, "dvs_ph_reduction")
-	jx.set_bool_value(&cmp.intercropping_auto_ph_reduction, ic, "auto_ph_reduction")
+	jx.set_bool_value(&cmp.intercropping_auto_ph_reduction, ic, "use_auto_ph_reduction")
 	jx.set_string_value(&cmp.intercropping_reader_sr, ic, "reader_sr")
 	jx.set_string_value(&cmp.intercropping_writer_sr, ic, "writer_sr")
 
@@ -882,23 +883,23 @@ crop_module_parameters_to_json :: proc(cmp: ^Crop_Module_Parameters, a: Allocato
 		{"GrowthRespirationParameter1", jx.f(cmp.growth_respiration_parameter1)},
 		{"GrowthRespirationParameter2", jx.f(cmp.growth_respiration_parameter2)},
 		{"Tortuosity", jx.f(cmp.tortuosity)},
-		{"AdjustRootDepthForSoilProps", jx.b(cmp.adjust_root_depth_for_soil_properties)},
+		{"AdjustRootDepthForSoilProps", jx.b(cmp.use_root_depth_adjusted_to_soil)},
 		{"TimeUnderAnoxiaThreshold", jx.Value(anoxia)},
 		{
 			"__enable_Phenology_WangEngelTemperatureResponse__",
-			jx.b(cmp.enable_phenology_wang_engel_temperature_response),
+			jx.b(cmp.use_wang_engel_temperature_response_in_phenology),
 		},
 		{
 			"__enable_Photosynthesis_WangEngelTemperatureResponse__",
-			jx.b(cmp.enable_photosynthesis_wang_engel_temperature_response),
+			jx.b(cmp.use_wang_engel_temperature_response_in_photosynthesis),
 		},
-		{"__enable_hourly_FvCB_photosynthesis__", jx.b(cmp.enable_hourly_fvcb_photosynthesis)},
-		{"__enable_T_response_leaf_expansion__", jx.b(cmp.enable_t_response_leaf_expansion)},
+		{"__enable_hourly_FvCB_photosynthesis__", jx.b(cmp.use_hourly_fvcb_photosynthesis)},
+		{"__enable_T_response_leaf_expansion__", jx.b(cmp.use_temperature_response_of_leaf_expansion)},
 		{
 			"__disable_daily_root_biomass_to_soil__",
-			jx.b(cmp.disable_daily_root_biomass_to_soil),
+			jx.b(!cmp.use_daily_root_biomass_to_soil),
 		},
-		{"__enable_vernalisation_factor_fix__", jx.b(cmp.enable_vernalization_factor_fix)},
+		{"__enable_vernalisation_factor_fix__", jx.b(cmp.use_vernalization_factor_fix)},
 	)
 }
 

@@ -543,7 +543,7 @@ harvest_merge :: proc(h: ^Harvest_Data, j: jx.Value, allocator := context.alloca
 	jx.set_int_value(&h.layer, j, "layer")
 	h.layer = max(1, h.layer)
 	jx.set_bool_value(&h.export, j, "export")
-	jx.set_bool_value(&h.opt_carb_mgmt_data.opt_carbon_conservation, j, "opt_carbon_conservation")
+	jx.set_bool_value(&h.opt_carb_mgmt_data.optimize_carbon_conservation, j, "optimize_carbon_conservation")
 	jx.set_double_value(
 		&h.opt_carb_mgmt_data.crop_impact_on_humus_balance,
 		j,
@@ -1039,7 +1039,7 @@ organic_fertilization_merge :: proc(of: ^Organic_Fertilization_Data, j: jx.Value
 	jx.set_double_value(&of.amount, j, "amount")
 	jx.set_int_value(&of.layer, j, "layer")
 	of.layer = max(1, of.layer)
-	jx.set_bool_value(&of.incorporation, j, "incorporation")
+	jx.set_bool_value(&of.incorporate, j, "incorporate")
 	return res
 }
 
@@ -1054,7 +1054,7 @@ organic_fertilization_apply :: proc(
 		model,
 		&of.fertilizer,
 		of.amount,
-		of.incorporation,
+		of.incorporate,
 		of.layer - 1,
 	)
 	model.current_events["OrganicFertilization"] = true

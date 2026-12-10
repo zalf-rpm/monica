@@ -37,9 +37,9 @@ In `parameters.soil_moisture`, acting only with `"evapotranspiration_method": "F
 
 | switch | default | what it does |
 |---|---|---|
-| `dual_kc_without_crop` | false | the dual Kc also without an emerged crop (bare soil, sown): Ke = Kr x Kc_max (Kcb 0, no height) |
-| `texture_kr` | false | Kr = [0.5 - 0.5 cos(π θ/θsat)]^P, P from θ½ = 0.20 + 0.28 clay - 0.16 sand (Amazirh et al. 2021, eqs. 9-11), instead of FAO's TEW/REW; FAO's Kr where sand or clay is unknown |
-| `hermes_reducer_with_dual_kc` | true | `e_reducer_1` also on the dual Kc's E (false: Kr alone reduces for dryness) |
+| `use_dual_kc_without_crop` | false | the dual Kc also without an emerged crop (bare soil, sown): Ke = Kr x Kc_max (Kcb 0, no height) |
+| `use_texture_kr` | false | Kr = [0.5 - 0.5 cos(π θ/θsat)]^P, P from θ½ = 0.20 + 0.28 clay - 0.16 sand (Amazirh et al. 2021, eqs. 9-11), instead of FAO's TEW/REW; FAO's Kr where sand or clay is unknown |
+| `use_hermes_reducer_with_dual_kc` | true | `e_reducer_1` also on the dual Kc's E (false: Kr alone reduces for dryness) |
 
 Fixed (Odin and the C++ master): the KA5 REW table compared mixed case
 (`"Su2"`), but the KA5 classes are upper case (`"SU2"`) - no case ever matched,
@@ -47,7 +47,7 @@ REW always came from the FC-based fallback. θ, θsat, sand and clay are the top
 layer's (moisture, pore volume). With sand or clay unknown MONICA derives them
 from the KA5 class; only with neither does the FAO Kr remain.
 
-With `dual_kc_without_crop` both bare-soil Kc parameters no longer set the soil
+With `use_dual_kc_without_crop` both bare-soil Kc parameters no longer set the soil
 evaporation; they remain only in the standing-water evaporation (x 1.1 / Kc).
 
 ## The runs
@@ -171,7 +171,7 @@ potato, wheat, w. barley, s. barley, rape).
   wetting events (rain, irrigation, drip's wetted fraction) - high right after,
   falling as the topsoil dries - instead of a constant, time-averaged Kc. Used
   only with a crop (today) the method changes at emergence; the texture Kr,
-  made for bare soil, only acts with `dual_kc_without_crop`.
+  made for bare soil, only acts with `use_dual_kc_without_crop`.
 
 The runs: `odin/tools/kc_evaporation_options.py` writes the scenario documents
 (from `odin/format2/hohenfinow2.jsonc`), runs them and prints the tables:

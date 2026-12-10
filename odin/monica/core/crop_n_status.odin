@@ -25,7 +25,7 @@ N_Status_In :: struct {
 	belowground_biomass:                 f64 `unit:"kgDM ha-1" src:"Growth" lag:"1d"`,
 	n_concentration_aboveground_biomass: f64 `unit:"kgN kgDM-1" src:"N_Uptake" lag:"1d"`,
 	n_concentration_root:                f64 `unit:"kgN kgDM-1" src:"N_Uptake" lag:"1d"`,
-	nitrogen_response_on:                bool `unit:"" src:"simulation parameters"`,
+	use_nitrogen_response:                bool `unit:"" src:"simulation parameters"`,
 }
 
 // C++: void monica::cropmodule::fcCropNitrogen(CropModule*)
@@ -76,7 +76,7 @@ n_status_step :: proc(s: ^Crop_N_Status, ps: ^p.Crop_Parameters, input: N_Status
 		s.crop_n_reduction = 1.0
 	}
 
-	if !input.nitrogen_response_on {
+	if !input.use_nitrogen_response {
 		s.crop_n_reduction = 1.0
 	}
 }

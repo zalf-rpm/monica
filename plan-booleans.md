@@ -1,4 +1,4 @@
-# Proposal: one naming rule for format 2's true/false keys (2026-12-10)
+# Proposal: one naming rule for format 2's true/false keys (2026-12-10) - done
 
 Left over from the renaming (`plan-names.md`). Format 2 has about 50 true/false
 keys (`odin/format2/reference.md`), named in six styles:
@@ -96,3 +96,20 @@ options of worksteps, the output and the state files (`export`, `repeat`,
   branch of monica-parameters (`--convert-parameters`) and the docs.
 - Check: the suite stays identical through old names, today's format 2 names
   and the new names.
+
+## Done (2026-12-10)
+
+Flat, with `use_` and the names of the table above (no `switches` object).
+
+- Struct fields, merges and the names table renamed. Today's format 2 names
+  are old names now: read with a warning, converted to the new ones.
+- `use_daily_root_biomass_to_soil` defaults to `true`. Its two old names are
+  inverted (`names.OLD_NAMES_INVERTED`), also when MONICA writes the C++
+  names (`__disable_daily_root_biomass_to_soil__`).
+- `reference.md` and the schema are regenerated; the reference marks those
+  old names "(inverted)". The examples are updated.
+- `tests/format2_test.odin` `test_boolean_renames` covers the old names and
+  the inversion.
+- The suite is identical, both direct and through the converter. The
+  general files of monica-parameters have none of these keys, so the
+  `format2` branch is unchanged.

@@ -47,7 +47,7 @@ Water_Uptake_In :: struct {
 	rooting_layers:                   int `unit:"layer#" src:"Root_System"`,
 	rooting_zone:                     int `unit:"layer#" src:"Root_System"`,
 	transplant_efficiency:            f64 `unit:"0-1" src:"Management"`,
-	water_deficit_response_on:        bool `unit:"" src:"simulation parameters"`,
+	use_water_deficit_response:        bool `unit:"" src:"simulation parameters"`,
 	max_potential_evapotranspiration: f64 `unit:"mm d-1" src:"soil moisture parameters"`,
 	max_effective_rooting_depth:      f64 `unit:"m" src:"site"`,
 }
@@ -72,7 +72,7 @@ water_uptake_in :: proc(cm: ^Crop_Module, gross_precipitation: f64) -> Water_Upt
 		rooting_layers = cm.rooting_layers,
 		rooting_zone = cm.rooting_zone,
 		transplant_efficiency = cm.transplant_efficiency,
-		water_deficit_response_on = cm.sim_params.water_deficit_response_on,
+		use_water_deficit_response = cm.sim_params.use_water_deficit_response,
 		max_potential_evapotranspiration = cm.max_potential_evapotranspiration,
 		max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
 	}
@@ -314,7 +314,7 @@ water_uptake_step :: proc(w: ^Crop_Water_Uptake, input: Water_Uptake_In) {
 		if groundwater_distance <= 0.1 + 1e-9 {
 			w.transpiration_deficit = 1.0
 		}
-		if !input.water_deficit_response_on {
+		if !input.use_water_deficit_response {
 			w.transpiration_deficit = 1.0
 		}
 	}

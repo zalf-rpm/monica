@@ -287,7 +287,7 @@ main :: proc() {
 	{
 		spec: core.Harvest_Spec
 		ocmd := core.Harvest_Opt_Carbon_Management_Data {
-			opt_carbon_conservation     = true,
+			optimize_carbon_conservation     = true,
 			crop_impact_on_humus_balance  = 100.0,
 			max_residue_recover_fraction = 0.8,
 			residue_heq                = 20.0,
@@ -304,7 +304,7 @@ main :: proc() {
 	{
 		spec: core.Harvest_Spec
 		ocmd := core.Harvest_Opt_Carbon_Management_Data {
-			opt_carbon_conservation     = true,
+			optimize_carbon_conservation     = true,
 			crop_impact_on_humus_balance  = 100.0,
 			max_residue_recover_fraction = 0.8,
 			residue_heq                = 20.0,
