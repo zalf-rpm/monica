@@ -53,7 +53,7 @@ destroy_use_ext_vapor_pressure :: proc(m: ^Use_Ext_Vapor_Pressure) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : mm
-use_ext_vapor_pressure_calculate_model :: proc(m: ^Use_Ext_Vapor_Pressure, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+use_ext_vapor_pressure_calculate_model :: proc(m: ^Use_Ext_Vapor_Pressure, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if a.use_external_vapor_pressure {
 		a.vapor_pressure = a.external_vapor_pressure

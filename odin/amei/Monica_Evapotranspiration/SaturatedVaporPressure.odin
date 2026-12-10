@@ -66,7 +66,7 @@ destroy_saturated_vapor_pressure :: proc(m: ^Saturated_Vapor_Pressure) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : kPa
-saturated_vapor_pressure_calculate_model :: proc(m: ^Saturated_Vapor_Pressure, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+saturated_vapor_pressure_calculate_model :: proc(m: ^Saturated_Vapor_Pressure, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	saturated_vapor_pressure_max: f64
 	saturated_vapor_pressure_max = 0.6108 * cr_math.exp(17.27 * ex.max_air_temperature / (237.3 + ex.max_air_temperature))

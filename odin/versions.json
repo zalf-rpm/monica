@@ -39,7 +39,7 @@
     "sources": {
       "SoilTemperatureModels": {
         "url": "https://github.com/AgriculturalModelExchangeInitiative/SoilTemperatureModels.git",
-        "commit": "a41686b02e42776f5a5e7fb3e259742e795e2c86",
+        "commit": "a227b1515eed1ac4ef94c295aeae7310a4ffc109",
         "path": "Models",
         "packages": [
           "Monica_SoilTemp",
@@ -55,7 +55,7 @@
       },
       "EvapoTranspirationModels": {
         "url": "https://github.com/AgriculturalModelExchangeInitiative/EvapoTranspirationModels.git",
-        "commit": "a6de6be786fe28c47e729417a5036c332e0ed980",
+        "commit": "1d258276463ef85e370d99f203c557a25cc67cd6",
         "path": "Monica",
         "packages": ["Monica_Evapotranspiration", "Monica_AMEI_potential_Evapotranspiration", "Monica_Reference_Evapotranspiration"]
       }

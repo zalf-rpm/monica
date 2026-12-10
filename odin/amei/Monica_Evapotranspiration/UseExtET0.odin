@@ -53,7 +53,7 @@ destroy_use_ext_et0 :: proc(m: ^Use_Ext_Et0) {
 //                           ** max :
 //                           ** min : 0
 //                           ** unit : mm
-use_ext_et0_calculate_model :: proc(m: ^Use_Ext_Et0, s: ^Et_State, s1: ^Et_State, r: ^Et_Rate, a: ^Et_Auxiliary, ex: ^Et_Exogenous, allocator := context.allocator) {
+use_ext_et0_calculate_model :: proc(m: ^Use_Ext_Et0, s: ^Evapotranspiration_State, s1: ^Evapotranspiration_State, r: ^Evapotranspiration_Rate, a: ^Evapotranspiration_Auxiliary, ex: ^Evapotranspiration_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if a.use_external_et0 {
 		a.et0 = a.external_et0

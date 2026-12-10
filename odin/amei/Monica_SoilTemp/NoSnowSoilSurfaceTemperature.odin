@@ -86,12 +86,13 @@ destroy_no_snow_soil_surface_temperature :: proc(m: ^No_Snow_Soil_Surface_Temper
 //                           ** max :
 //                           ** min :
 //                           ** unit : °C
-no_snow_soil_surface_temperature_calculate_model :: proc(m: ^No_Snow_Soil_Surface_Temperature, s: ^Soil_Temperature_Comp_State, s1: ^Soil_Temperature_Comp_State, r: ^Soil_Temperature_Comp_Rate, a: ^Soil_Temperature_Comp_Auxiliary, ex: ^Soil_Temperature_Comp_Exogenous, allocator := context.allocator) {
+no_snow_soil_surface_temperature_calculate_model :: proc(m: ^No_Snow_Soil_Surface_Temperature, s: ^Soil_Temperature_State, s1: ^Soil_Temperature_State, r: ^Soil_Temperature_Rate, a: ^Soil_Temperature_Auxiliary, ex: ^Soil_Temperature_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	shading_coefficient: f64
-	ex.globrad = max(8.33, ex.globrad)
+	rad: f64
+	rad = max(8.33, ex.globrad)
 	shading_coefficient = 0.1 + (ex.soil_coverage * m.damping_factor + (1 - ex.soil_coverage) * (1 - m.damping_factor))
-	s.soil_surface_temperature = (1.0 - shading_coefficient) * (ex.tmin + (ex.tmax - ex.tmin) * cr_math.pow(0.03 * ex.globrad, f64(0.5))) + shading_coefficient * s.soil_surface_temperature
+	s.soil_surface_temperature = (1.0 - shading_coefficient) * (ex.tmin + (ex.tmax - ex.tmin) * cr_math.pow(0.03 * rad, f64(0.5))) + shading_coefficient * s.soil_surface_temperature
 	if s.soil_surface_temperature < 0.0 {
 		s.soil_surface_temperature = s.soil_surface_temperature * 0.5
 	}

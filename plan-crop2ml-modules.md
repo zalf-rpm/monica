@@ -383,7 +383,7 @@ Done 2026-10-23. What was built:
   for the per-run part (`core.soil_temperature_input_from_model`) is in
   `core/soil_temperature_impl.odin`, ready for phase 3.
 * Binding decisions, documented in the binding files:
-  * Monica_SoilTemp: the Component's `init` (it calls only the SoilTemperature unit's, as the
+  * Monica_SoilTemp: the Component's `init` (it calls only the SoilLayerTemperature unit's, as the
     C++ adapter did), damping factor 0.8, the constant soil moisture as in MONICA's own (§4).
   * DSSAT: thicknesses rounded to whole cm instead of truncated (`int(0.29 * 100)` is 28),
     `SW` set every day, albedo from MONICA's environment parameters, `TAV`/`TAMP` from
@@ -598,6 +598,20 @@ evaporation, gross photosynthesis). The two packages:
      in the last bits.
 
   It has no FAO-56 dual Kc, which the port added later.
+
+  2026-12-10, pin 1d25827 (after Cyrille's review): the composition is `Evapotranspiration` (was
+  `ET`, so the types are `Evapotranspiration_*`) and its evaporation/transpiration unit
+  `ActualEvapotranspiration`. Only surface water and soil moisture are states; the day's results
+  (evaporation from the surface, actual E/T/ET, E/T/ET per layer) are auxiliaries, which the
+  binding reads from `a`. The init sets MONICA's initial state (no surface water, the field
+  capacity times `initial_moisture_of_fc`); the binding overwrites both with MONICA's before every
+  step. The pin also brings 176de48: the radiation as in MONICA's own code, the net radiation
+  from it, the stomata resistance 0 without a crop. In the same step Monica_SoilTemp (pin a227b15):
+  the composition is `SoilTemperature` (was `SoilTemperatureComp`), the unit `SoilLayerTemperature`.
+  Its states are the surface and layer temperatures and what the init computes once (geometry,
+  heat capacity and conductivity, the matrix), all with Input- and OutputLinks; the solver's
+  scratch arrays (solution, matrixDiagonal, matrixLowerTriangle, heatFlow) are locals of the step.
+  MONICA's results are unchanged (check_modules.sh; the C++ suites' results identical to before).
 * Monica_AMEI_potential_Evapotranspiration only computes ET0 and the potential ET, from
   intermediates (vapour pressures, net radiation, stomata resistance) that MONICA has only as
   local variables, in two places. Its C++ adapter sets only the vapour pressure and, integrated,

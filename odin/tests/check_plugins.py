@@ -161,7 +161,7 @@ def main():
                [{"path": f"{ST_DRIVERS}.Plugin_{st}.module.Monica_Soil_Temp.s.no_such_field", "name": "x"}])
     r = run([monica_run, name], work)
     msg = r.stdout + r.stderr
-    check("no_such_field" in msg and "Soil_Temperature_Comp_State" in msg, "a wrong field is reported (by the plugin)")
+    check("no_such_field" in msg and "Soil_Temperature_State" in msg, "a wrong field is reported (by the plugin)")
 
     print("== monica-module standalone")
     r = run([monica_module, "from-sim", H2 / "sim-min.json", "st-input.json"], work)

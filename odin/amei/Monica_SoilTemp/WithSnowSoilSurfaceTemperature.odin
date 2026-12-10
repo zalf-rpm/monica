@@ -56,7 +56,7 @@ destroy_with_snow_soil_surface_temperature :: proc(m: ^With_Snow_Soil_Surface_Te
 //                           ** max :
 //                           ** min :
 //                           ** unit : °C
-with_snow_soil_surface_temperature_calculate_model :: proc(m: ^With_Snow_Soil_Surface_Temperature, s: ^Soil_Temperature_Comp_State, s1: ^Soil_Temperature_Comp_State, r: ^Soil_Temperature_Comp_Rate, a: ^Soil_Temperature_Comp_Auxiliary, ex: ^Soil_Temperature_Comp_Exogenous, allocator := context.allocator) {
+with_snow_soil_surface_temperature_calculate_model :: proc(m: ^With_Snow_Soil_Surface_Temperature, s: ^Soil_Temperature_State, s1: ^Soil_Temperature_State, r: ^Soil_Temperature_Rate, a: ^Soil_Temperature_Auxiliary, ex: ^Soil_Temperature_Exogenous, allocator := context.allocator) {
 	context.allocator = allocator
 	if ex.has_snow_cover {
 		s.soil_surface_temperature = ex.soil_surface_temperature_below_snow
