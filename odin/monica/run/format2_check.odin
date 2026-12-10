@@ -20,6 +20,7 @@ package run
 
 import "base:runtime"
 import "core:fmt"
+import "core:slice"
 import "core:reflect"
 import "core:strconv"
 import "core:strings"
@@ -472,18 +473,20 @@ merge_converts :: proc(kind: nm.Names_Kind, key, unit: string) -> bool {
 	return false
 }
 
-// A value of today's files as MONICA 3 read it, in format 2's form: a unit it
-// ignored is left out (with a warning if it says something else than the
-// field's), a text with a number in it a number, ... - so the converted
+// A value of today's files as MONICA 3 read it, in format 2's form: its unit
+// stays (documentation), as the field's unit if MONICA 3 ignored another one
+// (with a warning), a description (a third element) is left out; a text with
+// a number in it is a number, ... - so the converted
 // document gives the same results and passes check_value.
 conv_value_for :: proc(
 	kind: nm.Names_Kind,
 	key: string, // the new name
-	v: jx.Value,
+	v_: jx.Value,
 	where_: string,
 	errs: ^tl.Errors,
 	a: Allocator,
 ) -> jx.Value {
+	v := v_
 	fs, ok := field_spec(kind, key)
 	if !ok {
 		return v
@@ -530,6 +533,10 @@ conv_value_for :: proc(
 			}
 			return v
 		}
+		// [v, "unit", "description"]: the description was documentation only
+		if arr, is_arr := v.(jx.Array); is_arr && len(arr) > 2 && jx.is_string(arr[1]) && !jx.is_string(arr[0]) {
+			v = jx.Value(jx.Array(slice.clone_to_dynamic(arr[:2], a)))
+		}
 		val, unit, has_unit := split_unit(v, shape == .Numbers)
 		if !has_unit {
 			// [v, x, ...] with something else than a unit: MONICA 3 read v
@@ -548,19 +555,21 @@ conv_value_for :: proc(
 		if !fs.has_unit || fs.unit == "" {
 			return val
 		}
+		// the unit stays: it documents the value
 		c, cerr := un.conversion(u, fs.unit)
 		if cerr == "" && c.op == .NONE && c.offset_from == 0 {
-			return val // the same unit
+			return v // the same unit
 		}
+		with_field_unit := [2]jx.Value{val, jx.s(fs.unit, a)}
 		// today's amounts leave out the "per ha" ([70, "kg N"]): meant so
 		if strings.has_suffix(fs.unit, " ha-1") {
 			c2, cerr2 := un.conversion(strings.concatenate({u, " ha-1"}, context.temp_allocator), fs.unit)
 			if cerr2 == "" && c2.op == .NONE {
-				return val
+				return jx.Value(jx.Array(slice.clone_to_dynamic(with_field_unit[:], a)))
 			}
 		}
-		warn(errs, where_, key, v, fmt.tprintf("MONICA 3 ignored the unit and read the value in %s - written without it", fs.unit))
-		return val
+		warn(errs, where_, key, v, fmt.tprintf("MONICA 3 ignored the unit and read the value in %s - written with that unit", fs.unit))
+		return jx.Value(jx.Array(slice.clone_to_dynamic(with_field_unit[:], a)))
 	}
 	return v
 }

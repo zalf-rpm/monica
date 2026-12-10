@@ -502,6 +502,13 @@ test_format2_value_checks :: proc(t: ^testing.T) {
 	// [40, "kg N"]: today's files leave out the "per ha" - meant so, no warning
 	testing.expectf(t, !has_message(cerrs.warnings, ".amount"), "%v", cerrs.warnings)
 	testing.expectf(t, has_message(cerrs.warnings, "MONICA 3 ignored the unit and read the value in m"), "%v", cerrs.warnings)
+	// the units stay (as the field's where MONICA 3 read another)
+	testing.expectf(t, value_with_unit(jx.get_path(old_doc, "site", "elevation"), 30, "m"), "%v", jx.get_path(old_doc, "site", "elevation"))
+	amount := jx.get(jx.array_items(jx.get(jx.array_items(jx.get(old_doc, "rotation"))[0], "worksteps"))[0], "amount")
+	testing.expectf(t, value_with_unit(amount, 40, "kgN ha-1"), "%v", amount)
+	// a description is left out, the unit stays
+	desc_set, _ := run.convert_parameter_set(parse(t, `{"AOM_DryMatterContent": [0.85, "kg DM kg FM-1", "Dry matter content"]}`), .Organic_Fertilizer, "test", context.temp_allocator)
+	testing.expectf(t, value_with_unit(jx.get(desc_set, "aom_dry_matter_content"), 0.85, "kg DM kg FM-1"), "%v", desc_set)
 	env2, rerrs := run.format2_resolve(old_doc, "")
 	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
 	testing.expect_value(t, jx.double_value(jx.get(env2, "site"), "latitude"), 52)
@@ -711,4 +718,11 @@ test_left_out_sets :: proc(t: ^testing.T) {
 	for k in ([]string{"crop_module", "environment", "soil_organic", "soil_temperature", "soil_transport"}) {
 		testing.expectf(t, jx.is_null(jx.get(cps, k)), "converted parameters.%s: %v", k, jx.get(cps, k))
 	}
+}
+
+// v is [x, unit]
+@(private = "file")
+value_with_unit :: proc(v: jx.Value, x: f64, unit: string) -> bool {
+	arr, ok := v.(jx.Array)
+	return ok && len(arr) == 2 && jx.is_number(arr[0]) && jx.number_value(arr[0]) == x && jx.string_value_of(arr[1]) == unit
 }

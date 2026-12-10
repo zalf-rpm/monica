@@ -1,7 +1,14 @@
 # Soil evaporation: the FAO-56 dual Kc options (analysis, 2026-12-08)
 
-Temporary. For the decision on the texture-based Kr (Amazirh et
-al. 2021) and the HERMES evaporation reducer - see `open-issues.md`, point 1.
+For the decision on the texture-based Kr and the HERMES evaporation reducer -
+see `open-issues.md`, point 1. The switches below are off by default; until
+the texture Kr is on by default, this file and the paper are its
+documentation:
+
+Amazirh, A., Merlin, O., Er-Raki, S., Bouras, E., Chehbouni, A. (2021):
+Implementing a new texture-based soil evaporation reduction coefficient in the FAO dual crop
+coefficient method. Agricultural Water Management 250, 106827,
+[doi:10.1016/j.agwat.2021.106827](https://doi.org/10.1016/j.agwat.2021.106827) (not open access).
 
 ## What MONICA does today
 

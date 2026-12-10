@@ -317,8 +317,8 @@ already.
    MONICA reads (the env is the resolved document, old files and env requests are
    converted) - done 2026-12-03. The fields renamed, strict `.json` - done 2026-12-04. The
    names reviewed and renamed in one go (`plan-names.md`) - done 2026-12-07. `monica-parameters`
-   stays as it is for now (C++ MONICA reads it too); converted later, in a copy or a branch
-   of its repository.
+   stays as it is on `master` (C++ MONICA reads it); the format 2 names are on its branch
+   `format2` (`monica-run --convert-parameters`, done 2026-12-10; values keep their units).
 4. Strict checking from the field tags; JSON Schema - done 2026-12-07. Every value of a
    kind's key is checked against the field of its name (`monica/run/format2_check.odin`):
    the type, and the unit tag - `[value, "unit"]` is converted into the field's unit if it
