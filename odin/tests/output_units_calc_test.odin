@@ -63,10 +63,7 @@ lock_output_tables :: proc() {
 	sync.mutex_lock(&output_tables_lock)
 }
 
-// The tables are built lazily on first use and would otherwise be reported as
-// a leak by the test runner's tracking allocator.
 unlock_output_tables :: proc() {
-	mio.destroy_output_tables()
 	sync.mutex_unlock(&output_tables_lock)
 }
 
@@ -156,7 +153,8 @@ test_alias_fields_have_units :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	lock_output_tables()
 	defer unlock_output_tables()
-	unknown := []string{"rootDensity", "NO3disp"}
+	// no unit: unknown yet; or none (a date's part, a count, a text)
+	unknown := []string{"rootDensity", "NO3disp", "Date", "Year", "Month", "DOY", "Count", "Crop"}
 	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		if contains(unknown, e.name) {
 			continue
@@ -284,8 +282,8 @@ test_calc_values :: proc(t: ^testing.T) {
 		// rounding after the calc
 		{`{"path": "soil_moisture.actual_evapotranspiration", "calc": ["/", 3], "round": 2}`, {0.67}},
 		{`{"path": "soil_moisture.actual_evapotranspiration", "calc": [["^", 3], ["sqrt"], ["neg"]]}`, {-math.sqrt(f64(8))}},
-		// a missing value (no crop) reads 0.0, as without a calc
-		{`{"path": "current_crop_module.leaf_area_index", "calc": ["+", 1]}`, {1}},
+		// a missing value (no crop) stays missing: written as "missing" says (0)
+		{`{"path": "current_crop_module.leaf_area_index", "calc": ["+", 1]}`, {0}},
 	}
 	for c in cases {
 		oids := parse_spec(t, tprint_array(c.spec))

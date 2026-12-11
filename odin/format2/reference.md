@@ -855,3 +855,61 @@ In: [Harvest](#harvest) `leaf`; [Harvest](#harvest) `shoot`; [Harvest](#harvest)
 | name | value | unit | old names |
 |---|---|---|---|
 | `export_share` | number | 0-1 | `export`, `export_percentage` |
+
+## Derived values (output paths)
+
+Values computed by MONICA's code, for outputs: a path `derived.<name>` (in a column object, a definition of `library.outputs`, a `calc`). Without a crop the crop's values aren't there (written as the column's `missing` says, 0 by default). Not rounded.
+
+| path | value | unit | |
+|---|---|---|---|
+| `derived.date.iso` | text |  | the date, YYYY-MM-DD |
+| `derived.date.year` | number |  | the year |
+| `derived.date.month` | number |  | the month (1-12) |
+| `derived.date.day_of_year` | number |  | the day of the year (1-366) |
+| `derived.date.days_since_start` | number | d | days since the simulation's start |
+| `derived.one` | number |  | 1 - summed over the days ("agg": "SUM"): their number |
+| `derived.crop.name` | text |  | the crop's name: species/cultivar |
+| `derived.crop.stage` | number | 1-6/7 | the developmental stage, from 1 (SetValue sets it) |
+| `derived.crop.primary_yield` | number | kgDM ha-1 | the primary yield (the yield organs' biomass x the yield share) |
+| `derived.crop.secondary_yield` | number | kgDM ha-1 | the secondary yield |
+| `derived.crop.primary_yield_n` | number | kgN ha-1 | N in the primary yield |
+| `derived.crop.primary_yield_n_concentration` | number | kgN kgDM-1 | N concentration of the primary yield |
+| `derived.crop.aboveground_biomass_n` | number | kgN ha-1 | N in the aboveground biomass |
+| `derived.crop.fruit_biomass_n` | number | kgN ha-1 | N in the fruit (grain) |
+| `derived.crop.residues_n` | number | kgN ha-1 | N in the crop residues |
+| `derived.crop.effective_rooting_depth` | number | m | the effective rooting depth |
+| `derived.crop.intercepted_radiation_1` | number | 0-1 | share of the radiation intercepted by a single crop, or the top layer of a taller one |
+| `derived.crop.intercepted_radiation_2` | number | 0-1 | share of the radiation intercepted by the lower layer of a taller crop |
+| `derived.crop.raw_protein_concentration` | number | kg kg-1 | raw protein concentration of the primary yield |
+| `derived.crop.autotrophic_respiration` | number | kgC ha-1 | autotrophic respiration |
+| `derived.crop.n_stress` | number | 0-1 | N stress index: the aboveground biomass' N concentration / the critical one, at most 1 (both rounded to 5 digits first, as in MONICA 3) |
+| `derived.soil.denitrification` | number | kgN ha-1 | denitrification (the day's) |
+| `derived.soil.net_n_mineralization` | number | kgN ha-1 | net N mineralization (the day's) |
+| `derived.soil.nh3_volatilization` | number | kgN ha-1 | NH3 volatilization (the day's) |
+| `derived.soil.decomposer_respiration` | number | kgC ha-1 | heterotrophic (decomposer) respiration (the day's) |
+| `derived.crop.organ_biomass` | number per organ (`"organ": "leaf"`) | kgDM ha-1 | an organ's biomass |
+| `derived.crop.organ_green_biomass` | number per organ (`"organ": "leaf"`) | kgDM ha-1 | an organ's green (living) biomass |
+| `derived.crop.organ_npp` | number per organ (`"organ": "leaf"`) | kgC ha-1 | an organ's share of the net primary production (by its share of the biomass) |
+| `derived.crop.organ_respiration` | number per organ (`"organ": "leaf"`) | kgC ha-1 | an organ's share of the autotrophic respiration (by its share of the biomass) |
+| `derived.soil.organic_carbon` | number per soil layer | kgC kg-1 | soil organic carbon content |
+| `derived.soil.organic_carbon_stock` | number per soil layer | gC m-2 | soil organic carbon stock: content x bulk density x thickness |
+| `derived.soil.nmin` | number per soil layer | kgN m-3 | mineral N (NO3 + NH4) |
+| `derived.soil.silt` | number per soil layer | kg kg-1 | silt content (1 - sand - clay) |
+| `derived.soil.available_water_capacity` | number per soil layer | m3 m-3 | available water capacity: field capacity - permanent wilting point |
+| `derived.soil.plant_available_water` | number per soil layer | m3 m-3 | plant-available water: moisture - permanent wilting point |
+| `derived.soil.relative_available_water` | number per soil layer | 0-1 | water content as a share of the available water capacity |
+| `derived.soil.aom_fast` | number per soil layer | kgC m-3 | added organic matter, fast pool (sum over the AOM pools); organic layers only |
+| `derived.soil.aom_slow` | number per soil layer | kgC m-3 | added organic matter, slow pool (sum over the AOM pools); organic layers only |
+| `derived.soil.smb_fast` | number per soil layer | kgC m-3 | soil microbial biomass, fast pool; organic layers only |
+| `derived.soil.smb_slow` | number per soil layer | kgC m-3 | soil microbial biomass, slow pool; organic layers only |
+| `derived.soil.som_fast` | number per soil layer | kgC m-3 | soil organic matter, fast pool; organic layers only |
+| `derived.soil.som_slow` | number per soil layer | kgC m-3 | soil organic matter, slow pool; organic layers only |
+| `derived.soil.c_balance` | number per soil layer | kgC m-3 | the carbon balance; organic layers only |
+| `derived.soil.organic_carbon_per_volume` | number per soil layer | kgC m-3 | organic carbon per volume / bulk density (MONICA 3's Co); organic layers only |
+| `derived.soil.organic_n` | number per soil layer | kgN m-3 | organic N (microbial biomass and organic matter); organic layers only |
+| `derived.soil.net_n_mineralization_rate` | number per soil layer | kgN ha-1 | net N mineralization in the layer (the day's); organic layers only |
+| `derived.soil.smb_co2_evolution_rate` | number per soil layer | kgC m-3 d-1 | CO2 evolution of the soil microbial biomass; organic layers only |
+| `derived.soil.ammonia_oxidation_rate` | number per soil layer | kgN m-3 d-1 | actual ammonia oxidation rate; organic layers only |
+| `derived.soil.nitrification_rate` | number per soil layer | kgN m-3 d-1 | actual nitrification rate; organic layers only |
+| `derived.soil.denitrification_rate` | number per soil layer | kgN m-3 d-1 | actual denitrification rate; organic layers only |
+| `derived.crop.n_uptake_from_layer` | number per soil layer | kgN ha-1 | the crop's N uptake from the layer |

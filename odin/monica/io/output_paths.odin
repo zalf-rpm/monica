@@ -1,5 +1,5 @@
 // The reflection tier of the output table: an OId that names a *path* into
-// MonicaModel instead of an id with a hand-written lambda behind it.
+// MonicaModel (or a derived value, derived.odin) - every output is one now.
 // See plan-reflective-outputs.md §§2.3-2.5.
 //
 // Three things live here:
@@ -8,7 +8,7 @@
 //   - oid_bind_path, which compiles a path onto an OId at SETUP time
 //   - resolve_oid_value, the daily read, which hands an open (unindexed)
 //     dimension straight to get_complex_values so the layer-range and
-//     layer-aggregation semantics are shared with the lambda tier rather
+//     layer-aggregation semantics are shared with the derived values rather
 //     than forked.
 package monica_io
 
@@ -19,6 +19,8 @@ import tl "../../support/tools"
 import core "../core"
 import "core:sync"
 import "core:fmt"
+import "core:math"
+import "core:strings"
 
 // A legacy output name's replacement: where the value lives, and the
 // rounding/truncation that its lambda used to apply. `round`/`cast_to` are
@@ -28,7 +30,7 @@ Alias :: struct {
 	path:    string,
 	round:   int, // -1 = do not round
 	cast_to: OId_Cast,
-	unit:    string, // only consulted for names build_output_table doesn't know
+	unit:    string,
 }
 
 Alias_Entry :: struct {
@@ -138,6 +140,16 @@ oid_bind_path :: proc(
 	path: string,
 	allocator := context.allocator,
 ) -> rp.Compile_Error {
+	if strings.has_prefix(path, DERIVED_PREFIX) {
+		dv, found := derived_value(path)
+		if !found {
+			return rp.Compile_Error{msg = fmt.tprintf("no derived value %q (monica-run --reference lists them)", path[len(DERIVED_PREFIX):])}
+		}
+		oid.derived = dv
+		oid.path = path
+		oid.unit = dv.unit
+		return rp.Compile_Error{}
+	}
 	plan, err := rp.compile(typeid_of(core.Monica_Model), path, allocator)
 	if rp.failed(err) {
 		return err
@@ -172,6 +184,49 @@ path_unit :: proc(plan: ^rp.Path_Plan) -> string {
 	return plan.unit
 }
 
+// The daily read of a derived value (derived.odin).
+@(private)
+derived_oid_value :: proc(model: ^core.Monica_Model, oid: OId, allocator := context.allocator) -> jx.Value {
+	dv := oid.derived
+	switch dv.kind {
+	case .PER_LAYER:
+		return get_complex_values(model, oid, nil, oid.round_to_digits, allocator)
+	case .PER_ORGAN:
+		// one number: the column's organ
+		o := oid
+		v, ok := 0.0, false
+		if oid_is_organ(&o) {
+			v, ok = dv.at(model, int(oid.organ))
+		}
+		return derived_number(v, ok, oid)
+	case .TEXT:
+		context.allocator = allocator
+		s, ok := dv.text(model)
+		if !ok && (oid.missing != .ZERO || oid.missing_as_null) {
+			return missing_value(oid)
+		}
+		return jx.s(s, allocator) // missing, 0 (MONICA 3): ""
+	case .NUMBER:
+	}
+	v, ok := dv.number(model)
+	return derived_number(v, ok, oid)
+}
+
+@(private = "file")
+derived_number :: proc(v_: f64, ok: bool, oid: OId) -> jx.Value {
+	v := v_
+	if !ok {
+		if oid.missing != .ZERO || oid.missing_as_null {
+			return missing_value(oid)
+		}
+		v = 0.0
+	}
+	if oid.cast_to == .INT {
+		return jx.i(int(v))
+	}
+	return jx.f(round_or_not(v, oid.round_to_digits))
+}
+
 // The daily read for a reflection-backed oid - the counterpart of
 // `ofs[oid.id](model, oid)`.
 //
@@ -199,6 +254,9 @@ resolve_oid_value :: proc(
 	// yields 0.0, matching every legacy lambda's `... ? ... : 0.0` ternary.
 	v, ok := rp.resolve_f64(oid.plan, model_root(model))
 	if !ok {
+		if oid.missing != .ZERO || oid.missing_as_null {
+			return missing_value(oid)
+		}
 		v = 0.0
 	}
 	if oid.cast_to == .INT {
@@ -212,7 +270,7 @@ resolve_oid_value :: proc(
 // ---------------------------------------------------------------------------
 //
 // Everything that reads or writes an oid goes through these two, so a caller
-// never has to know whether the oid is lambda-backed or path-backed:
+// never has to know whether the oid is a path, a derived value or a calc:
 // store_results, the SetValue workstep, and the primitive-calc expression
 // operands all just ask.
 
@@ -225,11 +283,7 @@ oid_has_getter :: proc(oid: OId) -> bool {
 		base.calc = nil
 		return oid_has_getter(base)
 	}
-	if oid.plan != nil {
-		return true
-	}
-	_, ok := build_output_table().ofs[oid.id]
-	return ok
+	return oid.plan != nil || oid.derived != nil
 }
 
 // C++: `ofs[oid.id](monica, oid)`, widened by the path tier.
@@ -244,11 +298,11 @@ oid_get_value :: proc(
 	if len(oid.calc) > 0 {
 		return calc_oid_value(model, oid, allocator)
 	}
+	if oid.derived != nil {
+		return derived_oid_value(model, oid, allocator), true
+	}
 	if oid.plan != nil {
 		return resolve_oid_value(model, oid, allocator), true
-	}
-	if of, ok := build_output_table().ofs[oid.id]; ok {
-		return of(model, oid), true
 	}
 	return jx.Value{}, false
 }
@@ -268,8 +322,7 @@ oid_has_setter :: proc(oid: OId) -> bool {
 	if oid.plan != nil && rp.is_writable(oid.plan) {
 		return true
 	}
-	_, ok := build_output_table().setfs[oid.id]
-	return ok
+	return oid.derived != nil && oid.derived.set != nil
 }
 
 // C++: `setfs[oid.id](monica, oid, value)`, widened by the path tier.
@@ -307,9 +360,9 @@ oid_set_value :: proc(
 		}
 		return rp.write_f64_at(oid.plan, model_root(model), v)
 	}
-	if setf, ok := build_output_table().setfs[oid.id]; ok {
-		setf(model, oid, value)
-		return true
+	if oid.derived != nil {
+		v, ok := json_to_f64(value)
+		return ok && oid.derived.set != nil && oid.derived.set(model, v)
 	}
 	return false
 }
@@ -337,6 +390,26 @@ set_plan_value_at :: proc(model: ^core.Monica_Model, oid: OId, i: int, value: jx
 		return
 	}
 	rp.write_f64_at(oid.plan, model_root(model), v, i)
+}
+
+// The value of something that isn't there (oid.missing): 0, a number, NaN
+// or null (also whenever oid.missing_as_null).
+missing_value :: proc(oid: OId) -> jx.Value {
+	if oid.missing_as_null {
+		return nil
+	}
+	switch oid.missing {
+	case .ZERO:
+		return jx.f(0)
+	case .NUMBER:
+		return jx.f(oid.missing_number)
+	case .NAN:
+		return jx.f(math.nan_f64())
+	case .LAST:
+		return jx.f(0) // no layer to take it from (get_complex_values has them)
+	case .NULL:
+	}
+	return nil
 }
 
 // tools.round(v, -1) rounds to TENS (the C++ round_to_digits takes a signed

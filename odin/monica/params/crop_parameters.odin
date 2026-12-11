@@ -34,8 +34,8 @@ Species_Parameters :: struct {
 	field_condition_modifier:                    f64 `unit:"1" unit_guess:"high"`,
 	assimilate_reallocation:                     f64 `unit:"0-1" unit_guess:"medium"`,
 	base_temperature:                            [dynamic]f64 `unit:"°C" unit_guess:"high"`, // old BAS
-	organ_maintenance_respiration:               [dynamic]f64 `unit:"kgCH2O kgDM-1 d-1" unit_guess:"medium"`, // old MAIRT
-	organ_growth_respiration:                    [dynamic]f64 `unit:"kgCH2O kgDM-1" unit_guess:"medium"`, // old MAIRT
+	organ_maintenance_respiration:               [dynamic]f64 `unit:"kgCH2O kgDM-1 d-1" unit_guess:"medium" index:"root,leaf,shoot,fruit,struct,sugar"`, // old MAIRT
+	organ_growth_respiration:                    [dynamic]f64 `unit:"kgCH2O kgDM-1" unit_guess:"medium" index:"root,leaf,shoot,fruit,struct,sugar"`, // old MAIRT
 	stage_max_root_n_concentration:              [dynamic]f64 `unit:"kgN kgDM-1" unit_guess:"medium"`, // old WGMAX
 	initial_organ_biomass:                       [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`,
 	critical_oxygen_content:                     [dynamic]f64 `unit:"m3 m-3" unit_guess:"medium"`, // old LUKRIT

@@ -476,13 +476,14 @@ its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
 ### Output names
 
 An output name (`"Mois"`, `"Yield"`) stands for such a column object. MONICA
-3's 182 names are built in, as definitions in `monica/io/outputs.jsonc`: 127
-are a path plus rounding (`"Act_ET": {"path":
-"soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), 55 are
-computed by MONICA's code (`"computed": true`: the date, the crop, the yields,
-the organs' sums, ...). A document defines more in `library.outputs`, name ->
-definition, with the keys of a column object (`path`, `name`, `unit`, `round`,
-`cast`, `layers`, `organ`, `agg`, `calc`, `description`):
+3's 182 names are built in, as definitions in `monica/io/outputs.jsonc`: a
+path plus rounding (`"Act_ET": {"path":
+"soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), a
+derived value (`"Yield": {"path": "derived.crop.primary_yield", "round": 1}`)
+or a calc (`Pot_ET`, `ETa/ETc`). No output has code of its own. A document
+defines more in `library.outputs`, name -> definition, with the keys of a
+column object (`path`, `name`, `unit`, `round`, `cast`, `layers`, `organ`,
+`agg`, `calc`, `missing`, `description`):
 
 ```jsonc
 "library": {
@@ -507,13 +508,54 @@ definition, with the keys of a column object (`path`, `name`, `unit`, `round`,
   (relative to the document; it holds name -> definition), or a list of
   objects and files - so a set of readable names can be shared. A later
   definition of a name replaces an earlier one.
-- With a `calc` the value is read unrounded and the result rounded as the
+- With a `calc` the value and its operands are read unrounded and the result rounded as the
   definition says (not as its `path`'s name does), and it has no unit unless
   `"unit"` gives one. A name's own `calc` comes first, then the one of the
   column object that uses it.
 - An explicit `"round"` also rounds a value aggregated over layers or a depth
   range; MONICA 3's names don't round those (as before).
 - `--resolved` writes the definitions as one object in `library.outputs`.
+
+**Derived values** (`monica/io/derived.odin`, listed with units in
+`format2/reference.md`): what a path can't reach because MONICA computes it -
+`derived.date.year`, `derived.crop.name`, `derived.crop.primary_yield`,
+`derived.crop.organ_biomass` (per organ), `derived.soil.organic_carbon` (per
+layer), `derived.soil.som_fast` (per organic layer), ... They are paths like
+any other: in a column object, a definition, a `calc`, with layers or a depth
+range. One table, one procedure each; a new one is an entry there.
+
+**Organs by name:** `current_crop_module.organ_biomass.leaf` (the organ
+arrays' `index` tag), or `"organ": "leaf"` in a column object, or the array
+form `["OrgBiom", "Leaf"]`. The organs: root, leaf, shoot, fruit, struct,
+sugar. The `derived.crop.organ_*` values only have the organs the species
+has.
+
+**The conditional step** in a `calc`, `["?", then, else]`: where the value so
+far isn't 0 (a comparison gives 1 or 0), `then`, else `else` (each a number
+or an output). `ETa/ETc` without a division by 0:
+
+```jsonc
+{"path": "Pot_ET", "calc": [[">", 0], ["?", {"path": "Act_ET", "calc": ["/", "Pot_ET"]}, 1]]}
+```
+
+**Missing values:** a value that isn't there - no crop, a layer below the
+profile (or below the organic layers for those values), an organ the species
+doesn't have - is written as the column's `"missing"` says:
+
+| `"missing"` | written | in a layer aggregate |
+|---|---|---|
+| `0` (default, as MONICA 3) | 0 | counts as 0 |
+| a number, e.g. `-9999` | the number | left out |
+| `"NaN"` | NaN | left out |
+| `null` | an empty CSV cell, `null` in JSON | left out; time aggregation leaves it out too |
+| `"last"` | a layer: the last layer's value there is | left out |
+
+A missing value stays missing through a `calc` (also through the branch a
+`"?"` takes, not through the other); the result is written as `"missing"`
+says. MONICA 3's organic outputs (`SOMf`, `Nmin`, `OrgN`, ...) have
+`"missing": "last"` - its range cut at the last organic layer; unlike MONICA 3,
+a range past them has as many values as columns (MONICA 3 wrote fewer, the
+row's later columns shifted).
 
 ## Which one do I want?
 

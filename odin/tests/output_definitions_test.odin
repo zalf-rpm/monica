@@ -58,8 +58,8 @@ test_builtin_output_names :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	lock_output_tables()
 	defer unlock_output_tables()
-	oids := oids_of(t, `{}`, `["Act_ET", ["STemp", [1, 3, "AVG"]], "Yield"]`)
-	if !testing.expect(t, len(oids) == 3) {
+	oids := oids_of(t, `{}`, `["Act_ET", ["STemp", [1, 3, "AVG"]], "Yield", ["Co", [1, 2]]]`)
+	if !testing.expect(t, len(oids) == 4) {
 		return
 	}
 	testing.expect(t, oids[0].path == "soil_moisture.actual_evapotranspiration")
@@ -68,8 +68,10 @@ test_builtin_output_names :: proc(t: ^testing.T) {
 	m := defs_model()
 	v, _ := mio.oid_get_value(m, oids[1])
 	testing.expectf(t, math.abs(jx.number_value(v) - 37.0 / 3) < 1e-12, "%v", v)
-	// computed (a procedure)
-	testing.expect(t, oids[2].plan == nil && oids[2].id >= 0)
+	// a derived value
+	testing.expect(t, oids[2].derived != nil && oids[2].path == "derived.crop.primary_yield" && oids[2].round_to_digits == 1)
+	// a derived value of the organic layers, MONICA 3's "last"
+	testing.expect(t, oids[3].derived != nil && oids[3].missing == .LAST)
 }
 
 @(test)
@@ -150,4 +152,115 @@ test_library_outputs :: proc(t: ^testing.T) {
 		"a": {"calc": ["*", 2]}, "b": {"path": "LAI", "rnd": 2}, "c": "LAI"}}}`)
 	_, errs2 := run.format2_resolve(bad, "odin/tests/")
 	testing.expectf(t, len(errs2.errors) == 3, "%v", errs2.errors)
+}
+
+// ["?", then, else] and "missing": what a value that isn't there is written
+// as, and that it stays missing through a calc.
+@(test)
+test_calc_cond_and_missing :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	lock_output_tables()
+	defer unlock_output_tables()
+	m := defs_model() // 3 layers (10, 12, 15 °C), ETa 2, ET0 4, no crop
+	NAN :: -12345.0 // stands for NaN in `want`
+	NULL :: -54321.0 // stands for null
+	cases := []struct {
+		spec: string,
+		want: []f64,
+	} {
+		// the conditional step: a guard against a division by 0
+		{`{"path": "ET0", "calc": [[">", 0], ["?", {"path": "Act_ET", "calc": ["/", "ET0"]}, 0]]}`, {0.5}},
+		{`{"path": "ET0", "calc": [[">", 5], ["?", 1, -1]]}`, {-1}},
+		// per layer
+		{`{"path": "soil_column.layers.temperature", "layers": [1, 3], "calc": [[">=", 12], ["?", 1, ["soil_column.layers.temperature", [1, 3]]]]}`, {10, 1, 1}},
+		// no crop: missing, written as 0 (the default), a number, NaN, null
+		{`{"path": "current_crop_module.leaf_area_index"}`, {0}},
+		{`{"path": "current_crop_module.leaf_area_index", "missing": -9999}`, {-9999}},
+		{`{"path": "current_crop_module.leaf_area_index", "missing": "NaN"}`, {NAN}},
+		{`{"path": "current_crop_module.leaf_area_index", "missing": null}`, {NULL}},
+		// stays missing through a calc, also through the branch the "?" takes
+		{`{"path": "current_crop_module.leaf_area_index", "calc": ["+", 1], "missing": -1}`, {-1}},
+		{`{"path": "ET0", "calc": [[">", 0], ["?", "current_crop_module.leaf_area_index", 0]], "missing": null}`, {NULL}},
+		// ... but not through the one it doesn't
+		{`{"path": "ET0", "calc": [[">", 0], ["?", 7, "current_crop_module.leaf_area_index"]], "missing": null}`, {7}},
+		// layers that aren't there (the profile has 3)
+		{`{"path": "soil_column.layers.temperature", "layers": [2, 5]}`, {12, 15, 0, 0}},
+		{`{"path": "soil_column.layers.temperature", "layers": [2, 5], "missing": null}`, {12, 15, NULL, NULL}},
+		// in a layer aggregate: counted as 0 (MONICA 3), or left out
+		{`{"path": "soil_column.layers.temperature", "layers": [2, 5, "AVG"]}`, {27.0 / 4}},
+		{`{"path": "soil_column.layers.temperature", "layers": [2, 5, "AVG"], "missing": null}`, {13.5}},
+		{`{"path": "soil_column.layers.temperature", "layers": [5, 6, "AVG"], "missing": "NaN"}`, {NAN}},
+	}
+	for c in cases {
+		oids := oids_of(t, `{}`, fmt.tprintf("[%s]", c.spec))
+		if !testing.expectf(t, len(oids) == 1, "rejected: %s", c.spec) {
+			continue
+		}
+		v, ok := mio.oid_get_value(m, oids[0])
+		vs := []jx.Value{v}
+		if jx.is_array(v) {
+			vs = jx.array_items(v)
+		}
+		same := ok && len(vs) == len(c.want)
+		for x, i in vs {
+			if !same {
+				break
+			}
+			switch c.want[i] {
+			case NAN:
+				same = jx.is_number(x) && math.is_nan(jx.number_value(x))
+			case NULL:
+				same = jx.is_null(x)
+			case:
+				same = jx.is_number(x) && math.abs(jx.number_value(x) - c.want[i]) < 1e-9
+			}
+		}
+		testing.expectf(t, same, "%s: %s, want %v", c.spec, jx.dump(v, context.temp_allocator), c.want)
+	}
+	// errors
+	testing.expect(t, len(oids_of(t, `{}`, `[{"path": "ET0", "calc": ["?", 1]}]`)) == 0)
+	testing.expect(t, len(oids_of(t, `{}`, `[{"path": "ET0", "missing": "NA"}]`)) == 0)
+
+	// time aggregation leaves a missing value out; all missing: missing
+	testing.expect(t, jx.number_value(mio.apply_oid_op_json(.AVG, {jx.f(1), nil, jx.f(3)})) == 2)
+	testing.expect(t, jx.is_null(mio.apply_oid_op_json(.AVG, {nil, nil})))
+}
+
+// Organs by name: in a path (the field's `index` tag), and the per-organ
+// derived values (only the organs the species has).
+@(test)
+test_organs_by_name :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	lock_output_tables()
+	defer unlock_output_tables()
+	m := defs_model()
+	cm := new(mcore.Crop_Module)
+	append(&cm.organ_biomass, 100, 200, 300, 400)
+	append(&cm.crop_params.species_params.organ_growth_respiration, 1, 1, 1) // 3 organs
+	m.current_crop_module = cm
+
+	value_of :: proc(t: ^testing.T, m: ^mcore.Monica_Model, spec: string) -> (f64, bool) {
+		oids := oids_of(t, `{}`, spec)
+		if len(oids) != 1 {
+			return 0, false
+		}
+		v, ok := mio.oid_get_value(m, oids[0])
+		if items := jx.array_items(v); jx.is_array(v) && len(items) == 1 {
+			v = items[0] // a path's organ: a list of one
+		}
+		return jx.number_value(v), ok && jx.is_number(v)
+	}
+	v, ok := value_of(t, m, `["current_crop_module.organ_biomass.leaf"]`)
+	testing.expectf(t, ok && v == 200, "%v", v)
+	v, ok = value_of(t, m, `[{"path": "current_crop_module.organ_biomass", "organ": "shoot"}]`)
+	testing.expectf(t, ok && v == 300, "%v", v)
+	v, ok = value_of(t, m, `[["OrgBiom", "Leaf"]]`)
+	testing.expectf(t, ok && v == 200, "%v", v)
+	// the fruit is in the array, but not an organ of the species: 0
+	v, ok = value_of(t, m, `[["OrgBiom", "Fruit"]]`)
+	testing.expectf(t, ok && v == 0, "%v", v)
+	v, ok = value_of(t, m, `[{"path": "derived.crop.organ_biomass", "organ": "fruit", "missing": -1}]`)
+	testing.expectf(t, ok && v == -1, "%v", v)
+	// not an organ's name
+	testing.expect(t, len(oids_of(t, `{}`, `["current_crop_module.organ_biomass.stem"]`)) == 0)
 }

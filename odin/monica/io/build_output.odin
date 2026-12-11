@@ -1,23 +1,13 @@
-// src/io/build-output.h/.cpp: the output table. Phase 7 checkpoint 2 started
-// it with the 21 ids sim-min.json needs; it now holds every output of the C++
-// table that is *computed* (a proc call, arithmetic, a Date method, a guard).
-// The ones that are just a field read plus rounding live in
-// output_paths.odin's built-in definitions instead (outputs.jsonc), so
-// together they cover the whole C++ table. Verified against C++ master over
-// its test suites (Hohenfinow2 + 48 muencheberg_v140 simulations).
+// src/io/build-output.h/.cpp: the output ids - how a name, a path or a
+// column object becomes an OId (parse_output_ids), and the layer and time
+// aggregation of their values.
 //
-// Each entry's `id` is purely an internal map key in both the C++ and this
-// port - never serialized, never displayed (csv-format.cpp writes name/
-// displayName/unit, not id) - so this port's own 0..20 numbering doesn't
-// need to match the C++ table's id assignment (which is just registration
-// order across all ~300 entries there); only internal self-consistency
-// (parseOutputIds resolves a name to an id, buildOutputTable resolves that
-// id to a function) matters.
-//
-// `setfs`/`setComplexValues` (the SetValue workstep's write side) ARE ported
-// - see set_complex_values below and run/worksteps.odin's set_value_* - but
-// only for the two ids the real C++ table actually registers a setter for
-// among these 21 (Stage, Mois); the other 19 have no C++ setf either.
+// The C++ had a table of ~181 output ids, each a lambda. Here every name is a
+// definition in outputs.jsonc (a column object: a path, rounding, unit, ...);
+// what a path can't reach because it is computed is a derived value
+// (derived.odin, "derived.*"). A name, a path and a derived value are read
+// the same way (output_paths.odin); no output has code of its own. Verified
+// against the C++ over its test suites (66 simulations, byte-identical).
 //
 // Dropped: the getCompareOp/applyCompareOp/buildExpression/
 // buildCompareExpression machinery, AND its sibling getPrimitiveCalcOp/
@@ -32,32 +22,16 @@
 // buildCompareExpression exists for. "Port on demand" if a future fixture
 // needs either.
 //
-// No mutex/lazy-static-init: the C++ guards buildOutputTable's one-time
-// construction with a mutex because MonicaModel instances can run
-// concurrently in the RPC/ZeroMQ server paths this port drops entirely -
-// monica-run is single-threaded, so build_output_table is just called once
-// up front by the CLI entry point (phase 7 checkpoint 5) instead.
 package monica_io
 
-import clim "../../support/climate"
-import d "../../support/date"
 import jx "../../support/jsonx"
 import rp "../../support/reflectpath"
 import tl "../../support/tools"
 import un "../../support/units"
 import core "../core"
-import p "../params"
 import "core:fmt"
 import "core:strings"
 import "core:sync"
-
-// C++: struct monica::OutputMetadata
-OutputMetadata :: struct {
-	id:          int,
-	name:        string,
-	unit:        string,
-	description: string,
-}
 
 // C++: double monica::applyOIdOP(OId::OP, const vector<double>&)
 //
@@ -117,20 +91,26 @@ apply_oid_op_json :: proc(op: OId_Op, js: []jx.Value, allocator := context.alloc
 		}
 		for j in js {
 			for j2, i in jx.array_items(j) {
-				if i < len(dss) {
+				// not in the C++: a missing value ("missing": null) is left out
+				if i < len(dss) && !jx.is_null(j2) {
 					append(&dss[i], jx.number_value(j2))
 				}
 			}
 		}
 		r := make(jx.Array, 0, len(dss), allocator)
 		for ds in dss {
-			append(&r, jx.f(apply_oid_op(op, ds[:])))
+			append(&r, len(ds) > 0 || len(js) == 0 ? jx.f(apply_oid_op(op, ds[:])) : nil)
 		}
 		return jx.Value(r)
 	}
 	ds := make([dynamic]f64, 0, len(js), context.temp_allocator)
 	for j in js {
-		append(&ds, jx.number_value(j))
+		if !jx.is_null(j) {
+			append(&ds, jx.number_value(j))
+		}
+	}
+	if len(ds) == 0 && len(js) > 0 {
+		return nil // every day missing
 	}
 	return jx.f(apply_oid_op(op, ds[:]))
 }
@@ -153,24 +133,49 @@ get_complex_values :: proc(
 		oid.from_layer = int(oid.organ)
 	}
 
+	// Not in the C++: with a "missing" other than 0 (or in a calc) a layer
+	// or organ that isn't there is written as that, and left out of a layer
+	// aggregate; with 0 (MONICA 3) it is a 0, also in the aggregate.
+	marks_missing := oid.missing != .ZERO || oid.missing_as_null
+
 	if oid_is_depth_range(&oid) {
-		return jx.f(get_depth_range_value(model, oid, get_value))
+		v, found := get_depth_range_value(model, oid, get_value)
+		if !found && marks_missing {
+			if oid.missing == .LAST && !oid.missing_as_null {
+				return jx.f(last_layer_value(model, oid, get_value, len(model.soil_column.layers)))
+			}
+			return missing_value(oid)
+		}
+		return jx.f(v)
 	}
 
 	multiple_values := make([dynamic]jx.Value, 0, allocator)
 	vs := make([dynamic]f64, 0, allocator)
 	for i := oid.from_layer; i <= oid.to_layer; i += 1 {
 		v := 0.0
+		ok := i >= 0
 		if i >= 0 {
 			// A reflection-backed oid reuses this loop instead of forking the
 			// layer-range and aggregation semantics into a second copy - the
 			// open (unindexed) dimension of its path IS `i`. get_value is nil
 			// for those oids (output_paths.odin: resolve_oid_value).
 			if oid.plan != nil {
-				v, _ = rp.resolve_f64(oid.plan, model_root(model), i)
+				v, ok = rp.resolve_f64(oid.plan, model_root(model), i)
+			} else if oid.derived != nil {
+				v, ok = oid.derived.at(model, i)
 			} else {
 				v = get_value(model, i)
 			}
+		}
+		if !ok && marks_missing {
+			if oid.layer_agg_op == .NONE {
+				if oid.missing == .LAST && !oid.missing_as_null {
+					append(&multiple_values, jx.f(round_or_not(last_layer_value(model, oid, get_value, i), round_to_digits)))
+				} else {
+					append(&multiple_values, missing_value(oid))
+				}
+			}
+			continue
 		}
 		if oid.layer_agg_op == .NONE {
 			append(&multiple_values, jx.f(round_or_not(v, round_to_digits)))
@@ -185,7 +190,39 @@ get_complex_values :: proc(
 	if oid.layer_agg_op == .NONE {
 		return jx.Value(jx.Array(multiple_values))
 	}
+	if len(vs) == 0 && marks_missing {
+		if oid.missing == .LAST && !oid.missing_as_null {
+			return jx.f(last_layer_value(model, oid, get_value, oid.from_layer))
+		}
+		return missing_value(oid)
+	}
 	return jx.f(apply_oid_op(oid.layer_agg_op, vs[:]))
+}
+
+// Not in the C++ ("missing": "last"): the value of the last layer before
+// `before` that has one, 0 if none has. MONICA 3 cut a range of its organic
+// outputs at the last organic layer: a layer past it gave that layer's value.
+@(private)
+last_layer_value :: proc(
+	model: ^core.Monica_Model,
+	oid: OId,
+	get_value: proc(_: ^core.Monica_Model, _: int) -> f64,
+	before: int,
+) -> f64 {
+	for j := min(before, len(model.soil_column.layers)) - 1; j >= 0; j -= 1 {
+		v, ok := 0.0, true
+		if oid.plan != nil {
+			v, ok = rp.resolve_f64(oid.plan, model_root(model), j)
+		} else if oid.derived != nil {
+			v, ok = oid.derived.at(model, j)
+		} else {
+			v = get_value(model, j)
+		}
+		if ok {
+			return v
+		}
+	}
+	return 0
 }
 
 // Not in the C++: a depth range's value (oid_is_depth_range) - each layer
@@ -194,13 +231,19 @@ get_complex_values :: proc(
 // amount per layer such as Nmin [kgN ha-1]), INT adds value x the part's
 // thickness (a value per volume such as NO3 [kgN m-3]); MIN, MAX, ... take the layers that
 // reach into the range. Only the soil column's layers (and those up to
-// to_layer, the organic outputs' clamp) count; nothing in the range gives 0.
+// to_layer, the organic outputs' clamp) count; nothing in the range gives 0
+// (found: false). A layer whose value isn't there counts as 0, or with
+// oid.missing other than 0 not at all.
 @(private)
 get_depth_range_value :: proc(
 	model: ^core.Monica_Model,
 	oid: OId,
 	get_value: proc(_: ^core.Monica_Model, _: int) -> f64,
-) -> f64 {
+) -> (
+	value: f64,
+	found: bool,
+) {
+	marks_missing := oid.missing != .ZERO || oid.missing_as_null
 	EPS :: 1e-9 // [m] the layers' summed depths aren't exact (3 x 0.1 > 0.3)
 	layers := model.soil_column.layers[:]
 	vs := make([dynamic]f64, 0, len(layers), context.temp_allocator)
@@ -218,10 +261,16 @@ get_depth_range_value :: proc(
 			continue
 		}
 		v := 0.0
+		ok := true
 		if oid.plan != nil {
-			v, _ = rp.resolve_f64(oid.plan, model_root(model), i)
+			v, ok = rp.resolve_f64(oid.plan, model_root(model), i)
+		} else if oid.derived != nil {
+			v, ok = oid.derived.at(model, i)
 		} else {
 			v = get_value(model, i)
+		}
+		if !ok && marks_missing {
+			continue
 		}
 		append(&vs, v)
 		#partial switch oid.layer_agg_op {
@@ -234,13 +283,14 @@ get_depth_range_value :: proc(
 			weighted_sum += v * inside
 		}
 	}
+	found = len(vs) > 0
 	#partial switch oid.layer_agg_op {
 	case .AVG:
-		return covered > 0 ? weighted_sum / covered : 0.0
+		return covered > 0 ? weighted_sum / covered : 0.0, found
 	case .SUM, .INT:
-		return weighted_sum
+		return weighted_sum, found
 	}
-	return apply_oid_op(oid.layer_agg_op, vs[:])
+	return apply_oid_op(oid.layer_agg_op, vs[:]), found
 }
 
 // C++: void setComplexValues(OId, function<void(int, Json)>, Json) - the
@@ -328,7 +378,7 @@ output_definition :: proc(name: string) -> (def: jx.Value, from_document, found:
 			return d, true, true
 		}
 	}
-	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) && !jx.bool_value_of(jx.get(d, "computed")) {
+	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) {
 		return d, false, true
 	}
 	return nil, false, false
@@ -336,7 +386,7 @@ output_definition :: proc(name: string) -> (def: jx.Value, from_document, found:
 
 // The keys of a definition (and of a column object, which may also have
 // "name"): output_definition_problem checks them.
-OUTPUT_DEFINITION_KEYS :: []string{"path", "name", "unit", "round", "cast", "layers", "organ", "agg", "calc", "description", "computed"}
+OUTPUT_DEFINITION_KEYS :: []string{"path", "name", "unit", "round", "cast", "layers", "organ", "agg", "calc", "missing", "description"}
 
 // What's wrong with a definition of library.outputs ("" if nothing): the
 // shape only - whether its path and calc work is known when it is used.
@@ -364,17 +414,14 @@ output_definition_problem :: proc(def: jx.Value) -> string {
 // An output by name - also what a column object's "path" may be:
 //
 //   1. a definition of the document (library.outputs)
-//   2. a built-in definition (outputs.jsonc; all of MONICA 3's names but the
-//      computed ones)
-//   3. a computed one (build_output_table: the procedures below)
-//   4. a path into the model
-//   5. otherwise skipped WITH A WARNING
+//   2. a built-in definition (outputs.jsonc: MONICA 3's names)
+//   3. a path into the model (also derived.*: derived.odin)
+//   4. otherwise skipped WITH A WARNING
 //
 // All of this happens at SETUP. Nothing here runs per day.
 @(private)
 resolve_oid_name :: proc(
 	n0: string,
-	name2metadata: map[string]OutputMetadata,
 	allocator: jx.Allocator,
 ) -> (
 	oid: OId,
@@ -390,8 +437,6 @@ resolve_oid_name :: proc(
 	if n0 == "" {
 		return oid, false
 	}
-
-	md, has_md := name2metadata[n0]
 
 	{
 		if def, from_document, found := output_definition(n0); found {
@@ -410,23 +455,8 @@ resolve_oid_name :: proc(
 				// MONICA 3's: an aggregated value isn't rounded
 				oid.round_aggregate = false
 			}
-			if !ok {
-				return oid, false
-			}
-			// the id of a name the procedures know too: the SetValue
-			// workstep's setter is found by it (Mois)
-			if has_md {
-				oid.id = md.id
-			}
-			return oid, true
+			return oid, ok
 		}
-	}
-
-	if has_md {
-		oid.id = md.id
-		oid.name = md.name
-		oid.unit = md.unit
-		return oid, true
 	}
 
 	err := oid_bind_path(&oid, n0, allocator)
@@ -720,7 +750,7 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	path := jx.string_value_of(pathj)
 	what := def_name != "" ? def_name : path
 
-	oid, ok = resolve_oid_name(path, build_output_table().name2metadata, allocator)
+	oid, ok = resolve_oid_name(path, allocator)
 	if !ok {
 		return
 	}
@@ -741,6 +771,12 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	}
 	if layersj := jx.get(idj, "layers"); !jx.is_null(layersj) {
 		if msg := oid_apply_slot1(&oid, layersj); msg != "" {
+			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			return
+		}
+	}
+	if o, is_obj := idj.(jx.Object); is_obj && jx.obj_has(o, "missing") {
+		if msg := oid_apply_missing(&oid, jx.get(idj, "missing")); msg != "" {
 			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
 			return
 		}
@@ -776,6 +812,27 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	return oid, true
 }
 
+// Not in the C++: "missing" - what a value that isn't there is written as:
+// a number (0: MONICA 3's), "NaN", or null (an empty cell; aggregates skip it).
+@(private)
+oid_apply_missing :: proc(oid: ^OId, j: jx.Value) -> (msg: string) {
+	switch {
+	case jx.is_null(j):
+		oid.missing = .NULL
+	case jx.is_number(j):
+		x := jx.number_value(j)
+		oid.missing = x == 0 ? .ZERO : .NUMBER
+		oid.missing_number = x
+	case jx.is_string(j) && strings.to_lower(jx.string_value_of(j), context.temp_allocator) == "nan":
+		oid.missing = .NAN
+	case jx.is_string(j) && jx.string_value_of(j) == "last":
+		oid.missing = .LAST
+	case:
+		return "\"missing\" is a number (e.g. 0, -9999), \"NaN\", null or \"last\""
+	}
+	return ""
+}
+
 // C++: vector<OId> monica::parseOutputIds(const Tools::J11Array&)
 parse_output_ids :: proc(
 	oid_array: []jx.Value,
@@ -783,13 +840,11 @@ parse_output_ids :: proc(
 ) -> [dynamic]OId {
 	output_ids := make([dynamic]OId, 0, allocator)
 
-	name2metadata := build_output_table().name2metadata
-
 	for idj in oid_array {
 		if jx.is_string(idj) {
 			name := jx.string_value_of(idj)
 			n0, n1 := oid_split2(name, allocator)
-			oid, ok := resolve_oid_name(n0, name2metadata, allocator)
+			oid, ok := resolve_oid_name(n0, allocator)
 			if !ok {
 				continue
 			}
@@ -803,7 +858,7 @@ parse_output_ids :: proc(
 			}
 			name := jx.string_value_of(arr[0])
 			n0, n1 := oid_split2(name, allocator)
-			oid, ok := resolve_oid_name(n0, name2metadata, allocator)
+			oid, ok := resolve_oid_name(n0, allocator)
 			if !ok {
 				continue
 			}
@@ -835,7 +890,12 @@ parse_output_ids :: proc(
 	// a value per soil layer (or per organ) without saying which ones is
 	// written as 0 (as in the C++) - say so
 	for &oid in output_ids {
-		if oid.plan != nil && oid.plan.open_step >= 0 && oid.from_layer < 0 && oid.from_depth < 0 &&
+		if oid.derived != nil && oid.derived.kind == .PER_ORGAN && !oid_is_organ(&oid) {
+			fmt.eprintfln("Warning: output %s has a value per organ, but no organ - it is written as 0. Give it, e.g. %s or %s", oid.json_input, `["OrgBiom", "Leaf"]`, `"organ": "leaf"`)
+			continue
+		}
+		per_layer := oid.plan != nil && oid.plan.open_step >= 0 || oid.derived != nil && oid.derived.kind == .PER_LAYER
+		if per_layer && oid.from_layer < 0 && oid.from_depth < 0 &&
 		   oid.organ == .UNDEFINED_ORGAN && oid.layer_agg_op == .NONE {
 			if oid_is_organ(&oid) {
 				fmt.eprintfln("Warning: output %s has a value per organ, but no \"organ\" - it is written as 0", oid.json_input)
@@ -849,571 +909,6 @@ parse_output_ids :: proc(
 	}
 
 	return output_ids
-}
-
-// ---------------------------------------------------------------------------
-// The 21 output-id functions themselves (C++: the lambdas passed to build()
-// inside buildOutputTable). Named top-level procs, not inline closures - the
-// layer-based ones (Mois/SOC/N) need get_complex_values's explicit-model-
-// parameter shape, so naming all 21 the same way keeps the table below
-// uniform.
-// ---------------------------------------------------------------------------
-
-@(private)
-of_date :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.s(d.to_iso_date_string(model.current_step_date))
-}
-
-@(private)
-of_year :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(d.year(model.current_step_date))
-}
-
-// C++: build({id++, "DOY", ...}) - int(monica.currentStepDate.dayOfYear())
-@(private)
-of_doy :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(int(d.day_of_year(model.current_step_date)))
-}
-
-@(private)
-of_crop :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.s(p.crop_name(&model.current_crop_module.crop_params, context.allocator))
-	}
-	return jx.s("")
-}
-
-@(private)
-of_stage :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.i(model.current_crop_module.developmental_stage + 1)
-	}
-	return jx.i(0)
-}
-
-@(private)
-of_stage_set :: proc(model: ^core.Monica_Model, oid: OId, value: jx.Value) {
-	if jx.is_number(value) && model.current_crop_module != nil {
-		core.set_stage(model.current_crop_module, max(0, jx.int_value_of(value) - 1))
-	}
-}
-
-@(private)
-of_org_biom :: proc(model: ^core.Monica_Model, oid_in: OId) -> jx.Value {
-	oid := oid_in
-	if oid_is_organ(&oid) &&
-	   model.current_crop_module != nil &&
-	   p.species_parameters_number_of_organs(
-		   &model.current_crop_module.crop_params.species_params,
-	   ) >
-		   int(oid.organ) {
-		return jx.f(tl.round(model.current_crop_module.organ_biomass[int(oid.organ)], 1))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_yield :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_primary_crop_yield(model.current_crop_module), 1))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-soc_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_organic_carbon(&model.soil_column.layers[i])
-}
-
-@(private)
-of_soc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, soc_get_value, 6)
-}
-
-@(private)
-n_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_nmin(&model.soil_column.layers[i])
-}
-
-@(private)
-of_n :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, n_get_value, 3)
-}
-
-@(private)
-of_eta_etc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	pot_et := model.soil_moisture.reference_evapotranspiration * model.soil_moisture.kc_factor
-	act_et := model.soil_moisture.actual_evapotranspiration
-	if pot_et > 0 {
-		return jx.f(tl.round(act_et / pot_et, 2))
-	}
-	return jx.f(1.0)
-}
-
-// ---------------------------------------------------------------------------
-// The rest of the C++ table's computed outputs (the ones that are more than a
-// field read + rounding, so not in output_paths.odin's alias table). Each is
-// a literal port of its build() entry in src/io/build-output.cpp.
-// ---------------------------------------------------------------------------
-
-// C++: the recurring
-//   auto nools = int(soilcolumn::numberOfOrganicLayers(monica.soilColumn.get()));
-//   oid.fromLayer = min(oid.fromLayer, nools - 1);
-//   oid.toLayer = min(oid.toLayer, nools - 1);
-// of the soil-organic outputs, whose arrays only have the organic layers.
-@(private)
-clamp_to_organic_layers :: proc(model: ^core.Monica_Model, oid_in: OId) -> OId {
-	oid := oid_in
-	nools := core.number_of_organic_layers(&model.soil_column)
-	oid.from_layer = min(oid.from_layer, nools - 1)
-	oid.to_layer = min(oid.to_layer, nools - 1)
-	return oid
-}
-
-// C++: the `isOrgan(&oid) && currentCropModule && numberOfOrgans(...) > oid.organ`
-// guard of the organ-specific outputs.
-@(private)
-organ_in_crop :: proc(model: ^core.Monica_Model, oid_in: OId) -> bool {
-	oid := oid_in
-	return(
-		oid_is_organ(&oid) &&
-		model.current_crop_module != nil &&
-		p.species_parameters_number_of_organs(
-			&model.current_crop_module.crop_params.species_params,
-		) >
-			int(oid.organ) \
-	)
-}
-
-@(private)
-of_count :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(1)
-}
-
-@(private)
-of_days_since_start :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(d.diff(model.current_step_date, model.sim_params.start_date))
-}
-
-@(private)
-of_month :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(int(d.month(model.current_step_date)))
-}
-
-@(private)
-of_tmax_ge_40 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := core.monica_model_today(model)
-	if v, ok := clim.day_get(cd, .tmax); ok {
-		return jx.i(v >= 40 ? 1 : 0)
-	}
-	return jx.i(0)
-}
-
-// --- crop module -----------------------------------------------------------
-
-@(private)
-of_ab_biom_n :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_aboveground_biomass_n_content(model.current_crop_module), 1))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_eff_root_dep :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_effective_rooting_depth(model.current_crop_module), 2))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_grain_n :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_fruit_biomass_n_content(model.current_crop_module), 5))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_light_interception1 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(
-			tl.round(core.get_fraction_of_intercepted_radiation1(model.current_crop_module), 5),
-		)
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_light_interception2 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(
-			tl.round(core.get_fraction_of_intercepted_radiation2(model.current_crop_module), 5),
-		)
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_nresid :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_residues_n_content(model.current_crop_module), 1))
-	}
-	return jx.f(0.0)
-}
-
-// NOTE(c++-quirk): AbBiomNc/CritN are the *rounded* values (5 digits) the
-// C++ compares and divides. Reproduced.
-@(private)
-of_nstress :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	nstress := 0.0
-	cm := model.current_crop_module
-	ab_biom_nc := cm != nil ? tl.round(cm.n_concentration_aboveground_biomass, 5) : 0.0
-	crit_n := cm != nil ? tl.round(cm.critical_n_concentration, 5) : 0.0
-	if cm != nil {
-		nstress = ab_biom_nc < crit_n ? tl.round(ab_biom_nc / crit_n, 5) : 1
-	}
-	return jx.f(nstress)
-}
-
-@(private)
-of_pot_nup :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(model.current_crop_module.crop_n_demand, 2))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_protein :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_raw_protein_concentration(model.current_crop_module), 3))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_ra :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_autotrophic_respiration(model.current_crop_module), 5))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_secondary_yield :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_secondary_crop_yield(model.current_crop_module), 3))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_yield_n :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_primary_yield_n_content(model.current_crop_module), 3))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_yield_nc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(core.get_primary_yield_n_concentration(model.current_crop_module), 3))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_npp_organs :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if organ_in_crop(model, oid) {
-		return jx.f(
-			tl.round(core.get_organ_specific_npp(model.current_crop_module, int(oid.organ)), 4),
-		)
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_ra_organs :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if organ_in_crop(model, oid) {
-		return jx.f(
-			tl.round(
-				core.get_organ_specific_total_respired(model.current_crop_module, int(oid.organ)),
-				4,
-			),
-		)
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_org_green_biom :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if organ_in_crop(model, oid) {
-		return jx.f(tl.round(model.current_crop_module.organ_green_biomass[int(oid.organ)], 1))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-act_nup_layer_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	cm := model.current_crop_module
-	return cm != nil ? cm.n_uptake_from_layer[i] * 10000.0 : 0.0
-}
-
-@(private)
-of_act_nup_layer :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, act_nup_layer_get_value, 4)
-}
-
-// --- soil organic (organic layers only) ------------------------------------
-
-@(private)
-actammoxrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.actual_ammonia_oxidation_rate[i]
-}
-
-@(private)
-of_actammoxrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(
-		model,
-		clamp_to_organic_layers(model, oid),
-		actammoxrate_get_value,
-		6,
-	)
-}
-
-@(private)
-actdenitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.actual_denitrification_rate[i]
-}
-
-@(private)
-of_actdenitrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(
-		model,
-		clamp_to_organic_layers(model, oid),
-		actdenitrate_get_value,
-		6,
-	)
-}
-
-@(private)
-actnitrate_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.actual_nitrification_rate[i]
-}
-
-@(private)
-of_actnitrate :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), actnitrate_get_value, 6)
-}
-
-@(private)
-aomf_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.aom_fast_sum[i]
-}
-
-@(private)
-of_aomf :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), aomf_get_value, 4)
-}
-
-@(private)
-aoms_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.aom_slow_sum[i]
-}
-
-@(private)
-of_aoms :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), aoms_get_value, 4)
-}
-
-@(private)
-cbal_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.c_balance[i]
-}
-
-@(private)
-of_cbal :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), cbal_get_value, 4)
-}
-
-@(private)
-co_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_organic_get_soil_organic_c(&model.soil_organic, i)
-}
-
-@(private)
-of_co :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), co_get_value, 2)
-}
-
-@(private)
-nmin_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_organic_get_net_n_mineralisation_rate(&model.soil_organic, i)
-}
-
-@(private)
-of_nmin :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), nmin_get_value, 6)
-}
-
-@(private)
-org_n_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_organic_get_organic_n(&model.soil_organic, i)
-}
-
-@(private)
-of_org_n :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), org_n_get_value, 4)
-}
-
-@(private)
-smb_co2_er_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.smb_co2_evolution_rate[i]
-}
-
-@(private)
-of_smb_co2_er :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), smb_co2_er_get_value, 1)
-}
-
-@(private)
-smbf_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.soil_column.layers[i].smb_fast
-}
-
-@(private)
-of_smbf :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), smbf_get_value, 4)
-}
-
-@(private)
-smbs_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.soil_column.layers[i].smb_slow
-}
-
-@(private)
-of_smbs :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), smbs_get_value, 4)
-}
-
-@(private)
-somf_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.soil_column.layers[i].som_fast
-}
-
-@(private)
-of_somf :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), somf_get_value, 4)
-}
-
-@(private)
-soms_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_organic.soil_column.layers[i].som_slow
-}
-
-@(private)
-of_soms :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, clamp_to_organic_layers(model, oid), soms_get_value, 4)
-}
-
-@(private)
-of_denit :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(core.soil_organic_get_denitrification(&model.soil_organic), 5))
-}
-
-@(private)
-of_net_nmin :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(core.soil_organic_get_net_n_mineralisation(&model.soil_organic), 5))
-}
-
-@(private)
-of_nh3 :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(core.soil_organic_get_nh3_volatilised(&model.soil_organic), 3))
-}
-
-@(private)
-of_rh :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(core.soil_organic_get_decomposer_respiration(&model.soil_organic), 5))
-}
-
-// --- soil column / moisture ------------------------------------------------
-
-@(private)
-awc_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	fc := model.soil_column.layers[i].field_capacity
-	pwp := model.soil_column.layers[i].permanent_wilting_point
-	return fc - pwp
-}
-
-@(private)
-of_awc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, awc_get_value, 4)
-}
-
-// C++ reads soilMoisture->soilColumn - the same SoilColumn as monica.soilColumn.
-@(private)
-pasw_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return(
-		model.soil_moisture.soil_column.layers[i].moisture -
-		model.soil_column.layers[i].permanent_wilting_point \
-	)
-}
-
-@(private)
-of_pasw :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, pasw_get_value, 3)
-}
-
-@(private)
-water_content_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	smm3 := model.soil_moisture.soil_column.layers[i].moisture
-	fc := model.soil_column.layers[i].field_capacity
-	pwp := model.soil_column.layers[i].permanent_wilting_point
-	return (smm3 - pwp) / (fc - pwp) //[%nFK]
-}
-
-@(private)
-of_water_content :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, water_content_get_value, 4)
-}
-
-@(private)
-silt_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return core.soil_silt_content(&model.soil_column.layers[i])
-}
-
-@(private)
-of_silt :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, silt_get_value, 2)
-}
-
-@(private)
-soc_x_y_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	layer := &model.soil_column.layers[i]
-	return(
-		core.soil_organic_carbon(layer) *
-		core.soil_bulk_density(layer) *
-		layer.thickness *
-		1000 \
-	)
-}
-
-@(private)
-of_soc_x_y :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, soc_x_y_get_value, 4)
-}
-
-@(private)
-of_pot_et :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(
-		tl.round(
-			model.soil_moisture.reference_evapotranspiration * model.soil_moisture.kc_factor,
-			1,
-		),
-	)
 }
 
 // ---------------------------------------------------------------------------
@@ -1668,179 +1163,7 @@ calc_expr_eval :: proc(
 	)
 }
 
-// C++: struct BOTRes
-BOT_Res :: struct {
-	ofs:           map[int]proc(_: ^core.Monica_Model, _: OId) -> jx.Value,
-	setfs:         map[int]proc(_: ^core.Monica_Model, _: OId, _: jx.Value),
-	name2metadata: map[string]OutputMetadata,
-}
-
-@(private)
-g_output_table: BOT_Res
-@(private)
-g_output_table_built: bool
-// build_output_table and builtin_output_definitions build their tables on first use, from
+// builtin_output_definitions parses outputs.jsonc on first use, from
 // whichever thread comes first (a server's workers): one at a time
 @(private)
 g_output_tables_lock: sync.Mutex
-
-// C++: BOTRes& monica::buildOutputTable()
-build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
-	if sync.atomic_load(&g_output_table_built) {
-		return &g_output_table
-	}
-	sync.guard(&g_output_tables_lock)
-	if g_output_table_built {
-		return &g_output_table
-	}
-
-	build :: proc(
-		id: int,
-		name: string,
-		unit: string,
-		description: string,
-		of: proc(_: ^core.Monica_Model, _: OId) -> jx.Value,
-		setf: proc(_: ^core.Monica_Model, _: OId, _: jx.Value) = nil,
-	) {
-		g_output_table.ofs[id] = of
-		if setf != nil {
-			g_output_table.setfs[id] = setf
-		}
-		g_output_table.name2metadata[name] = OutputMetadata {
-			id          = id,
-			name        = name,
-			unit        = unit,
-			description = description,
-		}
-	}
-
-	// Built once and read for the rest of the process (C++: a function-local
-	// static BOTRes), so NOT from `allocator` - in a server that is one request's
-	// arena, and reading the table back on the next request would be a use after
-	// free. See tools.process_cache_allocator. Everything stored is a procedure
-	// pointer or a string literal, so none of it depends on the caller's data.
-	cache_allocator := tl.process_cache_allocator()
-	g_output_table.ofs = make(
-		map[int]proc(_: ^core.Monica_Model, _: OId) -> jx.Value,
-		cache_allocator,
-	)
-	g_output_table.setfs = make(
-		map[int]proc(_: ^core.Monica_Model, _: OId, _: jx.Value),
-		cache_allocator,
-	)
-	g_output_table.name2metadata = make(map[string]OutputMetadata, cache_allocator)
-
-	build(1, "Date", "", "output current date", of_date)
-	build(2, "Year", "", "output current Year", of_year)
-	build(3, "Crop", "", "crop name", of_crop)
-	build(4, "Stage", "1-6/7", "DevelopmentalStage", of_stage, of_stage_set)
-	build(6, "OrgBiom", "kgDM ha-1", "get_OrganBiomass(i)", of_org_biom)
-	build(7, "Yield", "kgDM ha-1", "get_PrimaryCropYield", of_yield)
-	build(15, "SOC", "kgC kg-1", "get soil organic carbon content", of_soc)
-	build(19, "N", "kgN m-3", "", of_n)
-	build(20, "ETa/ETc", "", "Act_ET / Pot_ET", of_eta_etc)
-	// Ported on demand: the Hohenfinow2 Python pipeline (test_env.json) asks for
-	// "DOY|S2_10_DOY" etc.; without it those columns were silently dropped.
-	build(21, "DOY", "", "output current day of year", of_doy)
-	// The rest of the C++ table's computed outputs; names, units and
-	// descriptions exactly as in src/io/build-output.cpp.
-	build(22, "Count", "", "output 1 for counting things", of_count)
-	build(
-		23,
-		"days-since-start",
-		"",
-		"output number of days since simulation start",
-		of_days_since_start,
-	)
-	build(24, "Month", "", "output current Month", of_month)
-	build(25, "Tmax>=40", "0|1", "if Tmax >= 40°C then 1 else 0", of_tmax_ge_40)
-	build(26, "AbBiomN", "kgN ha-1", "AbovegroundBiomassNContent", of_ab_biom_n)
-	build(27, "EffRootDep", "m", "Effective RootingDepth", of_eff_root_dep)
-	build(28, "GrainN", "kg ha-1", "get_FruitBiomassNContent", of_grain_n)
-	build(
-		29,
-		"LightInterception1",
-		"",
-		"LightInterception of single crop or top layer of taller crop",
-		of_light_interception1,
-	)
-	build(
-		30,
-		"LightInterception2",
-		"",
-		"LightInterception of lower layer of taller crop",
-		of_light_interception2,
-	)
-	build(31, "Nresid", "kg N ha-1", "Nitrogen content in crop residues", of_nresid)
-	build(32, "Nstress", "-", "NitrogenStressIndex", of_nstress)
-	build(33, "PotNup", "kgN ha-1", "PotNUptake", of_pot_nup)
-	build(34, "Protein", "kg kg-1", "RawProteinConcentration", of_protein)
-	build(35, "Ra", "kgC ha-1", "autotrophic respiration", of_ra)
-	build(36, "SecondaryYield", "kgDM ha-1", "get_SecondaryCropYield", of_secondary_yield)
-	build(37, "YieldN", "kgN ha-1", "PrimaryYieldNContent", of_yield_n)
-	build(38, "YieldNc", "kgN ha-1", "PrimaryYieldNConcentration", of_yield_nc)
-	build(39, "NPP-Organs", "kgC ha-1", "organ specific NPP", of_npp_organs)
-	build(40, "Ra-Organs", "kgC ha-1", "organ specific autotrophic respiration", of_ra_organs)
-	build(41, "OrgGreenBiom", "kgDM ha-1", "get_OrganGreenBiomass(i)", of_org_green_biom)
-	build(42, "ActNupLayer", "kgN ha-1", "ActNUptakefromLayer", of_act_nup_layer)
-	build(
-		43,
-		"actammoxrate",
-		"kgN/m3/d",
-		"actual ammonia oxidation rate in layer",
-		of_actammoxrate,
-	)
-	build(44, "actdenitrate", "kgN/m3/d", "actual denitrification rate in layer", of_actdenitrate)
-	build(45, "actnitrate", "kgN/m3/d", "actual nitrification rate in layer", of_actnitrate)
-	build(46, "AOMf", "kgC m-3", "get_AOM_FastSum", of_aomf)
-	build(47, "AOMs", "kgC m-3", "get_AOM_SlowSum", of_aoms)
-	build(48, "CBal", "kgC m-3", "get_CBalance", of_cbal)
-	build(49, "Co", "kgC m-3", "", of_co)
-	build(50, "Nmin", "kgN ha-1", "NetNMineralisationRate", of_nmin)
-	build(51, "OrgN", "kg N m-3", "get_Organic_N", of_org_n)
-	build(52, "SMB-CO2-ER", "kgC m-3 d-1", "soilOrganic.get_SMB_CO2EvolutionRate", of_smb_co2_er)
-	build(53, "SMBf", "kgC m-3", "get_SMB_Fast", of_smbf)
-	build(54, "SMBs", "kgC m-3", "get_SMB_Slow", of_smbs)
-	build(55, "SOMf", "kgC m-3", "get_SOM_Fast", of_somf)
-	build(56, "SOMs", "kgC m-3", "get_SOM_Slow", of_soms)
-	build(57, "Denit", "kgN ha-1", "Denit", of_denit)
-	build(58, "NetNmin", "kgN ha-1", "NetNmin", of_net_nmin)
-	build(59, "NH3", "kgN ha-1", "NH3_Volatilised", of_nh3)
-	build(60, "Rh", "kgC ha-1", "Rh", of_rh)
-	build(61, "AWC", "m3 m-3", "available water capacity", of_awc)
-	build(62, "PASW", "m3 m-3", "PASW", of_pasw)
-	build(
-		63,
-		"WaterContent",
-		"fraction nFC",
-		"soil water content in % of available soil water",
-		of_water_content,
-	)
-	build(64, "Silt", "kg kg-1", "Soil silt content", of_silt)
-	build(65, "SOC-X-Y", "gC m-2", "SOC-X-Y", of_soc_x_y)
-	build(
-		66,
-		"Pot_ET",
-		"mm",
-		"potential evapotranspiration = ET0 * Kc = the plants water use",
-		of_pot_et,
-	)
-
-	sync.atomic_store(&g_output_table_built, true)
-	return &g_output_table
-}
-
-// Test-only teardown for build_output_table's three maps (outputs.jsonc's
-// parsed definitions stay: they are in the process cache, which isn't tracked).
-//
-// monica-run builds each exactly once and lets the process exit own them, so
-// nothing in production calls this. `odin test` runs under a tracking
-// allocator, though, and a one-time global init it cannot tell apart from a
-// leak becomes a permanent WARN that trains everyone to ignore leak reports.
-destroy_output_tables :: proc() {
-	delete(g_output_table.ofs)
-	delete(g_output_table.setfs)
-	delete(g_output_table.name2metadata)
-	g_output_table = BOT_Res{}
-	g_output_table_built = false
-}

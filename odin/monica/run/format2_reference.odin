@@ -9,6 +9,7 @@ package run
 import "core:fmt"
 import "core:slice"
 import "core:strings"
+import mio "../io"
 import nm "../names"
 
 // the document's sections, in the order of F2_TOP_KEYS
@@ -82,7 +83,30 @@ format2_reference :: proc(allocator := context.allocator) -> string {
 		}
 		write_kind(&b, kind, where_[kind][:])
 	}
+	write_derived_values(&b)
 	return strings.to_string(b)
+}
+
+// the output paths `derived.*` (monica/io/derived.odin)
+@(private = "file")
+write_derived_values :: proc(b: ^strings.Builder) {
+	strings.write_string(b, "\n## Derived values (output paths)\n\n")
+	strings.write_string(b, "Values computed by MONICA's code, for outputs: a path `derived.<name>` (in a column object, a definition of `library.outputs`, a `calc`). ")
+	strings.write_string(b, "Without a crop the crop's values aren't there (written as the column's `missing` says, 0 by default). Not rounded.\n\n")
+	strings.write_string(b, "| path | value | unit | |\n|---|---|---|---|\n")
+	for dv in mio.DERIVED_VALUES {
+		kind := "number"
+		switch dv.kind {
+		case .TEXT:
+			kind = "text"
+		case .PER_LAYER:
+			kind = "number per soil layer"
+		case .PER_ORGAN:
+			kind = "number per organ (`\"organ\": \"leaf\"`)"
+		case .NUMBER:
+		}
+		fmt.sbprintf(b, "| `derived.%s` | %s | %s | %s |\n", dv.name, kind, dv.unit, dv.description)
+	}
 }
 
 @(private = "file")

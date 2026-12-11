@@ -98,19 +98,18 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
 ## 3. Ours: format 2 and monica-run
 
-- **Named outputs: done (2026-12-11), except the computed ones.** An output
-  name is a definition (a column object: `path`, `calc`, `unit`, `round`,
-  `layers`, `agg`, ...). The built-in ones are `odin/monica/io/outputs.jsonc`
-  (in the binary; it replaced the alias table, byte-identical over the 66
-  simulations of the suites); a document adds or redefines names in
-  `library.outputs` (an object, a file, or a list of them). A definition's
-  `path` may be another name. Lookup: document, built-in, computed, path.
-  Open:
-  - The 55 computed names (dates, the crop's name, the yield procedures, the
-    organ-count guard, the organic-layer clamp) are still procedures in
-    `build_output.odin` (`"computed": true` in `outputs.jsonc`). Idea:
-    derived values with a path of their own (e.g. `crop.primary_yield`), then
-    definitions for them; needs byte-identical results for the old names.
+- **Named outputs: done (2026-12-11).** An output name is a definition (a
+  column object: `path`, `calc`, `unit`, `round`, `layers`, `agg`,
+  `missing`, ...). The built-in ones are `odin/monica/io/outputs.jsonc`; a
+  document adds or redefines names in `library.outputs` (an object, a file,
+  or a list of them). What a path can't reach is a derived value
+  (`odin/monica/io/derived.odin`, `derived.*`); no output has code of its
+  own. `calc` has a conditional step (`["?", then, else]`), a missing value
+  stays missing and is written as `"missing"` says (0, a number, NaN, null,
+  "last"); organs by name in paths. Byte-identical over the suites' 66
+  simulations. One deviation from MONICA 3: an organic output's layer range
+  past the organic layers has as many values as columns (MONICA 3 wrote
+  fewer, the row's later columns shifted). Open:
   - The C++'s inconsistent names stay as they are; a file of new, readable
     names (to include) could follow once the names are agreed.
 - **Clean up monica-run's command line.** Old and new options are mixed:

@@ -48,11 +48,11 @@ OId_Cast :: enum {
 
 // C++: struct monica::OId
 //
-// path/plan/roundToDigits/castTo are this port's extension, not in the C++:
-// they are what let an oid name a field by *path* rather than by a
-// pre-registered lambda id (plan-reflective-outputs.md §2.3). An oid is
-// reflection-backed iff `plan != nil`; everything else still goes through
-// build_output_table's ofs/setfs keyed by `id`.
+// path/plan/derived/roundToDigits/castTo/calc/missing are this port's
+// extension, not in the C++: an oid reads a field by *path* (plan) or a
+// derived value (derived.odin) - the C++'s lambda per id is gone
+// (plan-reflective-outputs.md §2.3, outputs.jsonc). `id` is -1, kept for the
+// structure's sake.
 OId :: struct {
 	id:              int, // C++ default: -1
 	name:            string,
@@ -72,11 +72,13 @@ OId :: struct {
 	from_depth:      f64, // -1 = no depth range
 	to_depth:        f64,
 
-	path:           string, // "" for lambda-backed oids
+	path:           string, // the path ("derived.*" too)
 	// OId is copied by value all over this port (`oid := oid_in`), so the
 	// plan MUST be a pointer into a setup-time allocation and never an owned
 	// value - see the risk register in plan-reflective-outputs.md §8.
-	plan:            ^rp.Path_Plan, // nil for lambda-backed oids
+	plan:            ^rp.Path_Plan, // nil for a derived value
+	// a derived value (derived.odin: "derived.<name>"); then plan is nil
+	derived:         ^Derived_Value,
 	round_to_digits: int, // -1 = do not round
 	cast_to:         OId_Cast,
 	// the object form's "calc" (output_calc.odin), applied per day before
@@ -87,6 +89,24 @@ OId :: struct {
 	// a "round" of a column object or a document's definition: also rounds a
 	// value aggregated over layers or a depth range (MONICA 3's names don't)
 	round_aggregate: bool,
+	// what a value that isn't there is written as (no crop, a layer or organ
+	// that isn't there): 0 by default, as in MONICA 3 (Missing_Kind)
+	missing:         Missing_Kind,
+	missing_number:  f64, // .NUMBER's
+	// internal: a missing value is read as null whatever `missing` says (a
+	// calc's operands: the column's `missing` applies to the result)
+	missing_as_null: bool,
+}
+
+// Not in the C++: a column's "missing".
+Missing_Kind :: enum u8 {
+	ZERO, // 0 (MONICA 3); in a layer aggregate it counts as 0
+	NUMBER, // a number, e.g. -9999
+	NAN, // NaN
+	NULL, // nothing: an empty CSV cell, null in JSON; aggregates skip it
+	// a layer: the last layer's value there is (MONICA 3's organic outputs);
+	// aggregates skip it; otherwise 0
+	LAST,
 }
 
 // C++ in-class defaults: id{-1}, layerAggOp{NONE}, timeAggOp{AVG},

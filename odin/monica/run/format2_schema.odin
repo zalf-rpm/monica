@@ -420,6 +420,10 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 			jx.obj_put(&dp, "organ", obj(s, {"type", str(s, "string")}))
 			jx.obj_put(&dp, "agg", obj(s, {"type", str(s, "string")}))
 			jx.obj_put(&dp, "calc", obj(s, {"type", str(s, "array")}))
+			jx.obj_put(&dp, "missing", obj(s,
+				{"description", str(s, "what a value that isn't there is written as: a number (default 0), \"NaN\", null (an empty cell) or \"last\" (a layer: the last layer's value there is)")},
+				{"anyOf", arr(s, obj(s, {"type", str(s, "number")}), obj(s, {"enum", arr(s, str(s, "NaN"), str(s, "last"))}), obj(s, {"type", str(s, "null")}))},
+			))
 			jx.obj_put(&dp, "description", obj(s, {"type", str(s, "string")}))
 			def := obj(s,
 				{"description", str(s, "an output's definition, as a column object")},

@@ -387,6 +387,10 @@
                           "organ": {"type": "string"},
                           "agg": {"type": "string"},
                           "calc": {"type": "array"},
+                          "missing": {
+                            "description": "what a value that isn't there is written as: a number (default 0), \"NaN\", null (an empty cell) or \"last\" (a layer: the last layer's value there is)",
+                            "anyOf": [{"type": "number"}, {"enum": ["NaN", "last"]}, {"type": "null"}]
+                          },
                           "description": {"type": "string"}
                         },
                         "additionalProperties": false,
@@ -417,6 +421,10 @@
                             "organ": {"type": "string"},
                             "agg": {"type": "string"},
                             "calc": {"type": "array"},
+                            "missing": {
+                              "description": "what a value that isn't there is written as: a number (default 0), \"NaN\", null (an empty cell) or \"last\" (a layer: the last layer's value there is)",
+                              "anyOf": [{"type": "number"}, {"enum": ["NaN", "last"]}, {"type": "null"}]
+                            },
                             "description": {"type": "string"}
                           },
                           "additionalProperties": false,

@@ -279,12 +279,15 @@ legacy output name as a *path* into `Monica_Model` (`"soil_column.layers.nh4"`) 
 which `support/reflectpath` resolves. Adding an output that is just "read this field, round to N
 digits" is one line there, not a new proc - and `python odin/tools/gen_output_aliases.py`
 regenerates the rows from `src/io/build-output.cpp` (as Odin table rows: translate them into
-the file's JSON). Write a lambda in `build_output.odin` only when the value is genuinely
-computed: a proc call, arithmetic over two fields, a `Date` method, or a guard that is not the
-array bound. See `../plan-reflective-outputs.md`.
+the file's JSON). A value that is genuinely computed (a proc call, a `Date` method, per-layer
+arithmetic, a guard that is not the array bound) is a *derived value*: an entry in
+`monica/io/derived.odin`'s table (a procedure that gets the model and returns the value and
+whether there is one), reached as `derived.<name>`, and its output name a definition in
+`outputs.jsonc` that points to it. Arithmetic over values a path reaches is a definition with a
+`calc`, not a derived value. No output has code of its own. See `../plan-reflective-outputs.md`.
 
-The same table is the *write* side: the SetValue workstep sets any field a path reaches, through
-`oid_set_value`. Do not add a `setf` for something a path can already reach.
+The same paths are the *write* side: the SetValue workstep sets any field a path reaches, through
+`oid_set_value`; a derived value is settable only with a `set` procedure (`crop.stage`).
 
 Two consequences for the rules above. Field names keep mattering for a new reason - path *segments*
 are what make the 127 path definitions of `outputs.jsonc` resolve, and `odin/tests/output_paths_test.odin` fails if

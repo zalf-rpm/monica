@@ -12,11 +12,11 @@ import "core:slice"
 // Growth and partitioning: organ biomass, senescence, reserves, N demand (first part of
 // fc_crop_dry_matter).
 Crop_Growth :: struct {
-	organ_biomass:                  [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`, //! old WORG
-	organ_green_biomass:            [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`,
-	organ_dead_biomass:             [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`, //! old WDORG
-	organ_growth_increment:         [dynamic]f64 `unit:"kgDM ha-1"`, //! old GORG
-	organ_senescence_increment:     [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high"`, //! old DGORG
+	organ_biomass:                  [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high" index:"root,leaf,shoot,fruit,struct,sugar"`, //! old WORG
+	organ_green_biomass:            [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high" index:"root,leaf,shoot,fruit,struct,sugar"`,
+	organ_dead_biomass:             [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high" index:"root,leaf,shoot,fruit,struct,sugar"`, //! old WDORG
+	organ_growth_increment:         [dynamic]f64 `unit:"kgDM ha-1" index:"root,leaf,shoot,fruit,struct,sugar"`, //! old GORG
+	organ_senescence_increment:     [dynamic]f64 `unit:"kgDM ha-1" unit_guess:"high" index:"root,leaf,shoot,fruit,struct,sugar"`, //! old DGORG
 	aboveground_biomass:            f64 `unit:"kgDM ha-1"`, //! old OBMAS
 	aboveground_biomass_old:        f64 `unit:"kgDM ha-1" unit_guess:"high"`, //! old OBALT
 	belowground_biomass:            f64 `unit:"kgDM ha-1" unit_guess:"high"`,

@@ -181,11 +181,16 @@ test_build_primitive_calc_expression :: proc(t: ^testing.T) {
 
 	// --- the getter/setter tiers, same single-threaded reason ---
 
-	// a lambda-backed id with no registered setf stays unsettable
+	// a calculated value (a definition with a calc) is unsettable
 	eta := oid_named(t, "ETa/ETc", ta)
 	testing.expect(t, mio.oid_has_getter(eta))
 	testing.expect(t, !mio.oid_has_setter(eta))
-	testing.expect(t, eta.plan == nil)
+	testing.expect(t, len(eta.calc) > 0)
+	// a derived value is settable if it has a setter (Stage), else not
+	stage_d := oid_named(t, "Stage", ta)
+	testing.expect(t, stage_d.derived != nil && mio.oid_has_setter(stage_d))
+	yield := oid_named(t, "Yield", ta)
+	testing.expect(t, yield.derived != nil && !mio.oid_has_setter(yield))
 
 	// an alias-backed id is settable now even though the C++ registers no setf
 	// for it - this is the whole point of step 8

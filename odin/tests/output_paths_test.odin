@@ -24,6 +24,12 @@ import jx "../support/jsonx"
 @(test)
 test_every_alias_compiles :: proc(t: ^testing.T) {
 	for e in mio.builtin_alias_entries(context.temp_allocator) {
+		if strings.has_prefix(e.alias.path, mio.DERIVED_PREFIX) {
+			// derived.odin's table, not a field
+			_, found := mio.derived_value(e.alias.path)
+			testing.expectf(t, found, "%q -> %q: no such derived value", e.name, e.alias.path)
+			continue
+		}
 		plan, err := rp.compile(
 			typeid_of(mcore.Monica_Model),
 			e.alias.path,
@@ -92,20 +98,13 @@ test_alias_names_are_unique :: proc(t: ^testing.T) {
 	}
 }
 
-// Tier 1 outranks tier 2, so an alias that shadows a *computed* id would
-// replace a correct value with a plausible wrong one. The ids build_output.odin
-// keeps as lambdas because they are computed must not appear in the table.
+// Every built-in name gives a column (its path, a derived value or a calc).
 @(test)
-test_no_alias_shadows_a_computed_id :: proc(t: ^testing.T) {
-	computed := []string{"Date", "Year", "Crop", "Stage", "OrgBiom", "Yield", "SOC", "N", "ETa/ETc"}
-	for name in computed {
-		_, found := find_alias(name)
-		testing.expectf(
-			t,
-			!found,
-			"%q is computed (a proc call, arithmetic or an organ-count guard) but has an alias row, which now outranks its lambda",
-			name,
-		)
+test_every_builtin_name_resolves :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	for m in jx.object_items(mio.builtin_output_definitions()) {
+		oids := mio.parse_output_ids([]jx.Value{jx.s(m.key, context.temp_allocator)}, allocator = context.temp_allocator)
+		testing.expectf(t, len(oids) == 1 && mio.oid_has_getter(oids[0]), "%q doesn't resolve", m.key)
 	}
 }
 
@@ -192,22 +191,4 @@ test_output_int_op :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, oids[0].layer_agg_op == .INT && oids[0].unit == "kgN m-2", "NO3: %v [%s]", oids[0].layer_agg_op, oids[0].unit)
 	testing.expectf(t, oids[1].layer_agg_op == .INT && oids[1].unit == "m", "Mois: %v [%s]", oids[1].layer_agg_op, oids[1].unit)
-}
-
-// outputs.jsonc has every name of the procedures (as "computed", or with a
-// path where it is one), and its computed names are the procedures'.
-@(test)
-test_builtin_outputs_cover_the_procedures :: proc(t: ^testing.T) {
-	lock_output_tables() // other tests tear the procedures' table down
-	defer unlock_output_tables()
-	defs := mio.builtin_output_definitions()
-	for name in mio.build_output_table().name2metadata {
-		testing.expectf(t, jx.is_object(jx.get(defs, name)), "%q is computed but not in outputs.jsonc", name)
-	}
-	for m in jx.object_items(defs) {
-		if jx.bool_value_of(jx.get(m.value, "computed")) {
-			_, known := mio.build_output_table().name2metadata[m.key]
-			testing.expectf(t, known, "outputs.jsonc: %q is \"computed\", but no procedure computes it", m.key)
-		}
-	}
 }

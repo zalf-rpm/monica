@@ -145,6 +145,8 @@ write_json_scalar :: proc(w: io.Writer, v: jx.Value, csv_sep, trailing: string, 
 		}
 	case jx.is_bool(v):
 		io.write_string(w, jx.bool_value_of(v) ? "1" : "0")
+	case jx.is_null(v):
+	// not in the C++: a missing value ("missing": null) - an empty cell
 	case:
 		io.write_string(w, "UNKNOWN")
 	}

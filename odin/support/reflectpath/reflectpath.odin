@@ -233,6 +233,9 @@ compile :: proc(
 	cur := root
 	terminated := false
 	last_key := "" // the last string map key, for a foreign type's hook
+	// the names of the next array's indices: the last field's tag
+	// `index:"root,leaf,..."` (the organs of a crop's organ arrays)
+	index_names := ""
 
 	seg_loop: for seg, si in segs {
 		if terminated {
@@ -304,8 +307,12 @@ compile :: proc(
 					)
 					cur = elem.id
 					continue seg_loop
-				case is_index(seg):
+				case is_index(seg) || index_name_position(index_names, seg) >= 0:
 					n, _ := strconv.parse_int(seg, 10)
+					if !is_index(seg) {
+						n = index_name_position(index_names, seg)
+					}
+					index_names = ""
 					append(
 						&steps,
 						Step {
@@ -400,6 +407,7 @@ compile :: proc(
 					Step{kind = .FIELD, offset = f.offset, type = f.type.id, name = seg},
 				)
 				plan.unit, plan.has_unit = reflect.struct_tag_lookup(f.tag, "unit")
+				index_names, _ = reflect.struct_tag_lookup(f.tag, "index")
 				cur = f.type.id
 				continue seg_loop
 
@@ -1146,4 +1154,26 @@ mkerr :: proc(
 	allocator: runtime.Allocator,
 ) -> Compile_Error {
 	return Compile_Error{kind = kind, at = at, msg = msg}
+}
+
+// seg's position in a field's `index:"a,b,c"` tag, -1 if it isn't there
+@(private = "file")
+index_name_position :: proc(names: string, seg: string) -> int {
+	if names == "" {
+		return -1
+	}
+	k := 0
+	rest := names
+	for {
+		i := strings.index_byte(rest, ',')
+		name := i < 0 ? rest : rest[:i]
+		if strings.trim_space(name) == seg {
+			return k
+		}
+		if i < 0 {
+			return -1
+		}
+		rest = rest[i + 1:]
+		k += 1
+	}
 }
