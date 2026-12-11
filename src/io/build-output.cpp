@@ -1205,27 +1205,27 @@ BOTRes &monica::buildOutputTable() {
         return round(monica.soilOrganic->vo_NetEcosystemProduction, 5);
       });
 
-      build({id++, "NEE", "kgC ha-", "NEE"}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "NEE", "kgC ha-1", "NEE"}, [](const MonicaModel &monica, OId oid) {
         return round(monica.soilOrganic->vo_NetEcosystemExchange, 5);
       });
 
-      build({id++, "Rh", "kgC ha-", "Rh"}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Rh", "kgC ha-1", "Rh"}, [](const MonicaModel &monica, OId oid) {
         return round(soilorganic::getDecomposerRespiration(monica.soilOrganic.get()), 5);
       });
 
-      build({id++, "Tmin", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Tmin", "°C", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::tmin);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Tavg", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Tavg", "°C", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::tavg);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Tmax", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Tmax", "°C", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::tmax);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
@@ -1244,25 +1244,25 @@ BOTRes &monica::buildOutputTable() {
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Wind", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Wind", "m s-1", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::wind);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Globrad", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Globrad", "MJ m-2", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::globrad);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Relhumid", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Relhumid", "%", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::relhumid);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);
       });
 
-      build({id++, "Sunhours", "", ""}, [](const MonicaModel &monica, OId oid) {
+      build({id++, "Sunhours", "h", ""}, [](const MonicaModel &monica, OId oid) {
         const auto &cd = monica.climateData.back();
         auto ci = cd.find(Climate::sunhours);
         return ci == cd.end() ? 0.0 : round(ci->second, 4);

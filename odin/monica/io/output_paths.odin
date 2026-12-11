@@ -86,7 +86,7 @@ g_alias_table := []Alias_Entry {
 	{"Fc", {"soil_column.layers.field_capacity", 4, .NONE, "m3 m-3"}},
 	{"FrostD", {"soil_moisture.frost_component.frost_depth", 1, .NONE, "m"}},
 	{"FrostRed", {"current_crop_module.crop_frost_reduction", 2, .NONE, "0;1"}},
-	{"Globrad", {"climate_data.#last.globrad", 4, .NONE, ""}},
+	{"Globrad", {"climate_data.#last.globrad", 4, .NONE, "MJ m-2"}},
 	{"GPP", {"current_crop_module.gross_primary_production", 5, .NONE, "kgC ha-1"}},
 	{"GroPhot", {"current_crop_module.gross_photosynthesis", 4, .NONE, "kgCH2O ha-1"}},
 	{"Groundw", {"groundwater_depth", 2, .NONE, "m"}},
@@ -137,7 +137,7 @@ g_alias_table := []Alias_Entry {
 	{"N2Odenit", {"soil_organic.n2o_produced_denitrification", 5, .NONE, "kgN ha-1"}},
 	{"N2Onit", {"soil_organic.n2o_produced_nitrification", 5, .NONE, "kgN ha-1"}},
 	{"NDef", {"current_crop_module.crop_n_reduction", 5, .NONE, "0;1"}},
-	{"NEE", {"soil_organic.net_ecosystem_exchange", 5, .NONE, "kgC ha-"}},
+	{"NEE", {"soil_organic.net_ecosystem_exchange", 5, .NONE, "kgC ha-1"}},
 	{"NEP", {"soil_organic.net_ecosystem_production", 5, .NONE, "kgC ha-1"}},
 	// from the AMEI branch (not in master): with a crop the crop ET0's net radiation
 	{"net_radiation", {"soil_moisture.net_radiation", 3, .NONE, "MJ m-2"}},
@@ -167,7 +167,7 @@ g_alias_table := []Alias_Entry {
 	{"Pwp", {"soil_column.layers.permanent_wilting_point", 4, .NONE, "m3 m-3"}},
 	{"Recharge", {"soil_column.flux_at_lower_boundary", 3, .NONE, "mm"}},
 	{"RelDev", {"current_crop_module.relative_total_development", 2, .NONE, "0;1"}},
-	{"Relhumid", {"climate_data.#last.relhumid", 4, .NONE, ""}},
+	{"Relhumid", {"climate_data.#last.relhumid", 4, .NONE, "%"}},
 	{"residueCutBiomass", {"current_crop_module.residue_cut_biomass", 1, .NONE, "kgDM ha-1"}},
 	{"rootDensity", {"current_crop_module.root_density", 4, .NONE, "m m-3"}},
 	{"RootDep", {"current_crop_module.rooting_layers", -1, .INT, "layer#"}},
@@ -198,19 +198,19 @@ g_alias_table := []Alias_Entry {
 		"sumResidueCutBiomass",
 		{"current_crop_module.sum_residue_cut_biomass", 1, .NONE, "kgDM ha-1"},
 	},
-	{"Sunhours", {"climate_data.#last.sunhours", 4, .NONE, ""}},
+	{"Sunhours", {"climate_data.#last.sunhours", 4, .NONE, "h"}},
 	{"Surface", {"soil_column.surface_water_storage", 1, .NONE, "mm"}},
 	// NOTE(deviation): the C++ reads soilTemperature's own copy; this is the
 	// soil column's, which MONICA's own step sets to the same value and an
 	// integrated module writes too (plan-crop2ml-modules.md §1.2)
 	{"SurfTemp", {"soil_column.surface_temperature", 1, .NONE, "°C"}},
 	{"Target", {"current_crop_module.target_n_concentration", 3, .NONE, "kgN ha-1"}},
-	{"Tavg", {"climate_data.#last.tavg", 4, .NONE, ""}},
+	{"Tavg", {"climate_data.#last.tavg", 4, .NONE, "°C"}},
 	{"TempSum", {"current_crop_module.current_total_temperature_sum", 1, .NONE, "°Cd"}},
 	{"ThawD", {"soil_moisture.frost_component.thaw_depth", 1, .NONE, "m"}},
 	{"TimeUnderAnoxia", {"current_crop_module.time_under_anoxia", 2, .NONE, "d"}},
-	{"Tmax", {"climate_data.#last.tmax", 4, .NONE, ""}},
-	{"Tmin", {"climate_data.#last.tmin", 4, .NONE, ""}},
+	{"Tmax", {"climate_data.#last.tmax", 4, .NONE, "°C"}},
+	{"Tmin", {"climate_data.#last.tmin", 4, .NONE, "°C"}},
 	{"TotBiomN", {"current_crop_module.total_biomass_n_content", 1, .NONE, "kgN ha-1"}},
 	{"Tra", {"current_crop_module.actual_transpiration", 2, .NONE, "mm"}},
 	{"TraDef", {"current_crop_module.transpiration_deficit", 2, .NONE, "0;1"}},
@@ -218,7 +218,7 @@ g_alias_table := []Alias_Entry {
 	{"TraRed", {"current_crop_module.transpiration_reduced", 2, .NONE, "mm"}},
 	{"VernF", {"current_crop_module.vernalization_factor", 2, .NONE, "0;1"}},
 	{"WaterFlux", {"soil_column.layers.water_flux", 1, .NONE, "mm/d"}},
-	{"Wind", {"climate_data.#last.wind", 4, .NONE, ""}},
+	{"Wind", {"climate_data.#last.wind", 4, .NONE, "m s-1"}},
 }
 
 // NOT aliased, deliberately - the computed tier (plan-reflective-outputs.md

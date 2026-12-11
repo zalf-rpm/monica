@@ -1745,9 +1745,9 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 	build(13, "Recharge", "mm", "Groundwater recharge", of_recharge)
 	build(14, "NLeach", "kgN ha-1", "N leaching", of_nleach)
 	build(15, "SOC", "kgC kg-1", "get soil organic carbon content", of_soc)
-	build(16, "Tavg", "", "", of_tavg)
+	build(16, "Tavg", "°C", "", of_tavg)
 	build(17, "Precip", "mm", "Precipitation", of_precip)
-	build(18, "Globrad", "", "", of_globrad)
+	build(18, "Globrad", "MJ m-2", "", of_globrad)
 	build(19, "N", "kgN m-3", "", of_n)
 	build(20, "ETa/ETc", "", "Act_ET / Pot_ET", of_eta_etc)
 	// Ported on demand: the Hohenfinow2 Python pipeline (test_env.json) asks for
@@ -1817,7 +1817,7 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 	build(57, "Denit", "kgN ha-1", "Denit", of_denit)
 	build(58, "NetNmin", "kgN ha-1", "NetNmin", of_net_nmin)
 	build(59, "NH3", "kgN ha-1", "NH3_Volatilised", of_nh3)
-	build(60, "Rh", "kgC ha-", "Rh", of_rh)
+	build(60, "Rh", "kgC ha-1", "Rh", of_rh)
 	build(61, "AWC", "m3 m-3", "available water capacity", of_awc)
 	build(62, "PASW", "m3 m-3", "PASW", of_pasw)
 	build(
