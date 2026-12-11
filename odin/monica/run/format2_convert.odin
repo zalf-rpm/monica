@@ -18,6 +18,7 @@ package run
 
 import nm "../names"
 import "core:fmt"
+import "core:strconv"
 import "core:strings"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
@@ -394,10 +395,31 @@ put_converted :: proc(c: ^Conv, to: ^jx.Object, key: string, v: jx.Value, kind: 
 			val = conv_set(c, v, sub, root_of(c, where_), sub_where)
 		}
 	} else {
+		// [0, "80", ...]: a number as text where the unit goes is an old value
+		// kept as a comment (monica-parameters 185f5ac: "old value moved to
+		// comment") - MONICA read the first; the old one stays as
+		// x-<name>_before
+		v := v
+		if before, ok := old_value_in_unit_slot(v); ok {
+			v = jx.array_items(v)[0]
+			jx.obj_put(to, new, conv_value_for(kind, new, nm.old_value(kind, key, v, c.a), where_, c.errs, c.a))
+			jx.obj_put(to, strings.concatenate({"x-", new, "_before"}, c.a), jx.f(before))
+			return
+		}
 		val = nm.old_value(kind, key, conv_value(c, v, root_of(c, where_)), c.a)
 		val = conv_value_for(kind, new, val, where_, c.errs, c.a)
 	}
 	jx.obj_put(to, new, val)
+}
+
+// [number, "number", ...]: the text a number (an old value), not a unit
+@(private = "file")
+old_value_in_unit_slot :: proc(v: jx.Value) -> (before: f64, ok: bool) {
+	arr, is_arr := v.(jx.Array)
+	if !is_arr || len(arr) < 2 || !jx.is_number(arr[0]) || !jx.is_string(arr[1]) {
+		return 0, false
+	}
+	return strconv.parse_f64(strings.trim_space(jx.string_value_of(arr[1])))
 }
 
 @(private = "file")

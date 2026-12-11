@@ -98,7 +98,7 @@ test_output_units :: proc(t: ^testing.T) {
 		{`"crop_mod_params.minimum_available_n"`, "kg m-2"},
 		// legacy names keep the output table's unit (byte-identical output)
 		{`"Mois"`, "m3 m-3"},
-		{`"Tavg"`, ""},
+		{`"Tavg"`, "°C"},
 		{`{"path": "soil_moisture.actual_evaporation"}`, "mm"},
 		{`{"path": "soil_moisture.actual_evaporation", "unit": "mm d-1"}`, "mm d-1"},
 		{`{"path": "soil_moisture.actual_evaporation", "unit": ""}`, ""},

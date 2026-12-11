@@ -790,3 +790,20 @@ test_include_paths :: proc(t: ^testing.T) {
 	testing.expectf(t, tl.success(errs2), "%v", errs2.errors)
 	testing.expect(t, jx.is_object(fert_of(env2)))
 }
+
+// A number as text where the unit goes is an old value kept as a comment
+// (monica-parameters 185f5ac): MONICA reads the first, the converter keeps
+// the old one as x-<name>_before.
+@(test)
+test_convert_old_value_comment :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	set, errs := run.convert_parameter_set(
+		parse(t, `{"CN_Ratio_AOM_Fast": [0, "80", "C to N ratio of the rapidly decomposing AOM pool"], "CN_Ratio_AOM_Slow": [100, "", "..."]}`),
+		.Crop_Residue, "test", context.temp_allocator,
+	)
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	testing.expectf(t, jx.number_value(jx.get(set, "cn_ratio_aom_fast")) == 0 && jx.is_number(jx.get(set, "cn_ratio_aom_fast")), "%v", set)
+	testing.expectf(t, jx.number_value(jx.get(set, "x-cn_ratio_aom_fast_before")) == 80, "%v", set)
+	testing.expectf(t, jx.number_value(jx.get(set, "cn_ratio_aom_slow")) == 100, "%v", set)
+	testing.expectf(t, jx.is_null(jx.get(set, "x-cn_ratio_aom_slow_before")), "%v", set)
+}
