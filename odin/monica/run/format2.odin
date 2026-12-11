@@ -116,6 +116,11 @@ format2_resolve :: proc(
 
 	base := jx.string_value_key_d(doc, "include_base_path", "${MONICA_PARAMETERS}/")
 	f.base_path = tl.replace_env_vars(base, a)
+	// a relative include_base_path is relative to the document, as every
+	// other path in it (one from an environment variable: as that says)
+	if !tl.is_absolute_path(f.base_path) && !strings.contains(base, "${") {
+		f.base_path = strings.concatenate({f.dir, f.base_path}, a)
+	}
 	jx.obj_put(&out, "include_base_path", jx.s(base, a))
 
 	// the library first: the rest refers to it (only what is used is read)
@@ -607,11 +612,12 @@ remember :: proc(f: ^F2, v: jx.Value) {
 // a parameter set from a file (relative to include_base_path)
 @(private = "file")
 include_set :: proc(f: ^F2, path: string, kind: nm.Names_Kind, where_: string) -> jx.Value {
-	p := path
+	// ${VAR} first: a path that starts with one is absolute if the variable is
+	p := tl.replace_env_vars(path, f.a)
 	if !tl.is_absolute_path(p) {
 		p = strings.concatenate({f.base_path, "/", p}, f.a)
 	}
-	p = tl.fix_system_separator(tl.replace_env_vars(p, f.a), f.a)
+	p = tl.fix_system_separator(p, f.a)
 	r := read_include(p, f.a)
 	if tl.failure(r.errs) || jx.is_null(r.result) {
 		tl.append_errors(f.errs, r.errs)

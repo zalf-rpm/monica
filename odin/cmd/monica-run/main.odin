@@ -75,6 +75,22 @@ sanitize_section_filename :: proc(orig_spec: string, allocator := context.alloca
 	return s
 }
 
+// file_per_event: an event named by a word (daily, crop, Sowing, ...) gives
+// sim-out_<event>.csv; one given as an object or a list (an "at", a "from"/
+// "to" range, ...) is numbered by its place in output.events:
+// sim-out_event-3.csv
+event_file_suffix :: proc(orig_spec: string, index: int, allocator := context.allocator) -> string {
+	name := strings.trim(orig_spec, "\"")
+	plain := name != ""
+	for c in name {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.') {
+			plain = false
+			break
+		}
+	}
+	return plain ? sanitize_section_filename(name, allocator) : fmt.aprintf("event-%d", index + 1, allocator = allocator)
+}
+
 // Cap'n Proto: sturdy refs in a document (climate.capnp, site.soil_profile
 // "capnp://...", in sim.json climate.csv) are read from climate/soil
 // services, with the schemas built in. -define:MONICA_CAPNP=false (`odinw.py
@@ -315,7 +331,7 @@ main :: proc() {
 				stem = "sim-out"
 			}
 			targets[i] = tl.fix_system_separator(
-				strings.concatenate({dir, "/", stem, "_", sanitize_section_filename(section.orig_spec, a), ".csv"}, a),
+				strings.concatenate({dir, "/", stem, "_", event_file_suffix(section.orig_spec, i, a), ".csv"}, a),
 				a,
 			)
 		case:
@@ -341,10 +357,10 @@ main :: proc() {
 				fmt.eprintfln("Error failed to create path: '%s'.", path)
 			}
 			ferr: os.Error
-			fout, ferr = os.open(target, os.O_WRONLY | os.O_CREATE | os.O_TRUNC)
+			fout, ferr = os.open(target, os.O_WRONLY | os.O_CREATE | os.O_TRUNC, os.Permissions_Default_File)
 			if ferr != nil {
-				fmt.eprintfln("Error while opening output file \"%s\"", target)
-				to_file = false
+				fmt.eprintfln("Error: can't open the output file \"%s\": %v", target, ferr)
+				os.exit(1)
 			}
 		}
 

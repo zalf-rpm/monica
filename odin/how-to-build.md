@@ -59,14 +59,19 @@ says so. If you don't need those two, build the others by name:
 
     pixi run build monica-run monica-zmq-server monica-zmq-proxy monica-module
 
+or just `monica-run` with plain Odin, no shim at all (no Cap'n Proto sturdy
+refs then): `pixi run build-plain`.
+
 | Task | Does |
 |---|---|
 | `pixi run build [targets]` | builds into `build/` with `-o:speed` (see below); `--opt <level>` for another level |
 | `pixi run build-debug` | the same unoptimized (`-o:none`) with debug info (`-debug`) |
 | `pixi run test` | the unit tests in `odin/tests` (run from the repo root, as they need to be) |
 | `pixi run capnp-shim` | builds the shim library `support/capnp/shim_dynamic` (CMake + vcpkg's Cap'n Proto) |
-| `pixi run capnp-shim-static` | the shim as one static library, for `build-standalone` |
-| `pixi run build-standalone` | `monica-capnp-server` with the shim linked in statically |
+| `pixi run capnp-shim-static` | the shim as one static library and a static libzmq, for `build-standalone` |
+| `pixi run build-standalone` | the five release programs (`monica-run`, `monica-zmq-server`, `monica-zmq-proxy`, `monica-capnp-server`, `monica-capnp-fbp-component`) as single files: Cap'n Proto, libzmq and the C++ runtime linked in (Linux: only glibc 2.28+ needed) |
+| `pixi run build-plain` | `monica-run` with plain Odin: no shim, no Cap'n Proto |
+| `pixi run package --version X --parameters DIR --check` | the release zip from the standalone programs (`tools/package.py`), its examples run |
 | `pixi run clean` | removes `build/` and the shim's CMake build directories |
 | `pixi run odin -- <args>` | the pinned Odin compiler, e.g. `pixi run odin -- version` |
 | `pixi run gen-amei` | regenerates `amei/` from the pinned Crop2ML packages (`plan-crop2ml-modules.md`) |
@@ -82,7 +87,10 @@ What `tools/odinw.py` (behind the tasks) does:
   byte-identical, `PERFORMANCE.md` O1), and it is what CI compares with the
   C++. `--opt minimal` (or `none`, `size`, `aggressive`) for another level;
 - copies the shim library next to the Cap'n Proto programs, which find it
-  there at run time.
+  there at run time;
+- with `MONICA_VERSION` set (e.g. `MONICA_VERSION=4.0.1 pixi run
+  build-standalone`), builds that version into the programs (`--version`;
+  default `4.0.0-dev`, `monica/version`). `release.yml` sets it.
 
 ### Cap'n Proto shim: vcpkg
 

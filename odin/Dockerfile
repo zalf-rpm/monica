@@ -85,7 +85,6 @@ ENV supervisor_conf=/etc/supervisor/supervisord.conf
 ENV monica_instances=3
 ENV MONICA_WORK=/monica_data
 ENV MONICA_HOME=${monica_dir}
-ENV MONICA_CAPNP_SCHEMA_DIR=${monica_dir}/capnp_schemas
 # the AMEI modules, a plugin library (plan-module-plugins.md), for every run
 ENV MONICA_MODULE_PLUGINS=${monica_dir}/plugins/amei.so
 ENV monica_autostart_proxies=true
@@ -108,7 +107,6 @@ COPY docker/start_monica_supervisor.sh /start.sh
 # $ORIGIN rpath odinw.py links with).
 COPY --from=build /src/odin/build/monica-* /src/odin/build/libmas_capnp_dynamic_shim.so ${monica_dir}/
 COPY --from=build /src/odin/build/plugins/amei.so ${monica_dir}/plugins/
-COPY --from=build /src/odin/support/capnp/shim/external/mas_capnproto_schemas/zalfmas_capnp_schemas ${MONICA_CAPNP_SCHEMA_DIR}
 
 RUN mkdir -p ${MONICA_WORK} && chmod -R 777 ${MONICA_WORK} \
     && chmod -R +rx ${monica_dir} \

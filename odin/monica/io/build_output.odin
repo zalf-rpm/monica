@@ -724,6 +724,22 @@ parse_output_ids :: proc(
 		}
 	}
 
+	// a value per soil layer (or per organ) without saying which ones is
+	// written as 0 (as in the C++) - say so
+	for &oid in output_ids {
+		if oid.plan != nil && oid.plan.open_step >= 0 && oid.from_layer < 0 && oid.from_depth < 0 &&
+		   oid.organ == .UNDEFINED_ORGAN && oid.layer_agg_op == .NONE {
+			if oid_is_organ(&oid) {
+				fmt.eprintfln("Warning: output %s has a value per organ, but no \"organ\" - it is written as 0", oid.json_input)
+			} else {
+				fmt.eprintfln(
+					"Warning: output %s has a value per soil layer, but no layers - it is written as 0. Give them, e.g. %s or %s (a path: %s)",
+					oid.json_input, `["Mois", [1, 3]]`, `["Mois", {"depth": [0, 0.3]}]`, `"layers": [1, 3]`,
+				)
+			}
+		}
+	}
+
 	return output_ids
 }
 

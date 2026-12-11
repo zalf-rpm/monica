@@ -94,6 +94,13 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 	// resolved: the env MONICA runs - the includes read, overrides applied,
 	// library ids replaced, in the new names
 	reparsed := parse(t, text)
+	// a relative include_base_path is relative to the document - "dir/" is
+	// made up, so the parameters absolute (the tests run in the repo root)
+	if o, is_obj := reparsed.(jx.Object); is_obj {
+		cwd, _ := os.get_working_directory(a)
+		jx.obj_set(&o, "include_base_path", jx.s(strings.concatenate({cwd, "/odin/tests/format2_params/"}, a), a), a)
+		reparsed = jx.Value(o)
+	}
 	env, rerrs := run.format2_resolve(reparsed, "dir/")
 	testing.expectf(t, tl.success(rerrs), "%v", rerrs.errors)
 	testing.expect_value(t, len(rerrs.warnings), 0)
@@ -755,4 +762,31 @@ test_boolean_renames :: proc(t: ^testing.T) {
 	testing.expect(t, !cmp.use_daily_root_biomass_to_soil)
 	p.crop_module_parameters_merge(&cmp, nm.to_new(.Crop_Module, parse(t, `{"__disable_daily_root_biomass_to_soil__": false}`)))
 	testing.expect(t, cmp.use_daily_root_biomass_to_soil)
+}
+
+// A relative include_base_path is relative to the document; an include path
+// that starts with ${VAR} isn't put after include_base_path.
+@(test)
+test_include_paths :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	a := context.allocator
+	fert_of :: proc(env: jx.Value) -> jx.Value {
+		ws := jx.array_items(jx.get(jx.array_items(jx.get(env, "rotation"))[0], "worksteps"))
+		return jx.get(ws[0], "fertilizer")
+	}
+	doc := parse(t, `{"format": "monica/2", "include_base_path": "format2_params/",
+		"library": {"mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}},
+		"rotation": [{"worksteps": [{"date": "1991-04-01", "type": "MineralFertilization", "fertilizer": "AN", "amount": 40}]}]}`)
+	env, errs := run.format2_resolve(doc, "odin/tests/") // the document in odin/tests/
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	testing.expect(t, jx.is_object(fert_of(env)))
+
+	cwd, _ := os.get_working_directory(a)
+	os.set_env("MONICA_TEST_INCLUDE_PATHS", strings.concatenate({cwd, "/odin/tests/format2_params"}, a))
+	doc2 := parse(t, `{"format": "monica/2", "include_base_path": "/nonexistent/",
+		"library": {"mineral_fertilizers": {"AN": {"include": "${MONICA_TEST_INCLUDE_PATHS}/mineral-fertilisers/AN.json"}}},
+		"rotation": [{"worksteps": [{"date": "1991-04-01", "type": "MineralFertilization", "fertilizer": "AN", "amount": 40}]}]}`)
+	env2, errs2 := run.format2_resolve(doc2, "")
+	testing.expectf(t, tl.success(errs2), "%v", errs2.errors)
+	testing.expect(t, jx.is_object(fert_of(env2)))
 }
