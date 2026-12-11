@@ -203,8 +203,7 @@ A script can change the file and run it again - the output is the same as
 from the sim.json (checked for Hohenfinow2). The paths into the model
 (`soil_column.layers.moisture`, `current_crop_module.crop_n_reduction`, ...)
 have the same names as the parameters (`plan-names.md`); the output ids
-(`Mois`, `NDef`, ...) are unchanged. `output."use-legacy-output-fns?"` (a
-debugging switch) isn't in format 2: `MONICA_LEGACY_OUTPUT_FNS=1` instead. monica-run also runs today's env
+(`Mois`, `NDef`, ...) are unchanged. monica-run also runs today's env
 files (a server request saved as a file); relative climate paths in them are
 relative to the file.
 

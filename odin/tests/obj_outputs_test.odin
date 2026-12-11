@@ -122,7 +122,6 @@ test_sim_json_obj_outputs_flag :: proc(t: ^testing.T) {
 	for want in ([]bool{true, false}) {
 		output := make(jx.Object, 0, ta)
 		jx.obj_set(&output, "obj-outputs", jx.b(want), ta)
-		jx.obj_set(&output, "use-legacy-output-fns?", jx.b(want), ta)
 		sim := make(jx.Object, 0, ta)
 		jx.obj_set(&sim, "output", jx.Value(output), ta)
 
@@ -135,6 +134,5 @@ test_sim_json_obj_outputs_flag :: proc(t: ^testing.T) {
 		env: run.Env
 		env.outputs = jx.get(env_json, "outputs")
 		testing.expect_value(t, run.env_return_obj_outputs(&env), want)
-		testing.expect_value(t, run.env_use_legacy_output_fns(&env), want)
 	}
 }

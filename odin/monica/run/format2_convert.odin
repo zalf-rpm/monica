@@ -784,7 +784,7 @@ output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 		jx.obj_put(&out, "rows_as_objects", v)
 	}
 	if jx.bool_value_of(jx.get(o, "use-legacy-output-fns?")) {
-		tl.append_warning(c.errs, "convert: output: 'use-legacy-output-fns?' isn't in format 2 - set the environment variable MONICA_LEGACY_OUTPUT_FNS=1 instead")
+		tl.append_warning(c.errs, "convert: output: 'use-legacy-output-fns?' is gone (the output procedures it switched to gave the same values) - left out")
 	}
 	// the CSV options always: format 2's defaults aren't today's
 	csvo := jx.get(o, "csv-options")

@@ -122,11 +122,6 @@ builtin_alias_entries :: proc(allocator := context.allocator) -> []Alias_Entry {
 	return out[:]
 }
 
-// A/B bisection escape hatch (sim.json: output."use-legacy-output-fns?").
-// When true, parse_output_ids consults build_output_table before the alias
-// table, i.e. the pre-reflection behaviour, so a moved CSV column can be
-// pinned to the engine rather than to anything else in the same commit.
-g_use_legacy_output_fns: bool
 
 // The model as an `any` for the path engine. Built explicitly rather than by
 // letting `model^` coerce: Monica_Model is large, and this makes it obvious

@@ -167,15 +167,6 @@ create_env_json_from_json_objects :: proc(
 		jx.Value(jx.Boolean(jx.bool_value_of(jx.get(output, "obj-outputs")))),
 		allocator,
 	)
-	// Not in the C++: forces build_output_table's lambdas ahead of the path
-	// alias table, for A/B bisecting a moved CSV column
-	// (plan-reflective-outputs.md §2.5).
-	set(
-		&outputs,
-		"use-legacy-output-fns?",
-		jx.Value(jx.Boolean(jx.bool_value_of(jx.get(output, "use-legacy-output-fns?")))),
-		allocator,
-	)
 	set(&env, "outputs", jx.Value(outputs), allocator)
 
 	set(&env, "pathToClimateCSV", jx.get(simj, "climate.csv"), allocator)

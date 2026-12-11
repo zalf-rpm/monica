@@ -96,14 +96,6 @@ env_return_obj_outputs :: proc(env: ^Env) -> bool {
 	return jx.bool_value_of(jx.get(env.outputs, "obj-outputs?"))
 }
 
-// Not in the C++: the A/B bisection switch for the reflection-driven output
-// tier (sim.json: output."use-legacy-output-fns?"). See
-// plan-reflective-outputs.md §2.5 - when a CSV column moves, this is what
-// pins it to the engine rather than to anything else in the same commit.
-env_use_legacy_output_fns :: proc(env: ^Env) -> bool {
-	return jx.bool_value_of(jx.get(env.outputs, "use-legacy-output-fns?"))
-}
-
 // ---------------------------------------------------------------------------
 // Spec
 // ---------------------------------------------------------------------------
@@ -537,7 +529,6 @@ store_data_store_results_if_spec_applies :: proc(
 setup_storage :: proc(
 	event2oids: jx.Value,
 	start_date, end_date: d.Date,
-	use_legacy_output_fns := false,
 	allocator := context.allocator,
 ) -> [dynamic]Store_Data {
 	shortcuts := make(map[string]jx.Value, 0, context.temp_allocator)
@@ -618,8 +609,7 @@ setup_storage :: proc(
 		spec_merge(&sd.spec, spec)
 		sd.output_ids = mio.parse_output_ids(
 			jx.array_items(e2os[i + 1]),
-			use_legacy_output_fns,
-			allocator,
+			allocator = allocator,
 		)
 
 		append(&store_data, sd)
@@ -878,7 +868,6 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		env.events,
 		clim.data_accessor_start_date(&env.climate_data),
 		clim.data_accessor_end_date(&env.climate_data),
-		env_use_legacy_output_fns(env),
 		allocator,
 	)
 	model.current_events["run-started"] = true

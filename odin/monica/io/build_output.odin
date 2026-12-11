@@ -370,15 +370,11 @@ output_definition_problem :: proc(def: jx.Value) -> string {
 //   4. a path into the model
 //   5. otherwise skipped WITH A WARNING
 //
-// `use_legacy` (a debugging switch) puts 3 before 1 and 2, so a computed
-// name's procedure is used where outputs.jsonc has a path for it as well.
-//
 // All of this happens at SETUP. Nothing here runs per day.
 @(private)
 resolve_oid_name :: proc(
 	n0: string,
 	name2metadata: map[string]OutputMetadata,
-	use_legacy: bool,
 	allocator: jx.Allocator,
 ) -> (
 	oid: OId,
@@ -397,7 +393,7 @@ resolve_oid_name :: proc(
 
 	md, has_md := name2metadata[n0]
 
-	if !(use_legacy && has_md) {
+	{
 		if def, from_document, found := output_definition(n0); found {
 			if from_document {
 				if tl_definitions_depth == len(tl_definitions_in_progress) {
@@ -724,7 +720,7 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	path := jx.string_value_of(pathj)
 	what := def_name != "" ? def_name : path
 
-	oid, ok = resolve_oid_name(path, build_output_table().name2metadata, false, allocator)
+	oid, ok = resolve_oid_name(path, build_output_table().name2metadata, allocator)
 	if !ok {
 		return
 	}
@@ -783,7 +779,6 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 // C++: vector<OId> monica::parseOutputIds(const Tools::J11Array&)
 parse_output_ids :: proc(
 	oid_array: []jx.Value,
-	use_legacy_output_fns := false,
 	allocator := context.allocator,
 ) -> [dynamic]OId {
 	output_ids := make([dynamic]OId, 0, allocator)
@@ -794,7 +789,7 @@ parse_output_ids :: proc(
 		if jx.is_string(idj) {
 			name := jx.string_value_of(idj)
 			n0, n1 := oid_split2(name, allocator)
-			oid, ok := resolve_oid_name(n0, name2metadata, use_legacy_output_fns, allocator)
+			oid, ok := resolve_oid_name(n0, name2metadata, allocator)
 			if !ok {
 				continue
 			}
@@ -808,7 +803,7 @@ parse_output_ids :: proc(
 			}
 			name := jx.string_value_of(arr[0])
 			n0, n1 := oid_split2(name, allocator)
-			oid, ok := resolve_oid_name(n0, name2metadata, use_legacy_output_fns, allocator)
+			oid, ok := resolve_oid_name(n0, name2metadata, allocator)
 			if !ok {
 				continue
 			}
@@ -865,11 +860,6 @@ parse_output_ids :: proc(
 // ---------------------------------------------------------------------------
 
 @(private)
-of_cm_count :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.i(model.cultivation_method_count)
-}
-
-@(private)
 of_date :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 	return jx.s(d.to_iso_date_string(model.current_step_date))
 }
@@ -909,14 +899,6 @@ of_stage_set :: proc(model: ^core.Monica_Model, oid: OId, value: jx.Value) {
 }
 
 @(private)
-of_ab_biom :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(model.current_crop_module.aboveground_biomass, 1))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
 of_org_biom :: proc(model: ^core.Monica_Model, oid_in: OId) -> jx.Value {
 	oid := oid_in
 	if oid_is_organ(&oid) &&
@@ -939,61 +921,6 @@ of_yield :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 }
 
 @(private)
-of_lai :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	if model.current_crop_module != nil {
-		return jx.f(tl.round(model.current_crop_module.leaf_area_index, 4))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-mois_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
-	return model.soil_column.layers[i].moisture
-}
-
-@(private)
-of_mois :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return get_complex_values(model, oid, mois_get_value, 3)
-}
-
-@(private)
-mois_set_value :: proc(model: ^core.Monica_Model, i: int, value: jx.Value) {
-	if jx.is_number(value) {
-		model.soil_column.layers[i].moisture = jx.number_value(value)
-	}
-}
-
-@(private)
-of_mois_set :: proc(model: ^core.Monica_Model, oid: OId, value: jx.Value) {
-	set_complex_values(model, oid, mois_set_value, value)
-}
-
-@(private)
-of_irrig :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.daily_sum_irrigation_water, 3))
-}
-
-@(private)
-of_runoff :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_moisture.surface_runoff, 1))
-}
-
-@(private)
-of_kc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_moisture.kc_factor, 3))
-}
-
-@(private)
-of_recharge :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_column.flux_at_lower_boundary, 3))
-}
-
-@(private)
-of_nleach :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	return jx.f(tl.round(model.soil_transport.leaching_at_boundary, 3))
-}
-
-@(private)
 soc_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 	return core.soil_organic_carbon(&model.soil_column.layers[i])
 }
@@ -1001,33 +928,6 @@ soc_get_value :: proc(model: ^core.Monica_Model, i: int) -> f64 {
 @(private)
 of_soc :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
 	return get_complex_values(model, oid, soc_get_value, 6)
-}
-
-@(private)
-of_tavg :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := core.monica_model_today(model)
-	if v, ok := clim.day_get(cd, .tavg); ok {
-		return jx.f(tl.round(v, 4))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_precip :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := core.monica_model_today(model)
-	if v, ok := clim.day_get(cd, .precip); ok {
-		return jx.f(tl.round(v, 4))
-	}
-	return jx.f(0.0)
-}
-
-@(private)
-of_globrad :: proc(model: ^core.Monica_Model, oid: OId) -> jx.Value {
-	cd := core.monica_model_today(model)
-	if v, ok := clim.day_get(cd, .globrad); ok {
-		return jx.f(tl.round(v, 4))
-	}
-	return jx.f(0.0)
 }
 
 @(private)
@@ -1830,37 +1730,13 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 	)
 	g_output_table.name2metadata = make(map[string]OutputMetadata, cache_allocator)
 
-	build(
-		0,
-		"CM-count",
-		"",
-		"output the order number of the current cultivation method",
-		of_cm_count,
-	)
 	build(1, "Date", "", "output current date", of_date)
 	build(2, "Year", "", "output current Year", of_year)
 	build(3, "Crop", "", "crop name", of_crop)
 	build(4, "Stage", "1-6/7", "DevelopmentalStage", of_stage, of_stage_set)
-	build(5, "AbBiom", "kgDM ha-1", "AbovegroundBiomass", of_ab_biom)
 	build(6, "OrgBiom", "kgDM ha-1", "get_OrganBiomass(i)", of_org_biom)
 	build(7, "Yield", "kgDM ha-1", "get_PrimaryCropYield", of_yield)
-	build(8, "LAI", "m2 m-2", "LeafAreaIndex", of_lai)
-	build(9, "Mois", "m3 m-3", "Soil moisture content", of_mois, of_mois_set)
-	build(10, "Irrig", "mm", "Irrigation", of_irrig)
-	build(11, "RunOff", "mm", "Surface runoff of current day", of_runoff)
-	build(
-		12,
-		"Kc",
-		"",
-		"plant coefficient to calculate with ET0 the plants water use (ET0 * Kc)",
-		of_kc,
-	)
-	build(13, "Recharge", "mm", "Groundwater recharge", of_recharge)
-	build(14, "NLeach", "kgN ha-1", "N leaching", of_nleach)
 	build(15, "SOC", "kgC kg-1", "get soil organic carbon content", of_soc)
-	build(16, "Tavg", "°C", "", of_tavg)
-	build(17, "Precip", "mm", "Precipitation", of_precip)
-	build(18, "Globrad", "MJ m-2", "", of_globrad)
 	build(19, "N", "kgN m-3", "", of_n)
 	build(20, "ETa/ETc", "", "Act_ET / Pot_ET", of_eta_etc)
 	// Ported on demand: the Hohenfinow2 Python pipeline (test_env.json) asks for

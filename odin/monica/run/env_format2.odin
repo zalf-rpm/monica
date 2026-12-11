@@ -4,7 +4,6 @@
 // ("type": "Env") - is converted to it first.
 package run
 
-import "core:os"
 import "core:strings"
 import mio "../io"
 import p "../params"
@@ -45,9 +44,6 @@ old_env_to_format2 :: proc(env: jx.Value, allocator := context.allocator) -> (do
 		outputs := jx.get(env, "outputs")
 		if v := jx.get(outputs, "obj-outputs?"); !jx.is_null(v) {
 			jx.obj_set(&out, "obj-outputs", v, a)
-		}
-		if v := jx.get(outputs, "use-legacy-output-fns?"); !jx.is_null(v) {
-			jx.obj_set(&out, "use-legacy-output-fns?", v, a)
 		}
 		jx.obj_set(&sim, "output", jx.Value(out), a)
 	}
@@ -254,8 +250,6 @@ env_merge_resolved :: proc(
 	env.outputs = jx.Value(jx.obj(a,
 		{"definitions", definitions},
 		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "rows_as_objects")))},
-		// not in format 2: a debugging switch (plan-reflective-outputs.md §2.5)
-		{"use-legacy-output-fns?", jx.b(os.get_env("MONICA_LEGACY_OUTPUT_FNS", context.temp_allocator) == "1")},
 	))
 
 	tl.append_errors(&res, extract_and_store(jx.get(doc, "rotation"), &env.crop_rotation, a))
