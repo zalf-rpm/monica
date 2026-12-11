@@ -17,6 +17,7 @@
 // and run_monica.odin, neither of which carry a debug-trace facility.
 package main
 
+import version "../../monica/version"
 import "core:bufio"
 import "core:fmt"
 import "core:io"
@@ -30,7 +31,7 @@ import jx "../../support/jsonx"
 import tl "../../support/tools"
 
 APP_NAME :: "monica-run"
-VERSION :: "3.6.59.0"
+VERSION :: version.VERSION
 
 print_help :: proc() {
 	fmt.printfln("%s [options] path-to-sim-json", APP_NAME)

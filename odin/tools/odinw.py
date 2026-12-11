@@ -611,6 +611,8 @@ def cmd_build(ns: argparse.Namespace) -> int:
         # (CONVENTIONS.md §1). CI compares this build with the C++.
         args.append(f"-o:{ns.opt}")
         linker_flags = _cr_math_linker_flags()
+        if version := os.environ.get("MONICA_VERSION"):
+            args.append(f"-define:MONICA_VERSION={version}")  # monica/version
         if name == "monica-run" and ns.no_capnp:
             args.append("-define:MONICA_CAPNP=false")
         if name in capnp_targets and static_capnp:

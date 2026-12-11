@@ -1355,7 +1355,7 @@
         "part_biological_n_fixation": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "plant_density": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: plants m-2"},
         "root_distribution_parameter": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
-        "root_form_factor": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "root_form_factor": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m-1"},
         "root_growth_lag": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: °C d (a guess)"},
         "root_penetration_rate": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
@@ -1622,7 +1622,7 @@
         },
         "RootFormFactor": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
-          "description": "unit: 1 (a guess)",
+          "description": "unit: m-1",
           "deprecated": true,
           "deprecationMessage": "the old name of 'root_form_factor'"
         },
@@ -2202,7 +2202,7 @@
         "reference_albedo": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "reference_leaf_area_index": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m2 m-2"},
         "reference_max_assimilation_rate": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kgCO2 ha-1 h-1"},
-        "saturation_beta": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "saturation_beta": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kPa"},
         "stomata_conductance_alpha": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "time_under_anoxia_threshold": {"anyOf": [{"type": "array"}, {"$ref": "#/definitions/numbers_with_unit"}], "description": "unit: d"},
         "tortuosity": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
@@ -2276,7 +2276,7 @@
         },
         "SaturationBeta": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
-          "description": "unit: 1 (a guess)",
+          "description": "unit: kPa",
           "deprecated": true,
           "deprecationMessage": "the old name of 'saturation_beta'"
         },
@@ -2450,13 +2450,13 @@
         "correction_rain": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "correction_snow": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "evaporation_zeta": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
-        "groundwater_discharge": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
+        "groundwater_discharge": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm d-1"},
         "hydraulic_conductivity_reduction": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1"},
         "infiltration_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: m"},
         "kc_factor_without_crop": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1"},
         "max_percolation_rate": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm d-1"},
         "max_potential_evapotranspiration": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: mm d-1"},
-        "maximum_evaporation_impact_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: layer# (a guess)"},
+        "maximum_evaporation_impact_depth": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: dm"},
         "moisture_init_value": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 0-1 (a guess)"},
         "new_snow_density_min": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: kg L-1 (a guess)"},
         "refreeze_parameter1": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
@@ -2491,7 +2491,7 @@
         },
         "GroundwaterDischarge": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
-          "description": "unit: 1 (a guess)",
+          "description": "unit: mm d-1",
           "deprecated": true,
           "deprecationMessage": "the old name of 'groundwater_discharge'"
         },
@@ -2611,7 +2611,7 @@
         },
         "MaximumEvaporationImpactDepth": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],
-          "description": "unit: layer# (a guess)",
+          "description": "unit: dm",
           "deprecated": true,
           "deprecationMessage": "the old name of 'maximum_evaporation_impact_depth'"
         },

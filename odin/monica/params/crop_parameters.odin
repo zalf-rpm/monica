@@ -52,7 +52,7 @@ Species_Parameters :: struct {
 	minimum_temperature_root_growth:             f64 `unit:"°C" unit_guess:"high"`,
 	initial_rooting_depth:                       f64 `unit:"m" unit_guess:"high"`,
 	root_penetration_rate:                       f64 `unit:"m °C-1 d-1" unit_guess:"medium"`,
-	root_form_factor:                            f64 `unit:"1" unit_guess:"medium"`,
+	root_form_factor:                            f64 `unit:"m-1"`, // multiplies a depth in m (crop_root_system.odin)
 	specific_root_length:                        f64 `unit:"m g-1" unit_guess:"medium"`,
 	stage_after_cut:                             int `unit:"" unit_guess:"high"`, // stage number is zero-based
 	limiting_temperature_heat_stress:            f64 `unit:"°C" unit_guess:"high"`,

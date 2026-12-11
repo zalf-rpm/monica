@@ -345,23 +345,10 @@ automatic_sowing_apply :: proc(
 	return true
 }
 
-// Package-level "the AutomaticSowingData currently registered for a daily
-// callback" - a package-level capture workaround (the crop module's former
-// model global is gone), NOT verified against a real caller:
-// run-monica.cpp (phase 7) is the only real caller of
-// registerDailyFunction/this returned function, and no fixture in this repo
-// uses AutomaticSowing at all (crop-min.json only has Sowing/
-// NDemandFertilization/AutomaticHarvest/AutomaticIrrigation/
-// OrganicFertilization). Unlike MonicaModel (genuinely one per process),
-// multiple AutomaticSowing worksteps active at once would each need their
-// own daily history, which a single global cannot support - kept only for
-// interface completeness until phase 7 reveals the real caller-side shape.
+// C++: the function AutomaticSowing::registerDailyFunction returns: the
+// average soil temperature of the layers down to soil_depth_for_averaging
 @(private)
-g_current_automatic_sowing: ^Automatic_Sowing_Data
-
-@(private)
-automatic_sowing_avg_soil_temp_fn :: proc(model: ^core.Monica_Model) -> f64 {
-	as := g_current_automatic_sowing
+automatic_sowing_avg_soil_temp :: proc(as: ^Automatic_Sowing_Data, model: ^core.Monica_Model) -> f64 {
 	avg_soil_temp := 0.0
 	i := 0
 	size := core.get_layer_number_for_depth(&model.soil_column, as.soil_depth_for_averaging) + 1
@@ -375,21 +362,20 @@ automatic_sowing_avg_soil_temp_fn :: proc(model: ^core.Monica_Model) -> f64 {
 	return avg_soil_temp / f64(i)
 }
 
-// C++: std::function<double(MonicaModel*)> workstep::registerDailyFunction(
-//        AutomaticSowingData*, std::function<vector<double>&()>)
-automatic_sowing_register_daily_function :: proc(
+// The day's average soil temperature, kept for the condition (C++:
+// run-monica.cpp's applyDailyFuncs, after the day's step)
+automatic_sowing_record_daily :: proc(
 	as: ^Automatic_Sowing_Data,
-	get_daily_values: proc() -> [dynamic]f64,
-) -> (
-	proc(_: ^core.Monica_Model) -> f64,
-	bool,
+	model: ^core.Monica_Model,
+	allocator := context.allocator,
 ) {
 	if !as.check_for_soil_temperature {
-		return nil, false
+		return
 	}
-	as.get_avg_soil_temps = get_daily_values
-	g_current_automatic_sowing = as
-	return automatic_sowing_avg_soil_temp_fn, true
+	if as.avg_soil_temps == nil {
+		as.avg_soil_temps = make([dynamic]f64, 0, 64, allocator)
+	}
+	append(&as.avg_soil_temps, automatic_sowing_avg_soil_temp(as, model))
 }
 
 // C++: bool workstep::condition(AutomaticSowingData*, MonicaModel*)
@@ -413,7 +399,7 @@ automatic_sowing_condition :: proc(as: ^Automatic_Sowing_Data, model: ^core.Moni
 	// check soil temperature if requested
 	if as.check_for_soil_temperature {
 		if !is_soil_temperature_ok(
-			as.get_avg_soil_temps(),
+			as.avg_soil_temps,
 			as.days_in_soil_temp_window,
 			as.sowing_if_above_avg_soil_temp,
 		) {
@@ -842,7 +828,10 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 cutting_apply :: proc(c: ^Cutting_Data, ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 	workstep_apply_common(ws, model)
 
-	assert(model.current_crop_module != nil)
+	// no crop in the field: nothing to cut (as a Harvest; the C++ asserts)
+	if model.current_crop_module == nil {
+		return true
+	}
 	cm := model.current_crop_module
 	residues, residue_n_concentration := core.apply_cutting(
 		cm,

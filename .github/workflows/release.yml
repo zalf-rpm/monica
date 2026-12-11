@@ -85,6 +85,8 @@ jobs:
 
       - name: Build the standalone binaries
         working-directory: monica/odin
+        env:
+          MONICA_VERSION: ${{ env.VERSION }} # what --version prints
         run: |
           pixi run capnp-shim-static
           pixi run build-standalone

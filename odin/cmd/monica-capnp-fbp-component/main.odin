@@ -21,6 +21,7 @@
 // monica-run), and -n/--name, which the C++ accepts but never reads.
 package main
 
+import version "../../monica/version"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
@@ -32,7 +33,7 @@ import "../../support/fbp"
 import jx "../../support/jsonx"
 
 APP_NAME :: "monica-capnp-fbp-component"
-VERSION :: "3.6.59.0"
+VERSION :: version.VERSION
 
 SCHEMA_DIR_ENV :: "MONICA_CAPNP_SCHEMA_DIR"
 

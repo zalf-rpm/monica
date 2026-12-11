@@ -9,6 +9,7 @@
 // debug() lines are dropped, matching monica-zmq-server's main.odin.
 package main
 
+import version "../../monica/version"
 import "core:c"
 import "core:fmt"
 import "core:os"
@@ -17,7 +18,7 @@ import tl "../../support/tools"
 import zmq "../../support/zeromq"
 
 APP_NAME :: "monica-zmq-proxy"
-VERSION :: "3.6.59.0"
+VERSION :: version.VERSION
 
 // C++: monica-zmq-defaults.h
 DEF_PROXY_FRONTEND_PORT :: 5555

@@ -23,6 +23,7 @@
 // way and kj::MainBuilder spells help --help. Reproduced.
 package main
 
+import version "../../monica/version"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
@@ -34,7 +35,7 @@ import run "../../monica/run"
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
 
 APP_NAME :: "monica-capnp-server"
-VERSION :: "3.6.59.0"
+VERSION :: version.VERSION
 
 // C++: RestorableServiceMain's defaults, narrowed to what a direct bootstrap uses.
 DEF_HOST :: "localhost"

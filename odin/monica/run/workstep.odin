@@ -104,14 +104,12 @@ Transplant_Data :: struct {
 
 // C++: struct AutomaticSowingData : SowingData
 //
-// get_avg_soil_temps (C++ std::function<vector<double>&()>) is the daily-values
-// callback registerDailyFunction below wires up - its real, non-nil
-// implementation is registered and driven by run-monica.cpp (phase 7, not
-// yet ported); sim-min.json's crop-min.json never uses AutomaticSowing at
-// all (confirmed - only Sowing/NDemandFertilization/AutomaticHarvest/
-// AutomaticIrrigation/OrganicFertilization appear there), so this field
-// stays nil until a phase-7 fixture actually exercises
-// check_for_soil_temperature.
+// avg_soil_temps: the average soil temperature down to
+// soil_depth_for_averaging, one value per day, recorded after each day's
+// step (workstep_record_daily, called by run_monica) while
+// check_for_soil_temperature is on. The C++ keeps these lists in
+// run-monica.cpp (registerDailyFunction/applyDailyFuncs); here each
+// AutomaticSowing has its own.
 Automatic_Sowing_Data :: struct {
 	using sowing:                  Sowing_Data,
 	abs_earliest_date:             d.Date,
@@ -130,7 +128,7 @@ Automatic_Sowing_Data :: struct {
 	soil_depth_for_averaging:      f64 `unit:"m" unit_guess:"high"`, // C++ default: 0.30
 	days_in_soil_temp_window:      int `unit:"d" unit_guess:"high"`,
 	sowing_if_above_avg_soil_temp: f64 `unit:"°C" unit_guess:"high"`,
-	get_avg_soil_temps:            proc() -> [dynamic]f64,
+	avg_soil_temps:                [dynamic]f64 `unit:"°C"`,
 	in_sowing_range:               bool,
 	crop_seeded:                   bool,
 }
@@ -723,25 +721,14 @@ workstep_reinit :: proc(
 	}
 }
 
-// C++: std::function<double(MonicaModel*)> workstep::registerDailyFunction(
-//        Workstep*, std::function<vector<double>&()>)
-//
-// Returns (proc, ok) instead of a possibly-empty std::function: Odin procs
-// have no "empty" sentinel value the way std::function does.
-workstep_register_daily_function :: proc(
-	ws: ^Workstep,
-	get_daily_values: proc() -> [dynamic]f64,
-) -> (
-	proc(_: ^core.Monica_Model) -> f64,
-	bool,
-) {
-	if workstep_type(ws) == .Automatic_Sowing {
-		return automatic_sowing_register_daily_function(
-			&ws.data.(Automatic_Sowing_Data),
-			get_daily_values,
-		)
+// What a workstep records each day, after the day's step, for its condition
+// later (C++: workstep::registerDailyFunction and run-monica.cpp's
+// applyDailyFuncs): an AutomaticSowing with check_for_soil_temperature the
+// day's average soil temperature.
+workstep_record_daily :: proc(ws: ^Workstep, model: ^core.Monica_Model, allocator := context.allocator) {
+	if as, ok := &ws.data.(Automatic_Sowing_Data); ok {
+		automatic_sowing_record_daily(as, model, allocator)
 	}
-	return nil, false
 }
 
 // C++: WSPtr monica::makeWorkstep(json11::Json)

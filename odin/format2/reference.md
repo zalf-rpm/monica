@@ -242,7 +242,7 @@ In: `library.crops.ID.species`, a sowing's `crop`
 | `part_biological_n_fixation` | number | 0-1 | `PartBiologicalNFixation` |
 | `plant_density` | whole number | plants m-2 | `PlantDensity` |
 | `root_distribution_parameter` | number | 1 *(guess)* | `RootDistributionParam`, `root_distribution_param` |
-| `root_form_factor` | number | 1 *(guess)* | `RootFormFactor` |
+| `root_form_factor` | number | m-1 | `RootFormFactor` |
 | `root_growth_lag` | number | °C d *(guess)* | `RootGrowthLag` |
 | `root_penetration_rate` | number | m °C-1 d-1 *(guess)* | `RootPenetrationRate` |
 | `sampling_depth` | number | m | `SamplingDepth` |
@@ -335,7 +335,7 @@ In: `parameters.crop_module`
 | `reference_albedo` | number | 0-1 | `ReferenceAlbedo` |
 | `reference_leaf_area_index` | number | m2 m-2 | `ReferenceLeafAreaIndex` |
 | `reference_max_assimilation_rate` | number | kgCO2 ha-1 h-1 | `ReferenceMaxAssimilationRate` |
-| `saturation_beta` | number | 1 *(guess)* | `SaturationBeta` |
+| `saturation_beta` | number | kPa | `SaturationBeta` |
 | `stomata_conductance_alpha` | number | 1 *(guess)* | `StomataConductanceAlpha` |
 | `time_under_anoxia_threshold` | list of numbers | d | `TimeUnderAnoxiaThreshold` |
 | `tortuosity` | number | 1 *(guess)* | `Tortuosity` |
@@ -376,13 +376,13 @@ In: `parameters.soil_moisture`
 | `correction_rain` | number | 1 | `CorrectionRain` |
 | `correction_snow` | number | 1 | `CorrectionSnow` |
 | `evaporation_zeta` | number | 1 *(guess)* | `EvaporationZeta` |
-| `groundwater_discharge` | number | 1 *(guess)* | `GroundwaterDischarge` |
+| `groundwater_discharge` | number | mm d-1 | `GroundwaterDischarge` |
 | `hydraulic_conductivity_reduction` | number | 0-1 | `HydraulicConductivityRedux`, `hydraulic_conductivity_redux` |
 | `infiltration_depth` | number | m | `InfiltrationDepth` |
 | `kc_factor_without_crop` | number | 1 | `KcFactor`, `kc_factor` |
 | `max_percolation_rate` | number | mm d-1 | `MaxPercolationRate` |
 | `max_potential_evapotranspiration` | number | mm d-1 | `MaxPotentialEvapotranspiration` |
-| `maximum_evaporation_impact_depth` | number | layer# *(guess)* | `MaximumEvaporationImpactDepth` |
+| `maximum_evaporation_impact_depth` | number | dm | `MaximumEvaporationImpactDepth` |
 | `moisture_init_value` | number | 0-1 *(guess)* | `MoistureInitValue` |
 | `new_snow_density_min` | number | kg L-1 *(guess)* | `NewSnowDensityMin` |
 | `refreeze_parameter1` | number | 1 *(guess)* | `RefreezeParameter1` |

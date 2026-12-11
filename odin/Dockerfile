@@ -67,10 +67,10 @@ ARG ODIN_BUILD_FLAGS=
 RUN python3 tools/odinw.py build ${ODIN_BUILD_FLAGS} \
     && python3 tools/odinw.py build-plugin amei ${ODIN_BUILD_FLAGS}
 
-# Soil tables. The Odin port reads the .json variants, not .sercapnp.
-ARG MONICA_PARAMETERS_REF=master
-RUN git clone --depth 1 -b "${MONICA_PARAMETERS_REF}" \
-        https://github.com/zalf-rpm/monica-parameters.git /src/monica-parameters
+# No monica-parameters: the soil tables are built into MONICA. A request
+# that includes parameter files (crops, ...) needs them mounted and
+# MONICA_PARAMETERS set: docker run -v /path/to/monica-parameters:/params
+# -e MONICA_PARAMETERS=/params ...
 
 
 FROM debian:${DEBIAN_VERSION}-slim
@@ -85,7 +85,6 @@ ENV supervisor_conf=/etc/supervisor/supervisord.conf
 ENV monica_instances=3
 ENV MONICA_WORK=/monica_data
 ENV MONICA_HOME=${monica_dir}
-ENV MONICA_PARAMETERS=${monica_dir}
 ENV MONICA_CAPNP_SCHEMA_DIR=${monica_dir}/capnp_schemas
 # the AMEI modules, a plugin library (plan-module-plugins.md), for every run
 ENV MONICA_MODULE_PLUGINS=${monica_dir}/plugins/amei.so
@@ -109,7 +108,6 @@ COPY docker/start_monica_supervisor.sh /start.sh
 # $ORIGIN rpath odinw.py links with).
 COPY --from=build /src/odin/build/monica-* /src/odin/build/libmas_capnp_dynamic_shim.so ${monica_dir}/
 COPY --from=build /src/odin/build/plugins/amei.so ${monica_dir}/plugins/
-COPY --from=build /src/monica-parameters/soil/*.json ${monica_dir}/soil/
 COPY --from=build /src/odin/support/capnp/shim/external/mas_capnproto_schemas/zalfmas_capnp_schemas ${MONICA_CAPNP_SCHEMA_DIR}
 
 RUN mkdir -p ${MONICA_WORK} && chmod -R 777 ${MONICA_WORK} \

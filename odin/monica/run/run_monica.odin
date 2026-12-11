@@ -6,9 +6,7 @@
 // C++ function. Dropped entirely, all "port on demand": the second
 // MonicaModel and every isSyncIC/Intercropping branch; Cap'n Proto state
 // load-at-start/save-at-end (loadSerializedMonicaStateAtStart,
-// serializeMonicaStateAtEnd); the daily-function registration loop
-// (workstep::registerDailyFunction/applyDailyFuncs) - the only workstep
-// needing it, AutomaticSowing, is unused by crop-min.json; env_to_json/
+// serializeMonicaStateAtEnd); env_to_json/
 // env_to_string/spec_to_json/crop_rotation_to_json (debug/RPC dumps);
 // writeDebugInputs. climateCSV/pathsToClimateCSV/csvViaHeaderOptions/
 // sharedId/berestRequestAddress are dropped from Env too - runMonicaIC's own
@@ -690,7 +688,9 @@ find_next_cultivation_method :: proc(
 	// (if cover/catch crop)
 	not_found_next_cm := true
 	for not_found_next_cm {
-		if advance_to_next_cm {
+		// (nothing to advance in an empty rotation: the time between two of the
+		// document's rotations, or after the last one, has no management)
+		if advance_to_next_cm && cmit^ < len(crop_rotation^) {
 			// delete fully cultivation methods with only absolute worksteps,
 			// because they won't participate in a new run when wrapping the crop
 			// rotation
@@ -944,6 +944,17 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 
 		// monica main stepping method
 		core.monica_model_step(model, allocator)
+
+		// what worksteps record for their conditions (C++: applyDailyFuncs,
+		// after the step - a workstep applied before the step sees the
+		// values up to yesterday)
+		for &cr in env.crop_rotations {
+			for &cm in cr.crop_rotation {
+				for ws in cm.all_worksteps {
+					workstep_record_daily(ws, model, allocator)
+				}
+			}
+		}
 
 		// try to apply dynamic worksteps marked to run AFTER everything else
 		// that day

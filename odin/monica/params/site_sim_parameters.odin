@@ -702,7 +702,7 @@ Crop_Module_Parameters :: struct {
 	// default): MONICA's constants (0.408 = 1/2.45, 0.000665 * pressure)
 	latent_heat_of_vaporization:                           f64 `unit:"MJ kg-1"`,
 	stomata_conductance_alpha:                             f64 `unit:"1" unit_guess:"medium"`,
-	saturation_beta:                                       f64 `unit:"1" unit_guess:"medium"`,
+	saturation_beta:                                       f64 `unit:"kPa"`, // divides the saturation deficit in kPa (crop_et0.odin)
 	growth_respiration_reduction:                          f64 `unit:"0-1" unit_guess:"medium"`,
 	max_crop_n_demand:                                     f64 `unit:"kgN ha-1 d-1" unit_guess:"medium"`,
 	growth_respiration_parameter1:                         f64 `unit:"1" unit_guess:"low"`,

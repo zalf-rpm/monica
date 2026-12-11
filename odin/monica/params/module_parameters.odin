@@ -49,7 +49,7 @@ default_merge :: proc(
 Soil_Moisture_Module_Parameters :: struct {
 	saturated_hydraulic_conductivity:        f64 `unit:"mm d-1" unit_guess:"medium"`,
 	surface_roughness:                       f64 `unit:"m" unit_guess:"medium"`,
-	groundwater_discharge:                   f64 `unit:"1" unit_guess:"low"`,
+	groundwater_discharge:                   f64 `unit:"mm d-1"`, // the percolation rate at the groundwater table
 	hydraulic_conductivity_reduction:        f64 `unit:"0-1" unit_guess:"high"`,
 	snow_accumulation_threshold_temperature: f64 `unit:"°C" unit_guess:"high"`,
 	kc_factor_without_crop:                  f64 `unit:"1" unit_guess:"high"`, // the Kc on days without a crop (bare soil)
@@ -67,7 +67,7 @@ Soil_Moisture_Module_Parameters :: struct {
 	snow_retention_capacity_max:             f64 `unit:"0-1" unit_guess:"medium"`,
 	evaporation_zeta:                        f64 `unit:"1" unit_guess:"medium"`,
 	xsa_critical_soil_moisture:              f64 `unit:"1" unit_guess:"medium"`,
-	maximum_evaporation_impact_depth:        f64 `unit:"layer#" unit_guess:"medium"`,
+	maximum_evaporation_impact_depth:        f64 `unit:"dm"`, // compared with depths in dm (soil_moisture.odin, the evaporation loop)
 	max_percolation_rate:                    f64 `unit:"mm d-1" unit_guess:"high"`,
 	moisture_init_value:                     f64 `unit:"0-1" unit_guess:"medium"`,
 	// NOTE(deviation): not in the C++, where the cap is the literal 6.5 (from HERMES).
