@@ -1,0 +1,22 @@
+// AutomaticSowing with an average soil temperature condition (crashed before
+// 15b35503): sown on the earliest date when the soil is warm enough (8 °C),
+// on the latest date when it never is (30 °C). tests/regressions.py
+{
+  "format": "monica/2",
+  "climate": {
+    "files": ["../../../installer/format2/projects/Hohenfinow2-format2-features/climate.csv"],
+    "csv": {"header_lines": 2, "separator": ";", "units_line": 2,
+            "columns": {"date": {"from": "DE-date", "pattern": "DD.MM.YYYY"}}}
+  },
+  "site": {"include": "../../../installer/format2/projects/Hohenfinow2-format2-features/site.jsonc"},
+  "library": {"include": "../../../installer/format2/projects/Hohenfinow2-format2-features/library.jsonc"},
+  "output": {"events": [{"event": "crop", "columns": ["Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"]]}]},
+  "run": {"start": "1991-01-01", "end": "1992-12-31"},
+  "rotation": [{"worksteps": [
+    {"type": "AutomaticSowing", "crop": "WW", "earliest_date": "0000-09-15", "latest_date": "0000-10-20",
+     "min_temperature": 30, "days_in_temperature_window": 7, "min_asw": 0, "max_asw": 1,
+     "max_precip_3_days": 1000, "max_precip_current_day": 1000,
+     "avg_soil_temperature": {"depth": [30, "cm"], "days": 5, "min_temperature": 8}},
+    {"date": "0001-07-27", "type": "Harvest"}
+  ]}]
+}

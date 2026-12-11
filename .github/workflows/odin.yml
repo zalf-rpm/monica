@@ -191,6 +191,12 @@ jobs:
         shell: bash
         run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run test
 
+      # documents that once crashed monica-run (tests/regressions/)
+      - name: Regressions
+        working-directory: monica/odin
+        shell: bash
+        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run python tests/regressions.py
+
       - uses: actions/upload-artifact@v7
         with:
           name: suite-odin-${{ runner.os }}
