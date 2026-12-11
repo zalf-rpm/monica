@@ -183,10 +183,10 @@
       // }
     },
     "mineral_fertilizers": {
-      "AN": {"include": "mineral-fertilisers/AN.json"}
+      "AN": {"include": "mineral-fertilizers/AN.json"}
     },
     "organic_fertilizers": {
-      "CADLM": {"include": "organic-fertilisers/CADLM.json"}
+      "CADLM": {"include": "organic-fertilizers/CADLM.json"}
     }
   },
 

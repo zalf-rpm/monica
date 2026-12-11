@@ -34,7 +34,9 @@ BINARIES = [
     "monica-capnp-fbp-component",
 ]
 # what MONICA reads of monica-parameters (projects/: other people's setups)
-PARAMETER_DIRS = ["crops", "crop-residues", "mineral-fertilisers", "organic-fertilisers", "general", "soil"]
+PARAMETER_DIRS = ["crops", "crop-residues", "mineral-fertilizers", "organic-fertilizers", "general", "soil"]
+# the names of these directories before MONICA 4 (monica-parameters' master)
+OLD_PARAMETER_DIRS = {"mineral-fertilizers": "mineral-fertilisers", "organic-fertilizers": "organic-fertilisers"}
 DOCS = [
     (ODIN / "how-to-use.md", "how-to-use.md"),
     (ODIN / "format2" / "reference.md", "reference.md"),
@@ -82,9 +84,12 @@ def package(version: str, parameters: Path, out_dir: Path) -> Path:
     shutil.copy2(REPO / "LICENSE", root / "bin" / "LICENSE")
 
     for d in PARAMETER_DIRS:
-        if not (parameters / d).is_dir():
+        src = parameters / d
+        if not src.is_dir() and d in OLD_PARAMETER_DIRS:
+            src = parameters / OLD_PARAMETER_DIRS[d]  # an older checkout: packaged under the new name
+        if not src.is_dir():
             die(f"{parameters / d} not found - --parameters is a monica-parameters checkout")
-        shutil.copytree(parameters / d, root / "monica-parameters" / d)
+        shutil.copytree(src, root / "monica-parameters" / d)
 
     (root / "documentation").mkdir()
     for src, dst in DOCS:

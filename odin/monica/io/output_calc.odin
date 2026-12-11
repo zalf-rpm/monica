@@ -63,7 +63,9 @@ oid_parse_calc :: proc(oid: ^OId, j: jx.Value, allocator: jx.Allocator) -> strin
 		step_specs = []jx.Value{j}
 	}
 
-	steps := make([dynamic]Calc_Step, 0, len(step_specs), allocator)
+	// after the steps it has already (a name's definition with a "calc")
+	steps := make([dynamic]Calc_Step, 0, len(oid.calc) + len(step_specs), allocator)
+	append(&steps, ..oid.calc)
 	shape := oid_shape(oid^)
 	for sj in step_specs {
 		a := jx.array_items(sj)

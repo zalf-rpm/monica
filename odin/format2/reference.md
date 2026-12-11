@@ -21,7 +21,7 @@ Values:
 | `climate` | `files` (one or a list) with `csv` (its options and `columns`), or `data` / `text`; `capnp`: Cap'n Proto sturdy refs to TimeSeries services, merged with the files' data (the servers read them); `annual_average_temperature`, `annual_temperature_amplitude` [°C] |
 | `site` | [Site](#site), with `soil_profile` and `groundwater_information` |
 | `parameters` | the model's parameter sets: `simulation`, `crop_module`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport`; one left out is MONICA's defaults, the same as `general/crop.json`, `general/environment.json`, ... |
-| `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` by id - what the worksteps name |
+| `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` by id - what the worksteps name; `outputs`: output names (name -> definition as a column object; built-in: `odin/monica/io/outputs.jsonc`) |
 | `rotation` | a list of [Cultivation Method](#cultivation-method)s |
 | `rotations` | a list of `{start, end, rotation}` |
 | `modules` | [Modules](#modules): which module computes what |

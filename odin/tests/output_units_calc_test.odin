@@ -157,7 +157,7 @@ test_alias_fields_have_units :: proc(t: ^testing.T) {
 	lock_output_tables()
 	defer unlock_output_tables()
 	unknown := []string{"rootDensity", "NO3disp"}
-	for e in mio.g_alias_table {
+	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		if contains(unknown, e.name) {
 			continue
 		}

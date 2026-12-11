@@ -22,6 +22,7 @@
 // kept as they are, read by a program that can (sturdy_refs.odin).
 package run
 
+import mio "../io"
 import nm "../names"
 import "core:fmt"
 import "core:strings"
@@ -35,7 +36,7 @@ F2_TOP_KEYS :: []string {
 	"format", "include_base_path", "run", "climate", "site", "parameters", "library",
 	"rotation", "rotations", "modules", "output", "custom_id", "shared_id",
 }
-F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers"}
+F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers", "outputs"}
 F2_RUN_KEYS :: []string{"start", "end", "debug"}
 F2_CLIMATE_KEYS :: []string {
 	"files", "csv", "data", "text", "capnp", "annual_average_temperature",
@@ -129,6 +130,10 @@ format2_resolve :: proc(
 	f.lib_crops = section(&f, library, "crops", "library.")
 	f.lib_min = section(&f, library, "mineral_fertilizers", "library.")
 	f.lib_org = section(&f, library, "organic_fertilizers", "library.")
+	// the output definitions: kept (as one object), the run reads them
+	if outs := library_outputs(&f, library); outs != nil {
+		jx.obj_put(&out, "library", jx.obj(a, {"outputs", outs}))
+	}
 
 	// run
 	run_s := section(&f, doc, "run")
@@ -274,6 +279,52 @@ format2_resolve :: proc(
 
 	env = jx.Value(out)
 	return
+}
+
+// library.outputs: name -> definition of an output (as a column object:
+// "path", "calc", "unit", "round", ...). An object, a file
+// ({"include": "my-outputs.jsonc"}, relative to the document) or a list of
+// them; a later definition of a name replaces an earlier one. nil: none.
+@(private = "file")
+library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
+	v := section(f, library, "outputs", "library.")
+	if jx.is_null(v) {
+		return nil
+	}
+	parts := []jx.Value{v}
+	if jx.is_array(v) {
+		parts = jx.array_items(v)
+	}
+	defs := make(jx.Object, 0, f.a)
+	for part, i in parts {
+		where_ := jx.is_array(v) ? fmt.aprintf("library.outputs[%d]", i, allocator = f.a) : "library.outputs"
+		d := part
+		if inc, is_inc := include_only(part); is_inc {
+			path := relative_to(f, inc)
+			r := jx.read_and_parse_json_file(path, f.a)
+			if tl.failure(r.errs) {
+				tl.append_errors(f.errs, r.errs)
+				tl.append_errorf(f.errs, "format 2: %s: couldn't read the include '%s'", where_, path)
+				continue
+			}
+			d = r.result
+		}
+		if !jx.is_object(d) {
+			tl.append_errorf(f.errs, "format 2: %s: an object of output definitions (name -> {\"path\": ..., ...}), a file ({\"include\": \"file\"}) or a list of them", where_)
+			continue
+		}
+		for m in jx.object_items(d) {
+			if ignored_key(m.key) {
+				continue
+			}
+			if msg := mio.output_definition_problem(m.value); msg != "" {
+				tl.append_errorf(f.errs, "format 2: %s.%s: %s", where_, m.key, msg)
+				continue
+			}
+			jx.obj_set(&defs, m.key, m.value, f.a)
+		}
+	}
+	return jx.Value(defs)
 }
 
 // ---------------------------------------------------------------------------

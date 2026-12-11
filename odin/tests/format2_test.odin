@@ -79,7 +79,7 @@ test_format2_round_trip :: proc(t: ^testing.T) {
 			`"layer_thickness": 0.05`,
 			`"crop": "WW"`,
 			`"fertilizer": "AN"`,
-			`"mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}`,
+			`"mineral_fertilizers": {"AN": {"include": "mineral-fertilizers/AN.json"}}`, // the directory's new name
 			`"override": {"begin_sensitive_phase_heat_stress": 600}`,
 			`"override": {"leaching_depth": 2}`,
 			`"use_vernalization_factor_fix": true`,
@@ -789,6 +789,19 @@ test_include_paths :: proc(t: ^testing.T) {
 	env2, errs2 := run.format2_resolve(doc2, "")
 	testing.expectf(t, tl.success(errs2), "%v", errs2.errors)
 	testing.expect(t, jx.is_object(fert_of(env2)))
+
+	// the directories' names before MONICA 4 (the documents above) and today's
+	// both find the files
+	doc3 := parse(t, `{"format": "monica/2", "include_base_path": "format2_params/",
+		"library": {"mineral_fertilizers": {"AN": {"include": "mineral-fertilizers/AN.json"}}},
+		"rotation": [{"worksteps": [{"date": "1991-04-01", "type": "MineralFertilization", "fertilizer": "AN", "amount": 40}]}]}`)
+	env3, errs3 := run.format2_resolve(doc3, "odin/tests/")
+	testing.expectf(t, tl.success(errs3), "%v", errs3.errors)
+	testing.expect(t, jx.is_object(fert_of(env3)))
+	alt, is_old, ok := run.renamed_parameter_path("p/mineral-fertilisers/AN.json", a)
+	testing.expect(t, ok && is_old && alt == "p/mineral-fertilizers/AN.json")
+	alt, is_old, ok = run.renamed_parameter_path("p/organic-fertilizers/CAM.json", a)
+	testing.expect(t, ok && !is_old && alt == "p/organic-fertilisers/CAM.json")
 }
 
 // A number as text where the unit goes is an old value kept as a comment

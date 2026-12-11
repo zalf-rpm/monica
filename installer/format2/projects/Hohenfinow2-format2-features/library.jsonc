@@ -16,6 +16,6 @@
     }
   },
   "mineral_fertilizers": {
-    "AN": {"include": "mineral-fertilisers/AN.json"}
+    "AN": {"include": "mineral-fertilizers/AN.json"}
   }
 }

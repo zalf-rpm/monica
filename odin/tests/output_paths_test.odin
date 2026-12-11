@@ -23,7 +23,7 @@ import jx "../support/jsonx"
 
 @(test)
 test_every_alias_compiles :: proc(t: ^testing.T) {
-	for e in mio.g_alias_table {
+	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		plan, err := rp.compile(
 			typeid_of(mcore.Monica_Model),
 			e.alias.path,
@@ -85,8 +85,8 @@ test_layer_aliases_have_one_open_dimension :: proc(t: ^testing.T) {
 // dropped alias.
 @(test)
 test_alias_names_are_unique :: proc(t: ^testing.T) {
-	seen := make(map[string]bool, len(mio.g_alias_table), context.temp_allocator)
-	for e in mio.g_alias_table {
+	seen := make(map[string]bool, 256, context.temp_allocator)
+	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		testing.expectf(t, !seen[e.name], "duplicate alias row for %q", e.name)
 		seen[e.name] = true
 	}
@@ -111,7 +111,7 @@ test_no_alias_shadows_a_computed_id :: proc(t: ^testing.T) {
 
 @(private = "file")
 find_alias :: proc(name: string) -> (mio.Alias, bool) {
-	for e in mio.g_alias_table {
+	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		if e.name == name {
 			return e.alias, true
 		}
@@ -139,7 +139,7 @@ test_every_alias_is_a_cpp_output_name :: proc(t: ^testing.T) {
 		return
 	}
 	cpp := string(data)
-	for e in mio.g_alias_table {
+	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		if slice.contains(ODIN_ONLY_ALIASES, e.name) {
 			continue
 		}
@@ -192,4 +192,22 @@ test_output_int_op :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, oids[0].layer_agg_op == .INT && oids[0].unit == "kgN m-2", "NO3: %v [%s]", oids[0].layer_agg_op, oids[0].unit)
 	testing.expectf(t, oids[1].layer_agg_op == .INT && oids[1].unit == "m", "Mois: %v [%s]", oids[1].layer_agg_op, oids[1].unit)
+}
+
+// outputs.jsonc has every name of the procedures (as "computed", or with a
+// path where it is one), and its computed names are the procedures'.
+@(test)
+test_builtin_outputs_cover_the_procedures :: proc(t: ^testing.T) {
+	lock_output_tables() // other tests tear the procedures' table down
+	defer unlock_output_tables()
+	defs := mio.builtin_output_definitions()
+	for name in mio.build_output_table().name2metadata {
+		testing.expectf(t, jx.is_object(jx.get(defs, name)), "%q is computed but not in outputs.jsonc", name)
+	}
+	for m in jx.object_items(defs) {
+		if jx.bool_value_of(jx.get(m.value, "computed")) {
+			_, known := mio.build_output_table().name2metadata[m.key]
+			testing.expectf(t, known, "outputs.jsonc: %q is \"computed\", but no procedure computes it", m.key)
+		}
+	}
 }

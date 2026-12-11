@@ -50,7 +50,7 @@
         "residue": {"include": "crop-residues/wheat.json"}
       }
     },
-    "mineral_fertilizers": {"AN": {"include": "mineral-fertilisers/AN.json"}}
+    "mineral_fertilizers": {"AN": {"include": "mineral-fertilizers/AN.json"}}
   },
 
   // one crop per year, repeated until run.end: dates relative to the year the

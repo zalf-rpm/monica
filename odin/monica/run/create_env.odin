@@ -12,6 +12,7 @@
 // than a closure table (plan-odin.md prep 2).
 package run
 
+import "core:fmt"
 import "core:strings"
 import "base:runtime"
 import "core:mem/virtual"
@@ -134,9 +135,55 @@ include_arena: virtual.Arena
 @(private)
 include_lock: sync.Mutex
 
+// monica-parameters' fertilizer directories had the British names until
+// MONICA 4 (format2 branch): an include of one name finds the other.
+@(rodata)
+RENAMED_PARAMETER_DIRS := [?][2]string {
+	{"mineral-fertilisers", "mineral-fertilizers"},
+	{"organic-fertilisers", "organic-fertilizers"},
+}
+
+// the path with the other name of a renamed directory; is_old: the path has
+// the old name
+renamed_parameter_path :: proc(path: string, allocator: Allocator) -> (alt: string, is_old, ok: bool) {
+	for d in RENAMED_PARAMETER_DIRS {
+		if strings.contains(path, d[0]) {
+			alt, _ = strings.replace(path, d[0], d[1], 1, allocator)
+			return alt, true, true
+		}
+		if strings.contains(path, d[1]) {
+			alt, _ = strings.replace(path, d[1], d[0], 1, allocator)
+			return alt, false, true
+		}
+	}
+	return
+}
+
+// the old directory names already warned about (once per path)
 @(private)
-read_include :: proc(path: string, allocator: Allocator) -> tl.EResult(jx.Value) {
+renamed_warned: map[string]bool
+
+@(private)
+read_include :: proc(path_: string, allocator: Allocator) -> tl.EResult(jx.Value) {
+	path := path_
 	fi, serr := os.stat(path, context.temp_allocator)
+	if serr != nil {
+		if alt, is_old, ok := renamed_parameter_path(path, context.temp_allocator); ok {
+			if afi, aerr := os.stat(alt, context.temp_allocator); aerr == nil {
+				if is_old {
+					sync.guard(&include_lock)
+					if renamed_warned == nil {
+						renamed_warned = make(map[string]bool, 8, tl.process_cache_allocator())
+					}
+					if path not_in renamed_warned {
+						renamed_warned[strings.clone(path, tl.process_cache_allocator())] = true
+						fmt.eprintfln("Warning: '%s' doesn't exist, read '%s' (monica-parameters' fertilizer directories are spelled with z since MONICA 4)", path, alt)
+					}
+				}
+				path, fi, serr = alt, afi, nil
+			}
+		}
+	}
 	if serr != nil {
 		// not there: the reader's message
 		return jx.read_and_parse_json_file(path, allocator)

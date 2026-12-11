@@ -6,6 +6,7 @@ package run
 
 import "core:os"
 import "core:strings"
+import mio "../io"
 import p "../params"
 import clim "../../support/climate"
 import jx "../../support/jsonx"
@@ -246,7 +247,12 @@ env_merge_resolved :: proc(
 		append(&events, jx.get(e, "columns"))
 	}
 	env.events = jx.Value(events)
+	// library.outputs: the run's own output names - for the SetValue
+	// worksteps read below, and the run's columns (run_monica)
+	definitions := jx.get_path(doc, "library", "outputs")
+	mio.set_output_definitions(definitions)
 	env.outputs = jx.Value(jx.obj(a,
+		{"definitions", definitions},
 		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "rows_as_objects")))},
 		// not in format 2: a debugging switch (plan-reflective-outputs.md §2.5)
 		{"use-legacy-output-fns?", jx.b(os.get_env("MONICA_LEGACY_OUTPUT_FNS", context.temp_allocator) == "1")},

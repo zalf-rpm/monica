@@ -98,26 +98,21 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
 ## 3. Ours: format 2 and monica-run
 
-- **Named outputs instead of the legacy output procedures.** Today an output
-  name is either an alias (125 of the C++'s 181 names: a path plus rounding,
-  `monica/io/output_paths.odin`) or a computed one (56 procedures,
-  `monica/io/build_output.odin`). A column can already name any value by path
-  with a `calc`. Idea: an output *definition* is such a column with a name
-  (`{"path": ..., "calc": ..., "unit": ..., "round": ...}`), and a column may
-  use the name.
-  - Built-in definitions: a JSON file embedded in the binary (as the soil
-    tables), replacing the alias table. It also replaces those computed
-    outputs that a `calc` over paths can express.
-  - Definitions in a document, e.g. in the library section, so a file of
-    readable names can be shared and included. That cleans up the
-    inconsistent C++ names without breaking them: the old names stay as the
-    built-in set.
-  - What a path can't express (dates, the crop's name, the yield
-    procedures, the organ-count guard, the organic-layer clamp) becomes
-    derived values with a path of their own, e.g. `crop.primary_yield`. No
-    name tables in code then.
-  - Needs: the lookup order (document, then built-in, then path), maybe more
-    calc operations, and byte-identical results for the old names.
+- **Named outputs: done (2026-12-11), except the computed ones.** An output
+  name is a definition (a column object: `path`, `calc`, `unit`, `round`,
+  `layers`, `agg`, ...). The built-in ones are `odin/monica/io/outputs.jsonc`
+  (in the binary; it replaced the alias table, byte-identical over the 66
+  simulations of the suites); a document adds or redefines names in
+  `library.outputs` (an object, a file, or a list of them). A definition's
+  `path` may be another name. Lookup: document, built-in, computed, path.
+  Open:
+  - The 55 computed names (dates, the crop's name, the yield procedures, the
+    organ-count guard, the organic-layer clamp) are still procedures in
+    `build_output.odin` (`"computed": true` in `outputs.jsonc`). Idea:
+    derived values with a path of their own (e.g. `crop.primary_yield`), then
+    definitions for them; needs byte-identical results for the old names.
+  - The C++'s inconsistent names stay as they are; a file of new, readable
+    names (to include) could follow once the names are agreed.
 - **Clean up monica-run's command line.** Old and new options are mixed:
   - Single-dash long options (`-sd`, `-ed`, `-op`).
   - The old three-file options (`-c`, `-s`, `-w`).

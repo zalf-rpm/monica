@@ -175,7 +175,7 @@ Old names stay readable everywhere (format 2: with a warning).
 10. **`maximum_evaporation_impact_depth`** is a layer count (C++: dm at 10 cm layers): a real depth in m? **R:** in the 40 × 5 cm step (step 5), not now.
 11. **Plugin ABI 3 now?** **R:** yes - there are no external plugins yet.
 12. **Events** (`Sowing`, `emergence`, `cereal-stem-elongation`, `Stage-1`, `run-started`): three styles, values shared with the C++. **R:** keep, document the list.
-13. **monica-parameters' directories** `mineral-fertilisers/`, `organic-fertilisers/`: with its conversion (later).
+13. **monica-parameters' directories** `mineral-fertilisers/`, `organic-fertilisers/`: with its conversion (later). **Done (2026-12-11):** `mineral-fertilizers/`, `organic-fertilizers/` in the format2 branch; an include of either name finds the file (the old one with a warning), `--convert` writes the new name.
 
 ## Decisions (2026-12-04)
 

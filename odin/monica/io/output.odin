@@ -82,6 +82,11 @@ OId :: struct {
 	// the object form's "calc" (output_calc.odin), applied per day before
 	// roundToDigits/castTo; empty for a plain read
 	calc:            []Calc_Step,
+	// INT's unit (x m) is set (oid_check_ops)
+	unit_integrated: bool,
+	// a "round" of a column object or a document's definition: also rounds a
+	// value aggregated over layers or a depth range (MONICA 3's names don't)
+	round_aggregate: bool,
 }
 
 // C++ in-class defaults: id{-1}, layerAggOp{NONE}, timeAggOp{AVG},

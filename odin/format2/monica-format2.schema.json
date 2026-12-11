@@ -364,6 +364,70 @@
                   {"type": "string", "description": "an id in library.organic_fertilizers"}
                 ]
               }
+            },
+            "outputs": {
+              "description": "output names: name -> definition; an object, a file ({\"include\": ...}) or a list of them",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {"$ref": "#/definitions/section_include"},
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "description": "an output's definition, as a column object",
+                        "type": "object",
+                        "required": ["path"],
+                        "properties": {
+                          "path": {"type": "string", "description": "a path into the model or an output's name"},
+                          "name": {"type": "string", "description": "the column's name (default: the definition's)"},
+                          "unit": {"type": "string"},
+                          "round": {"type": "integer"},
+                          "cast": {"enum": ["INT"]},
+                          "layers": {},
+                          "organ": {"type": "string"},
+                          "agg": {"type": "string"},
+                          "calc": {"type": "array"},
+                          "description": {"type": "string"}
+                        },
+                        "additionalProperties": false,
+                        "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                      },
+                      "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {"$ref": "#/definitions/section_include"},
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "description": "an output's definition, as a column object",
+                          "type": "object",
+                          "required": ["path"],
+                          "properties": {
+                            "path": {"type": "string", "description": "a path into the model or an output's name"},
+                            "name": {"type": "string", "description": "the column's name (default: the definition's)"},
+                            "unit": {"type": "string"},
+                            "round": {"type": "integer"},
+                            "cast": {"enum": ["INT"]},
+                            "layers": {},
+                            "organ": {"type": "string"},
+                            "agg": {"type": "string"},
+                            "calc": {"type": "array"},
+                            "description": {"type": "string"}
+                          },
+                          "additionalProperties": false,
+                          "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                        },
+                        "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           },
           "additionalProperties": false,

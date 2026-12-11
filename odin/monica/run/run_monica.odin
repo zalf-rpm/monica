@@ -872,6 +872,8 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	)
 
 	return_obj_outputs := env_return_obj_outputs(env)
+	// the document's output names (library.outputs) for the columns
+	mio.set_output_definitions(jx.get(env.outputs, "definitions"))
 	store := setup_storage(
 		env.events,
 		clim.data_accessor_start_date(&env.climate_data),

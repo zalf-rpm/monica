@@ -685,7 +685,7 @@ rebase_converted_paths :: proc(doc: jx.Value, path_of_sim_json, out_path: string
 
 // --convert-parameters: every parameter set file of a monica-parameters
 // directory (run.parameter_file_kind: crops/, crop-residues/,
-// mineral-fertilisers/, organic-fertilisers/, general/) rewritten in format
+// mineral-fertilizers/, organic-fertilizers/, general/) rewritten in format
 // 2's names, in place - same paths, strict JSON; the soil tables and
 // projects/ are left as they are. A warning per value whose meaning needed a
 // guess, a file that can't be converted is left alone (an error, at the end).

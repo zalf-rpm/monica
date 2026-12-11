@@ -11,7 +11,9 @@ organ-count guard), and emits the alias rows for the former.
     python odin/tools/gen_output_aliases.py            # print the table rows
     python odin/tools/gen_output_aliases.py --report   # + why each id was skipped
 
-The output is pasted into odin/monica/io/output_paths.odin, NOT written there:
+The table now lives in odin/monica/io/outputs.jsonc (JSON: "name": {"path": ...,
+"round": ..., "unit": ...}); this script still prints Odin rows, to be
+translated into that file. It is NOT written there:
 the rows are hand-audited afterwards, and odin/tests/output_paths_test.odin
 then proves every row compiles against Monica_Model and lands on a numeric
 leaf. See plan-reflective-outputs.md §§1, 6.

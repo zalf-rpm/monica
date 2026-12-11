@@ -408,6 +408,34 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		jx.obj_put(&p, "crops", obj(s, {"type", str(s, "object")}, {"additionalProperties", ref(s, "crop")}))
 		jx.obj_put(&p, "mineral_fertilizers", obj(s, {"type", str(s, "object")}, {"additionalProperties", param_set_schema(s, .Mineral_Fertilizer)}))
 		jx.obj_put(&p, "organic_fertilizers", obj(s, {"type", str(s, "object")}, {"additionalProperties", param_set_schema(s, .Organic_Fertilizer)}))
+		{
+			// an output definition (a column object; mio.OUTPUT_DEFINITION_KEYS)
+			dp := make(jx.Object, 0, s.a)
+			jx.obj_put(&dp, "path", obj(s, {"type", str(s, "string")}, {"description", str(s, "a path into the model or an output's name")}))
+			jx.obj_put(&dp, "name", obj(s, {"type", str(s, "string")}, {"description", str(s, "the column's name (default: the definition's)")}))
+			jx.obj_put(&dp, "unit", obj(s, {"type", str(s, "string")}))
+			jx.obj_put(&dp, "round", obj(s, {"type", str(s, "integer")}))
+			jx.obj_put(&dp, "cast", obj(s, {"enum", jx.Value(jx.arr(s.a, jx.sl("INT")))}))
+			jx.obj_put(&dp, "layers", obj(s))
+			jx.obj_put(&dp, "organ", obj(s, {"type", str(s, "string")}))
+			jx.obj_put(&dp, "agg", obj(s, {"type", str(s, "string")}))
+			jx.obj_put(&dp, "calc", obj(s, {"type", str(s, "array")}))
+			jx.obj_put(&dp, "description", obj(s, {"type", str(s, "string")}))
+			def := obj(s,
+				{"description", str(s, "an output's definition, as a column object")},
+				{"type", str(s, "object")},
+				{"required", arr(s, str(s, "path"))},
+				{"properties", jx.Value(dp)},
+				{"additionalProperties", jx.b(false)},
+				{"patternProperties", x_keys(s)},
+			)
+			defs := obj(s, {"type", str(s, "object")}, {"additionalProperties", def}, {"patternProperties", x_keys(s)})
+			one := obj(s, {"anyOf", arr(s, ref(s, "section_include"), defs)})
+			jx.obj_put(&p, "outputs", obj(s,
+				{"description", str(s, "output names: name -> definition; an object, a file ({\"include\": ...}) or a list of them")},
+				{"anyOf", arr(s, one, obj(s, {"type", str(s, "array")}, {"items", one}))},
+			))
+		}
 		assert(len(p) == len(F2_LIBRARY_KEYS))
 		return closed(s, p)
 	case "rotation":

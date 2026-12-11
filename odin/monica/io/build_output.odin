@@ -2,7 +2,7 @@
 // it with the 21 ids sim-min.json needs; it now holds every output of the C++
 // table that is *computed* (a proc call, arithmetic, a Date method, a guard).
 // The ones that are just a field read plus rounding live in
-// output_paths.odin's alias table instead (gen_output_aliases.py), so
+// output_paths.odin's built-in definitions instead (outputs.jsonc), so
 // together they cover the whole C++ table. Verified against C++ master over
 // its test suites (Hohenfinow2 + 48 muencheberg_v140 simulations).
 //
@@ -295,18 +295,83 @@ set_complex_values :: proc(
 	}
 }
 
-// Resolves an output name to an OId, in the tier order of
-// plan-reflective-outputs.md §2.5:
+// The definitions of output names a document gives (format 2's
+// library.outputs: name -> definition), for the outputs parsed on this thread
+// (a run's setup: its worksteps' SetValue, its events' columns). Set by
+// whoever starts parsing a run's outputs (set_output_definitions), nil:
+// none.
+@(thread_local, private)
+tl_output_definitions: jx.Value
+
+// the document definitions being resolved (a definition may use its own name
+// for the built-in one: {"Mois": {"path": "Mois", "round": 4}}), and the depth
+@(thread_local, private)
+tl_definitions_in_progress: [32]string
+@(thread_local, private)
+tl_definitions_depth: int
+
+set_output_definitions :: proc(definitions: jx.Value) {
+	tl_output_definitions = jx.is_object(definitions) ? definitions : nil
+	tl_definitions_depth = 0
+}
+
+// A name's definition: the document's (if it isn't being resolved already),
+// else the built-in one (not "computed"). from_document: whose.
+@(private)
+output_definition :: proc(name: string) -> (def: jx.Value, from_document, found: bool) {
+	if d := jx.get(tl_output_definitions, name); jx.is_object(d) {
+		in_progress := false
+		for n in tl_definitions_in_progress[:tl_definitions_depth] {
+			in_progress ||= n == name
+		}
+		if !in_progress {
+			return d, true, true
+		}
+	}
+	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) && !jx.bool_value_of(jx.get(d, "computed")) {
+		return d, false, true
+	}
+	return nil, false, false
+}
+
+// The keys of a definition (and of a column object, which may also have
+// "name"): output_definition_problem checks them.
+OUTPUT_DEFINITION_KEYS :: []string{"path", "name", "unit", "round", "cast", "layers", "organ", "agg", "calc", "description", "computed"}
+
+// What's wrong with a definition of library.outputs ("" if nothing): the
+// shape only - whether its path and calc work is known when it is used.
+output_definition_problem :: proc(def: jx.Value) -> string {
+	if !jx.is_object(def) {
+		return "a definition is an object, e.g. {\"path\": \"soil_moisture.actual_evaporation\", \"round\": 2}"
+	}
+	if !jx.is_string(jx.get(def, "path")) {
+		return "a definition needs \"path\": a path into the model or an output's name"
+	}
+	outer: for m in jx.object_items(def) {
+		if strings.has_prefix(m.key, "x-") || m.key == "//" {
+			continue
+		}
+		for k in OUTPUT_DEFINITION_KEYS {
+			if k == m.key {
+				continue outer
+			}
+		}
+		return fmt.tprintf("unknown key '%s' (known: %v)", m.key, OUTPUT_DEFINITION_KEYS)
+	}
+	return ""
+}
+
+// An output by name - also what a column object's "path" may be:
 //
-//   1. the name has a path alias    -> reflection-backed (compiled here)
-//   2. the name is a registered id  -> lambda-backed (the pre-reflection path)
-//   3. the name IS a path           -> reflection-backed, no metadata
-//   4. otherwise                    -> skipped WITH A WARNING
+//   1. a definition of the document (library.outputs)
+//   2. a built-in definition (outputs.jsonc; all of MONICA 3's names but the
+//      computed ones)
+//   3. a computed one (build_output_table: the procedures below)
+//   4. a path into the model
+//   5. otherwise skipped WITH A WARNING
 //
-// Tier 1 deliberately outranks tier 2: it means the ids sim-min.json already
-// exercises run through the new engine on the existing fixture, which is what
-// turns the CSV self-diff into a test of the engine instead of a test of
-// nothing. `use_legacy` swaps 1 and 2 back for A/B bisection.
+// `use_legacy` (a debugging switch) puts 3 before 1 and 2, so a computed
+// name's procedure is used where outputs.jsonc has a path for it as well.
 //
 // All of this happens at SETUP. Nothing here runs per day.
 @(private)
@@ -332,22 +397,32 @@ resolve_oid_name :: proc(
 
 	md, has_md := name2metadata[n0]
 
-	if !use_legacy {
-		if a, has_alias := legacy_aliases(allocator)[n0]; has_alias {
-			err := oid_bind_path(&oid, a.path, allocator)
-			if !rp.failed(err) {
-				oid.round_to_digits = a.round
-				oid.cast_to = a.cast_to
-				// Keep the legacy id, name and unit: the CSV header prints
-				// name/unit, and worksteps.odin still dispatches setfs by id.
-				oid.id = has_md ? md.id : -1
-				oid.name = has_md ? md.name : n0
-				oid.unit = has_md ? md.unit : a.unit
-				return oid, true
+	if !(use_legacy && has_md) {
+		if def, from_document, found := output_definition(n0); found {
+			if from_document {
+				if tl_definitions_depth == len(tl_definitions_in_progress) {
+					fmt.eprintfln("parse_output_ids: ignoring output %q - definitions nested too deeply", n0)
+					return oid, false
+				}
+				tl_definitions_in_progress[tl_definitions_depth] = n0
+				tl_definitions_depth += 1
 			}
-			// An alias that does not compile is a bug in the table, not in
-			// the user's sim.json - say so and fall through to the lambda.
-			warn_bad_path(n0, err)
+			oid, ok = oid_from_object(def, allocator, n0)
+			if from_document {
+				tl_definitions_depth -= 1
+			} else {
+				// MONICA 3's: an aggregated value isn't rounded
+				oid.round_aggregate = false
+			}
+			if !ok {
+				return oid, false
+			}
+			// the id of a name the procedures know too: the SetValue
+			// workstep's setter is found by it (Mois)
+			if has_md {
+				oid.id = md.id
+			}
+			return oid, true
 		}
 	}
 
@@ -364,8 +439,17 @@ resolve_oid_name :: proc(
 		return oid, true
 	}
 
-	// Tier 4. Before this, an unknown name was a silent skip - a typo cost
-	// you a column and no message.
+	// a definition that (through others) comes back to its own name
+	for n, i in tl_definitions_in_progress[:tl_definitions_depth] {
+		if n == n0 {
+			chain := strings.join(tl_definitions_in_progress[i:tl_definitions_depth], " -> ", context.temp_allocator)
+			fmt.eprintfln("parse_output_ids: ignoring output %q - its definition refers to itself: %s -> %s", n0, chain, n0)
+			return oid, false
+		}
+	}
+
+	// Before this, an unknown name was a silent skip - a typo cost you a
+	// column and no message.
 	warn_bad_path(n0, err)
 	return oid, false
 }
@@ -529,6 +613,10 @@ oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
 	if oid.time_agg_op == .INT {
 		return "INT integrates over depth, not over time (SUM adds the days)"
 	}
+	if oid.unit_integrated {
+		// checked already (a name's definition)
+		return ""
+	}
 	if oid.layer_agg_op != .INT {
 		if oid.layer_agg_op == .SUM && oid_is_depth_range(oid) && unit_is_per_volume(oid.unit) {
 			fmt.eprintfln(
@@ -549,7 +637,11 @@ oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
 			oid.unit,
 		)
 	}
-	oid.unit = integrated_unit(oid.unit, allocator)
+	if !oid.unit_integrated {
+		// once: a name's definition may have integrated it already
+		oid.unit = integrated_unit(oid.unit, allocator)
+		oid.unit_integrated = true
+	}
 	return ""
 }
 
@@ -588,58 +680,73 @@ oid_split2 :: proc(name: string, allocator: jx.Allocator) -> (n0: string, n1: st
 	return
 }
 
-// Not in the C++: the object form of an output spec.
+// Not in the C++: the object form of an output spec - and a definition of an
+// output name (outputs.jsonc, library.outputs), which is the same thing.
 //
 // A raw path carries no display name, and the positional slots of the array
 // form ([name, layers, timeAgg]) are all taken - so metadata needs somewhere
 // to live:
 //
-//   { "path": "soilMoisture.actual_evaporation", "name": "ActEvap",
+//   { "path": "soil_moisture.actual_evaporation", "name": "ActEvap",
 //     "unit": "mm", "round": 3 }
-//   { "path": "soilColumn.layers.vs_SoilNH4", "unit": "kgN m-3", "round": 6,
+//   { "path": "soil_column.layers.nh4", "unit": "kgN m-3", "round": 6,
 //     "layers": [1, 6, "AVG"], "agg": "SUM" }
 //   { "path": "soil_moisture.actual_evapotranspiration", "name": "ETa_m",
 //     "unit": "m", "calc": ["/", 1000] }
+//   { "path": "Yield", "name": "Yield_t", "unit": "t ha-1", "calc": ["/", 1000] }
+//
+// "path" is a path into the model or an output's name (resolve_oid_name);
+// a name brings its definition along (path, rounding, unit, layers, calc),
+// which the object's keys then change.
 //
 // "unit" defaults to the unit of the path's field (its `unit` tag, see
-// reflectpath), except with a "calc" (output_calc.odin), which may change
-// it: then the column has no unit unless "unit" gives one.
-//
-// Purely additive: parseOutputIds already ignores anything that is not a
-// string or an array.
+// reflectpath) or the name's, except with a "calc" (output_calc.odin), which
+// may change it: then the column has no unit unless "unit" gives one. A
+// "calc" also reads the value unrounded and rounds only the result, as
+// "round" says (not as the name's definition does); a name's own "calc"
+// comes first.
 //
 // A raw path is NOT rounded unless it says so - roundToDigits stays -1 and
-// the CSV writer's %.6g decides. Only the legacy aliases carry digits, which
-// is what keeps them byte-identical.
+// the CSV writer's %.6g decides. Only the built-in names carry digits, which
+// is what keeps them byte-identical to MONICA 3.
+//
+// def_name: the name this object defines ("" for a column object): the
+// column's name unless "name" gives one.
 @(private)
-oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator) -> (oid: OId, ok: bool) {
+oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") -> (oid: OId, ok: bool) {
 	pathj := jx.get(idj, "path")
 	if !jx.is_string(pathj) {
+		if def_name != "" {
+			fmt.eprintfln("parse_output_ids: ignoring output %q - its definition has no \"path\"", def_name)
+		}
 		return oid, false
 	}
 	path := jx.string_value_of(pathj)
+	what := def_name != "" ? def_name : path
 
-	oid = make_default_oid()
-	if err := oid_bind_path(&oid, path, allocator); rp.failed(err) {
-		warn_bad_path(path, err)
-		return oid, false
+	oid, ok = resolve_oid_name(path, build_output_table().name2metadata, false, allocator)
+	if !ok {
+		return
 	}
+	ok = false
 
 	if namej := jx.get(idj, "name"); jx.is_string(namej) {
 		oid.name = jx.string_value_of(namej)
-	} else {
-		oid.name = oid.path
+	} else if def_name != "" {
+		oid.name = def_name
 	}
+	oid.display_name = ""
 	if roundj := jx.get(idj, "round"); jx.is_number(roundj) {
 		oid.round_to_digits = jx.int_value_of(roundj)
+		oid.round_aggregate = true
 	}
 	if strings.to_upper(jx.string_value_of(jx.get(idj, "cast")), context.temp_allocator) == "INT" {
 		oid.cast_to = .INT
 	}
 	if layersj := jx.get(idj, "layers"); !jx.is_null(layersj) {
 		if msg := oid_apply_slot1(&oid, layersj); msg != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
-			return oid, false
+			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			return
 		}
 	}
 	if organj := jx.get(idj, "organ"); jx.is_string(organj) {
@@ -650,15 +757,21 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator) -> (oid: OId, ok
 	}
 	oid.json_input = jx.dump(idj, allocator)
 	if msg := oid_check_ops(&oid, allocator); msg != "" {
-		fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
-		return oid, false
+		fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+		return
 	}
 	if calcj := jx.get(idj, "calc"); !jx.is_null(calcj) {
 		if msg := oid_parse_calc(&oid, calcj, allocator); msg != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", path, msg)
-			return oid, false
+			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			return
 		}
 		oid.unit = ""
+		if !jx.is_number(jx.get(idj, "round")) {
+			oid.round_to_digits = -1
+		}
+		if jx.is_null(jx.get(idj, "cast")) {
+			oid.cast_to = .NONE
+		}
 	}
 	if unitj := jx.get(idj, "unit"); jx.is_string(unitj) {
 		oid.unit = jx.string_value_of(unitj)
@@ -1666,7 +1779,7 @@ BOT_Res :: struct {
 g_output_table: BOT_Res
 @(private)
 g_output_table_built: bool
-// build_output_table and legacy_aliases build their tables on first use, from
+// build_output_table and builtin_output_definitions build their tables on first use, from
 // whichever thread comes first (a server's workers): one at a time
 @(private)
 g_output_tables_lock: sync.Mutex
@@ -1841,8 +1954,8 @@ build_output_table :: proc(allocator := context.allocator) -> ^BOT_Res {
 	return &g_output_table
 }
 
-// Test-only teardown for the two lazily-built package globals
-// (build_output_table's three maps and legacy_aliases' one).
+// Test-only teardown for build_output_table's three maps (outputs.jsonc's
+// parsed definitions stay: they are in the process cache, which isn't tracked).
 //
 // monica-run builds each exactly once and lets the process exit own them, so
 // nothing in production calls this. `odin test` runs under a tracking
@@ -1854,8 +1967,4 @@ destroy_output_tables :: proc() {
 	delete(g_output_table.name2metadata)
 	g_output_table = BOT_Res{}
 	g_output_table_built = false
-
-	delete(g_legacy_aliases)
-	g_legacy_aliases = nil
-	g_legacy_aliases_built = false
 }

@@ -191,7 +191,7 @@ What MONICA runs is always a format 2 document, resolved: a sim.json (with
 its crop.json and site.json) and a server request in today's form (`"type":
 "Env"`) are converted first, as `--convert` does. `--resolved FILE` writes
 it: every include read, every `override` (today's `"="`) applied, library ids
-replaced by the entries, the output's defaults filled in, the command line
+replaced by the entries (`library.outputs` kept, as one object), the output's defaults filled in, the command line
 (`-sd`, `-ed`, `-d`, `-w`, ...) applied - in the same structure, with the new
 names, the keys in the files' order. Keys MONICA doesn't read (a parameter
 file's `"type"`, its explanations) are left out. It doesn't contain the
@@ -473,6 +473,48 @@ its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
  "name": "DSSAT-Monica.Surf", "unit": "K",
  "calc": ["-", "modules.soil_temperature_drivers.Monica_SoilTemp.output.surface_temperature"]}
 ```
+
+### Output names
+
+An output name (`"Mois"`, `"Yield"`) stands for such a column object. MONICA
+3's 182 names are built in, as definitions in `monica/io/outputs.jsonc`: 127
+are a path plus rounding (`"Act_ET": {"path":
+"soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), 55 are
+computed by MONICA's code (`"computed": true`: the date, the crop, the yields,
+the organs' sums, ...). A document defines more in `library.outputs`, name ->
+definition, with the keys of a column object (`path`, `name`, `unit`, `round`,
+`cast`, `layers`, `organ`, `agg`, `calc`, `description`):
+
+```jsonc
+"library": {
+  "outputs": {
+    "Yield_t": {"path": "Yield", "calc": ["/", 1000], "unit": "t ha-1", "round": 2},
+    "Water_0_30": {"path": "Mois", "layers": {"depth": [0, 0.3, "INT"]}, "round": 4},
+    "Mois": {"path": "Mois", "round": 2}  // the built-in Mois, rounded differently
+  }
+}
+```
+
+- `"path"` is a path into the model or an output's name (with its definition:
+  rounding, unit, layers, calc).
+- Use them like any name: `"Yield_t"`, `["Yield_t", "MAX"]`, `["Water_0_30",
+  "AVG"]`, in a `calc` operand, in a SetValue workstep, as a column object's
+  `"path"`.
+- A name is looked up in the document's definitions, then the built-in ones,
+  then the computed ones, then as a path. A definition may use its own name
+  for the built-in one (`"Mois"` above); a definition that comes back to
+  itself (`A` -> `B` -> `A`) is left out with a warning.
+- `library.outputs` may also be a file, `{"include": "my-outputs.jsonc"}`
+  (relative to the document; it holds name -> definition), or a list of
+  objects and files - so a set of readable names can be shared. A later
+  definition of a name replaces an earlier one.
+- With a `calc` the value is read unrounded and the result rounded as the
+  definition says (not as its `path`'s name does), and it has no unit unless
+  `"unit"` gives one. A name's own `calc` comes first, then the one of the
+  column object that uses it.
+- An explicit `"round"` also rounds a value aggregated over layers or a depth
+  range; MONICA 3's names don't round those (as before).
+- `--resolved` writes the definitions as one object in `library.outputs`.
 
 ## Which one do I want?
 

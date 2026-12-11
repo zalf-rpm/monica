@@ -301,7 +301,7 @@ def build_crop_json(
                     "type": "MineralFertilization",
                     "date": _rel_date(d, sowing),
                     "amount": [kg, "kg N"],
-                    "partition": ["include-from-file", "mineral-fertilisers/AN.json"],
+                    "partition": ["include-from-file", "mineral-fertilizers/AN.json"],
                 }
             )
         ws.append(

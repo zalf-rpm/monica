@@ -274,11 +274,12 @@ guard — the bootstrapped compiler's own `core` library legitimately calls `mat
 
 ## 9. Output ids: prefer a path over a lambda
 
-`monica/io/output_paths.odin` maps a legacy output name to a *path* into `Monica_Model`
-(`"soil_column.layers.nh4"`), which `support/reflectpath` resolves. Adding an output that is
-just "read this field, round to N digits" is one table row, not a new proc - and
-`python odin/tools/gen_output_aliases.py` regenerates the whole table from
-`src/io/build-output.cpp`. Write a lambda in `build_output.odin` only when the value is genuinely
+`monica/io/outputs.jsonc` (built into the binary, read by `output_paths.odin`) defines each
+legacy output name as a *path* into `Monica_Model` (`"soil_column.layers.nh4"`) plus rounding,
+which `support/reflectpath` resolves. Adding an output that is just "read this field, round to N
+digits" is one line there, not a new proc - and `python odin/tools/gen_output_aliases.py`
+regenerates the rows from `src/io/build-output.cpp` (as Odin table rows: translate them into
+the file's JSON). Write a lambda in `build_output.odin` only when the value is genuinely
 computed: a proc call, arithmetic over two fields, a `Date` method, or a guard that is not the
 array bound. See `../plan-reflective-outputs.md`.
 
@@ -286,7 +287,7 @@ The same table is the *write* side: the SetValue workstep sets any field a path 
 `oid_set_value`. Do not add a `setf` for something a path can already reach.
 
 Two consequences for the rules above. Field names keep mattering for a new reason - path *segments*
-are what make the 125 generated alias rows resolve, and `odin/tests/output_paths_test.odin` fails if
+are what make the 127 path definitions of `outputs.jsonc` resolve, and `odin/tests/output_paths_test.odin` fails if
 one drifts. Since §2's "unchanged" rule was superseded, `gen_output_aliases.py` walks each C++
 path through the Odin struct definitions and renames every segment: `odin/NAME_MAP.md` first, then
 the port's convention (C++ prefix dropped, snake_cased), accepting a name only if that field

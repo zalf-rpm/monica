@@ -459,13 +459,26 @@ conv_value :: proc(c: ^Conv, v: jx.Value, root: jx.Value) -> jx.Value {
 	return r.result
 }
 
+// an include path with monica-parameters' directory names of MONICA 4
+// (mineral-fertilisers/ -> mineral-fertilizers/; MONICA finds both)
+@(private = "file")
+new_include_path :: proc(p: jx.Value, a: Allocator) -> jx.Value {
+	if !jx.is_string(p) {
+		return p
+	}
+	if alt, is_old, ok := renamed_parameter_path(jx.string_value_of(p), a); ok && is_old {
+		return jx.s(alt, a)
+	}
+	return p
+}
+
 // a parameter set of `kind` in today's form -> format 2's
 @(private = "file")
 conv_set :: proc(c: ^Conv, v: jx.Value, kind: nm.Names_Kind, root: jx.Value, where_: string) -> jx.Value {
 	#partial switch x in v {
 	case jx.Array:
 		if len(x) == 2 && jx.string_value_of(x[0]) == "include-from-file" {
-			return jx.obj(c.a, {"include", x[1]})
+			return jx.obj(c.a, {"include", new_include_path(x[1], c.a)})
 		}
 		if is_function_call(v) {
 			// a ref (or another function): its value, converted
@@ -490,7 +503,7 @@ conv_set :: proc(c: ^Conv, v: jx.Value, kind: nm.Names_Kind, root: jx.Value, whe
 				}
 			}
 			if arr, is_arr := base.(jx.Array); is_arr && len(arr) == 2 && jx.string_value_of(arr[0]) == "include-from-file" {
-				return jx.obj(c.a, {"include", arr[1]}, {"override", jx.Value(over)})
+				return jx.obj(c.a, {"include", new_include_path(arr[1], c.a)}, {"override", jx.Value(over)})
 			}
 			// the base inline (or a ref): the overrides on top of its keys
 			b := conv_set(c, base, kind, root, where_)
@@ -848,9 +861,9 @@ parameter_file_kind :: proc(rel: string) -> nm.Names_Kind {
 		return len(parts) == 2 ? .Species : .Cultivar
 	case "crop-residues":
 		return .Crop_Residue
-	case "mineral-fertilisers":
+	case "mineral-fertilizers", "mineral-fertilisers": // the latter: before MONICA 4
 		return .Mineral_Fertilizer
-	case "organic-fertilisers":
+	case "organic-fertilizers", "organic-fertilisers":
 		return .Organic_Fertilizer
 	case "general":
 		if len(parts) != 2 {

@@ -1,0 +1,2 @@
+// output definitions to share (tests/output_definitions_test.odin)
+{"TwiceLAI": {"path": "LAI", "calc": ["*", 2], "description": "twice the LAI"}}
