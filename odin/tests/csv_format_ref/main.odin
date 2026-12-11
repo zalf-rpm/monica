@@ -98,9 +98,18 @@ main :: proc() {
 	append(&values[4], jx.f(1e-20))
 	append(&values[5], jx.b(false))
 
+	// the output keeps its values as columns (output_columns.odin, since
+	// PERFORMANCE.md O4): the same values, appended per row
+	columns := make([]mio.Column, len(ids))
+	for vs, i in values {
+		for v in vs {
+			mio.column_append(&columns[i], v)
+		}
+	}
+
 	marker(w, "== rows, csvSep=,")
-	mio.write_output(w, ids[:], values[:], ",")
+	mio.write_output(w, ids[:], columns, ",")
 
 	marker(w, "== rows, csvSep=\\t")
-	mio.write_output(w, ids[:], values[:], "\t")
+	mio.write_output(w, ids[:], columns, "\t")
 }

@@ -197,6 +197,13 @@ jobs:
         shell: bash
         run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run python tests/regressions.py
 
+      # every test driver (tests/*/, the C++ comparisons) and monica-module
+      # still compile - they aren't part of the build (odin check only, ~20 s)
+      - name: Test drivers compile
+        working-directory: monica/odin
+        shell: bash
+        run: pixi run bash tests/compile_drivers.sh
+
       - uses: actions/upload-artifact@v7
         with:
           name: suite-odin-${{ runner.os }}
