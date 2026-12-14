@@ -1,32 +1,18 @@
-# The Odin port, built every way it can be built: pixi on Linux and Windows
-# (the Windows job is the only place the MSVC side gets verified), Nix, and the
-# Debian Docker image. A version bump is a PR that edits odin/versions.json -
-# see odin/UPDATING_VERSIONS.md - and this workflow is what tells you whether
-# all of them still work.
+# MONICA, built every way it can be built: pixi on Linux and Windows (the
+# Windows job is the only place the MSVC side gets verified), Nix, and the
+# Debian Docker image. A version bump is a PR that edits versions.json - see
+# docs/UPDATING_VERSIONS.md - and this workflow is what tells you whether all
+# of them still work.
 #
 # On top, the C++ MONICA's test suites (Hohenfinow2 + 48 muencheberg_v140
-# simulations, tests/ in the C++ repo) run with the Odin monica-run on Linux
-# and Windows, and `compare` checks the results against the C++ build pinned
-# in odin/versions.json (cpp_reference) - value by value, exactly.
-name: Odin
+# simulations, tests/ in the C++ repo) run with monica-run on Linux and
+# Windows, and `compare` checks the results against the C++ build pinned in
+# versions.json (cpp_reference) - value by value, exactly.
+name: Build and test
 
 on:
   push:
-    paths:
-      - "odin/**"
-      - "docker/**"
-      - "mas_cpp_misc"   # submodule pointer: cr_math (CORE-MATH) is built from it
-      - "flake.nix"
-      - "flake.lock"
-      - ".github/workflows/odin.yml"
   pull_request:
-    paths:
-      - "odin/**"
-      - "docker/**"
-      - "mas_cpp_misc"   # submodule pointer: cr_math (CORE-MATH) is built from it
-      - "flake.nix"
-      - "flake.lock"
-      - ".github/workflows/odin.yml"
   workflow_dispatch:
 
 jobs:
@@ -38,13 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: odin/versions.json
+          sparse-checkout: versions.json
           sparse-checkout-cone-mode: false
           path: monica
 
       - name: Pinned C++ commit
         id: ref
-        run: echo "commit=$(jq -r .cpp_reference.commit monica/odin/versions.json)" >> "$GITHUB_OUTPUT"
+        run: echo "commit=$(jq -r .cpp_reference.commit monica/versions.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
         id: cache
@@ -96,7 +82,7 @@ jobs:
       - name: vcpkg pin
         id: vcpkg
         shell: bash
-        run: echo "ref=$(jq -r .vcpkg_baseline monica/odin/versions.json)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(jq -r .vcpkg_baseline monica/versions.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         with:
@@ -117,43 +103,43 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ runner.os == 'Windows' && '~\AppData\Local\vcpkg\archives' || '~/.cache/vcpkg/archives' }}
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('monica/odin/versions.json', 'monica/odin/tools/odinw.py') }}
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('monica/versions.json', 'monica/tools/odinw.py') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       - uses: prefix-dev/setup-pixi@v0.11.2
         with:
-          manifest-path: monica/odin/pixi.toml
+          manifest-path: monica/pixi.toml
 
       - name: Check pins
-        working-directory: monica/odin
+        working-directory: monica
         run: pixi run python tools/odinw.py check-pins
 
       - name: Build the Cap'n Proto shim
-        working-directory: monica/odin
+        working-directory: monica
         run: pixi run capnp-shim
 
       - name: Build
-        working-directory: monica/odin
+        working-directory: monica
         run: pixi run build
 
       - name: Test
-        working-directory: monica/odin
+        working-directory: monica
         run: pixi run test
 
       # The crop components' declared inputs (CONVENTIONS.md 9b) and the
       # reference generated from them (components.md) must match the code.
       - name: Crop components
         if: runner.os == 'Linux'
-        working-directory: monica/odin
+        working-directory: monica
         run: |
           pixi run check-components
-          pixi run python tools/component_check.py doc -o components.md --check
+          pixi run python tools/component_check.py doc -o docs/components.md --check
 
       # Format 2's JSON Schema is valid and the example documents are valid
       # under it (that it is current: the unit tests)
       - name: Format 2 schema
         if: runner.os == 'Linux'
-        working-directory: monica/odin
+        working-directory: monica
         run: pixi run check-format2-schema
 
       # The C++ repo at the pinned commit, for its tests/ (run.py, the suite
@@ -161,7 +147,7 @@ jobs:
       - name: Pinned C++ commit
         id: ref
         shell: bash
-        run: echo "commit=$(jq -r .cpp_reference.commit monica/odin/versions.json)" >> "$GITHUB_OUTPUT"
+        run: echo "commit=$(jq -r .cpp_reference.commit monica/versions.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         with:
@@ -169,32 +155,32 @@ jobs:
           submodules: true
           path: cpp
 
-      - name: Run the C++ test suites with the Odin monica-run
+      - name: Run the C++ test suites with monica-run
         shell: bash
         run: |
-          exe="$GITHUB_WORKSPACE/monica/odin/build/monica-run"
+          exe="$GITHUB_WORKSPACE/monica/build/monica-run"
           [ "$RUNNER_OS" = Windows ] && exe="$exe.exe"
-          cd monica/odin
+          cd monica
           pixi run python "$GITHUB_WORKSPACE/cpp/tests/run.py" --monica "$exe" \
             --engine "odin-$RUNNER_OS" --out "$GITHUB_WORKSPACE/odin-results"
 
       # the structs' defaults are monica-parameters/general/*.json
       # (tests/general_defaults_test.odin; without MONICA_PARAMETERS it does nothing)
       - name: General parameters are the defaults
-        working-directory: monica/odin
+        working-directory: monica
         shell: bash
         run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run test
 
       # documents that once crashed monica-run (tests/regressions/)
       - name: Regressions
-        working-directory: monica/odin
+        working-directory: monica
         shell: bash
         run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run python tests/regressions.py
 
       # every test driver (tests/*/) and monica-module still compile - they
       # aren't part of the build (odin check only)
       - name: Test drivers compile
-        working-directory: monica/odin
+        working-directory: monica
         shell: bash
         run: pixi run bash tests/compile_drivers.sh
 
@@ -203,28 +189,28 @@ jobs:
           name: suite-odin-${{ runner.os }}
           path: odin-results
 
-      # Modules from plugin libraries (plan-module-plugins.md), on Linux and
+      # Modules from plugin libraries (docs/architecture.md), on Linux and
       # Windows: the test plugins' modules give exactly their built-in twins'
       # results, broken plugins are refused (tests/check_plugins.py).
       - name: Module plugins
         shell: bash
-        working-directory: monica/odin
+        working-directory: monica
         run: |
           pixi run python tools/odinw.py build-plugin test_modules test_broken amei
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" \
             pixi run python tests/check_plugins.py --build build --work build/check-plugins
 
-      # Crop2ML modules (plan-crop2ml-modules.md): amei/ must be exactly what the
+      # Crop2ML modules: src/amei/ must be exactly what the
       # pinned PyCrop2ML generates from the pinned Crop2ML packages, and the
       # modules must give their generated Python's numbers (tests/check_modules.sh).
       - name: Crop2ML modules
         if: runner.os == 'Linux'
-        working-directory: monica/odin
+        working-directory: monica
         run: |
           pixi run gen-amei
-          if [ -n "$(git status --porcelain -- amei)" ]; then
-            git status --short -- amei
-            echo "::error::odin/amei/ differs from what 'pixi run gen-amei' generates"
+          if [ -n "$(git status --porcelain -- src/amei)" ]; then
+            git status --short -- src/amei
+            echo "::error::src/amei/ differs from what 'pixi run gen-amei' generates"
             exit 1
           fi
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run bash tests/check_modules.sh
@@ -236,7 +222,7 @@ jobs:
       # glibc needed, checked), monica-parameters, the examples - which run
       # in it without MONICA_PARAMETERS and must grow crops.
       - name: Release package
-        working-directory: monica/odin
+        working-directory: monica
         shell: bash
         run: |
           pixi run capnp-shim-static
@@ -247,7 +233,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: package-${{ runner.os }}
-          path: monica/odin/build/dist/*.zip
+          path: monica/build/dist/*.zip
 
   nix:
     runs-on: ubuntu-latest
@@ -257,7 +243,7 @@ jobs:
           submodules: recursive
       - uses: cachix/install-nix-action@v31.11.2
       - name: nix build
-        run: nix build .#monica-odin -L
+        run: nix build .#monica -L
       - name: Smoke test
         run: ./result/bin/monica-zmq-server -v
 
@@ -268,20 +254,20 @@ jobs:
         with:
           submodules: recursive
       - name: Build the image
-        run: docker build -f odin/Dockerfile -t monica-odin:ci .
+        run: docker build -f docker/Dockerfile -t monica:ci .
       - name: Smoke test
-        run: docker run --rm monica-odin:ci /run/monica/monica-zmq-server -v
+        run: docker run --rm monica:ci /run/monica/monica-zmq-server -v
 
-  # Odin (Linux, Windows) vs. the C++ reference, exactly; the report goes to
+  # MONICA (Linux, Windows) vs. the C++ reference, exactly; the report goes to
   # the job summary. Simulations of features the port lacks are skipped
-  # (cpp_reference.ignore in odin/versions.json).
+  # (cpp_reference.ignore in versions.json).
   compare:
     needs: [cpp-reference, pixi]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: odin/versions.json
+          sparse-checkout: versions.json
           sparse-checkout-cone-mode: false
           path: monica
 
@@ -289,8 +275,8 @@ jobs:
         id: ref
         run: |
           {
-            echo "commit=$(jq -r .cpp_reference.commit monica/odin/versions.json)"
-            echo "ignore=$(jq -r '.cpp_reference.ignore | join(" ")' monica/odin/versions.json)"
+            echo "commit=$(jq -r .cpp_reference.commit monica/versions.json)"
+            echo "ignore=$(jq -r '.cpp_reference.ignore | join(" ")' monica/versions.json)"
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7

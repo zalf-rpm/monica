@@ -1,19 +1,20 @@
 # MONICA's release packages for Linux (x86-64) and Windows (x64): unpack and
-# run, nothing to install (odin/tools/package.py, installer/format2/README.md).
+# run, nothing to install (tools/package.py, examples/format2/README.md).
 #
+# A pushed tag: the packages go into a draft release of the tag - check it,
+# then publish it on GitHub - and the Docker image is pushed as
+# zalfrpm/monica-cluster:<tag> (the MONICA 3 images there have 3.x tags).
 # By hand (Actions > Release > Run workflow): the zips and the binaries on
 # their own as the run's artifacts; with `release_tag` also in a draft
-# release of that tag - check it, then publish it on GitHub.
-#
-# Not on a tag yet: on-tag.yml still releases the C++ MONICA's Windows zip
-# (the same file name). When Odin replaces the C++: `push: tags: ["*"]` here,
-# the windows job out of on-tag.yml.
+# release of that tag.
 #
 # Each package's examples run in it before it is uploaded (package.py
 # --check); on Linux also the Python producer/consumer pipeline.
 name: Release
 
 on:
+  push:
+    tags: ["*"]
   workflow_dispatch:
     inputs:
       version:
@@ -30,7 +31,8 @@ permissions:
   contents: write
 
 env:
-  VERSION: ${{ inputs.release_tag || inputs.version }}
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || inputs.version }}
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
   PARAMETERS_REF: ${{ inputs.parameters_ref || 'format2' }}
 
 jobs:
@@ -58,7 +60,7 @@ jobs:
       - name: vcpkg pin
         id: vcpkg
         shell: bash
-        run: echo "ref=$(jq -r .vcpkg_baseline monica/odin/versions.json)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(jq -r .vcpkg_baseline monica/versions.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         with:
@@ -76,15 +78,15 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ runner.os == 'Windows' && '~\AppData\Local\vcpkg\archives' || '~/.cache/vcpkg/archives' }}
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('monica/odin/versions.json', 'monica/odin/tools/odinw.py') }}
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('monica/versions.json', 'monica/tools/odinw.py') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       - uses: prefix-dev/setup-pixi@v0.11.2
         with:
-          manifest-path: monica/odin/pixi.toml
+          manifest-path: monica/pixi.toml
 
       - name: Build the standalone binaries
-        working-directory: monica/odin
+        working-directory: monica
         env:
           MONICA_VERSION: ${{ env.VERSION }} # what --version prints
         run: |
@@ -92,7 +94,7 @@ jobs:
           pixi run build-standalone
 
       - name: Package and run the examples in it
-        working-directory: monica/odin
+        working-directory: monica
         shell: bash
         run: pixi run package --version "$VERSION" --parameters "$GITHUB_WORKSPACE/monica-parameters" --check --out "$GITHUB_WORKSPACE/dist"
 
@@ -125,7 +127,7 @@ jobs:
           path: assets
 
   release:
-    if: inputs.release_tag != ''
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
     needs: package
     runs-on: ubuntu-latest
     steps:
@@ -140,6 +142,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$VERSION" >/dev/null 2>&1 \
-            || gh release create "$VERSION" --draft --title "MONICA $VERSION" --notes "MONICA $VERSION for Linux (x86-64, glibc 2.28+) and Windows (x64): unpack \`monica_<platform>_$VERSION.zip\` and run \`bin/monica-run\` - see its README.md. The binaries on their own: \`monica-run_<platform>_$VERSION\`, ... (they look for monica-parameters next to their directory, or in \$MONICA_PARAMETERS)."
-          gh release upload "$VERSION" assets/* --clobber
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 \
+            || gh release create "$RELEASE_TAG" --draft --title "MONICA $VERSION" --notes "MONICA $VERSION for Linux (x86-64, glibc 2.28+) and Windows (x64): unpack \`monica_<platform>_$VERSION.zip\` and run \`bin/monica-run\` - see its README.md. The binaries on their own: \`monica-run_<platform>_$VERSION\`, ... (they look for monica-parameters next to their directory, or in \$MONICA_PARAMETERS)."
+          gh release upload "$RELEASE_TAG" assets/* --clobber
+
+  # the image the docker job in odin.yml builds and smoke-tests
+  docker:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: zalfrpm/monica-cluster:${{ github.ref_name }}

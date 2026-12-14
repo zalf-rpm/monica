@@ -45,7 +45,7 @@ monica-run will execute a local MONICA with the example Hohenfinow2 in the insta
 installer\Hohenfinow2\out.csv.
 
     cd monica/_cmake_win64
-    ./monica-run -o out.csv installer/Hohenfinow2/sim-min.json
+    ./monica-run -o out.csv examples/Hohenfinow2/sim-min.json
     
 ## Linux
 
@@ -61,7 +61,7 @@ Shell:
 Run the standard example and write the results into out.csv
 Shell:
     cd monica/_cmake_release
-    ./monica-run -o ../../output_csv/out.csv ../installer/Hohenfinow2/sim-min.json
+    ./monica-run -o ../../output_csv/out.csv ../examples/Hohenfinow2/sim-min.json
 
 # Usage
 

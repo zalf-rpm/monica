@@ -1,10 +1,10 @@
 {
-  description = "MONICA (Odin) mit C++-Toolchain";
+  description = "MONICA, the agro-ecosystem model";
 
   # Odin entwickelt sich schnell -> bei Bedarf auf "nixpkgs-unstable" umstellen
   inputs.nixpkgs.url = "nixpkgs";
 
-  # The Cap'n Proto shim (odin/support/capnp) and its schemas are git
+  # The Cap'n Proto shim (src/support/capnp) and its schemas are git
   # submodules; without this a flake's source copy has them as empty dirs.
   inputs.self.submodules = true;
 
@@ -15,9 +15,9 @@
       pkgs = nixpkgs.legacyPackages.${system};
       lib = pkgs.lib;
 
-      # Shared with odin/tools/odinw.py (the pixi build), so both pin the same
+      # Shared with tools/odinw.py (the pixi build), so both pin the same
       # Odin compiler, zeromq and Cap'n Proto.
-      versions = builtins.fromJSON (builtins.readFile ./odin/versions.json);
+      versions = builtins.fromJSON (builtins.readFile ./versions.json);
 
       # The exact release odinw.py bootstraps (same asset, same SHA256), not
       # nixpkgs' odin, which is a different nightly. The Linux release binary
@@ -59,7 +59,7 @@
 
       zeromq =
         assert lib.assertMsg (pkgs.zeromq.version == versions.zeromq)
-          "nixpkgs zeromq is ${pkgs.zeromq.version}, odin/versions.json pins ${versions.zeromq}";
+          "nixpkgs zeromq is ${pkgs.zeromq.version}, versions.json pins ${versions.zeromq}";
         pkgs.zeromq;
 
       # Everything below builds with clang, like Cap'n Proto itself (see the
@@ -67,7 +67,7 @@
       capnp-shim = pkgs.clangStdenv.mkDerivation {
         pname = "mas-capnp-dynamic-shim";
         version = versions.capnproto.version;
-        src = ./odin/support/capnp/shim_dynamic;
+        src = ./src/support/capnp/shim_dynamic;
         nativeBuildInputs = [
           pkgs.cmake
           pkgs.ninja
@@ -80,12 +80,12 @@
       };
 
       # CORE-MATH, which every transcendental call in the port goes through
-      # (odin/CONVENTIONS.md §1). mas_cpp_misc's own CMakeLists.txt, so the
+      # (docs/CONVENTIONS.md §1). mas_cpp_misc's own CMakeLists.txt, so the
       # flags (-ffp-contract=off, FMA) are exactly the C++ build's.
       cr-math = pkgs.clangStdenv.mkDerivation {
         pname = "cr-math";
         version = "mas_cpp_misc";
-        src = ./mas_cpp_misc/cr_math;
+        src = ./vendor/mas_cpp_misc/cr_math;
         nativeBuildInputs = [
           pkgs.cmake
           pkgs.ninja
@@ -97,10 +97,15 @@
         '';
       };
 
-      monica-odin = pkgs.clangStdenv.mkDerivation {
-        pname = "monica-odin";
+      monica = pkgs.clangStdenv.mkDerivation {
+        pname = "monica";
         version = self.shortRev or self.dirtyShortRev or "dev";
-        src = ./odin;
+        # only the Odin packages: changes to docs, tests or examples don't
+        # rebuild it (cr_math comes from the cr-math package above)
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = ./src;
+        };
         nativeBuildInputs = [
           odin
           pkgs.makeWrapper
@@ -117,12 +122,12 @@
           export HOME=$TMPDIR
           mkdir -p build
           # -o:speed, like `odinw.py build`: same results as unoptimized
-          # (odin/PERFORMANCE.md O1), checked against the C++ in CI.
+          # (PERFORMANCE.md O1), checked against the C++ in CI.
           for t in monica-run monica-zmq-server monica-zmq-proxy monica-capnp-server monica-capnp-fbp-component monica-module; do
-            odin build cmd/$t -o:speed -out:build/$t
+            odin build src/cmd/$t -o:speed -out:build/$t
           done
           # the AMEI modules as a plugin library (plan-module-plugins.md)
-          odin build plugins/amei -build-mode:shared -o:speed -out:build/amei.so
+          odin build src/plugins/amei -build-mode:shared -o:speed -out:build/amei.so
           runHook postBuild
         '';
         installPhase = ''
@@ -130,7 +135,7 @@
           install -Dm755 build/monica-* -t $out/bin
           install -Dm755 build/amei.so -t $out/lib/monica/plugins
           # the Cap'n Proto schemas are built into the binaries
-          # (support/capnp/odin/zalfmas_schemas) - nothing to install
+          # (src/support/capnp/odin/zalfmas_schemas) - nothing to install
           # the AMEI plugin for every run, as when its modules were built in
           for t in $out/bin/monica-*; do
             wrapProgram $t --set-default MONICA_MODULE_PLUGINS $out/lib/monica/plugins/amei.so
@@ -146,12 +151,12 @@
           capnproto
           capnp-shim
           cr-math
-          monica-odin
+          monica
           ;
-        default = monica-odin;
+        default = monica;
       };
 
-      # For the pixi build (odin/pixi.toml), which brings its own clang, python
+      # For the pixi build (pixi.toml), which brings its own clang, python
       # and zeromq; this shell supplies what pixi doesn't: cmake/ninja and a C++
       # compiler for vcpkg's source build of Cap'n Proto, plus editor tooling.
       # clangStdenv: clang/clang++ als Standard-Compiler in der Shell

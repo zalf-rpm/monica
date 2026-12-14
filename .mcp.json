@@ -2,7 +2,7 @@
   "mcpServers": {
     "monica": {
       "command": "pixi",
-      "args": ["run", "--manifest-path", "odin/mcp/pixi.toml", "serve"]
+      "args": ["run", "--manifest-path", "tools/mcp/pixi.toml", "serve"]
     }
   }
 }

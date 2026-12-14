@@ -1,0 +1,12 @@
+# Used by BuildKit for docker/Dockerfile (context = repo root).
+*
+!versions.json
+!pixi.toml
+!src
+!tools/odinw.py
+!docker
+# CORE-MATH, built by tools/odinw.py (ensure_cr_math) from mas_cpp_misc
+!vendor/mas_cpp_misc/cr_math
+src/support/capnp/shim_dynamic/build
+src/support/capnp/shim_dynamic/build-static
+**/.git
