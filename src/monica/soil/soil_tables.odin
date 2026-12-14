@@ -6,13 +6,17 @@
 // `.json` (decoded via capnp::JsonCodec) only if that's missing. Only the
 // `.json` path is ported - `.sercapnp` is ignored entirely.
 //
-// Each reader caches its parsed table in a function-local static, matching the
-// C++'s `static bool initialized` + `static map<...> m` pattern (the C++ also
-// takes a mutex; not reproduced - monica-run is single-threaded).
+// Each reader caches its parsed table for the process, matching the C++'s
+// `static bool initialized` + `static map<...> m` pattern. Like the C++, a
+// mutex guards them (g_tables_lock): a server's runs are serialized today
+// (Run_Monica.lock), but the tables shouldn't depend on that. The caches live
+// in tools.process_cache_allocator, never in a run's allocator - for a server
+// that is one request's arena, freed after the request.
 package soil
 
 import "core:os"
 import "core:strings"
+import "core:sync"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 
@@ -90,18 +94,26 @@ capillary_rise_rates_get_rate :: proc(
 }
 
 @(private)
+g_tables_lock: sync.Mutex
+
+@(private)
 g_capillary_rise_rates: Capillary_Rise_Rates
 @(private)
 g_capillary_rise_rates_initialized: bool
 
 // C++: const CapillaryRiseRates& Soil::readCapillaryRiseRates()
+//
+// `allocator` is for the temporaries; the table itself is process-lifetime
+// (tools.process_cache_allocator) - see the top of this file.
 read_capillary_rise_rates :: proc(allocator := context.allocator) -> ^Capillary_Rise_Rates {
+	sync.guard(&g_tables_lock)
 	if !g_capillary_rise_rates_initialized {
+		cache_allocator := tl.process_cache_allocator()
 		soil_dir := tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", allocator)
-		r := read_table(soil_dir, "CapillaryRiseRates.json", allocator)
+		r := read_table(soil_dir, "CapillaryRiseRates.json", cache_allocator)
 		if tl.success(r.errs) {
 			for item in jx.array_items(jx.get(r.result, "list")) {
-				soil_type := strings.to_upper(jx.string_value(item, "soilType"), allocator)
+				soil_type := strings.to_upper(jx.string_value(item, "soilType"), cache_allocator)
 				distance := jx.int_value(item, "distance")
 				rate := jx.double_value(item, "rate")
 				capillary_rise_rates_add_rate(
@@ -109,7 +121,7 @@ read_capillary_rise_rates :: proc(allocator := context.allocator) -> ^Capillary_
 					soil_type,
 					distance,
 					rate,
-					allocator,
+					cache_allocator,
 				)
 			}
 		}
@@ -144,6 +156,7 @@ read_principal_soil_characteristic_data :: proc(
 	raw_density: f64,
 	allocator := context.allocator,
 ) -> tl.EResult(Rpscd_Res) {
+	sync.guard(&g_tables_lock)
 	if !g_soil_characteristic_data_initialized {
 		// Process-lifetime, like the C++ function-local static this stands in for -
 		// NOT `allocator`, which for a server is one request's arena. See
@@ -222,6 +235,7 @@ read_soil_characteristic_modifier :: proc(
 	organic_matter: f64,
 	allocator := context.allocator,
 ) -> tl.EResult(Rpscd_Res) {
+	sync.guard(&g_tables_lock)
 	if !g_soil_characteristic_modifier_initialized {
 		// Process-lifetime - see read_principal_soil_characteristic_data above.
 		cache_allocator := tl.process_cache_allocator()

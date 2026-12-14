@@ -721,6 +721,13 @@ run_monica_env_blocking :: proc(
 		}
 	}
 
+	// as run_call_finish: each env is an independent run, and the previous
+	// one's cached references (run.reset_caches) live in its arena, which the
+	// caller destroyed after that run (and are keyed without the env, so they
+	// would also be served to this one)
+	sync.mutex_lock(&rm.lock)
+	defer sync.mutex_unlock(&rm.lock)
+	run.reset_caches()
 	return run_monica_env(rm, pr.result, da, soil_layers, allocator)
 }
 

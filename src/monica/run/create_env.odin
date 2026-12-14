@@ -37,7 +37,9 @@ Allocator :: runtime.Allocator
 // NOTE(c++-quirk): the cache is a function-local `static` keyed only on the two
 // key strings, NOT on `root`. Resolving two different configs in one process
 // would therefore serve stale entries. monica-run only ever handles one config,
-// so this is reproduced as-is rather than fixed.
+// so this is reproduced as-is rather than fixed; everything that runs several
+// (the ZeroMQ and Cap'n Proto servers, the FBP component) calls reset_caches
+// before each run.
 @(private)
 ref_cache: map[[2]string]jx.Value
 

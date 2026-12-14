@@ -202,9 +202,9 @@ bool_value_d :: proc(j: Value, def: bool) -> bool {
 	if is_bool(j) {
 		return bool_value_of(j)
 	} else if is_string(j) {
-		bs := to_upper_ascii(string_value_of(j))
-		if bs == "TRUE" || bs == "FALSE" {
-			return bs == "TRUE"
+		bs := string_value_of(j)
+		if is_true(bs) || is_false(bs) {
+			return is_true(bs)
 		}
 	} else if is_array(j) && len(array_items(j)) > 0 && is_bool(at(j, 0)) {
 		return bool_value_of(at(j, 0))
@@ -225,9 +225,9 @@ set_bool_value_d :: proc(var: ^bool, j: Value, key: string, def: bool = false, u
 	} else if is_bool(v) {
 		var^ = bool_value_of(v)
 	} else if is_string(v) {
-		bs := to_upper_ascii(string_value_of(v))
-		if bs == "TRUE" || bs == "FALSE" {
-			var^ = bs == "TRUE"
+		bs := string_value_of(v)
+		if is_true(bs) || is_false(bs) {
+			var^ = is_true(bs)
 		}
 	} else if is_array(v) && len(array_items(v)) > 0 && is_bool(at(v, 0)) {
 		var^ = bool_value_of(at(v, 0))
@@ -638,19 +638,33 @@ assign_dyn_string :: proc(dst: ^[dynamic]string, src: [dynamic]string) {
 	delete(src)
 }
 
-// ASCII-only upper, matching what the C++ toUpper does for these comparisons
+// "true"/"false" in any case, as the C++ compares toUpper(s) with "TRUE"/"FALSE"
+// (ASCII only; a case-insensitive compare instead of an uppercased copy, so no
+// buffer is shared between calls or threads)
 @(private)
-to_upper_ascii :: proc(s: string) -> string {
-	if len(s) == 0 || len(s) > 16 {
-		return s
+is_true :: proc(s: string) -> bool {
+	return equal_upper_ascii(s, "TRUE")
+}
+
+@(private)
+is_false :: proc(s: string) -> bool {
+	return equal_upper_ascii(s, "FALSE")
+}
+
+// s uppercased (ASCII letters only) == upper
+@(private)
+equal_upper_ascii :: proc(s, upper: string) -> bool {
+	if len(s) != len(upper) {
+		return false
 	}
-	@(static) buf: [16]byte
 	for i in 0 ..< len(s) {
 		c := s[i]
 		if c >= 'a' && c <= 'z' {
 			c -= 32
 		}
-		buf[i] = c
+		if c != upper[i] {
+			return false
+		}
 	}
-	return string(buf[:len(s)])
+	return true
 }
