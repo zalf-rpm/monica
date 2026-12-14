@@ -12,7 +12,6 @@
 // mistyped path from a silent zero into a failing test.
 package tests
 
-import "core:os"
 import "core:slice"
 import "core:strings"
 import "core:testing"
@@ -124,29 +123,53 @@ _ :: strings
 @(private = "file")
 ODIN_ONLY_ALIASES := []string{"RootingDepth"}
 
+// The output names the C++ MONICA registered (src/io/build-output.cpp of the
+// last C++ version, 3.7.x; "Tra" was registered twice there).
+@(private = "file")
+CPP_OUTPUT_NAMES := []string{
+	"Count", "CM-count", "Date", "days-since-start", "DOY", "Month", "Year", "Crop", "TraDef",
+	"PotTraDef", "ActTraDef", "Tra", "TraRed", "Ass", "NDef", "RootNDef", "HeatRed", "FrostRed",
+	"OxRed", "TimeUnderAnoxia", "Stage", "TempSum", "VernF", "DaylF", "IncRoot", "IncLeaf",
+	"IncShoot", "IncFruit", "RelDev", "LT50", "AbBiom", "OrgBiom", "OrgGreenBiom", "Yield",
+	"SecondaryYield", "sumExportedCutBiomass", "exportedCutBiomass", "sumResidueCutBiomass",
+	"residueCutBiomass", "optCarbonExportedResidues", "optCarbonReturnedResidues",
+	"humusBalanceCarryOver", "GroPhot", "NetPhot", "MaintR", "GrowthR", "StomRes", "Height", "LAI",
+	"RootDep", "EffRootDep", "TotBiomN", "AbBiomN", "SumNUp", "ActNup", "RootWaUptak", "PotNup",
+	"NFixed", "Target", "CritN", "AbBiomNc", "Nstress", "YieldNc", "YieldN", "Protein", "NPP",
+	"NPP-Organs", "GPP", "LightInterception1", "LightInterception2", "Ra", "Ra-Organs", "Mois",
+	"ActNupLayer", "Irrig", "Infilt", "Surface", "RunOff", "SnowD", "FrostD", "ThawD", "PASW",
+	"SurfTemp", "STemp", "Act_Ev", "Pot_ET", "Evaporated_from_surface", "Act_ET", "Act_ET2", "ET0",
+	"Kc", "Kcb", "Ke", "AtmCO2", "AtmO3", "Groundw", "Recharge", "NLeach", "NO3", "Carb", "NH4",
+	"NO2", "SOC", "SOC-X-Y", "OrgN", "AOMf", "AOMs", "SMBf", "SMBs", "SOMf", "SOMs", "CBal",
+	"Nmin", "NetNmin", "Denit", "N2O", "N2Onit", "N2Odenit", "SoilpH", "NEP", "NEE", "Rh", "Tmin",
+	"Tavg", "Tmax", "Tmax>=40", "Precip", "Wind", "Globrad", "Relhumid", "Sunhours", "BedGrad",
+	"N", "Co", "NH3", "NFert", "SumNFert", "NOrgFert", "SumNOrgFert", "WaterContent", "AWC",
+	"CapillaryRise", "PercolationRate", "SMB-CO2-ER", "Evapotranspiration",
+	"Evaporation_from_intercept", "Evaporation", "ETa/ETc", "Act_Trans", "Transpiration", "GrainN",
+	"Fc", "Pwp", "Sat", "guenther-isoprene-emission", "guenther-monoterpene-emission",
+	"jjv-isoprene-emission", "jjv-monoterpene-emission", "Nresid", "Sand", "Clay", "Silt", "Stone",
+	"pH", "O3-short-damage", "O3-long-damage", "O3-WS-gs-reduction", "O3-total-uptake", "NO3conv",
+	"NO3disp", "noOfAOMPools", "CN_Ratio_AOM_Fast", "AOM_Fast", "AOM_Slow", "rootNConcentration",
+	"actammoxrate", "actnitrate", "actdenitrate", "rootDensity", "rootingZone", "WaterFlux",
+	"net_radiation",
+}
+
 // An alias's key is the output name a sim.json asks for, so it must stay the
 // C++'s registered name - only its *path* follows Odin renames. A bulk
 // snake_case rename once rewrote three keys along with their paths
 // (humusBalanceCarryOver -> humus_balance_carry_over), silently breaking
 // those outputs for every existing sim.json; test_every_alias_compiles can't
-// see that, since the paths still compiled. Reads the C++ from the repo root,
-// where `odin test` runs (see tools/odinw.py).
+// see that, since the paths still compiled.
 @(test)
 test_every_alias_is_a_cpp_output_name :: proc(t: ^testing.T) {
-	data, err := os.read_entire_file("src/io/build-output.cpp", context.temp_allocator)
-	if !testing.expectf(t, err == nil, "can't read src/io/build-output.cpp: %v", err) {
-		return
-	}
-	cpp := string(data)
 	for e in mio.builtin_alias_entries(context.temp_allocator) {
 		if slice.contains(ODIN_ONLY_ALIASES, e.name) {
 			continue
 		}
-		needle := strings.concatenate({"id++, \"", e.name, "\""}, context.temp_allocator)
 		testing.expectf(
 			t,
-			strings.contains(cpp, needle),
-			"alias %q is not an output name registered in src/io/build-output.cpp",
+			slice.contains(CPP_OUTPUT_NAMES, e.name),
+			"alias %q is not an output name of the C++ MONICA",
 			e.name,
 		)
 	}
