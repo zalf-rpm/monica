@@ -1210,6 +1210,18 @@ def cmd_check_pins(ns: argparse.Namespace) -> int:
             dest.unlink(missing_ok=True)
             report("FAIL", f"odin {plat}", f"SHA256 is {got}, versions.json says {want}")
 
+    # the C++ reference: tests/suites.toml's hohenfinow2 is the C++ repository
+    # at the same commit, so both builds run the same files
+    import tomllib
+
+    want = VERSIONS["cpp_reference"]["commit"]
+    suites = tomllib.loads((ROOT / "tests" / "suites.toml").read_text())["suite"]
+    revs = [st.get("rev") for st in suites if st["name"] == "hohenfinow2"]
+    if revs == [want]:
+        report("OK", "cpp_reference = suite hohenfinow2", want[:10])
+    else:
+        report("FAIL", "cpp_reference = suite hohenfinow2", f"tests/suites.toml has {revs}, versions.json {want}")
+
     # zeromq: pixi.toml, the lock (both platforms - this is what proves the
     # conda-forge package exists for Windows too), the vendored Windows import
     # lib, and the version the Odin bindings were written against.
@@ -1286,11 +1298,11 @@ def cmd_check_pins(ns: argparse.Namespace) -> int:
         else:
             report("FAIL", "capnproto nix_src_hash", f"is {got}, versions.json says {want}" if got else (r.stderr.strip().splitlines() or ["prefetch failed"])[-1])
         r = subprocess.run(
-            ["nix", "eval", "--raw", f"{REPO}#packages.x86_64-linux.monica-odin.drvPath"],
+            ["nix", "eval", "--raw", f"{REPO}#packages.x86_64-linux.monica.drvPath"],
             capture_output=True, text=True,
         )
         if r.returncode == 0:
-            report("OK", "nix flake evaluates", "monica-odin")
+            report("OK", "nix flake evaluates", "monica")
         else:
             report("FAIL", "nix flake evaluates", r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "")
 

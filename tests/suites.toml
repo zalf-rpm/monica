@@ -1,0 +1,26 @@
+# Test suites run by tests/run.py - see tests/README.md.
+#
+# Each suite is a directory with a monica-test.toml manifest (which simulations
+# to run, comparison tolerances). It is either part of this repository (`path`)
+# or a separate scenario repository pinned to a commit (`git` + `rev`, and
+# `dir` if the suite is a directory in it), so a MONICA commit always tests
+# against the same scenarios.
+
+# Hohenfinow2 as MONICA 3 (the C++) has it: the C++ repository at the commit
+# versions.json pins as cpp_reference, so both run the same files - and the
+# results are compared value by value in CI.
+[[suite]]
+name = "hohenfinow2"
+git = "https://github.com/zalf-rpm/monica.git"
+rev = "8276cfab9946a8656fd4866ddffc5706577f22a9"
+dir = "installer/Hohenfinow2"
+
+[[suite]]
+name = "muencheberg_v140"
+git = "https://github.com/zalf-rpm/muencheberg_v140.git"
+rev = "e10a7c3e6a774accf8753d958d3877e244a82ccf"
+
+[[suite]]
+name = "microlysimeter"
+git = "https://github.com/zalf-rpm/microlysimeter.git"
+rev = "7bbc313173a9335d5eca34f4ce5ac65103fd6730"

@@ -1,14 +1,14 @@
 {
   "_comment": [
-    "Single source of truth for the Odin port's pinned third-party versions.",
-    "Read by tools/odinw.py (pixi path), ../flake.nix (Nix path) and Dockerfile (Docker image).",
+    "Single source of truth for MONICA's pinned third-party versions.",
+    "Read by tools/odinw.py (pixi path), flake.nix (Nix path) and docker/Dockerfile (Docker image).",
     "pixi.toml cannot read this file; odinw.py checks that its zeromq spec agrees.",
     "odin.sha256: per sys.platform, of the release asset; verify with curl -sL <url> | sha256sum.",
     "capnproto.nix_src_hash: SRI hash of the GitHub source tag; nix flake prefetch github:capnproto/capnproto/v<version>.",
     "vcpkg_baseline: a vcpkg commit whose versions database has capnproto.version.",
-    "After editing: python tools/odinw.py check-pins. Procedure: UPDATING_VERSIONS.md.",
-    "cpp_reference: the C++ MONICA commit (zalf-rpm/monica master) whose tests/ suites CI runs and compares this port against (.github/workflows/odin.yml); it also pins those suites and monica-parameters. ignore: simulations of features the port lacks (sim-min-ic: intercropping).",
-    "crop2ml: what `pixi run gen-amei` generates amei/<package>/ from - the PyCrop2ML commit (its Odin target) and, per source repo, the Crop2ML packages taken from it. CI regenerates and checks that nothing changes (plan-crop2ml-modules.md)."
+    "After editing: python tools/odinw.py check-pins. Procedure: docs/UPDATING_VERSIONS.md.",
+    "cpp_reference: the C++ MONICA 3 commit (zalf-rpm/monica, the C++ branch) CI builds and runs its own suites with, to compare MONICA 4's results with (.github/workflows/odin.yml); tests/suites.toml's hohenfinow2 is that commit too (check-pins checks it). ignore: simulations of features MONICA 4 lacks (sim-min-ic: intercropping).",
+    "crop2ml: what `pixi run gen-amei` generates src/amei/<package>/ from - the PyCrop2ML commit (its Odin target) and, per source repo, the Crop2ML packages taken from it. CI regenerates and checks that nothing changes."
   ],
   "odin": {
     "tag": "dev-2026-08",

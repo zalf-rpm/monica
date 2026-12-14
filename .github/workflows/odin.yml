@@ -142,40 +142,29 @@ jobs:
         working-directory: monica
         run: pixi run check-format2-schema
 
-      # The C++ repo at the pinned commit, for its tests/ (run.py, the suite
-      # definitions) and its monica-parameters submodule.
-      - name: Pinned C++ commit
-        id: ref
-        shell: bash
-        run: echo "commit=$(jq -r .cpp_reference.commit monica/versions.json)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.ref.outputs.commit }}
-          submodules: true
-          path: cpp
-
-      - name: Run the C++ test suites with monica-run
+      # tests/suites.toml, with the parameters of the monica-parameters
+      # submodule (format2; the C++ reference runs with its own, the old
+      # format - the results are the same)
+      - name: Test suites
         shell: bash
         run: |
           exe="$GITHUB_WORKSPACE/monica/build/monica-run"
           [ "$RUNNER_OS" = Windows ] && exe="$exe.exe"
           cd monica
-          pixi run python "$GITHUB_WORKSPACE/cpp/tests/run.py" --monica "$exe" \
-            --engine "odin-$RUNNER_OS" --out "$GITHUB_WORKSPACE/odin-results"
+          pixi run suites --monica "$exe" --engine "odin-$RUNNER_OS" --out "$GITHUB_WORKSPACE/odin-results"
 
       # the structs' defaults are monica-parameters/general/*.json
       # (tests/general_defaults_test.odin; without MONICA_PARAMETERS it does nothing)
       - name: General parameters are the defaults
         working-directory: monica
         shell: bash
-        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run test
+        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" pixi run test
 
       # documents that once crashed monica-run (tests/regressions/)
       - name: Regressions
         working-directory: monica
         shell: bash
-        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run python tests/regressions.py
+        run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" pixi run python tests/regressions.py
 
       # every test driver (tests/*/) and monica-module still compile - they
       # aren't part of the build (odin check only)
@@ -197,7 +186,7 @@ jobs:
         working-directory: monica
         run: |
           pixi run python tools/odinw.py build-plugin test_modules test_broken amei
-          MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" \
+          MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" \
             pixi run python tests/check_plugins.py --build build --work build/check-plugins
 
       # Crop2ML modules: src/amei/ must be exactly what the
@@ -213,7 +202,7 @@ jobs:
             echo "::error::src/amei/ differs from what 'pixi run gen-amei' generates"
             exit 1
           fi
-          MONICA_PARAMETERS="$GITHUB_WORKSPACE/cpp/monica-parameters" pixi run bash tests/check_modules.sh
+          MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" pixi run bash tests/check_modules.sh
 
       # The single-binary release variant (static shim): monica-capnp-server
       # and monica-run. On Linux they may need nothing but glibc.
@@ -227,7 +216,7 @@ jobs:
         run: |
           pixi run capnp-shim-static
           pixi run build-standalone
-          pixi run package --version ci --parameters "$GITHUB_WORKSPACE/cpp/monica-parameters" --check
+          pixi run package --version ci --parameters "$GITHUB_WORKSPACE/monica/monica-parameters" --check
 
       # to try it (release.yml makes the real ones)
       - uses: actions/upload-artifact@v7
@@ -259,7 +248,7 @@ jobs:
         run: docker run --rm monica:ci /run/monica/monica-zmq-server -v
 
   # MONICA (Linux, Windows) vs. the C++ reference, exactly; the report goes to
-  # the job summary. Simulations of features the port lacks are skipped
+  # the job summary. Simulations of features MONICA 4 lacks are skipped
   # (cpp_reference.ignore in versions.json).
   compare:
     needs: [cpp-reference, pixi]
@@ -267,23 +256,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: versions.json
-          sparse-checkout-cone-mode: false
-          path: monica
+          sparse-checkout: |
+            versions.json
+            tests
 
-      - name: Pinned C++ commit
+      - name: Ignored simulations
         id: ref
-        run: |
-          {
-            echo "commit=$(jq -r .cpp_reference.commit monica/versions.json)"
-            echo "ignore=$(jq -r '.cpp_reference.ignore | join(" ")' monica/versions.json)"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.ref.outputs.commit }}
-          sparse-checkout: tests
-          path: cpp
+        run: echo "ignore=$(jq -r '.cpp_reference.ignore | join(" ")' versions.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@v8
         with:
@@ -293,7 +272,152 @@ jobs:
         run: |
           status=0
           for os in Linux Windows; do
-            python3 cpp/tests/compare.py suite-cpp-reference "suite-odin-$os" \
+            python3 tests/compare.py suite-cpp-reference "suite-odin-$os" \
               ${{ steps.ref.outputs.ignore && format('--ignore {0}', steps.ref.outputs.ignore) }} || status=1
           done
           exit $status
+
+  # Simulated vs measured (tests/validate.py) for the suites with measurements,
+  # from the Linux build's results (all builds give the same). Information
+  # only, it doesn't fail the build: statistics on the run page, with the
+  # change of the RMSE since the previous main build; plots in the report
+  # artifact.
+  validate:
+    needs: pixi
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read  # the previous main build's validation.json
+      contents: read
+    env:
+      # main pushes and tags are published to zalf-rpm/monica_validation
+      # (GitHub Pages: statistics over time), if the deploy key is set up
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && secrets.VALIDATION_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tests
+            pixi.toml
+            pixi.lock
+
+      - uses: prefix-dev/setup-pixi@v0.11.2
+        with:
+          environments: validate
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: suite-odin-Linux
+          path: results
+
+      - name: Baseline from the previous main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" -w odin.yml -b main -e push -L 20 \
+                   --json databaseId,headSha --jq ".[] | select(.headSha != \"$GITHUB_SHA\") | .databaseId")
+          for id in $runs; do
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n validation-json -D baseline 2>/dev/null \
+              && { echo "baseline: run $id"; break; }
+          done
+          true
+
+      - name: Simulated vs measured
+        run: pixi run -e validate validate results --out validation --baseline baseline/validation.json --summary ''
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: validation-json
+          path: validation/validation.json
+          retention-days: 90
+
+      # everything, for the release-results job
+      - uses: actions/upload-artifact@v7
+        with:
+          name: validation
+          path: validation
+          retention-days: 14
+
+      # not zipped, so it is a single HTML file with the plots
+      - uses: actions/upload-artifact@v7
+        id: report
+        with:
+          path: validation/report.html
+          archive: false
+          retention-days: 30
+
+      - name: Run page summary
+        run: |
+          {
+            echo "**Plots:** [report.html](${{ steps.report.outputs.artifact-url }}) (simulation as lines, measurements as dots)"
+            echo
+            cat validation/report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v7
+        if: env.PUBLISH == 'true'
+        with:
+          repository: zalf-rpm/monica_validation
+          ssh-key: ${{ secrets.VALIDATION_DEPLOY_KEY }}
+          path: site
+
+      - name: Publish to zalf-rpm/monica_validation
+        if: env.PUBLISH == 'true'
+        working-directory: site
+        env:
+          DATE: ${{ github.event.head_commit.timestamp }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+        run: |
+          git config user.name "monica CI"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # another run may have pushed meanwhile: then start again from its state
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main && git reset --quiet --hard origin/main
+            python3 update.py --validation ../validation --commit "$GITHUB_SHA" \
+              --date "${DATE:-$(date -u +%FT%TZ)}" --message "$MESSAGE" ${TAG:+--tag "$TAG"}
+            git add -A
+            git diff --cached --quiet && break  # e.g. a rerun: nothing new
+            git commit --quiet -m "MONICA ${GITHUB_SHA::10}${TAG:+ ($TAG)}: ${MESSAGE%%$'\n'*}"
+            git push --quiet origin HEAD:main && break
+            [ "$attempt" = 5 ] && { echo "::error::could not push to monica_validation"; exit 1; }
+            sleep $((attempt * 5))
+          done
+          echo "**Over time:** https://zalf-rpm.github.io/monica_validation/" >> "$GITHUB_STEP_SUMMARY"
+
+  # For tags: the Linux build's test results and the validation report as an
+  # asset of the release, e.g. to compare a later version with it
+  # (tests/compare.py, deviation.py, validate.py --baseline). The release may
+  # not exist yet (release.yml creates it too): whichever job comes first
+  # creates the draft.
+  release-results:
+    needs: [pixi, validate]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.pixi.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: suite-odin-Linux
+          path: results
+
+      - uses: actions/download-artifact@v8
+        if: needs.validate.result == 'success'
+        with:
+          name: validation
+          path: validation
+
+      - name: Upload to the release
+        run: |
+          file="monica-test-results_${TAG}.tar.xz"
+          dirs=(results); [ -d validation ] && dirs+=(validation)
+          tar -cJf "$file" "${dirs[@]}"
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --draft --title "MONICA $TAG" \
+            || gh release view "$TAG" >/dev/null  # created by release.yml meanwhile
+          gh release upload "$TAG" "$file" --clobber

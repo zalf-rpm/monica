@@ -4,3 +4,7 @@
 [submodule "odin/support/capnp"]
 	path = src/support/capnp
 	url = https://github.com/zalf-rpm/mas_capnp_odin_shim.git
+[submodule "monica-parameters"]
+	path = monica-parameters
+	url = https://github.com/zalf-rpm/monica-parameters.git
+	branch = format2

@@ -23,6 +23,7 @@
 #   pixi run capnp-shim   # the Cap'n Proto C++ shim (once; needs cmake + $VCPKG_ROOT)
 #   pixi run build        # monica-run + monica-zmq-server + monica-capnp-server
 #   pixi run test         # the unit tests (tests/)
+#   pixi run suites -- --monica build/monica-run --out results/mine   # the test suites
 #   pixi run odin -- version
 
 [workspace]
@@ -85,8 +86,20 @@ gen-amei = { cmd = "python tools/odinw.py gen-amei", description = "Regenerate s
 check-format2-schema = { cmd = "pixi exec --spec 'python>=3.11' --spec jsonschema python tools/check_format2_schema.py", description = "Check docs/format2/monica-format2.schema.json (monica-run --schema) and the example documents against it" }
 check-components = { cmd = "python tools/component_check.py check", description = "Check the crop components' declared inputs (CONVENTIONS.md 9b): unused fields, previous-day values, order, sources" }
 gen-components-doc = { cmd = "python tools/component_check.py doc -o docs/components.md", description = "Regenerate docs/components.md (the crop components' graph, states and inputs) from the code" }
+suites = { cmd = "python tests/run.py", description = "Run the test suites (tests/suites.toml) with a monica-run: -- --monica build/monica-run --out DIR" }
+compare = { cmd = "python tests/compare.py", description = "Compare two test result directories: -- DIR_A DIR_B" }
+deviation = { cmd = "python tests/deviation.py", description = "How much two test result directories differ, per harvest and per run total: -- DIR_A DIR_B" }
 odin = { cmd = "python tools/odinw.py exec", depends-on = ["bootstrap"], description = "Run the pinned odin, e.g. pixi run odin -- version" }
 
 [target.win-64.tasks]
 setup-msvc = { cmd = "python tools/odinw.py setup-msvc", description = "Fetch a portable MSVC toolchain (needs -- --accept-license)" }
 check-msvc = { cmd = "python tools/odinw.py check-msvc", description = "Report which MSVC toolchain a build would use" }
+
+[feature.validate.dependencies]
+matplotlib-base = ">=3.11.2,<4"
+
+[feature.validate.tasks]
+validate = { cmd = "python tests/validate.py", description = "Simulated vs measured: statistics and plots for the suites with measurements: -- RESULT_DIR --out DIR" }
+
+[environments]
+validate = ["validate"]
