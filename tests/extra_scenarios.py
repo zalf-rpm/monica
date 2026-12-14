@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scenarios the diff_outputs.sh fixtures don't cover, byte-compared between a
-reference binary and the current one (plan-component-interfaces.md, gate 6).
+reference binary and the current one (docs/component-interfaces.md, gate 6).
 
     pixi run python tests/extra_scenarios.py --save --reference <old monica-run>
         writes the scenarios (sim/crop/site/climate) under the work directory

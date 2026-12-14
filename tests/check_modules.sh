@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The checks of the Crop2ML modules (plan-crop2ml-modules.md).
+# The checks of the Crop2ML modules (docs/crop2ml-modules.md).
 #
 # Standalone (phase 2), on an input written from Hohenfinow2's sim-min.json and
 # on a variant of it with crop cover, snow and changing soil moisture:
@@ -28,7 +28,7 @@ EXE=build/monica-module
 [ "${OS:-}" = Windows_NT ] && EXE=$EXE.exe
 
 python tools/odinw.py build monica-run monica-module
-# the AMEI modules are a plugin library (plugins/amei, plan-module-plugins.md),
+# the AMEI modules are a plugin library (plugins/amei, docs/module-plugins.md),
 # for monica-run and monica-module alike
 python tools/odinw.py build-plugin amei
 LIB=.so

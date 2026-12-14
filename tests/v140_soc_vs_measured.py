@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Simulated topsoil SOC of the Muencheberg V140 suite against the measured
-values, for one or more result directories written by ../monica/tests/run.py.
+values, for one or more result directories written by tests/run.py.
 
-    pixi run python tests/v140_soc_vs_measured.py ../build/phase-i/off ../build/phase-i/on
+    pixi run python tests/v140_soc_vs_measured.py build/suites-off build/suites-on
 
-For model changes that can't be checked by comparing outputs exactly (plan
-phase I): besides how far a change moves the results (../monica/tests/
-deviation.py), whether it moves them towards or away from the measurements.
+For model changes that can't be checked by comparing outputs exactly: besides
+how far a change moves the results (tests/deviation.py), whether it moves them
+towards or away from the measurements.
 SOC is the measured quantity the suite carries; the N cycle reaches it through
 immobilisation, which limits decomposition when mineral N is short.
 
@@ -28,8 +28,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-ODIN = Path(__file__).resolve().parent.parent
-MONICA_TESTS = ODIN.parent / "monica" / "tests"
+TESTS = Path(__file__).resolve().parent  # run.py, compare.py and run.py's cache
 
 
 def read_measured(suite: Path) -> dict[int, list[tuple[str, int, float]]]:
@@ -83,12 +82,12 @@ def stats(pairs: list[tuple[float, float]]) -> str:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("runs", nargs="+", type=Path, help="result directories of tests/run.py")
-    p.add_argument("--suite", type=Path, default=MONICA_TESTS / ".suites" / "muencheberg_v140",
+    p.add_argument("--suite", type=Path, default=TESTS / ".suites" / "muencheberg_v140",
                    help="the muencheberg_v140 checkout (default: run.py's cache)")
     a = p.parse_args()
 
-    sys.path.insert(0, str(MONICA_TESTS))
-    from compare import read_sections  # noqa: E402  (../monica/tests/compare.py)
+    sys.path.insert(0, str(TESTS))
+    from compare import read_sections  # noqa: E402  (tests/compare.py)
 
     measured = read_measured(a.suite)
     print("SOC 0-30 cm, simulated - measured, in % SOC (measured mean "

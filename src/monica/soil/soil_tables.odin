@@ -1,16 +1,14 @@
-// Port of the three JSON-table readers in src/soil/soil.cpp: CapillaryRiseRates
+// Port of the three JSON-table readers in soil/soil.cpp (C++ MONICA 3): CapillaryRiseRates
 // (public), and the two anonymous-namespace (file-local in the C++) readers
 // readPrincipalSoilCharacteristicData / readSoilCharacteristicModifier.
 //
 // The C++ tries a `.sercapnp` (binary Cap'n Proto) file first, falling back to
-// `.json` (decoded via capnp::JsonCodec) only if that's missing. Per
-// plan-odin.md phase 3 scope, only the `.json` path is ported - `.sercapnp` is
-// ignored entirely, matching the rest of this port's Cap'n Proto quarantine.
+// `.json` (decoded via capnp::JsonCodec) only if that's missing. Only the
+// `.json` path is ported - `.sercapnp` is ignored entirely.
 //
 // Each reader caches its parsed table in a function-local static, matching the
 // C++'s `static bool initialized` + `static map<...> m` pattern (the C++ also
-// takes a mutex; not reproduced, this CLI is single-threaded - the RPC/server
-// mains that made the mutex necessary are out of scope, see plan-odin.md §7).
+// takes a mutex; not reproduced - monica-run is single-threaded).
 package soil
 
 import "core:os"

@@ -4,7 +4,7 @@ unpack and run, on Linux (x86-64, glibc 2.28+) and Windows (x64).
 
     pixi run capnp-shim-static          # once: the static shim + libzmq
     pixi run build-standalone              # the binaries, standalone
-    python tools/package.py --version 3.7.0 --parameters ../../monica-parameters
+    pixi run package --version <version> --parameters monica-parameters
 
 writes build/dist/monica_<platform>_<version>/ and its .zip. --check runs
 the examples in it afterwards (what CI does).

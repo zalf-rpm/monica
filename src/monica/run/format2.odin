@@ -1,4 +1,4 @@
-// Format 2 (plan-format2.md): a document -> the env MONICA runs.
+// Format 2 (docs/format2/README.md): a document -> the env MONICA runs.
 //
 // The env is the same document, resolved: sections from their files, every
 // parameter set an object (its include read, its override applied), library

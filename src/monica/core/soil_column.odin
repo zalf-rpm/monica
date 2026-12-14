@@ -1,14 +1,12 @@
-// Port of the construction-time half of src/core/soilcolumn.{h,cpp}:
+// Port of soilcolumn.{h,cpp} of the C++ MONICA 3:
 // AOM_Properties, SoilLayer, SoilColumn, makeSoilLayer, makeSoilColumn (the
 // Soil::SoilPMs overload; the Cap'n Proto Reader overload is dropped, like
 // every capnp deserialize/serialize in this port), the soillayer:: resolved
 // getters, and the handful of soilcolumn:: getters that don't depend on a
-// running CropModule/worksteps.
-//
-// Phase 6 checkpoint 1 adds the rest of soilcolumn.h's declared surface -
-// applyMineralFertiliser*, applyIrrigation*, applyTillage, the delayed-N-min
-// machinery, clearTopDressingParams, deleteAOMPool - now that a live
-// MonicaModel exists to call them. The C++'s `cropModule` field and
+// running CropModule/worksteps; further below the mutators the worksteps
+// and MonicaModel call - applyMineralFertiliser*, applyIrrigation*,
+// applyTillage, the delayed-N-min machinery, clearTopDressingParams,
+// deleteAOMPool. The C++'s `cropModule` field and
 // putCrop/removeCrop are not ported: the soil reads the crop through
 // Crop_To_Soil and Irrigation_Crop_Window (crop_to_soil.odin).
 package core
@@ -174,7 +172,7 @@ soil_moisture_pf :: proc(sl: ^Soil_Layer) -> f64 {
 	} else {
 		// cr_math, not core:math or libc: this nested pow(pow(...)-1,...) chain
 		// is where the port first diverged from the C++ (last 2 ULP on the
-		// Hohenfinow2 fixture, phase 3) - core:math and each platform's libm
+		// Hohenfinow2 fixture) - core:math and each platform's libm
 		// round differently. cr_math is correctly rounded, and the C++ calls
 		// the same library. See CONVENTIONS.md §1.
 		matric_head =
@@ -273,10 +271,8 @@ make_default_soil_column :: proc(allocator := context.allocator) -> Soil_Column 
 // C++: kj::Own<SoilColumn> monica::makeSoilColumn(double layerThickness,
 //        double maxMineralisationDepth, const Soil::SoilPMs& soilParams)
 //
-// Returns by value rather than a heap-owned pointer (kj::Own<T> -> per
-// CONVENTIONS prep 3 this would be std::unique_ptr<T>): nothing yet holds a
-// back-pointer into a SoilColumn from elsewhere (that starts in phase 6, when
-// MonicaModel's submodules are wired up - see plan-odin.md's ownership note).
+// Returns by value rather than a heap-owned pointer (kj::Own<T>); the
+// caller (make_monica_model) stores it in Monica_Model, which owns it.
 make_soil_column :: proc(
 	layer_thickness: f64,
 	max_mineralisation_depth: f64,
@@ -363,7 +359,7 @@ sum_soil_temperature :: proc(sc: ^Soil_Column, layers: int) -> f64 {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 6 checkpoint 1: workstep/orchestration-facing SoilColumn mutators.
+// Workstep/orchestration-facing SoilColumn mutators.
 // ---------------------------------------------------------------------------
 
 // C++: void monica::soilcolumn::clearTopDressingParams(SoilColumn*)
@@ -419,9 +415,10 @@ apply_mineral_fertiliser :: proc(
 // Parameter order (..., min, max, ...) and conditions as in the original C++
 // (SoilColumn::applyMineralFertiliserViaNMinMethod): below the minimum -> no
 // fertilisation; above the maximum -> apply the maximum, the rest later as
-// top dressing. The converted C++ this was ported from had min and max
-// swapped in both conditions (commit d740453), so it never fertilised less
-// than the maximum and capped everything at the minimum - fixed in both.
+// top dressing. The C-style refactoring of the C++ this was ported from had
+// min and max swapped in both conditions (commit d740453), so it
+// never fertilised less than the maximum and capped everything at the
+// minimum.
 apply_mineral_fertiliser_via_n_min_method :: proc(
 	sc: ^Soil_Column,
 	fertiliser_partition: p.Mineral_Fertilizer_Parameters,

@@ -1,4 +1,4 @@
-// The reference of format 2's parameters (plan-format2.md, step 4): every
+// The reference of format 2's parameters (docs/format2/README.md, step 4): every
 // parameter set, every name with its value, unit and old names, and where
 // the set stands in a document. Written from the same tables as the reader
 // and the JSON Schema (monica/names, format2_check.odin), so it can't say

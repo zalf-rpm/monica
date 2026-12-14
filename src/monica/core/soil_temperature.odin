@@ -7,18 +7,10 @@
 //   - calcSoilSurfaceTemperature: monica.currentCropModule ? ->vc_SoilCoverage : 0.0,
 //     monica.soilMoisture->snowComponent->vm_SnowDepth,
 //     monica.soilMoisture->frostComponent->vm_TemperatureUnderSnow
-// MonicaModel (phase 6) and CropModule (phase 5) don't exist yet, and SoilMoisture
-// is a phase-4 sibling not yet ported either. Rather than invent a placeholder
-// MonicaModel now - the plan flags that ownership/back-pointer layout as a
-// decision every later phase copies, "wrong choice = rewrite" - these three
-// values are threaded as explicit parameters instead, the same move checkpoint
-// 3a made for pathToSoilDir ("needed only at merge time... keeps merge
-// self-contained and testable without a side-channel setup step"). Phase 6's
-// real orchestration call site becomes a mechanical
-// `soiltemperature.step(st, tmin, tmax, globrad, model.currentCropModule != nil
-// ? model.currentCropModule.vc_SoilCoverage : 0, model.soilMoisture.snowComponent
-// .vm_SnowDepth, model.soilMoisture.frostComponent.vm_TemperatureUnderSnow)` -
-// not a redesign.
+// These three values are explicit parameters instead (the caller,
+// monica_model_general_step, passes the crop's soil coverage or 0, the snow
+// depth and the temperature under snow), which keeps the module free of a
+// MonicaModel back-pointer and testable on its own.
 package core
 
 import p "../params"
@@ -66,9 +58,8 @@ soil_temperature_layer_at :: proc(st: ^Soil_Temperature, i: int) -> ^Soil_Layer 
 //        const SoilTemperatureModuleParameters&)
 //
 // Takes soil_column/p_time_step directly instead of a MonicaModel& - see the
-// package comment. Returns by value rather than a heap-owned pointer, matching
-// make_soil_column's precedent (phase 6 is when back-pointers into this start
-// mattering).
+// package comment. Returns by value rather than a heap-owned pointer, like
+// make_soil_column.
 make_soil_temperature :: proc(
 	soil_column: ^Soil_Column,
 	params: p.Soil_Temperature_Module_Parameters,
@@ -202,7 +193,7 @@ make_soil_temperature :: proc(
 // C++: void monica::soiltemperature::step(SoilTemperature*, double tmin, double
 //        tmax, double globrad)
 //
-// Named soil_temperature_step, not step: this package mirrors src/core/ (one
+// Named soil_temperature_step, not step: this package mirrors the C++ src/core/ (one
 // Odin package per C++ *directory*, not per C++ *namespace* - see
 // CONVENTIONS.md §2), so soiltemperature::step and soilmoisture::step would
 // otherwise collide. soil_coverage/snow_depth/temperature_under_snow stand in

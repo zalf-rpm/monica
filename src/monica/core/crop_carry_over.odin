@@ -1,7 +1,7 @@
 package core
 
 // The crop's previous-day values (architecture.md section 8,
-// plan-component-interfaces.md phase B).
+// docs/component-interfaces.md phase B).
 //
 // Within crop_module_step, some parts read a value that another part only
 // computes later in the step - so they get yesterday's value. In place, that

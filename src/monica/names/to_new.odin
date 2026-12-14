@@ -54,7 +54,7 @@ new_name_of :: proc(kind: Names_Kind, key: string) -> (string, bool) {
 // objects are renamed by the merge that reads them). An object without old
 // names is returned as it is. Both names in one object: the new name's value.
 //
-// Until every input is format 2 (plan-format2.md), this is how the merges,
+// Until every input is format 2 (docs/format2/README.md), this is how the merges,
 // which read the new names, read the old files and requests.
 to_new :: proc(kind: Names_Kind, j: jx.Value, allocator := context.allocator) -> jx.Value {
 	o, is_obj := j.(jx.Object)

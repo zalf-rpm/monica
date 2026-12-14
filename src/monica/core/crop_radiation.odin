@@ -1,6 +1,6 @@
 package core
 
-// Radiation and day length for the crop (plan-component-interfaces.md D1): a
+// Radiation and day length for the crop (docs/component-interfaces.md D1): a
 // pure function of the day, the latitude and the weather. State:
 // Crop_Radiation (embedded in Crop_Module), today's values.
 
@@ -21,7 +21,7 @@ Crop_Radiation :: struct {
 	global_radiation:           f64 `unit:"MJ m-2"`,
 }
 
-// What crop_radiation needs (plan-component-interfaces.md D1).
+// What crop_radiation needs (docs/component-interfaces.md D1).
 Radiation_In :: struct {
 	julian_day:       f64 `unit:"d"`,
 	latitude:         f64 `unit:"°" src:"site"`,

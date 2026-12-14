@@ -4,9 +4,7 @@
 //
 // Fully self-contained - confirmed by reading the whole header: every
 // function takes plain struct/scalar parameters, nothing here touches
-// CropModule or MonicaModel. That makes this (along with O3-impact,
-// voc-guenther, voc-jjv) a natural first phase-5 checkpoint, before the
-// ~5,500-line crop-module.cpp itself, which calls into this.
+// CropModule or MonicaModel; crop-module.cpp calls into it.
 //
 // C++'s file-scope `std::map<FvCB_Model_Consts, double> c_bernacchi/
 // deltaH_bernacchi` (7 entries each, populated once at static-init time and

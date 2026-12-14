@@ -1,6 +1,6 @@
 // reflectpath on an enumerated array (support/reflectpath): a segment naming
 // an enum value is a fixed index - what climate_data.#last.tavg reads since a
-// day's climate data is [ACD]f64 (PERFORMANCE.md O5).
+// day's climate data is [ACD]f64 (docs/performance.md O5).
 package tests
 
 import "core:testing"

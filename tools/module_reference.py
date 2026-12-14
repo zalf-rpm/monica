@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a Crop2ML package's generated *Python* code on a monica-module input.
 
-The reference for cmd/monica-module (plan-crop2ml-modules.md, phase 2): the
+The reference for cmd/monica-module (docs/crop2ml-modules.md, phase 2): the
 same input file, the same mapping to the module's variables as the Odin
 binding (monica/modules/soil_temperature/<module>.odin), and the same CSV
 format, so the two outputs can be compared number by number.
@@ -443,7 +443,7 @@ def run(module, input_path, out_path):
 def dynamic(in_path, out_path):
     """A copy of a monica-module input whose days exercise what a bare-soil
     from-sim input doesn't: a crop (cover, biomass, height, LAI), snow (on 10
-    of every 30 days, as tests/soil_temperature_ref does), ET0, evaporation,
+    of every 30 days), ET0, evaporation,
     irrigation, and soil moisture changing between the wilting point and
     field capacity. Deterministic."""
     in_path, out_path = Path(in_path), Path(out_path)

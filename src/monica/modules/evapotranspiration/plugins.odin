@@ -1,5 +1,5 @@
 // Evapotranspiration modules from plugin libraries (../plugin,
-// plan-module-plugins.md).
+// docs/module-plugins.md).
 //
 // MONICA's side: find_module falls back to the loaded plugins' modules of this
 // process, as a Module_Entry whose procedures call the plugin's; make_module

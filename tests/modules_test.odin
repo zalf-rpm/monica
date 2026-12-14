@@ -1,6 +1,6 @@
 // The module tables (monica/modules/<process>): a module is its binding package
 // with a Module_Entry, registered by core/builtin_modules.odin (R3,
-// plan-crop2ml-modules.md phase 6, plan-module-plugins.md).
+// docs/crop2ml-modules.md phase 6, docs/module-plugins.md).
 // The rows carry the procedures MONICA calls, so a row with a forgotten
 // procedure, a missing row or one copied with another module's type would
 // only show at run time. These tests show it here.
@@ -58,7 +58,7 @@ test_evapotranspiration_module_table :: proc(t: ^testing.T) {
 	})
 }
 
-// The layout hash plugins are checked with (plan-module-plugins.md): stable,
+// The layout hash plugins are checked with (docs/module-plugins.md): stable,
 // different for the two processes' interfaces, and changed by a renamed or
 // moved field or another field type.
 @(test)

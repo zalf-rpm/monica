@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# `odin check` every test driver directory (tests/*_ref and other mains) and
-# the command packages that aren't part of `pixi run build`, so a changed
-# signature can't silently break a driver. Reports failures only.
+# `odin check` every test driver directory (a directory of .odin files under
+# tests/; there is none at the moment) and the command packages
+# monica-run and monica-module, so a changed signature can't silently break
+# one. Reports failures only.
 #
 #   pixi run bash tests/compile_drivers.sh        (from the repository root)
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

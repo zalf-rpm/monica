@@ -1,5 +1,5 @@
 // The env MONICA runs is a resolved format 2 document (format2.odin,
-// plan-format2.md): env_merge reads it. Today's env - what
+// docs/format2/README.md): env_merge reads it. Today's env - what
 // create_env_json_from_json_objects makes and the zmq/capnp clients send
 // ("type": "Env") - is converted to it first.
 package run

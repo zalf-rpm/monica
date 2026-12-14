@@ -1,6 +1,6 @@
 package core
 
-// The root system (plan-component-interfaces.md E1; architecture.md section
+// The root system (docs/component-interfaces.md E1; architecture.md section
 // 5): rooting depth and zone, root biomass, length, density and diameter.
 // Cut out of the C++ fcCropDryMatter, which computed it after growth. State:
 // Crop_Root_System (embedded in Crop_Module).
@@ -174,7 +174,7 @@ root_system_step :: proc(
 		input.soil_layers,
 		allocator,
 	)
-	defer delete(root_density_factor) // daily (PERFORMANCE.md O3)
+	defer delete(root_density_factor) // daily (docs/performance.md O3)
 
 	// calculate the distribution of dead root biomass (for later addition
 	// into AOM pools in soil-organic)

@@ -1,29 +1,20 @@
-// Phase 6 checkpoint 2: src/run/workstep.h/.cpp (the WorkstepType tag, the
+// Port of run/workstep.{h,cpp} of the C++ MONICA 3 (the WorkstepType tag, the
 // WorkstepData tagged union, the Workstep struct, the common/central-dispatch
 // functions) plus every concrete workstep's own payload + merge/apply/
-// condition/reinit, normally spread across src/worksteps/*.{h,cpp} - kept in
+// condition/reinit, spread across the C++'s src/worksteps/*.{h,cpp} - kept in
 // one file here since Odin's `union` (the direct translation of
 // std::variant) requires every member's full type to exist at the point the
 // union itself is declared, unlike C++ where each payload struct/its
 // functions can live in separate translation units compiled independently.
 //
-// Dropped, per plan-odin.md's "Explicitly dropped" table: SaveMonicaState
-// (Cap'n Proto).
+// Not ported: SaveMonicaState (it needs Cap'n Proto).
 //
-// SetValue was also dropped here in phase 6 (needed OId/buildOutputTable/
-// the Spec expression evaluator, none of which existed yet) but is ported
-// now that phase 7 built all three - see Set_Value_Data below and
-// set_value_merge/set_value_apply/make_set_value_workstep in worksteps.odin.
-// sim-min.json's crop-min.json rotation still doesn't use it, so it has no
-// oracle coverage of its own; ported for completeness now that nothing
-// blocks it, translated as literally as everything else in this file.
+// SetValue: see Set_Value_Data below and set_value_merge/set_value_apply/
+// make_set_value_workstep in worksteps.odin.
 //
-// to_json is not ported for any workstep in this checkpoint: its only real
-// callers are cultivation-method::to_json/toString (CLI workflow dumps) and
-// env round-tripping, neither exercised by this port's regression fixture
-// (a single sim-min.json run) - "port on demand" once phase 7 or a workflow-
-// dump feature actually needs it, the same call already made for
-// getRawProteinConcentration and other build-output.cpp-only surface.
+// to_json is not ported for any workstep: its only real callers are
+// cultivation-method::to_json/toString (CLI workflow dumps) and env
+// round-tripping - "port on demand" once a workflow-dump feature needs it.
 //
 // Debug logging (Tools::debug()) is dropped throughout, matching every
 // other file in this port.
@@ -734,7 +725,7 @@ workstep_record_daily :: proc(ws: ^Workstep, model: ^core.Monica_Model, allocato
 // C++: WSPtr monica::makeWorkstep(json11::Json)
 //
 // Returns nil on an unrecognised/dropped type, matching the C++ empty
-// WSPtr{} return - the caller (cultivation_method.odin, checkpoint 5) skips
+// WSPtr{} return - the caller (cultivation_method.odin) skips
 // nil worksteps the same way cultivation-method.cpp's `if (!ws) continue;`
 // does.
 make_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep {

@@ -12,7 +12,7 @@
 //     transparent there (JsonInt::number_value widens, JsonDouble::int_value
 //     truncates), so every accessor here MUST accept both variants. This is the
 //     single biggest silent-regression risk in the port - see CONVENTIONS §1.
-//  3. json11-compatible `dump`, needed for the phase 1 env_to_json oracle.
+//  3. json11-compatible `dump` (the servers' JSON replies match the C++'s).
 //
 // Memory: parse into an arena and never free individual values (CONVENTIONS §3).
 package jsonx
@@ -109,7 +109,7 @@ read_and_parse_json_file :: proc(path: string, allocator := context.allocator) -
 		return res
 	}
 	// the text is in `allocator` already: no second copy. A .json file is
-	// strict JSON, comments and the like are for .jsonc (plan-format2.md).
+	// strict JSON, comments and the like are for .jsonc (docs/format2/README.md).
 	strict := strings.has_suffix(strings.to_lower(fixed, context.temp_allocator), ".json")
 	return parse(string(data), fixed, allocator, copy_text = false, strict = strict)
 }
@@ -284,8 +284,7 @@ string_value_of :: proc(v: Value) -> string {
 // dump - C++: void Json::dump(string& out) const
 // ---------------------------------------------------------------------------
 
-// Reproduces json11's serialisation exactly, which is what makes the phase 1
-// env_to_json diff possible:
+// Reproduces json11's serialisation exactly:
 //   - doubles via "%.17g", non-finite -> null
 //   - ints via "%d"
 //   - array separator ", ", object "key": value with ", "
@@ -306,7 +305,7 @@ dump_to :: proc(b: ^strings.Builder, v: Value) {
 // The key orders of the objects written so far, as (keys in the object's
 // order, the sorting permutation): an output's rows (obj-outputs) and its
 // output ids are many objects built with the same keys in the same order, so
-// the sort is done once instead of once per object (PERFORMANCE.md).
+// the sort is done once instead of once per object (docs/performance.md).
 @(private)
 Key_Order_Cache :: struct {
 	lists: [dynamic]Key_Order,

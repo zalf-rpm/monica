@@ -1,15 +1,14 @@
-"""The runs of kc-evaporation-options.md (repo root): the FAO-56 dual Kc's
+"""The runs of docs/kc-evaporation-options.md: the FAO-56 dual Kc's
 switches (use_dual_kc_without_crop, use_texture_kr, use_hermes_reducer_with_dual_kc) on
 Hohenfinow2, 1991-1997, three topsoil textures, ten scenarios - writes the
 documents, runs monica-run on them and prints the tables (Markdown).
 
-The documents are format2/hohenfinow2.jsonc with other output events, all
+The documents are docs/format2/hohenfinow2.jsonc with other output events, all
 horizons' KA5 class changed, the evapotranspiration method and the soil
 moisture switches set. D0bug (the dual Kc with the KA5 REW bug) needs a
 monica-run from before the fix (before 67f60aac); without --bug-exe it is left
 out.
 
-    cd odin
     MONICA_PARAMETERS=/path/to/monica-parameters \\
       pixi run python tools/kc_evaporation_options.py --out /tmp/kc-runs
     # only the tables again, from earlier runs:
@@ -23,9 +22,8 @@ import re
 import subprocess
 import sys
 
-ODIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = os.path.dirname(ODIN)
-EXAMPLE = os.path.join(ODIN, "format2", "hohenfinow2.jsonc")
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXAMPLE = os.path.join(REPO, "docs", "format2", "hohenfinow2.jsonc")
 
 SOILS = {"Sl2": "sandy loam", "Ut3": "silt", "Lt3": "clay loam"}
 
@@ -61,7 +59,7 @@ def document(soil, method, switches, out_file):
     start = next(i for i, l in enumerate(lines) if '"events": [' in l)
     end = next(i for i in range(start + 1, len(lines)) if lines[i] == "    ]")
     text = "\n".join(lines[: start + 1]) + "\n" + EVENTS + "\n".join(lines[end:])
-    climate = os.path.join(REPO, "installer", "Hohenfinow2", "climate.csv")
+    climate = os.path.join(REPO, "examples", "Hohenfinow2", "climate.csv")
     text = text.replace('"../../examples/Hohenfinow2/climate.csv"', f'"{climate}"')
     text = text.replace('"ka5_texture_class": "Sl2"', f'"ka5_texture_class": "{soil}"')
     text = text.replace('"file": "./sim-out.csv"', f'"file": "./{out_file}"')
@@ -101,7 +99,7 @@ def table(out, soil, scenarios):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", required=True, help="directory for the documents and outputs")
-    ap.add_argument("--exe", default=os.path.join(ODIN, "build", "monica-run"))
+    ap.add_argument("--exe", default=os.path.join(REPO, "build", "monica-run"))
     ap.add_argument("--bug-exe", help="a monica-run with the KA5 REW bug, for D0bug")
     ap.add_argument("--no-run", action="store_true", help="only the tables, from earlier runs")
     args = ap.parse_args()

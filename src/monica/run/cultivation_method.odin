@@ -1,9 +1,8 @@
-// Phase 6 checkpoint 5: src/run/cultivation-method.h/.cpp.
+// Port of run/cultivation-method.{h,cpp} of the C++ MONICA 3.
 //
-// to_json/toString are not ported, matching workstep.odin's own to_json
-// deferral (toString's only non-trivial content is workstep::to_json output
-// anyway) - "port on demand" once a workflow-dump feature or phase 7 needs
-// it; this port's regression fixture never calls either.
+// to_json/toString are not ported, like workstep.odin's to_json (toString's
+// only non-trivial content is workstep::to_json output anyway) - "port on
+// demand" once a workflow-dump feature needs it.
 package run
 
 import core "../core"

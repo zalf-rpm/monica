@@ -1,4 +1,4 @@
-// Evapotranspiration as a swappable process (plan-crop2ml-modules.md, phase
+// Evapotranspiration as a swappable process (docs/crop2ml-modules.md, phase
 // 5). No C++ counterpart in master; the C++ AMEI branch replaced
 // SoilMoisture::fm_Evapotranspiration by a module (soilmoisture.cpp, "if
 // (evapotranspiration) evapotranspiration->run();").

@@ -1,6 +1,6 @@
 package core
 
-// VOC emissions as a component (plan-component-interfaces.md E2): cut out of
+// VOC emissions as a component (docs/component-interfaces.md E2): cut out of
 // fc_crop_photosynthesis's hourly loop. Nothing in the crop reads the
 // emissions - they are only reported - so they are computed after the loop,
 // from the day's 24 hours. State: Crop_Voc (embedded in Crop_Module): the

@@ -1,4 +1,4 @@
-// Output values stored as columns (PERFORMANCE.md O4): one Column per output
+// Output values stored as columns (docs/performance.md O4): one Column per output
 // id and section, instead of one jx.Value (a 48-byte union, plus an array
 // allocated per day for layer outputs) per value.
 //

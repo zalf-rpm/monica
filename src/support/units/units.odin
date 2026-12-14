@@ -1,6 +1,6 @@
 // Units as MONICA's `unit` tags write them ("kgN ha-1", "°C d", "m3 m-3",
 // "0-1") and as a user may write them in a [value, "unit"] pair ("kg N/ha",
-// "%", "cm", "t ha-1"): parsed, compared, converted (plan-format2.md, Rules:
+// "%", "cm", "t ha-1"): parsed, compared, converted (docs/format2/README.md, Rules:
 // "a unit that doesn't fit the parameter is an error, a convertible one is
 // converted").
 //

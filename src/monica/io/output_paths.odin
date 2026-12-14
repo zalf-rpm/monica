@@ -1,6 +1,7 @@
 // The reflection tier of the output table: an OId that names a *path* into
-// MonicaModel (or a derived value, derived.odin) - every output is one now.
-// See plan-reflective-outputs.md §§2.3-2.5.
+// MonicaModel (or a derived value, derived.odin) - every output is one.
+// The user's side: docs/how-to-use.md, "Getting the results out" and "Output
+// names"; the rules for adding one: docs/CONVENTIONS.md §9.
 //
 // Three things live here:
 //   - builtin_output_definitions, outputs.jsonc: MONICA 3's output names as
@@ -51,9 +52,9 @@ Alias_Entry :: struct {
 // not a row that is right.
 BUILTIN_OUTPUTS_JSONC :: #load("outputs.jsonc", string)
 
-// NOT aliased, deliberately - the computed tier (plan-reflective-outputs.md
-// §1). A path cannot express any of these, and faking one would be a silently
-// wrong column rather than a missing one:
+// Not plain paths, deliberately - these are derived values (derived.odin),
+// calcs or "missing" rules in outputs.jsonc. A plain path cannot express any
+// of them, and faking one would be a silently wrong column:
 //
 //   Date/DOY/Month/Year/days-since-start
 //                 Date's year()/month()/dayOfYear()/toIsoDateString() are

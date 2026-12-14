@@ -1,5 +1,5 @@
 // Today's sim.json, crop.json and site.json -> one format 2 document
-// (plan-format2.md, "Old formats: the converter"). monica-run --convert
+// (docs/format2/README.md, "Old formats: the converter"). monica-run --convert
 // writes it; MONICA runs today's files and env requests through it
 // (env_format2.odin), so running the result gives the same output as the old
 // files (the suite checks it, tests/format2_suite.sh).

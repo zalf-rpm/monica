@@ -1,11 +1,11 @@
-// Phase 7 checkpoint 5: src/run/monica-run-main.cpp - the monica-run CLI.
+// The monica-run CLI, ported from run/monica-run-main.cpp of the C++
+// MONICA 3.
 //
-// Dropped entirely, all "port on demand" / out of this port's scope (see
-// plan-odin.md's "Explicitly dropped" table and run_monica.odin's own header
-// comment): Cap'n Proto/ZeroMQ RPC (kj::setupAsyncIo, ConnectionManager,
-// sturdy-ref soil-profile/climate-timeseries/intercropping connections -
-// -icrsr/-icwsr and the whole "check if there were sturdy refs to
-// time-series" block), Intercropping (isIC/isAsyncIC, the entire `output2`
+// Not ported (see also run_monica.odin's header comment): Cap'n
+// Proto/ZeroMQ RPC (kj::setupAsyncIo, ConnectionManager, sturdy-ref
+// soil-profile/climate-timeseries/intercropping connections - -icrsr/-icwsr
+// and the whole "check if there were sturdy refs to time-series" block),
+// Intercropping (needs Cap'n Proto RPC; isIC/isAsyncIC, the entire `output2`
 // half, -o2/--path-to-output-file2), and the getCapillaryRiseRate closure
 // wiring (already baked directly into soil_moisture.odin's
 // read_capillary_rise_rates, no per-run wiring needed - same "closure
@@ -55,7 +55,7 @@ print_help :: proc() {
 	fmt.println(" -s   | --path-to-site FILE (default: ./site.json) ... path to site.json file")
 	fmt.println(" -w   | --path-to-climate FILE (default: ./climate.csv) ... path to climate.csv")
 	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
-	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (plan-format2.md) to FILE and stop")
+	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (docs/format2/README.md) to FILE and stop")
 	fmt.println("      --schema FILE ... write the JSON Schema of format 2 (for editors) to FILE and stop")
 	fmt.println("      --reference FILE ... write the reference of format 2's parameters (Markdown) to FILE and stop")
 	fmt.println("      --convert-parameters DIR ... convert the parameter sets of a monica-parameters directory (crops, crop-residues, fertilisers, general) to format 2's names, in place, and stop")
@@ -212,7 +212,7 @@ main :: proc() {
 		return
 	}
 
-	// the env MONICA runs: the resolved format 2 document (plan-format2.md)
+	// the env MONICA runs: the resolved format 2 document (docs/format2/README.md)
 	cli := Cli_Overrides{start_date, end_date, debug_set, debug, path_to_output, crop, site, climate}
 	doc: jx.Value
 	doc_errs: tl.Errors

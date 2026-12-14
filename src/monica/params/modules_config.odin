@@ -1,5 +1,5 @@
 // sim.json's "Modules" section: which implementation runs a process
-// (plan-crop2ml-modules.md §1.4). No C++ counterpart - the C++ AMEI branch
+// (docs/crop2ml-modules.md §1.4). No C++ counterpart - the C++ AMEI branch
 // selected its modules through an if/else chain on customData instead.
 //
 //   "Modules": {
@@ -10,7 +10,7 @@
 //     "Plugins": ["build/plugins/libx.so"]
 //   }
 //
-// "Plugins": shared libraries with more modules (plan-module-plugins.md),
+// "Plugins": shared libraries with more modules (docs/module-plugins.md),
 // loaded before the names are checked; paths relative to the working
 // directory, ${VAR}s replaced, without an extension the platform's (.so,
 // .dll) added.

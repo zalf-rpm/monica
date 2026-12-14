@@ -6,7 +6,7 @@
 //
 // Generated once from the merges (while they read the old names), maintained
 // by hand since; tools/check_format2_names.py (run by `pixi run test`) checks
-// that every key a merge reads is here. plan-format2.md, "Names".
+// that every key a merge reads is here. docs/format2/README.md, "Names".
 package names
 
 Names_Kind :: enum u8 {
@@ -1028,7 +1028,7 @@ names_of :: proc(kind: Names_Kind) -> []Name {
 }
 
 // Old names whose true/false means the opposite of the new name's (a negative
-// name turned around: plan-booleans.md) - to_new, the converter and format 2's
+// name turned around, docs/CONVENTIONS.md §2) - to_new, the converter and format 2's
 // reader invert their value
 @(rodata)
 OLD_NAMES_INVERTED := [?]struct {

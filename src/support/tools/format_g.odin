@@ -1,4 +1,4 @@
-// %g number formatting without arbitrary-precision decimals (PERFORMANCE.md):
+// %g number formatting without arbitrary-precision decimals (docs/performance.md):
 // the string assembly shared by the CSV's %.6g (monica/io/number_format.odin)
 // and the JSON's %.17g (support/jsonx, json11's dump), and an exact %.17g for
 // most doubles.

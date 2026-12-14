@@ -19,12 +19,12 @@
 // outputs over 2,500 days resolves ~10^6 times; a name scan in there is
 // ~10^6 string comparisons for a value that never changes.
 //
-// Path syntax (see plan-reflective-outputs.md §2.2):
+// Path syntax (for output columns see also docs/how-to-use.md, "Getting the
+// results out"):
 //
 //   a.b.c              struct field traversal
 //   layers.3.field     fixed index into a fixed array / slice / dynamic array
-//   layers[3].field    ... same thing; both spellings accepted so that
-//                      trace.odin's output paths are valid output specs
+//   layers[3].field    ... same thing; both spellings accepted
 //   layers.field       the array is left unindexed - the OPEN dimension,
 //                      driven by the caller (OId.fromLayer..toLayer)
 //   ...field.#len      length of an array/slice/dynamic array
@@ -50,8 +50,7 @@
 //   - at most one OPEN dimension per path (write_output flattens one level)
 //   - a map may NOT be the open dimension: Odin's map iteration order is
 //     unstable, so "all keys" would emit CSV columns in a nondeterministic
-//     order. Keyed access only - the same reason trace.odin refuses to walk
-//     maps.
+//     order. Keyed access only.
 //   - #len must be the last segment.
 //
 // Foreign types: a type registered with register_foreign (MONICA's modules,
@@ -869,7 +868,7 @@ write_f64_at :: proc(plan: ^Path_Plan, root: any, v: f64, open_index := 0) -> bo
 
 // A linear scan equivalent of the MAP_KEY step. This is NOT on the daily
 // path - it exists as the cross-check the hashed lookup is tested against
-// (plan-reflective-outputs.md §5), and as a diagnostic when a key that
+// (tests/reflectpath_test.odin), and as a diagnostic when a key that
 // obviously exists fails to resolve.
 map_lookup_scan :: proc(m: any, key: any) -> (out: any, ok: bool) {
 	it := 0
@@ -1088,9 +1087,7 @@ encode_map_key :: proc(
 	return nil, .UNSUPPORTED_KEY_TYPE
 }
 
-// Splits "a.b[3].c" into ["a", "b", "3", "c"]. Accepting both `[3]` and `.3`
-// is what makes a trace.odin path a valid output spec: diff the trace, paste
-// the diverging path straight into sim.json.
+// Splits "a.b[3].c" into ["a", "b", "3", "c"]; `[3]` and `.3` are the same.
 @(private)
 split_path :: proc(
 	path: string,

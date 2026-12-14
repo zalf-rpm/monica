@@ -1,6 +1,6 @@
 // Port of mas_cpp_misc/climate/climate-file-io.{h,cpp}.
 //
-// The reader goes once over the file's bytes (PERFORMANCE.md): the header
+// The reader goes once over the file's bytes (docs/performance.md): the header
 // becomes a plan per column (what it is, which element it fills, how its
 // values are converted), and each data line is cut into fields in place -
 // slices of the file, nothing allocated per line - which are parsed with the
@@ -49,8 +49,8 @@ import "core:strings"
 
 // C++: std::map<Climate::ACD, std::function<double(double)>> CSVViaHeaderOptions::convertFn
 //
-// Per plan-odin.md phase 2 ("Watch for") and CONVENTIONS §... (std::function is
-// not ported): the same enum+apply treatment jsonx.Transform already uses.
+// std::function is not ported: the same enum+apply treatment jsonx.Transform
+// uses.
 Convert_Op :: enum {
 	NONE,
 	MUL,
@@ -174,7 +174,7 @@ make_csv_via_header_options :: proc() -> Csv_Via_Header_Options {
 // it. Reproduced: this always returns a fresh empty Errors too; errors in the
 // new parts go to o.errors, which the reader reports.
 // The old names of the options (sim.json's "climate.csv-options"), read until
-// every input is format 2 (plan-format2.md); monica/names has MONICA's others.
+// every input is format 2 (docs/format2/README.md); monica/names has MONICA's others.
 @(private = "file")
 CSV_OPTIONS_OLD_NAMES := [?][2]string {
 	{"csv-separator", "separator"},

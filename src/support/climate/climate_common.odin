@@ -160,10 +160,9 @@ name2acd :: proc(allocator := context.allocator) -> map[string]ACD {
 // non-splice branches of mergeClimateData) alias the same underlying storage
 // and a mutation through one is visible through the others. This port uses a
 // plain `[dynamic][dynamic]f64` value field instead - each copy gets its own
-// backing storage. Nothing in phases 1-2 exercises that aliasing (the
-// Hohenfinow2 fixture reads a single climate.csv, never clones or merges a
-// second DataAccessor into it); revisit with the phase 4-6 trace-diff oracle
-// if a later fixture needs genuinely shared mutation semantics.
+// backing storage. The Hohenfinow2 fixture never relies on that aliasing (it
+// reads a single climate.csv, never clones or merges a second DataAccessor
+// into it); revisit if a run needs genuinely shared mutation semantics.
 Data_Accessor :: struct {
 	start_date:        d.Date,
 	end_date:          d.Date,
@@ -259,7 +258,7 @@ data_accessor_data_for_timestep_m :: proc(
 
 // A day's climate data: the C++'s std::map<ACD, double> as an enumerated
 // array plus the set of elements present (a missing one reads as 0, as an
-// absent map key did; PERFORMANCE.md O5).
+// absent map key did; docs/performance.md O5).
 Day :: struct {
 	values:  [ACD]f64,
 	present: bit_set[ACD],

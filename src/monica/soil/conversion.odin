@@ -1,9 +1,9 @@
 // Port of src/soil/conversion.{h,cpp}.
 //
 // humusClass2corg, bulkDensityClass2rawDensity, sandAndClay2lambda,
-// KA5texture2sand and KA5texture2clay were already ported in phase 1b (needed
-// by create-env-from-json-config's reference patterns). Phase 3 adds the last
-// function: sandAndClay2KA5texture (the reverse direction).
+// KA5texture2sand, KA5texture2clay (these five are also used by
+// create-env-from-json-config's reference patterns) and
+// sandAndClay2KA5texture (the reverse direction).
 package soil
 
 import "core:strings"

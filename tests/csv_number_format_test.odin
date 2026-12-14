@@ -1,5 +1,5 @@
 // Numbers in the CSV as C's printf("%.6g") writes them (C++'s default ostream
-// formatting), via strconv instead of fmt (PERFORMANCE.md O4). The fuzz check
+// formatting), via strconv instead of fmt (docs/performance.md O4). The fuzz check
 // against libc and fmt on 14 million values was a one-off; this pins the cases
 // that differ easily: exponent form and digits, trailing zeros, ties at the
 // 7th digit, -0, +Inf as fmt wrote it, and another precision.

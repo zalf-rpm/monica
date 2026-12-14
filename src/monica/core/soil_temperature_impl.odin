@@ -1,4 +1,4 @@
-// Soil temperature as a swappable process (plan-crop2ml-modules.md §1.1, §1.4).
+// Soil temperature as a swappable process (docs/crop2ml-modules.md §1.1, §1.4).
 // No C++ counterpart: MonicaModel holds a SoilTemperature directly there.
 //
 // MonicaModel.soil_temperature holds one of the implementations below, chosen
@@ -246,7 +246,7 @@ soil_temperature_daily :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Modules in MONICA (plan-crop2ml-modules.md §1.4). Integrated: one replaces
+// Modules in MONICA (docs/crop2ml-modules.md §1.4). Integrated: one replaces
 // MONICA's own soil temperature (Soil_Temperature_Impl) and its results go
 // into the soil column. As drivers: they run alongside MONICA's own (or the
 // integrated one), on the same values, and are only reported.

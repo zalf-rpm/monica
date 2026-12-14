@@ -1,4 +1,4 @@
-// The crop components' declared inputs (plan-component-interfaces.md D,
+// The crop components' declared inputs (docs/component-interfaces.md D,
 // CONVENTIONS.md §9b): every number they read has a unit, and every `src` and
 // `lag` tag uses the documented vocabulary.
 package tests

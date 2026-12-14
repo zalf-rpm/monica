@@ -60,7 +60,7 @@ ODIN_ASSETS = {
     "linux": (f"odin-linux-amd64-{ODIN_TAG}.tar.gz", VERSIONS["odin"]["sha256"]["linux"]),
     "win32": (f"odin-windows-amd64-{ODIN_TAG}.zip", VERSIONS["odin"]["sha256"]["win32"]),
 }
-# -o: levels for build and build-plugin (PERFORMANCE.md O1)
+# -o: levels for build and build-plugin (docs/performance.md O1)
 OPT_LEVELS = ("none", "minimal", "size", "speed", "aggressive")
 
 ODIN_URL = "https://github.com/odin-lang/Odin/releases/download/{tag}/{asset}"
@@ -607,7 +607,7 @@ def cmd_build(ns: argparse.Namespace) -> int:
             f"-out:{(BUILD_DIR / (name + ext)).relative_to(ROOT).as_posix()}",
         ]
         # -o:speed by default: it gives the same results as the unoptimized
-        # build (all suite simulations byte-identical, PERFORMANCE.md O1) -
+        # build (all suite simulations byte-identical, docs/performance.md O1) -
         # no fast-math, no FMA on generic x86-64, cr_math calls are external
         # (CONVENTIONS.md §1). CI compares this build with the C++.
         args.append(f"-o:{ns.opt}")
@@ -665,7 +665,7 @@ def cmd_build(ns: argparse.Namespace) -> int:
     return 0
 
 
-# module plugin packages (plan-module-plugins.md): plugins/<name>/, and the
+# module plugin packages (docs/module-plugins.md): plugins/<name>/, and the
 # test plugins in tests/plugins/<name>/
 PLUGIN_DIRS = [SRC / "plugins", ROOT / "tests" / "plugins"]
 
@@ -1024,7 +1024,7 @@ def cmd_capnp_shim(ns: argparse.Namespace) -> int:
         # into an Odin exe with unresolved _CrtDbgReport. RelWithDebInfo for the
         # DLL: optimized (and with vcpkg's release Cap'n Proto), still
         # debuggable - a Debug shim made a capnp server request ~20 ms slower
-        # (PERFORMANCE.md, servers).
+        # (docs/performance.md, servers).
         build_dir = SHIM_DIR / ("build-static" if variant == "static" else "build")
         config = "Release" if variant == "static" else "RelWithDebInfo"
         _drop_stale_build_dir(build_dir, env, target_cxx)

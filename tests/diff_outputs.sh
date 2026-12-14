@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# The reflection-output regression oracle (plan-reflective-outputs.md §5).
-#
-# The C++ differential harness (cpp_ref/run_monica_run.sh) needs MSVC plus a
-# CMake build, so it is Windows-only. But the reflection-driven output path
-# must not move a single value, which makes a before/after self-diff of the
-# Odin binary both sufficient and runnable anywhere.
+# A before/after self-diff of the Odin binary's outputs: for a change that
+# must not move a single value (a refactoring, the output paths), snapshot
+# the outputs before it and diff after. The comparison with the C++ MONICA 3
+# is tests/diff_vs_cpp.sh and the test suites (tests/README.md).
 #
 #   bash tests/diff_outputs.sh --save      # snapshot the current binary
 #   bash tests/diff_outputs.sh             # rebuild, run, diff vs snapshot
@@ -12,22 +10,16 @@
 # Snapshots live in build/out-baseline/ (gitignored - regenerate with --save
 # from a known-good commit).
 #
-# TWO fixtures, and they are not equally strong evidence:
+# The fixtures:
 #
-#   sim-min.json           the pre-existing fixture. Its baseline was taken
-#                          BEFORE the reflection tier existed, so a clean diff
-#                          here proves the 12 ids that moved onto the path
-#                          engine (CM-count, Kc, Irrig, AbBiom, LAI, Mois,
-#                          RunOff, NLeach, Recharge + the Tavg/Precip/Globrad
-#                          map paths) still produce the exact bytes the
-#                          lambdas did. This is the real test.
+#   sim-min.json           the Hohenfinow2 fixture (CM-count, Kc, Irrig,
+#                          AbBiom, LAI, Mois, RunOff, NLeach, Recharge, the
+#                          Tavg/Precip/Globrad climate paths, ...).
 #
-#   sim-min-events2.json   sim-min.json's formerly-disabled "_events" section.
-#                          It exercises Pwp, Fc, Act_ET and NFert, which this
-#                          port never implemented at all, so there is nothing
-#                          to have been byte-identical TO. Its baseline only
-#                          pins today's values against future drift; it does
-#                          not certify them against the C++.
+#   sim-min-events2.json   sim-min.json's formerly-disabled "_events" section:
+#                          Pwp, Fc, Act_ET and NFert. Its baseline only pins
+#                          today's values against drift; it does not certify
+#                          them against the C++.
 #
 #   sim-min-setvalue.json  the SetValue workstep, which no fixture exercised
 #                          before and which the C++ can barely express (only

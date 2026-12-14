@@ -1,13 +1,13 @@
 # MONICA MCP server (prototype)
 
-Exposes the Odin MONICA build to AI agents (Claude Code, Claude Desktop, any
-MCP client) as a small set of job-oriented tools. Step 1 of the plan: a local
+Exposes the MONICA build to AI agents (Claude Code, Claude Desktop, any
+MCP client) as a small set of job-oriented tools. For now a local
 executor around `monica-run`; an HPC/SLURM executor and remote hosting with
 authentication come later behind the same tools.
 
 ## Setup
 
-1. Build the Odin port (`cd odin && pixi run build`) - the server runs
+1. Build MONICA (`pixi run build` in the repository root) - the server runs
    `build/monica-run(.exe)`.
 2. `monica-parameters` must be checked out (default `~/GitHub/monica-parameters`,
    override with `MONICA_PARAMETERS`).
@@ -19,7 +19,7 @@ use; tools are loaded when a session starts, so open a new session after
 changes). To register it for use outside this repo:
 
 ```sh
-claude mcp add monica -- pixi run --manifest-path /path/to/monica_tools/mcp/pixi.toml serve
+claude mcp add monica -- pixi run --manifest-path /path/to/monica/tools/mcp/pixi.toml serve
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -27,7 +27,7 @@ Claude Desktop (`claude_desktop_config.json`):
 ```json
 { "mcpServers": { "monica": {
     "command": "pixi",
-    "args": ["run", "--manifest-path", "/path/to/monica_tools/mcp/pixi.toml", "serve"] } } }
+    "args": ["run", "--manifest-path", "/path/to/monica/tools/mcp/pixi.toml", "serve"] } } }
 ```
 
 Remote-style test: `pixi run serve-http` serves Streamable HTTP on

@@ -1,6 +1,6 @@
 """Sends Env messages to monica-zmq-server many times and reports the server's
 resident memory, to see whether a request leaves memory behind
-(PERFORMANCE.md O3). With two envs they alternate; every env must always get
+(docs/performance.md O3). With two envs they alternate; every env must always get
 the same reply, and different envs different ones.
 
 Start the server as a REP socket, e.g.

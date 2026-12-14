@@ -1,7 +1,7 @@
 # Cap'n Proto server tests
 
-Integration tests for `cmd/monica-capnp-server` (the port of
-`src/run/monica-capnp-server-main.cpp` + `src/run/run-monica-capnp.cpp`). They are
+Integration tests for `src/cmd/monica-capnp-server` (the port of the C++ MONICA
+3's `src/run/monica-capnp-server-main.cpp` + `src/run/run-monica-capnp.cpp`). They are
 plain scripts rather than `odin test` cases because they need a *client* speaking
 real Cap'n Proto RPC over a socket, which is the whole point — a self-test inside
 the same process would not prove the wire format.
@@ -214,6 +214,6 @@ C++), but carries them: the schemas of the shim submodule are built in
 Sends the Hohenfinow2 fixture again and again and prints the server's resident
 memory (from `/proc`, so Linux) every so often; every reply must be the same.
 A server that keeps something of each request grows steadily
-(`PERFORMANCE.md` O3: 2.9 MB per run before, flat now). The ZMQ server's
+(`docs/performance.md` O3: 2.9 MB per run before, flat now). The ZMQ server's
 counterpart is `tests/zmq_load_client.py`. For the fbp component, raise
 `N_ENVS` in `fbp_harness.py` and watch the component's memory.

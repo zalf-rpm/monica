@@ -4,7 +4,7 @@ the table - so the table, which format 2's reader and the converter use, never
 misses a key MONICA reads.
 
 The table was generated from the merges while they read the old names; since
-they read the new ones it is maintained by hand (plan-format2.md, "Names").
+they read the new ones it is maintained by hand (docs/format2/README.md, "Names").
 
     pixi run check-format2-names      (from the repository root)
 """

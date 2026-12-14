@@ -1,4 +1,4 @@
-// Modules as shared libraries (plugins), see ../../../../plan-module-plugins.md.
+// Modules as shared libraries (plugins), see docs/module-plugins.md.
 //
 // A plugin is a shared library exporting `monica_module_plugin`, which lists
 // its modules as Module_Info: process, name, the process interface's layout

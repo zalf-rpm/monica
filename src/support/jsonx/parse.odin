@@ -7,7 +7,7 @@
 //   - unquoted keys, single-quoted strings, hex integers, a leading '+',
 //     a leading or trailing '.', Infinity and NaN, the escapes \' \v \0 \x
 //     and a line continuation
-// With `strict` (a .json file, plan-format2.md: comments belong in .jsonc)
+// With `strict` (a .json file, docs/format2/README.md: comments belong in .jsonc)
 // all of these but the BOM are errors.
 //
 // Objects keep the members in the file's order (value.odin). A key twice in

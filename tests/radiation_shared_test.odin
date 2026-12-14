@@ -1,5 +1,5 @@
 // Soil moisture's reference ET0 uses the crop's radiation function
-// (plan-component-interfaces.md G1). Before that, it computed declination,
+// (docs/component-interfaces.md G1). Before that, it computed declination,
 // day lengths and radiation itself, with the same formulas written
 // separately. The only value of those it uses is the extraterrestrial
 // radiation; this test keeps its former code as the reference and checks that

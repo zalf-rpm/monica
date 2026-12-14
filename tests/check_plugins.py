@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The checks of modules from plugin libraries (plan-module-plugins.md).
+"""The checks of modules from plugin libraries (docs/module-plugins.md).
 
     python tools/odinw.py build monica-run monica-module
     python tools/odinw.py build-plugin test_modules test_broken amei

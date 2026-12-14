@@ -1,4 +1,4 @@
-// Format 2's values checked against the fields they fill (plan-format2.md,
+// Format 2's values checked against the fields they fill (docs/format2/README.md,
 // Rules; step 4): a key's field - found by its name in the struct of the
 // key's kind - gives the type and, in its `unit` tag, the unit.
 //

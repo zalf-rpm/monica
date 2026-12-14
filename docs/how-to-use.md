@@ -1,7 +1,7 @@
 # How to use the Odin MONICA: the ways to run it
 
 The Odin MONICA can run in several ways, and with the swappable modules
-(Crop2ML packages, `plan-crop2ml-modules.md`) there are a few more. This page
+(Crop2ML packages, `docs/crop2ml-modules.md`) there are a few more. This page
 sorts them out. How to *build* the programs is in `how-to-build.md`.
 
 ## In short
@@ -39,7 +39,7 @@ flowchart TB
 
 - **MONICA as is**: without a `"Modules"` section (or with `"impl": "internal"`)
   nothing of the module machinery runs, and the results are identical to the
-  C++ MONICA - CI checks that on every push (`UPDATING_VERSIONS.md`,
+  C++ MONICA 3 - CI checks that on every push ([`UPDATING_VERSIONS.md`](UPDATING_VERSIONS.md),
   `cpp_reference`).
 - **Integrated**: the module replaces MONICA's own code for that process; the
   rest of MONICA (crop, soil moisture, nitrogen, ...) uses its results. Only
@@ -60,8 +60,8 @@ flowchart LR
 
 No MONICA at all: `monica-module` reads the inputs from files, runs the module
 day by day and writes its outputs. The input format is in
-`cmd/monica-module/main.odin` (soil temperature) and
-`cmd/monica-module/evapotranspiration.odin` (evapotranspiration).
+`src/cmd/monica-module/main.odin` (soil temperature) and
+`src/cmd/monica-module/evapotranspiration.odin` (evapotranspiration).
 
     monica-module run SoilTemperature DSSAT_ST_standalone input.json out.csv
     monica-module run Evapotranspiration Monica_AMEI_potential_Evapotranspiration input.json out.csv
@@ -86,7 +86,7 @@ profile, climate).
 `Monica_SoilTemp` and `Monica_Evapotranspiration` are MONICA's own code as
 Crop2ML packages: integrated, they give MONICA's own results (checked by
 `tests/check_drivers.py`). They are built into MONICA; all the others are in
-the plugin library `plugins/amei` (next section), which the Nix package and the
+the plugin library `src/plugins/amei` (next section), which the Nix package and the
 Docker image load by default.
 
 ## Configuration (sim.json)
@@ -143,7 +143,7 @@ A document with `"format": "monica/2"` is the whole simulation in one file,
 with snake_case names: `run`, `climate`, `site`, `parameters`, `library`
 (crops and fertilizers by id), `rotation`, `modules`, `output`. Complete
 example: `format2/hohenfinow2.jsonc`; the rules and the names:
-`plan-format2.md`. The old names are still read (with a warning), `x-...`
+`docs/format2/README.md`. The old names are still read (with a warning), `x-...`
 keys are left alone (for scripts), any other unknown key is an error that
 names the closest known one. A parameter set left out of `parameters` is
 MONICA's defaults, which are its general parameters
@@ -159,7 +159,7 @@ next to the directory its binary is in, then in it (the release zips:
 MONICA itself needs nothing of `monica-parameters`: the general parameters
 are its defaults, and the three soil tables (`soil/CapillaryRiseRates.json`,
 `SoilCharacteristicData.json`, `SoilCharacteristicModifier.json`) are built
-in (`monica/soil/tables/`; a file of that name in `${MONICA_PARAMETERS}/soil/`
+in (`src/monica/soil/tables/`; a file of that name in `${MONICA_PARAMETERS}/soil/`
 is read instead). Only what a document includes is read from it (crops,
 fertilizers, ...).
 
@@ -202,7 +202,7 @@ library that no rotation uses aren't.
 A script can change the file and run it again - the output is the same as
 from the sim.json (checked for Hohenfinow2). The paths into the model
 (`soil_column.layers.moisture`, `current_crop_module.crop_n_reduction`, ...)
-have the same names as the parameters (`plan-names.md`); the output ids
+have the same names as the parameters ([`CONVENTIONS.md`](CONVENTIONS.md) §2); the output ids
 (`Mois`, `NDef`, ...) are unchanged. monica-run also runs today's env
 files (a server request saved as a file); relative climate paths in them are
 relative to the file.
@@ -316,7 +316,7 @@ libzmq (built by vcpkg alongside) linked statically: single files, which on
 Linux need nothing but glibc (2.28 or newer).
 
 The release package: `pixi run package --version X --parameters
-../path/to/monica-parameters --check` (`tools/package.py`) puts them, the
+monica-parameters --check` (`tools/package.py`) puts them, the
 parameters, the examples (`examples/format2/`) and the documentation into
 `build/dist/monica_<platform>_X/` and its zip, and runs the examples in it.
 `.github/workflows/release.yml` does it on Linux and Windows for a tag (a draft
@@ -337,18 +337,18 @@ component) or `MONICA_CAPNP_SCHEMA_DIR` use other ones. Test:
 A module doesn't have to be compiled into MONICA: it can come from a shared
 library (`.so`, `.dll`) loaded at startup, and then works like a built-in one -
 as a driver, integrated, standalone in `monica-module`, with the same results
-to the bit (`plan-module-plugins.md`). The AMEI modules are such a library:
+to the bit ([`module-plugins.md`](module-plugins.md)). The AMEI modules are such a library:
 
     pixi run python tools/odinw.py build-plugin amei     # -> build/plugins/amei.so (.dll)
 
-```json
+```jsonc
 "Modules": {
   "SoilTemperature": {"impl": "DSSAT_ST_standalone"},
-  "Plugins": ["../../build/plugins/amei"]
+  "Plugins": ["../../build/plugins/amei"]   // as in examples/Hohenfinow2/sim-min-amei.json
 }
 ```
 
-or `MONICA_MODULE_PLUGINS=<odin>/build/plugins/amei.so` (several separated
+or `MONICA_MODULE_PLUGINS=<repository>/build/plugins/amei.so` (several separated
 like PATH), for every MONICA executable; the Nix package and the Docker image
 set it to their copy. Paths in `Plugins` are relative to the working directory,
 `${VAR}`s are replaced, and without an extension the platform's is added (one
@@ -357,10 +357,10 @@ once; two *different* libraries with a module of the same name are refused
 (e.g. the Nix package's AMEI plugin and a `Plugins` entry naming your own
 build: drop one, or set `MONICA_MODULE_PLUGINS=` empty).
 
-A module is a binding package in `monica/modules/<process>/<name>/`. Which ones
-are built into MONICA is the list in `monica/core/builtin_modules.odin`; a
-plugin is a package in `plugins/<name>/` listing the binding packages it
-contains (`plugins/amei/plugin.odin`), built with the same Odin and from the
+A module is a binding package in `src/monica/modules/<process>/<name>/`. Which ones
+are built into MONICA is the list in `src/monica/core/builtin_modules.odin`; a
+plugin is a package in `src/plugins/<name>/` listing the binding packages it
+contains (`src/plugins/amei/plugin.odin`), built with the same Odin and from the
 same source tree as MONICA: a plugin built against another version of a
 process's `Input`/`Output` is refused, as is one whose module has a built-in
 module's name. Paths into a module's own state
@@ -369,10 +369,10 @@ module's name. Paths into a module's own state
 ## Climate data (`climate.csv-options`)
 
 `"climate.csv"` names one file or a list of files (the later ones replace or add
-elements, `plan-climate-merge.md`); `"climate.csv-options"` says how to read
+elements, as in the C++ since mas_cpp_misc `96be5bc`); `"climate.csv-options"` says how to read
 them. MONICA needs a date and `tmin`, `tmax`, `precip` and `globrad` (or
 `sunhours`) per day, in °C, mm, MJ m-2 and h (all units: `ACD_UNITS` in
-`support/climate/climate_common.odin`); `tavg` is calculated from `tmin` and
+`src/support/climate/climate_common.odin`); `tavg` is calculated from `tmin` and
 `tmax` if it's missing.
 
 The C++ options, all still as they were:
@@ -457,8 +457,8 @@ object form: `"layers": {"depth": [0, 0.3]}`. `INT` works for layers too,
 per volume (more with thinner layers) and at `INT` of one that isn't.
 `RootDep` is the rooting depth in layers, `RootingDepth` in m.
 
-Output columns can name any value by path (`plan-reflective-outputs.md`), with
-its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
+Output columns can name any value by path (resolved by `src/support/reflectpath`), with
+its unit from the field ([`CONVENTIONS.md`](CONVENTIONS.md) §9a) and optionally a `"calc"`:
 
 | What | Path |
 |---|---|
@@ -476,7 +476,7 @@ its unit from the field (`CONVENTIONS.md` §9a) and optionally a `"calc"`:
 ### Output names
 
 An output name (`"Mois"`, `"Yield"`) stands for such a column object. MONICA
-3's 182 names are built in, as definitions in `monica/io/outputs.jsonc`: a
+3's 182 names are built in, as definitions in `src/monica/io/outputs.jsonc`: a
 path plus rounding (`"Act_ET": {"path":
 "soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), a
 derived value (`"Yield": {"path": "derived.crop.primary_yield", "round": 1}`)
@@ -516,8 +516,8 @@ column object (`path`, `name`, `unit`, `round`, `cast`, `layers`, `organ`,
   range; MONICA 3's names don't round those (as before).
 - `--resolved` writes the definitions as one object in `library.outputs`.
 
-**Derived values** (`monica/io/derived.odin`, listed with units in
-`format2/reference.md`): what a path can't reach because MONICA computes it -
+**Derived values** (`src/monica/io/derived.odin`, listed with units in
+[`format2/reference.md`](format2/reference.md)): what a path can't reach because MONICA computes it -
 `derived.date.year`, `derived.crop.name`, `derived.crop.primary_yield`,
 `derived.crop.organ_biomass` (per organ), `derived.soil.organic_carbon` (per
 layer), `derived.soil.som_fast` (per organic layer), ... They are paths like
@@ -571,11 +571,8 @@ flowchart TB
 
 ## Not to confuse with
 
-- **The C++ MONICA** (`master`) is a separate program. The Odin MONICA *as is*
-  gives the same results; the modules exist only in the Odin MONICA.
-- **`src/`** in this repository is the converted C++, an intermediate step of
-  the move to Odin, kept until the move is complete and compared with the C++
-  in CI (`how-to-build.md`). It has no modules either.
+- **The C++ MONICA 3** (branch `monica_cpp_legacy`) is a separate program. MONICA 4 *as is*
+  gives the same results; the modules exist only in MONICA 4.
 - **The servers** (`monica-zmq-server`, `monica-capnp-server`) run the same
   MONICA as `monica-run`, including the modules - from a format 2 request or
   today's env (see "The servers: format 2 requests").

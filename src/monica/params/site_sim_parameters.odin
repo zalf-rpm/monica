@@ -348,7 +348,7 @@ get_groundwater_information :: proc(
 // C++: struct monica::SiteParameters
 //
 // The C++ `calculateAndSetPwpFcSatFunctions` map<string, std::function> is not a
-// data member here (plan-odin.md prep 2); pwp_fc_sat_function selects the method by
+// data member here (the port has no std::function); pwp_fc_sat_function selects the method by
 // name at the point of use, via soil.pwp_fc_sat_method_from_name.
 Site_Parameters :: struct {
 	latitude:                               f64 `unit:"°" unit_guess:"high"`, // ZALF latitude
@@ -907,7 +907,7 @@ crop_module_parameters_to_json :: proc(cmp: ^Crop_Module_Parameters, a: Allocato
 // EnvironmentParameters
 // ---------------------------------------------------------------------------
 
-// C++: mas::schema::climate::RCP, used as a plain enum (plan-odin.md prep 3)
+// C++: mas::schema::climate::RCP (a Cap'n Proto enum), here a plain enum
 RCP :: enum {
 	RCP19,
 	RCP26,

@@ -1,6 +1,6 @@
 """Sends the Hohenfinow2 fixture to monica-capnp-server many times and reports
 the server's resident memory, to see whether a request leaves memory behind
-(PERFORMANCE.md O3). Every reply must be the same.
+(docs/performance.md O3). Every reply must be the same.
 
   python load_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> <server-pid> <n> [env.json]
 

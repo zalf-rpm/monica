@@ -1,6 +1,6 @@
 package core
 
-// Photosynthesis and respiration (plan-component-interfaces.md F5;
+// Photosynthesis and respiration (docs/component-interfaces.md F5;
 // architecture.md section 5): daily (classic) or hourly FvCB assimilation,
 // growth and maintenance respiration. State: Crop_Photosynthesis (embedded
 // in Crop_Module). It also steps the O3 component hourly (the O3 damage
@@ -120,8 +120,8 @@ photosynthesis_in :: proc(
 //   - the Intercropping branch of the C++ (a second, alternate call to its
 //     `code` lambda with a different fraction-of-intercepted-radiation
 //     function, gated on `intercropping_other_crop_height > zeroHeightEps`) is
-//     unreachable in this port: Intercropping itself is a dropped feature
-//     (Cap'n Proto RPC, see plan-odin.md's "Explicitly dropped" table), and
+//     unreachable in this port: Intercropping is not ported (it needs Cap'n
+//     Proto RPC), and
 //     `intercropping_other_crop_height` starts at -1 and nothing in this port
 //     ever sets it positive (setOtherCropHeightAndLAIt is only ever called by
 //     intercropping wiring). With only one surviving call to `code`, its body

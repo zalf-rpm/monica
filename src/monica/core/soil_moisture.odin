@@ -2,8 +2,7 @@
 // step, and every soilmoisture:: proc.
 //
 // Deliberate deviations, both following soil_temperature.odin's precedent of
-// dropping the `monica: *MonicaModel` back-pointer (MonicaModel is phase 6 and
-// doesn't exist yet):
+// dropping the `monica: *MonicaModel` back-pointer:
 //
 //  1. No `monica` field. The C++ struct's `MonicaModel &monica` is read in two
 //     shapes: (a) `sm->monica.currentCropModule.get()->X` at 10 call sites
@@ -150,7 +149,7 @@ make_soil_moisture :: proc(
 //        double, double, double, double, double, int, double)
 //
 // Named soil_moisture_step, not step - see soil_temperature_step's comment on
-// why (this package mirrors src/core/, not individual C++ namespaces).
+// why (this package mirrors the C++ src/core/, not individual C++ namespaces).
 // dual_kc_method stands in for `sm->monica.simPs.dualKcMethod`, daily_sum_irrigation_water
 // for `sm->monica.dailySumIrrigationWater` - see the package comment. `crop`
 // is what the C++ reads through `monica.currentCropModule` and
@@ -471,8 +470,8 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 	// vc_RootingDepth ever exceeds groundwater_table_layer the subtraction
 	// wraps to a huge positive number rather than going negative, reproduced
 	// here with explicit uint arithmetic. Dormant without a crop
-	// (vc_RootingDepth always 0); matters once phase 5 plants a crop whose
-	// roots reach below a shallow water table.
+	// (vc_RootingDepth always 0); matters for a crop whose roots reach below
+	// a shallow water table.
 	groundwater_distance := max(
 		uint(1),
 		uint(sm.groundwater_table_layer) - uint(rooting_depth),
@@ -1273,7 +1272,7 @@ reference_evapotranspiration :: proc(
 	terms: ^Et0_Terms = nil,
 ) -> f64 {
 	// Declination, day lengths and radiation: the crop's function, whose
-	// formulas this procedure used to repeat (plan-component-interfaces.md G1;
+	// formulas this procedure used to repeat (docs/component-interfaces.md G1;
 	// tests/radiation_shared_test.odin checks the bits). Of those values the
 	// ET0 uses the extraterrestrial radiation and the global radiation; the
 	// others (day lengths, PAR, clear and overcast day radiation) were dead

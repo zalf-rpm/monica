@@ -3,7 +3,7 @@
 //
 // MONICA accumulates multiple errors and warnings across a merge and inspects
 // them afterwards, so this is deliberately NOT rewritten into Odin's
-// `-> (T, Error)` idiom. See ../../CONVENTIONS.md §4.
+// `-> (T, Error)` idiom. See docs/CONVENTIONS.md §4.
 package tools
 
 import "base:runtime"

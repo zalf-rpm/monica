@@ -1,6 +1,6 @@
 package core
 
-// N uptake (plan-component-interfaces.md F4; architecture.md section 5): per
+// N uptake (docs/component-interfaces.md F4; architecture.md section 5): per
 // layer by mass flow and diffusion, N fixation, the crop's N contents and
 // concentrations. State: Crop_N_Uptake (embedded in Crop_Module); the
 // per-layer uptake goes to soil transport through Crop_To_Soil.

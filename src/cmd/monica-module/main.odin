@@ -1,5 +1,5 @@
 // monica-module: runs one implementation of one MONICA process standalone,
-// without MONICA (plan-crop2ml-modules.md §1.4, "standalone").
+// without MONICA (docs/crop2ml-modules.md §1.4, "standalone").
 //
 //   monica-module run soil_temperature <module> <input.json> [out.csv]
 //   monica-module run evapotranspiration <module> <input.json> [out.csv]
@@ -86,7 +86,7 @@ usage :: proc() {
 
 main :: proc() {
 	args := os.args
-	// modules from plugin libraries (plan-module-plugins.md)
+	// modules from plugin libraries (docs/module-plugins.md)
 	if errs := pl.load_from_env(); len(errs) > 0 {
 		for e in errs {
 			fmt.eprintln(e)

@@ -1,4 +1,4 @@
-// A module plugin for the checks (plan-module-plugins.md): MONICA's two
+// A module plugin for the checks (docs/module-plugins.md): MONICA's two
 // built-in modules again, under other names, so that MONICA can run each next
 // to its built-in twin and tests/check_plugins.py can compare them.
 //

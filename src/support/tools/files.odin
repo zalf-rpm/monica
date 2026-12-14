@@ -98,7 +98,7 @@ fix_system_separator :: proc(path: string, allocator := context.allocator) -> st
 		// there's no "/" to replace (e.g. path == "."). Only delete step1 when it
 		// was actually a fresh allocation - otherwise this frees the caller's own
 		// `path` string out from under it, a real use-after-free this port hit in
-		// the phase 7 checkpoint 5 CLI (ensure_dir_exists -> fix_system_separator
+		// the monica-run CLI (ensure_dir_exists -> fix_system_separator
 		// on a "." directory, corrupting the caller's still-live path variable).
 		step1, was_allocation := strings.replace_all(path, "/", "\\", allocator)
 		defer if was_allocation {

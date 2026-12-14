@@ -4,10 +4,10 @@
 // platform's math library (glibc vs. Microsoft's UCRT round differently in
 // the last bit) nor on the compiler. The C++ MONICA calls the same library
 // (`cr::exp` ...), which is what lets Odin and C++ match bit for bit on Linux
-// and Windows alike. See ../../CONVENTIONS.md §1.
+// and Windows alike. See docs/CONVENTIONS.md §1.
 //
-// The static library is built from ../../../mas_cpp_misc/cr_math by
-// tools/odinw.py (`build`/`test` do it on demand) into ../../../build/cr_math/ (<repo>/build).
+// The static library is built from vendor/mas_cpp_misc/cr_math by
+// tools/odinw.py (`build`/`test` do it on demand) into build/cr_math/ (at the repository root).
 // Its objects use FMA instructions (CR_MATH_FMA, as in the C++ build), so the
 // executables need an x86-64 CPU with FMA (Intel 2013+, AMD 2012+).
 package cr_math

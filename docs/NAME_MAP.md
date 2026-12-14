@@ -1,12 +1,9 @@
 # C++/legacy name -> Odin field name map
 
-This file exists because `odin/CONVENTIONS.md` §2 used to require every
-struct field to keep its exact C++ spelling, specifically so the trace-diff
-regression oracle (`odin/monica/trace/trace.odin`) and the output-path
-aliases (`odin/monica/io/output_paths.odin`) could match on name alone. As
-of the Crop_Module cleanup, fields are snake_cased like the rest of Odin
-instead - this file is the lookup that replaces "the name already tells
-you" for anyone diffing against the C++ source or a C++ trace dump.
+The port first kept every struct field's exact C++ spelling, so that it could be
+compared with the C++ by name. Since the Crop_Module cleanup the fields are snake_cased like the
+rest of the Odin code; this file is the lookup that replaces "the name already tells you" for
+anyone reading the Odin code next to the C++ MONICA 3 (branch `monica_cpp_legacy`).
 
 Each table covers one C++ struct. Add a new table here whenever a struct's
 fields get renamed away from their C++ spelling.
@@ -18,15 +15,10 @@ scientific symbols lowercased (`EF_ISO` -> `ef_iso`, `LAI` -> `lai`). Kept: the
 `__enable_..._fix__` feature flags, named after their JSON keys. Tables headed "(port-only)" have no
 C++ struct; their left column is the port's previous name. Locals and parameters aren't listed.
 
-The trace-diff oracle itself does NOT need this file: every `_ref` test's
-`tr.dump(t, "struct.OldCppName", cm.new_odin_name)` call already hardcodes
-the C++-matching label as a separate string literal (see trace.odin's "the
-walk" section) - so trace output keeps lining up with the C++ side
-automatically, without consulting this table. This file is for humans
-reading the two implementations side by side (or writing a new `_ref`
-fixture), not for any running code.
+This file is for humans reading the two implementations side by side, not for any running
+code.
 
-## `monica::CropModule` -> `core.Crop_Module` (odin/monica/core/crop_module.odin)
+## `monica::CropModule` -> `core.Crop_Module` (src/monica/core/crop_module.odin)
 
 | C++ (`crop-module.h`) | Odin |
 | --- | --- |
@@ -199,7 +191,7 @@ fixture), not for any running code.
 Fields not listed here (e.g. `intercropping`, `rad24`, `full240`) were
 already lowercase/snake-shaped and needed no change.
 
-## `monica::AOM_Properties` -> `core.Aom_Properties` (odin/monica/core/soil_column.odin)
+## `monica::AOM_Properties` -> `core.Aom_Properties` (src/monica/core/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
@@ -225,7 +217,7 @@ already lowercase/snake-shaped and needed no change.
 
 Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no `vo_` prefix).
 
-## `monica::SoilLayer` -> `core.Soil_Layer` (odin/monica/core/soil_column.odin)
+## `monica::SoilLayer` -> `core.Soil_Layer` (src/monica/core/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
@@ -263,7 +255,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 `vo_AOM_Pool` was renamed in the second pass (2026-10-28).
 
-## `monica::FrostComponent` -> `core.Frost_Component` (odin/monica/core/frost_component.odin)
+## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/frost_component.odin)
 
 | C++ (`frost-component.h`) | Odin |
 | --- | --- |
@@ -278,7 +270,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_HydraulicConductivityRedux` was renamed later, see `monica::SoilMoistureModuleParameters` below.
 
-## `monica::SnowComponent` -> `core.Snow_Component` (odin/monica/core/snow_component.odin)
+## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/snow_component.odin)
 
 | C++ (`snow-component.h`) | Odin |
 | --- | --- |
@@ -305,7 +297,7 @@ Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_Hydra
 
 Not renamed this round: `soilColumn` (no `vm_` prefix). Note Soil_Column has its own, separate `vm_SnowDepth` mirror field (`sc.soilColumn.vm_SnowDepth = sc.snow_depth`) - out of scope this round, unrelated to Snow_Component's own field of the same C++ name.
 
-## `monica::SoilMoistureModuleParameters` -> `params.Soil_Moisture_Module_Parameters` (odin/monica/params/module_parameters.odin)
+## `monica::SoilMoistureModuleParameters` -> `params.Soil_Moisture_Module_Parameters` (src/monica/params/module_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -339,7 +331,7 @@ and to_json procs still read/write that literal key, since it must match the par
 disk). The Odin field itself is spelled correctly, matching the correctly-spelled, unrelated
 `vm_SnowAccumulationThresholdTemperature` in `Snow_Component` above.
 
-## `monica::SoilTemperatureModuleParameters` -> `params.Soil_Temperature_Module_Parameters` (odin/monica/params/module_parameters.odin)
+## `monica::SoilTemperatureModuleParameters` -> `params.Soil_Temperature_Module_Parameters` (src/monica/params/module_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -357,7 +349,7 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `pt_SoilAlbedo` | `soil_albedo` |
 | `pt_SoilMoisture` | `soil_moisture` |
 
-## `monica::SoilTransportModuleParameters` -> `params.Soil_Transport_Module_Parameters` (odin/monica/params/module_parameters.odin)
+## `monica::SoilTransportModuleParameters` -> `params.Soil_Transport_Module_Parameters` (src/monica/params/module_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -366,7 +358,7 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `pq_DiffusionCoefficientStandard` | `diffusion_coefficient_standard` |
 | `pq_NDeposition` | `n_deposition` |
 
-## `monica::SoilOrganicModuleParameters` -> `params.Soil_Organic_Module_Parameters` (odin/monica/params/module_parameters.odin)
+## `monica::SoilOrganicModuleParameters` -> `params.Soil_Organic_Module_Parameters` (src/monica/params/module_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -412,13 +404,13 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `sticsParams` | `stics_params` |
 
 `ps_MaxMineralisationDepth` and `sticsParams` are members of `SoilOrganicModuleParameters` despite
-not following its `po_` prefix (confirmed in `src/core/monica-parameters.h`/`.cpp` - genuinely `ps_`
+not following its `po_` prefix (confirmed in the C++ `src/core/monica-parameters.h`/`.cpp` - genuinely `ps_`
 in the C++, not a transcription slip); renamed anyway for consistency with the rest of the struct.
 The three `__enable_kaiteew_*__` flags are left as-is - they follow the codebase-wide dunder-flag
 convention also used by `__enable_vernalisation_factor_fix__` and friends in `crop_parameters.odin`,
 where the literal name doubles as the JSON key, not an unconverted CamelCase leftover.
 
-## `monica::OrganicMatterParameters` -> `params.Organic_Matter_Parameters` (odin/monica/params/organic_parameters.odin)
+## `monica::OrganicMatterParameters` -> `params.Organic_Matter_Parameters` (src/monica/params/organic_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -441,7 +433,7 @@ where the literal name doubles as the JSON key, not an unconverted CamelCase lef
 `using base: Organic_Matter_Parameters` and inherit the renamed fields; neither adds fields of its
 own with a `vo_` prefix.
 
-## `monica::SoilTransport` -> `core.Soil_Transport` (odin/monica/core/soil_transport.odin)
+## `monica::SoilTransport` -> `core.Soil_Transport` (src/monica/core/soil_transport.odin)
 
 | C++ (`soiltransport.h`) | Odin |
 | --- | --- |
@@ -459,7 +451,7 @@ own with a `vo_` prefix.
 
 Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `cropModParams`, `cropModule` (camelCase, no `vq_` prefix); `vc_NUptakeFromLayer` (mirrors Crop_Module, already renamed there) and `vs_SoilMineralNContent` (dead field) are also out of scope this round.
 
-## `monica::SoilTemperature` -> `core.Soil_Temperature` (odin/monica/core/soil_temperature.odin)
+## `monica::SoilTemperature` -> `core.Soil_Temperature` (src/monica/core/soil_temperature.odin)
 
 | C++ (`soiltemperature.h`) | Odin |
 | --- | --- |
@@ -486,7 +478,7 @@ Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `c
 
 Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_case pass, unlike the vX_-prefix structs above.
 
-## `monica::MonicaModel` -> `core.Monica_Model` (odin/monica/core/monica_model.odin)
+## `monica::MonicaModel` -> `core.Monica_Model` (src/monica/core/monica_model.odin)
 
 | C++ (`monica-model.h`) | Odin |
 | --- | --- |
@@ -532,7 +524,7 @@ suffix) in a later rename pass that updated `monica_model.odin` but missed the `
 `Groundw` rows in `output_paths.odin`, which still had the intermediate `vw_`/`vs_`-prefixed names
 and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed.
 
-## `monica::SpeciesParameters` -> `params.Species_Parameters` (odin/monica/params/crop_parameters.odin)
+## `monica::SpeciesParameters` -> `params.Species_Parameters` (src/monica/params/crop_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -587,7 +579,7 @@ and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed
 
 Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`, `KC25`, `KO25` (ALL-CAPS literature symbols, neither `pc_`-prefixed nor camelCase - out of scope).
 
-## `monica::CultivarParameters` -> `params.Cultivar_Parameters` (odin/monica/params/crop_parameters.odin)
+## `monica::CultivarParameters` -> `params.Cultivar_Parameters` (src/monica/params/crop_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -632,7 +624,7 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `pc_VernalisationRequirement` | `vernalisation_requirement` |
 | `winterCrop` | `winter_crop` |
 
-## `monica::MineralFertilizerParameters` -> `params.Mineral_Fertilizer_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::MineralFertilizerParameters` -> `params.Mineral_Fertilizer_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -640,13 +632,13 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `vo_NH4` | `nh4` |
 | `vo_NO3` | `no3` |
 
-## `monica::NMinApplicationParameters` -> `params.NMin_Application_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::NMinApplicationParameters` -> `params.NMin_Application_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
 | `delayInDays` | `delay_in_days` |
 
-## `monica::IrrigationParameters` -> `params.Irrigation_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::IrrigationParameters` -> `params.Irrigation_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -656,7 +648,7 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 
 `fw` was already a bare, unprefixed short name - left as-is.
 
-## `monica::AutomaticIrrigationParameters` -> `params.Automatic_Irrigation_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::AutomaticIrrigationParameters` -> `params.Automatic_Irrigation_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -669,14 +661,14 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 `amount` and `threshold` were already bare, unprefixed short names - left as-is. `base` (the
 embedded `Irrigation_Parameters`) is untouched.
 
-## `monica::MeasuredGroundwaterTableInformation` -> `params.Measured_Groundwater_Table_Information` (odin/monica/params/site_sim_parameters.odin)
+## `monica::MeasuredGroundwaterTableInformation` -> `params.Measured_Groundwater_Table_Information` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
 | `groundwaterInformationAvailable` | `groundwater_information_available` |
 | `groundwaterInfo` | `groundwater_info` |
 
-## `monica::SiteParameters` -> `params.Site_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::SiteParameters` -> `params.Site_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -702,7 +694,7 @@ soil_column.odin`, `monica/soil/soil_parameters.odin`) actually belongs to the u
 `soil.Soil_Parameters` struct, which coincidentally has its own field of the identical C++ name.
 Confirmed by reading both call sites' receiver types before touching anything outside this file.
 
-## `monica::SimulationParameters` -> `params.Simulation_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::SimulationParameters` -> `params.Simulation_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -737,7 +729,7 @@ Several JSON keys are textually identical to the C++ field name (`"startDate"`,
 `"noOfPreviousDaysSerializedClimateData"`, `"serializeMonicaStateAtEnd"` and others across the
 structs above) - those string literals are untouched, only the Odin identifiers changed.
 
-## `monica::CropModuleParameters` -> `params.Crop_Module_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::CropModuleParameters` -> `params.Crop_Module_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
@@ -780,7 +772,7 @@ prefixes dropped (`pc_Tortuosity` -> `tortuosity`, `vm_SoilMoisture_m3` -> `soil
 aliases that were only read a few times outside loops were inlined (`vs_Latitude` ->
 `cm.site_params.latitude`).
 
-## `monica::CultivationMethod` -> `run.Cultivation_Method` (odin/monica/run/cultivation_method.odin)
+## `monica::CultivationMethod` -> `run.Cultivation_Method` (src/monica/run/cultivation_method.odin)
 
 | C++ (`cultivation-method.h`) | Odin |
 | --- | --- |
@@ -791,7 +783,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `canBeSkipped` | `can_be_skipped` |
 | `isCoverCrop` | `is_cover_crop` |
 
-## `monica::Workstep` -> `run.Workstep` (odin/monica/run/workstep.odin)
+## `monica::Workstep` -> `run.Workstep` (src/monica/run/workstep.odin)
 
 | C++ (`workstep.h`) | Odin |
 | --- | --- |
@@ -803,7 +795,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `isActive` | `is_active` |
 | `runAtStartOfDay` | `run_at_start_of_day` |
 
-## `monica::SowingData` -> `run.Sowing_Data` (odin/monica/run/workstep.odin)
+## `monica::SowingData` -> `run.Sowing_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/sowing.h`) | Odin |
 | --- | --- |
@@ -817,7 +809,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `plantDensity` | `plant_density` |
 | `initialKcb` | `initial_kcb` |
 
-## `monica::TransplantData` -> `run.Transplant_Data` (odin/monica/run/workstep.odin)
+## `monica::TransplantData` -> `run.Transplant_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/transplant.h`) | Odin |
 | --- | --- |
@@ -829,7 +821,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `initLAI` | `init_lai` |
 | `postTransplantDelay` | `post_transplant_delay` |
 
-## `monica::AutomaticSowingData` -> `run.Automatic_Sowing_Data` (odin/monica/run/workstep.odin)
+## `monica::AutomaticSowingData` -> `run.Automatic_Sowing_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/automatic-sowing.h`) | Odin |
 | --- | --- |
@@ -853,14 +845,14 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `inSowingRange` | `in_sowing_range` |
 | `cropSeeded` | `crop_seeded` |
 
-## `monica::HarvestData` -> `run.Harvest_Data` (odin/monica/run/workstep.odin)
+## `monica::HarvestData` -> `run.Harvest_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/harvest.h`) | Odin |
 | --- | --- |
 | `optCarbMgmtData` | `opt_carb_mgmt_data` |
 | `incorporateIntoLayerNo` | `incorporate_into_layer_no` |
 
-## `monica::AutomaticHarvestData` -> `run.Automatic_Harvest_Data` (odin/monica/run/workstep.odin)
+## `monica::AutomaticHarvestData` -> `run.Automatic_Harvest_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/automatic-harvest.h`) | Odin |
 | --- | --- |
@@ -873,7 +865,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `maxCurrentDayPrecipSum` | `max_current_day_precip_sum` |
 | `cropHarvested` | `crop_harvested` |
 
-## `monica::CuttingData` -> `run.Cutting_Data` (odin/monica/run/workstep.odin)
+## `monica::CuttingData` -> `run.Cutting_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/cutting.h`) | Odin |
 | --- | --- |
@@ -882,7 +874,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `organId2exportFraction` | `organ_id_2_export_fraction` |
 | `cutMaxAssimilationRateFraction` | `max_assimilation_rate_after_cut` (a fraction) |
 
-## `monica::NDemandFertilizationData` -> `run.N_Demand_Fertilization_Data` (odin/monica/run/workstep.odin)
+## `monica::NDemandFertilizationData` -> `run.N_Demand_Fertilization_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/n-demand-fertilization.h`) | Odin |
 | --- | --- |
@@ -890,13 +882,13 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `Ndemand` | `n_demand` |
 | `appliedFertilizer` | `applied_fertilizer` |
 
-## `monica::OrganicFertilizationData` -> `run.Organic_Fertilization_Data` (odin/monica/run/workstep.odin)
+## `monica::OrganicFertilizationData` -> `run.Organic_Fertilization_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/organic-fertilization.h`) | Odin |
 | --- | --- |
 | `incorporateIntoLayerNo` | `incorporate_into_layer_no` |
 
-## `monica::AutomaticIrrigationData` -> `run.Automatic_Irrigation_Data` (odin/monica/run/workstep.odin)
+## `monica::AutomaticIrrigationData` -> `run.Automatic_Irrigation_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/automatic-irrigation.h`) | Odin |
 | --- | --- |
@@ -907,7 +899,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `endStage` | `end_stage` |
 | `cropPlanted` | `crop_planted` |
 
-## `monica::SetValueData` -> `run.Set_Value_Data` (odin/monica/run/workstep.odin)
+## `monica::SetValueData` -> `run.Set_Value_Data` (src/monica/run/workstep.odin)
 
 | C++ (`worksteps/set-value.h`) | Odin |
 | --- | --- |
@@ -918,7 +910,7 @@ closure; see `Set_Value_Get_Value` in workstep.odin). Fields inherited via `usin
 `Automatic_Sowing_Data` -> `Sowing_Data`, `Automatic_Harvest_Data` -> `Harvest_Data`) are listed only
 under the struct that declares them. JSON keys (`"initialKcb"`, `"runAtStartOfDay"`, ...) are unchanged.
 
-## `monica::CropParameters` -> `params.Crop_Parameters` (odin/monica/params/crop_parameters.odin)
+## `monica::CropParameters` -> `params.Crop_Parameters` (src/monica/params/crop_parameters.odin)
 
 | C++ (`crop-parameters.h`) | Odin |
 | --- | --- |
@@ -928,7 +920,7 @@ under the struct that declares them. JSON keys (`"initialKcb"`, `"runAtStartOfDa
 `__enable_vernalisation_factor_fix__` keeps its dunder spelling, like the other `__enable_*__` flags.
 `Species_Parameters` and `Cultivar_Parameters` were already snake_cased (tables above).
 
-## `monica::SoilColumn` -> `core.Soil_Column` (odin/monica/core/soil_column.odin)
+## `monica::SoilColumn` -> `core.Soil_Column` (src/monica/core/soil_column.odin)
 
 Only the fields that did not already match their snake_cased C++ name are listed.
 
@@ -938,20 +930,19 @@ Only the fields that did not already match their snake_cased C++ name are listed
 | `vq_CropNUptake` | `crop_n_uptake` |
 | `_delayedNMinApplications` | `delayed_n_min_applications` |
 
-## `monica::SoilMoisture` -> `core.Soil_Moisture` (odin/monica/core/soil_moisture.odin)
+## `monica::SoilMoisture` -> `core.Soil_Moisture` (src/monica/core/soil_moisture.odin)
 
 Ported in snake_case from the start: every other field is its C++ name with
 the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
--> `actual_evaporation`), which `tools/gen_output_aliases.py` derives on its
-own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
+-> `actual_evaporation`). Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 `vm_FluxAtLowerBoundary` and `vm_WaterFlux` moved to `Soil_Column` /
-`Soil_Layer` instead (see that script's `MOVED`).
+`Soil_Layer` instead.
 
 | C++ (`soilmoisture.h`) | Odin |
 | --- | --- |
 | `vc_PercentageSoilCoverage` | `soil_coverage` |
 
-## `monica::RunMonica` -> `capnp.Run_Monica` (odin/monica/capnp/run_monica_capnp.odin)
+## `monica::RunMonica` -> `capnp.Run_Monica` (src/monica/capnp/run_monica_capnp.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -961,26 +952,26 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `_description` | `description` |
 | `pathToSoilDir` | `path_to_soil_dir` |
 
-## (port-only) -> `capnp.Run_Call` (odin/monica/capnp/run_monica_capnp.odin)
+## (port-only) -> `capnp.Run_Call` (src/monica/capnp/run_monica_capnp.odin)
 
 | previous Odin name | Odin |
 | --- | --- |
 | `envJson` | `env_json` |
 | `dataT` | `data_t` |
 
-## `HarvestData::Spec::Value` -> `core.Harvest_Spec_Value` (odin/monica/core/monica_model.odin)
+## `HarvestData::Spec::Value` -> `core.Harvest_Spec_Value` (src/monica/core/monica_model.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `exportPercentage` | `export_share` (a fraction) |
 
-## `HarvestData::Spec` -> `core.Harvest_Spec` (odin/monica/core/monica_model.odin)
+## `HarvestData::Spec` -> `core.Harvest_Spec` (src/monica/core/monica_model.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `organ2specVal` | `organ_to_spec_val` |
 
-## `HarvestData::OptCarbonManagementData` -> `core.Harvest_Opt_Carbon_Management_Data` (odin/monica/core/monica_model.odin)
+## `HarvestData::OptCarbonManagementData` -> `core.Harvest_Opt_Carbon_Management_Data` (src/monica/core/monica_model.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -991,13 +982,13 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `residueHeq` | `residue_heq` |
 | `organicFertilizerHeq` | `organic_fertilizer_heq` |
 
-## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (odin/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Fshape_stomatal` | `fshape_stomatal` |
 
-## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (odin/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1011,7 +1002,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `fO3s_d_prev` | `f_o3s_d_prev` |
 | `sum_O3_up` | `sum_o3_up` |
 
-## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (odin/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1021,13 +1012,13 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `fLS` | `f_ls` |
 | `WS_st_clos` | `ws_st_clos` |
 
-## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (odin/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Vcmax_25` | `vcmax_25` |
 
-## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (odin/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1035,7 +1026,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `VPD` | `vpd` |
 | `Ca` | `ca` |
 
-## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (odin/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1043,20 +1034,20 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## (port-only) -> `core.Fvcb_Lumped_Coeffs` (odin/monica/core/photosynthesis_fvcb.odin)
+## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/photosynthesis_fvcb.odin)
 
 | previous Odin name | Odin |
 | --- | --- |
 | `Q` | `q` |
 
-## `Voc::CPData` -> `core.Voc_Cp_Data` (odin/monica/core/voc_common.odin)
+## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## `Voc::SpeciesData` -> `core.Voc_Species_Data` (odin/monica/core/voc_common.odin)
+## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1088,7 +1079,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `SCALE_M` | `scale_m` |
 | `mFol` | `m_fol` |
 
-## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (odin/monica/core/voc_common.odin)
+## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1096,14 +1087,14 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `tFol24` | `t_fol24` |
 | `tFol240` | `t_fol240` |
 
-## `Voc::Emissions` -> `core.Voc_Emissions` (odin/monica/core/voc_common.odin)
+## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `speciesId_2_isoprene_emission` | `species_id_to_isoprene_emission` |
 | `speciesId_2_monoterpene_emission` | `species_id_to_monoterpene_emission` |
 
-## `Voc::foliage_t` -> `core.Voc_Foliage_T` (odin/monica/core/voc_common.odin)
+## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1111,7 +1102,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `tempK24` | `temp_k24` |
 | `tempK240` | `temp_k240` |
 
-## `monica::OId` -> `io.OId` (odin/monica/io/output.odin)
+## `monica::OId` -> `io.OId` (src/monica/io/output.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1124,7 +1115,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `roundToDigits` | `round_to_digits` |
 | `castTo` | `cast_to` |
 
-## `Output::Data` -> `io.Output_Data` (odin/monica/io/output.odin)
+## `Output::Data` -> `io.Output_Data` (src/monica/io/output.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1132,13 +1123,13 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `outputIds` | `output_ids` |
 | `resultsObj` | `results_obj` |
 
-## `monica::Output` -> `io.Output` (odin/monica/io/output.odin)
+## `monica::Output` -> `io.Output` (src/monica/io/output.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `customId` | `custom_id` |
 
-## `monica::SticsParameters` -> `params.Stics_Parameters` (odin/monica/params/module_parameters.odin)
+## `monica::SticsParameters` -> `params.Stics_Parameters` (src/monica/params/module_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1149,7 +1140,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `Kd` | `kd` |
 | `Kamm` | `kamm` |
 
-## `monica::YieldComponent` -> `params.Yield_Component` (odin/monica/params/organic_parameters.odin)
+## `monica::YieldComponent` -> `params.Yield_Component` (src/monica/params/organic_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1157,14 +1148,14 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `yieldPercentage` | `yield_percentage` |
 | `yieldDryMatter` | `yield_dry_matter` |
 
-## `monica::AutomaticHarvestParameters` -> `params.Automatic_Harvest_Parameters` (odin/monica/params/organic_parameters.odin)
+## `monica::AutomaticHarvestParameters` -> `params.Automatic_Harvest_Parameters` (src/monica/params/organic_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `_harvestTime` | `harvest_time` |
 | `_latestHarvestDOY` | `latest_harvest_doy` |
 
-## `monica::NMinCropParameters` -> `params.NMin_Crop_Parameters` (odin/monica/params/organic_parameters.odin)
+## `monica::NMinCropParameters` -> `params.NMin_Crop_Parameters` (src/monica/params/organic_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1172,13 +1163,13 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `nTarget` | `n_target` |
 | `nTarget30` | `n_target30` |
 
-## `monica::CropResidueParameters` -> `params.Crop_Residue_Parameters` (odin/monica/params/organic_parameters.odin)
+## `monica::CropResidueParameters` -> `params.Crop_Residue_Parameters` (src/monica/params/organic_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `residueType` | `residue_type` |
 
-## `monica::EnvironmentParameters` -> `params.Environment_Parameters` (odin/monica/params/site_sim_parameters.odin)
+## `monica::EnvironmentParameters` -> `params.Environment_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1187,13 +1178,13 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `atmospheric_O3` | `atmospheric_o3` |
 | `atmospheric_O3s` | `atmospheric_o3s` |
 
-## `monica::CropRotation` -> `run.Crop_Rotation` (odin/monica/run/run_monica.odin)
+## `monica::CropRotation` -> `run.Crop_Rotation` (src/monica/run/run_monica.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `cropRotation` | `crop_rotation` |
 
-## `monica::Env` -> `run.Env` (odin/monica/run/run_monica.odin)
+## `monica::Env` -> `run.Env` (src/monica/run/run_monica.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1203,19 +1194,19 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `customId` | `custom_id` |
 | `debugMode` | `debug_mode` |
 
-## (port-only) -> `run.Spec_Expr` (odin/monica/run/run_monica.odin)
+## (port-only) -> `run.Spec_Expr` (src/monica/run/run_monica.odin)
 
 | previous Odin name | Odin |
 | --- | --- |
 | `eventName` | `event_name` |
 
-## `monica::Spec` -> `run.Spec` (odin/monica/run/run_monica.odin)
+## `monica::Spec` -> `run.Spec` (src/monica/run/run_monica.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `origSpec` | `orig_spec` |
 
-## `monica::StoreData` -> `run.Store_Data` (odin/monica/run/run_monica.odin)
+## `monica::StoreData` -> `run.Store_Data` (src/monica/run/run_monica.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1225,7 +1216,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `intermediateResults` | `intermediate_results` |
 | `resultsObj` | `results_obj` |
 
-## `Soil::SoilParameters` -> `soil.Soil_Parameters` (odin/monica/soil/soil_parameters.odin)
+## `Soil::SoilParameters` -> `soil.Soil_Parameters` (src/monica/soil/soil_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1247,7 +1238,7 @@ own. Only the exceptions are listed. `vm_SurfaceWaterStorage`,
 | `_vs_SoilOrganicCarbon` | `soil_organic_carbon` |
 | `_vs_SoilOrganicMatter` | `soil_organic_matter` |
 
-## `Soil::VanGenuchtenParams` -> `soil.Van_Genuchten_Params` (odin/monica/soil/soil_pwp_fc_sat.odin)
+## `Soil::VanGenuchtenParams` -> `soil.Van_Genuchten_Params` (src/monica/soil/soil_pwp_fc_sat.odin)
 
 | C++ | Odin |
 | --- | --- |

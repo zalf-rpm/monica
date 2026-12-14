@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The gate for refactorings that must not change a single result
-# (plan-component-interfaces.md, "The gate"). Run after every step:
+# (docs/component-interfaces.md, "The gate"). Run after every step:
 #
 #   pixi run bash tests/refactor_gate.sh [--no-drivers]      (from the repository root)
 #

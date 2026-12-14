@@ -57,82 +57,74 @@ It does **not** change local clones (step 6) or forks.
 
 ## Step 1 - the branch `main-next` (the future `main`)
 
-Created from simplify_copilot; every change below as its own commit with
-`git mv` (history and blame survive the moves). Proposal for the tree,
-discussed in *Layout* below.
+Created from simplify_copilot (c2bc1786); every change below as its own
+commit with `git mv` (history and blame survive the moves). Local worktree:
+`../monica_odin-main-next`.
 
-### 1a. Remove the C++ and the port's scaffolding
+### 1a. Remove the C++ and the port's scaffolding - done (e7f4d347)
 
-- [ ] `src/` (the converted C++), `cmake/`, `CMakeLists.txt`,
-      `create_cmake_*.sh`, `create_solution*.cmd`, `.clang-format`,
-      `vcpkg_tag.txt` (only the C++ build reads it), `tag_and_release.sh`
-      *(check: C++ only)*, `test-ser.py`, `how_to_*.txt`, `.idea/`
-- [ ] flake.nix: the `monica-cpp-src` block (TEMPORARY), `cmake/compat`;
-      `odin.yml`: the `cpp-src` job; `versions.json`: `ignore_src`
-- [ ] `odin/tests/output_paths_test.odin` `test_every_alias_is_a_cpp_output_name`
-      reads `src/io/build-output.cpp` -> read it from the pinned C++ checkout
-      or drop it (the names are fixed in outputs.jsonc now);
-      `odin/tools/gen_output_aliases.py` (C++ -> alias rows) -> drop
-- [ ] The C++ differential drivers: `odin/tests/cpp_ref/` (C++ mains,
-      Windows-only scripts with `C:\Users\berg\...` paths) and their Odin
-      counterparts `odin/tests/*_ref/` (each compares single procedures with
-      the C++ build tree): drop (decided; the suites compare the whole model
-      with the C++ on every push). Also the CI step "Test drivers compile".
-- [ ] Old C++ CI: `on-tag.yml` (C++ Windows release), `windows_build_install_package.yml`,
-      `docker-image.yml` (C++ cluster image), the top level `Dockerfile` and
-      `docker/` (the C++ image's build) go; `docker/` (supervisor scripts) stays, the
-      Odin image uses it.
-- [ ] `documentation/` (PDFs: MONICA 1.1.1 description, Windows manual of
-      MONICA 1/2): drop - all 9 files are already, byte-identical, in
-      monica-documentation `archive/documentation_archive/`. `docs/src-core-dependency-graph.*` (C++ src):
-      drop.
+- [x] `src/` (the converted C++), `cmake/`, `CMakeLists.txt`, `create_*`,
+      `.clang-format`, `vcpkg_tag.txt`, `tag_and_release.sh` (read the C++
+      version.h), `test-ser.py`, `how_to_*.txt`, `.idea/`, `.zed/` (CMake setup)
+- [x] flake.nix `monica-cpp-src`, the `cpp-src` job, `ignore_src`
+- [x] `test_every_alias_is_a_cpp_output_name` keeps the C++ output names as a
+      list (`CPP_OUTPUT_NAMES`); `gen_output_aliases.py` deleted
+- [x] `tests/cpp_ref/`, `tests/*_ref/` and `monica/trace` (only they used it)
+      deleted; "Test drivers compile" stays (it checks the remaining drivers
+      and monica-module)
+- [x] `on-tag.yml`, `windows_build_install_package.yml`, `docker-image.yml`,
+      the top level `Dockerfile`; `docker/` (supervisor scripts) stays
+- [x] `documentation/`, `docs/src-core-dependency-graph.*`, the NSIS
+      installer, `installer/landcare-dss`, `installer/testing`
 
-### 1b. Self-contained tests and validation (from master)
+### 1b. Self-contained tests and validation - done (71940d11)
 
-- [ ] `tests/` from master: `run.py`, `compare.py`, `deviation.py`,
-      `validate.py`, `suites.toml`, `README.md`, `docker-monica-run.sh`;
-      the suite `hohenfinow2` (`installer/Hohenfinow2`) moves with the
-      examples. `odin.yml` then runs `tests/run.py` of its own checkout, the
-      C++ checkout only for the C++ results (`cpp-reference` job, at the
-      pinned commit of `monica_cpp_legacy`).
-- [ ] monica-parameters as a submodule of `main` (C++: a submodule on
-      master; Odin CI uses the C++ checkout's): branch `format2` (decided;
-      the submodule pins a commit, `.gitmodules` `branch = format2` for
-      `git submodule update --remote`).
-      The suites' old-format files include `mineral-fertilisers/...` - read
-      via the directory-name fallback.
-- [ ] Port `build.yml`'s `validate` job (simulated vs measured, publishing to
-      zalf-rpm/monica_validation; `PUBLISH` on `refs/heads/main` and tags;
-      baseline `gh run list -b main`) and `release-results`; port
-      `compare-versions.yml` (`workflow_dispatch`, only listed when on the
-      default branch): A and B each built with the build of its own side
-      (C++ tag: `nix build` of that tag; Odin commit: `nix build .#monica-odin`).
-- [ ] `versions.json` `cpp_reference`: the commit is on `monica_cpp_legacy`;
-      the comment says "zalf-rpm/monica master" -> `monica_cpp_legacy`.
+- [x] `tests/` from master (run.py, compare.py, deviation.py, validate.py,
+      suites.toml, README.md, docker-monica-run.sh); pixi tasks `suites`,
+      `compare`, `deviation`, `validate` (environment `validate`). The suite
+      `hohenfinow2` is the C++ repository's `installer/Hohenfinow2` at the
+      `cpp_reference` commit (run.py: `dir` in a git suite), so both run the
+      same files; `odinw.py check-pins` checks that both pins agree.
+      `examples/Hohenfinow2` stays MONICA 4's own (with the Odin-only
+      fixtures).
+- [x] monica-parameters submodule, branch `format2` (06ad956). Checked
+      locally: the suites with it give exactly the C++ (8276cfab, its own
+      parameters) results, as with the C++'s parameters - so CI uses the
+      submodule everywhere; the C++ checkout only for the reference build.
+- [x] `validate` (PUBLISH on `refs/heads/main` and tags; baseline from
+      odin.yml runs on main), `release-results` (in odin.yml, as on master),
+      `compare-versions.yml` (default B: main; any version 3.7.0+ built with
+      `nix build`, C++ or MONICA 4)
+- [x] `versions.json` comments
+- [ ] monica_validation: the published runs need the `engine` field (step 3)
+      before main publishes, or MONICA 4 continues the C++ series
 
-### 1c. Releases
+### 1c. Releases - done (49fe90d7)
 
-- [ ] `release.yml`: `push: tags: ["*"]` (the comment there says so), the
-      C++ `on-tag.yml` is gone on main. Version from the tag
-      (`MONICA_VERSION`, already wired).
-- [ ] Docker: publish the Odin image as `zalfrpm/monica-cluster:<tag>`
-      (decided: same name, the version tells; on master the C++ image is
-      pushed by `on-tag.yml` only, with the tag name, no `latest`, so
-      3.7.x and 4.x tags can't collide). The Odin image is a drop-in (same
-      environment variables, ports, `/run/monica`, `docker/` supervisor
-      scripts), so `docker/` stays. Optional: `latest` from `main` only.
+- [x] `release.yml` on tags (draft release of the tag) and by hand
+- [x] Docker image `zalfrpm/monica-cluster:<tag>` pushed by release.yml
+      (secrets DOCKER_USERNAME/DOCKER_PASSWORD, as on-tag.yml); no `latest`
 
-### 1d. Restructure the tree (see *Layout*)
+### 1d. Restructure the tree - done (49fe90d7, docs: this commit)
 
-- [ ] `odin/*` up (most of it into `src/`), paths in CI, flake, Dockerfile,
-      pixi tasks, `tools/odinw.py` (it assumes `<repo>/odin`), tests, docs
-- [ ] Plans and notes: delete what's done, move the rest to `docs/`
-      (see *Plans and notes*)
-- [ ] README: what MONICA 4 is, build/run (pixi, nix, Docker, release zips),
-      the documentation (zalf-rpm.github.io/monica-documentation), where the
-      C++ lives (`monica_cpp_legacy`), the validation page
-- [ ] `.mcp.json` (path of the MCP server), `.envrc`, `.gitignore`,
-      `.gitattributes` for the new tree
+- [x] `odin/*` -> `src/{monica,support,cmd,plugins,amei}` (amei under
+      `src/amei`, not `src/modules/amei`: its imports `../../support/...`
+      stay valid and it isn't confused with `src/monica/modules`),
+      `tests/`, `tools/` (with `mcp/`), `docs/` (with `format2/`),
+      `examples/{Hohenfinow2,format2}`, `docker/Dockerfile`,
+      `vendor/mas_cpp_misc`; pixi.toml, versions.json at the top. Paths in
+      odinw.py, CI, flake (package `monica`, source only `src/`),
+      Dockerfile, tests, tools fixed. Checked locally: build, unit tests,
+      drivers compile, components, format 2 schema, regressions, plugins,
+      Crop2ML modules, release package with --check, nix build, docker
+      build + smoke test.
+- [x] Plans: the done ones deleted; format2/module-plugins/crop2ml-modules/
+      component-interfaces/PERFORMANCE became docs in `docs/` (status and
+      checklists removed, section labels the code refers to kept),
+      plan-serde.md -> `docs/plan-serde.md` (open); open items ->
+      `docs/open-issues.md`
+- [x] README for MONICA 4; developer docs updated to the new layout
+- [x] `.mcp.json`, `.gitignore`, `.gitattributes`
 
 ### 1e. Check
 
@@ -252,123 +244,12 @@ git remote set-head origin -a
   useful; when MONICA 4 changes results on purpose, its pinned commit stays
   and the differences go into `cpp_reference.ignore`, or the job is retired.
 
-## Layout
+## Layout (done, step 1d)
 
-Odin has no prescribed source layout: a package is a directory, imports are
-relative paths (`import jx "../../support/jsonx"`) or collections
-(`-collection:name=dir`, would need the flag in every build and the editor
-config). Odin's own repository keeps its packages at the top (`base/`,
-`core/`, `vendor/`) with `tests/` beside them; application repositories
-often put them under `src/` (or `source/`). Both work the same; the
-difference is only how full the top level is.
-
-Decided: the Odin code under `src/` (keeps the top level for the
-project: README, build, CI, docs), the rest by purpose:
-
-```
-README.md LICENSE flake.nix flake.lock pixi.toml pixi.lock versions.json
-.github/  .gitignore  .gitattributes  .gitmodules  .envrc  .mcp.json
-src/
-  monica/      the model: core, params, io, run, names, soil, capnp, version, ...   (odin/monica)
-  support/     libraries: jsonx, reflectpath, calc, climate, date, units, tools,
-               fbp, zeromq, cr_math, capnp (submodule: the Cap'n Proto shim)      (odin/support)
-  cmd/         monica-run, monica-zmq-server, monica-zmq-proxy, monica-capnp-server,
-               monica-capnp-fbp-component, monica-module                         (odin/cmd)
-  modules/amei/  the generated Crop2ML modules                                    (odin/amei)
-  plugins/     module plugins                                                    (odin/plugins)
-tests/         unit tests (odin/tests), regressions/, the suite runner from master
-               (run.py, compare.py, deviation.py, validate.py, suites.toml)
-tools/         odinw.py, package.py, check scripts, gen scripts; mcp/ (the MCP server)
-examples/      the release examples (installer/format2), Hohenfinow2 (MONICA 3 format,
-               also the suite "hohenfinow2")
-docs/          developer docs: architecture, CONVENTIONS, components (generated),
-               how-to-build, how-to-use, open-issues, format2/ (schema, reference:
-               generated); kept notes (see below)
-docker/        Dockerfile (odin/Dockerfile)
-vendor/        mas_cpp_misc (submodule, only cr_math is used)
-monica-parameters/  submodule (branch format2)
-```
-
-What this means:
-
-- `src/monica`, `src/support`, `src/cmd` move together, so the relative
-  imports between them don't change. Only the tests' imports
-  (`"../monica/..."` -> `"../src/monica/..."`, 68 lines) and the generated
-  amei packages' (regenerate) change.
-- `tools/odinw.py` assumes `<repo>/odin` (ROOT, REPO, BUILD_DIR); the build
-  output `odin/build/` -> `build/`; `odin test` must keep running from the
-  repository root (it does already).
-- Paths in CI (`working-directory: monica/odin`, `odin/versions.json`),
-  flake.nix (`src = ./odin`), Dockerfile, pixi tasks, package.py, the tests'
-  fixture paths (`odin/tests/...`), `.mcp.json`, docs: mechanical.
-- `installer/` otherwise: the NSIS installer of the C++ Windows release
-  (`installer-script.nsi`, `EnvVarUpdate.nsh`, icons, `run-installer-with-parameter.bat`),
-  `landcare-dss/`, `testing/`: legacy only.
-- Alternative without `src/`: `monica/`, `support/`, `cmd/`, `modules/`,
-  `plugins/` at the top - one directory less, a fuller top level.
-
-## Plans and notes
-
-Triage of 2026-12-14 (each plan checked against the code, not only its own
-checkboxes). About 200 comments in the code refer to these files (most:
-plan-component-interfaces 33, PERFORMANCE 32, plan-odin 26,
-plan-crop2ml-modules 20, plan-format2 18, architecture 18): deleting a file
-means fixing those references in the same commit (to the kept doc that now
-says it, or to the commit that did it).
-
-**Done - delete** (the history stays in git):
-plan.md, plan-monica-parameters.md, plan-cultivation-method.md (all the C++
-`src/` refactoring), plan-odin.md (all phases done; its "explicitly dropped"
-table goes to open-issues, the trace-diff harness into CONVENTIONS §7),
-plan-booleans.md, plan-climate-merge.md, plan-cr-math.md (the reasons are in
-cr-math.md), plan-reflective-outputs.md (superseded by outputs.jsonc and the
-derived values), plan-names.md.
-
-**Done, but something to keep - extract, then delete:**
-
-- plan-format2.md: Structure, Rules, Names, content hashes, converter are
-  the format's specification -> `docs/format2/README.md` (next to the
-  generated reference); how-to-use links there.
-- plan-module-plugins.md: the plugin ABI (layout hash, version check, path
-  hooks) -> architecture.md or the header of `monica/modules/plugin`.
-- plan-component-interfaces.md: open items (below) -> open-issues.
-- plan-crop2ml-modules.md: open items (below) -> open-issues.
-- PERFORMANCE.md: open items -> open-issues; the A/B quirk table and the
-  `NOTE(c++-quirk)` policy -> CONVENTIONS.
-
-**Keep:** open-issues.md, kc-evaporation-options.md (until Claas decides),
-plan-serde.md (open, see below), this file (until the switch); unit-proposals*.md
-(the reasons for the 613 `unit_guess` tags) until the scientists confirmed
-them.
-
-**Developer docs to update** (to `docs/`): CONVENTIONS.md (booleans line,
-the §6 package tree, §7 harness, §9b "is being split", links to deleted
-plans, `src/` and "master"), architecture.md (a new intro: it was the
-analysis before the split, which is done), how-to-build.md, how-to-use.md,
-UPDATING_VERSIONS.md, cr-math.md, components.md (generated), NAME_MAP.md
-(as long as fixes are ported between the branches).
-
-**Open items not yet in open-issues.md** - to add before the plans go:
-
-1. **Saving/loading the model state** (plan-serde.md) isn't implemented;
-   `serialized_state` (`at_start`, `at_end`, `from_json`, `path`) is read
-   and silently ignored. Decided: implement it (plan-serde.md) before 4.0.0.
-2. **Intercropping** is dropped, its parameters still read. To look at on
-   `main-next` before the switch: can it be made to work in a clean way?
-   (The C++ at `cpp_reference` still has it, to compare against.)
-3. **Mineral N as rates** (plan-component-interfaces I3): the decision with
-   the MONICA team (N data to validate against, the sharing rule, two C++
-   quirks); later/optional items there (a read view Soil_To_Crop, splitting
-   soil_moisture/soil_organic, mass-balance asserts).
-4. **Crop2ML**: the hand-written variant (R3 demo); integrated ET with
-   MONICA's own evaporation and transpiration; upstream package bugs
-   (B9-B11), STICS deep-layer temperatures, Monica_SoilTemp's constant
-   moisture.
-5. **Possible model bugs** from the unit scan (also in the C++, for Claas):
-   the VOC Guenther PAR factor, `LightInterception2` never set,
-   `sum_nh3_volatilised` counts urea only, `total_root_length` at init vs
-   daily, the unit of `gross_photosynthesis_reference_mol`.
-6. **Confirm the `unit_guess` tags** (613).
-7. **Performance leftovers** (low priority): the hourly FvCB maps per day,
-   trimming the climate history, getters writing into the columns; B4,
-   B7-B12 together with the C++.
+The Odin packages under `src/` (Odin prescribes no layout; a package is a
+directory, imports are relative paths, so moving monica/support/cmd together
+kept their imports), the rest by purpose: `tests/`, `tools/`, `docs/`,
+`examples/`, `docker/`, `vendor/`, the `monica-parameters` submodule; see the
+README. The plans that did their duty are deleted (history in git), the
+still useful ones are docs now, their open items are in
+`docs/open-issues.md`.

@@ -6,14 +6,13 @@
 #   bash tests/diff_vs_cpp.sh            # rebuild Odin, run both, diff
 #   NO_BUILD=1 bash tests/diff_vs_cpp.sh # reuse the existing Odin binary
 #
-# The reference is the C++ MONICA checkout (default ../monica, built in its
-# build/ dir) - NOT this repo's src/, which is the C-style intermediate the
-# port started from. The tests/cpp_ref drivers are tied to that
-# intermediate API and can't be pointed at the reference checkout.
+# The reference is a checkout of the C++ MONICA 3 (branch monica_cpp_legacy;
+# default ../monica, built in its build/ dir). The test suites compare far
+# more simulations with the C++ (tests/README.md); this is the quick check.
 #
 # Each side runs its own sim-min.json because this repo's copy uses the
-# Odin-only {"path": ...} output spec (plan-reflective-outputs.md), which the
-# C++ silently skips; the C++ checkout's copy spells the same columns the
+# Odin-only {"path": ...} output spec (docs/how-to-use.md, "Getting the
+# results out"), which the C++ silently skips; the C++ checkout's copy spells the same columns the
 # classic way (["Mois", [1, 3]]). Only sim-min is compared: the
 # sim-min-events2/-setvalue fixtures are Odin-only drift pins
 # (diff_outputs.sh).

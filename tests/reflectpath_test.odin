@@ -45,7 +45,7 @@ Crop :: struct {
 }
 
 // The shape of a process with swappable implementations
-// (plan-crop2ml-modules.md §1.1): the default by value, others behind pointers.
+// (docs/crop2ml-modules.md §1.1): the default by value, others behind pointers.
 @(private = "file")
 Own_Impl :: struct {
 	surface: f64,
@@ -477,7 +477,7 @@ test_reflectpath_syntax_errors :: proc(t: ^testing.T) {
 
 // resolve() returns an `any` aimed at the real field, so the SetValue
 // workstep can write through the same plan the output path reads through
-// (plan-reflective-outputs.md §2.7).
+// (oid_set_value).
 @(test)
 test_reflectpath_write_through :: proc(t: ^testing.T) {
 	m := make_model(context.temp_allocator)
@@ -606,7 +606,7 @@ test_reflectpath_leaf_typing :: proc(t: ^testing.T) {
 _ :: runtime
 
 // Fields of structs embedded with `using` resolve under their own name, as
-// Odin's selector does (plan-component-interfaces.md C1): splitting a struct
+// Odin's selector does (docs/component-interfaces.md C1): splitting a struct
 // into embedded sub-structs must not change any output path.
 @(private = "file")
 Using_Leaf :: struct {

@@ -1,5 +1,5 @@
 // Soil mineral N (urea/carbamid, NH4, NO2, NO3) as rate/state - phase I of
-// plan-component-interfaces.md, architecture.md section 11.
+// docs/component-interfaces.md, architecture.md section 11.
 //
 // The default path (`use_mineral_n_as_rates` off, the C++'s behaviour) changes the
 // pools in place, in sequence: urea hydrolysis, mineralisation/immobilisation,

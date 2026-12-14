@@ -3,7 +3,7 @@
 //
 // After the C++ AMEI adapter (monica_amei, src/modules/soil_temperature/
 // Monica_SoilTemp_monica_interface.cpp), with these differences:
-//   - the Component's init, not the ModelUnit's (plan-crop2ml-modules.md §1.3);
+//   - the Component's init, not the ModelUnit's (docs/crop2ml-modules.md §1.3);
 //     it calls only that ModelUnit's init, so the result is the same
 //   - the constant soil moisture is MONICA's own, params.soil_moisture (0.25
 //     m3 m-3) in every layer, as in core/soil_temperature.odin. The adapter

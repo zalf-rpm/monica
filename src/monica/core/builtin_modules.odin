@@ -1,4 +1,4 @@
-// The modules built into MONICA (plan-module-plugins.md). A module is a
+// The modules built into MONICA (docs/module-plugins.md). A module is a
 // binding package in monica/modules/<process>/<name>/; it is built in by a line
 // here, else it is built into a plugin library (plugins/, tools/odinw.py
 // build-plugin) and loaded at startup. Built in: MONICA's own as Crop2ML

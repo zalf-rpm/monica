@@ -18,7 +18,7 @@ import libc "core:c/libc"
 Soil_Organic :: struct {
 	// Per-layer work arrays of one step's procedures (urea, MIT,
 	// nitrification, denitrification), handed out zeroed by work_arrays - as
-	// the C++'s local vectors, without an allocation per day (PERFORMANCE.md O3).
+	// the C++'s local vectors, without an allocation per day (docs/performance.md O3).
 	scratch:                                 [dynamic]f64,
 	soil_column:                             ^Soil_Column,
 	mod_params:                              p.Soil_Organic_Module_Parameters,

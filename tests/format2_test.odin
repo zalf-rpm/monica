@@ -283,7 +283,7 @@ test_nested_names :: proc(t: ^testing.T) {
 	}
 }
 
-// The names renamed before format 2 is used (plan-names.md): today's files'
+// The names renamed before format 2 is used (docs/CONVENTIONS.md §2): today's files'
 // names and format 2's earlier ones are converted / read as the new ones,
 // and the merges read those.
 @(test)
@@ -735,7 +735,7 @@ value_with_unit :: proc(v: jx.Value, x: f64, unit: string) -> bool {
 	return ok && len(arr) == 2 && jx.is_number(arr[0]) && jx.number_value(arr[0]) == x && jx.string_value_of(arr[1]) == unit
 }
 
-// The true/false keys' names (plan-booleans.md): today's format 2 names are
+// The true/false keys' names (docs/CONVENTIONS.md §2): today's format 2 names are
 // old names now, read with a warning; a negative old name's value is inverted.
 @(test)
 test_boolean_renames :: proc(t: ^testing.T) {

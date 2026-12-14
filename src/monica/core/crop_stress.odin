@@ -1,6 +1,6 @@
 package core
 
-// The stress factors (plan-component-interfaces.md D4; architecture.md
+// The stress factors (docs/component-interfaces.md D4; architecture.md
 // section 5): oxygen deficiency, heat stress, frost kill and drought impact
 // on fertility. State: Crop_Stress (embedded in Crop_Module); each procedure
 // writes only that and reads what its *_In declares, plus the crop

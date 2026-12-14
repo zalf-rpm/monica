@@ -222,7 +222,7 @@ run_monica_run :: proc(
 	}
 	call.allocator = jx.arena_allocator(&call.arena)
 	// this thread's temp allocator is never reset: the call's temp
-	// allocations (capnp_dyn's C strings) go with the call (PERFORMANCE.md O3)
+	// allocations (capnp_dyn's C strings) go with the call (docs/performance.md O3)
 	context.temp_allocator = call.allocator
 
 	env_value, has_env := capnp_dyn.field_get(params, "env")
@@ -442,7 +442,7 @@ run_call_abort :: proc(call: ^Run_Call, message: string) {
 @(private)
 run_call_finish :: proc(call: ^Run_Call) {
 	// temp allocations of this call (e.g. jx.dump's sorted keys) go with it -
-	// the thread's temp allocator is never reset (PERFORMANCE.md O3)
+	// the thread's temp allocator is never reset (docs/performance.md O3)
 	context.temp_allocator = call.allocator
 	out: mio.Output
 	if call.rest_error != "" {
@@ -550,7 +550,7 @@ run_monica_env :: proc(
 	// one for building the env and running the model, so that what MONICA
 	// allocates without naming an allocator - arrays and maps growing from
 	// their zero value - goes with the request instead of staying on the heap
-	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (docs/performance.md O3). Process-lifetime caches name the heap explicitly
 	// (tools.process_cache_allocator); nothing in here frees through the
 	// context what was allocated elsewhere. The same for temp allocations: the
 	// thread's temp allocator is never reset in a server (run_monica's day loop

@@ -1,5 +1,5 @@
-// The AMEI modules (plan-crop2ml-modules.md) as a plugin library
-// (plan-module-plugins.md): the Crop2ML soil temperature and evapotranspiration
+// The AMEI modules (docs/crop2ml-modules.md) as a plugin library
+// (docs/module-plugins.md): the Crop2ML soil temperature and evapotranspiration
 // modules other than MONICA's own two, which are built in
 // (core/builtin_modules.odin).
 //

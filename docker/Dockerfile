@@ -63,7 +63,7 @@ RUN cmake -S src/support/capnp/shim_dynamic -B src/support/capnp/shim_dynamic/bu
     && cmake --build src/support/capnp/shim_dynamic/build --target mas_capnp_dynamic_shim
 
 # -o:speed by default, like `pixi run build` (same results as unoptimized,
-# PERFORMANCE.md O1). --build-arg ODIN_BUILD_FLAGS="--opt minimal" for
+# docs/performance.md O1). --build-arg ODIN_BUILD_FLAGS="--opt minimal" for
 # another optimization level.
 ARG ODIN_BUILD_FLAGS=
 RUN python3 tools/odinw.py build ${ODIN_BUILD_FLAGS} \

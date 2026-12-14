@@ -1,5 +1,5 @@
 // data_accessor_merge_climate_data (support/climate), merged by climate
-// element as in the C++ (mas_cpp_misc 96be5bc, plan-climate-merge.md).
+// element as in the C++ (mas_cpp_misc 96be5bc).
 //
 // Small hand-made accessors. A value encodes where it comes from:
 // base + 100 * element + day, with day 0 = 2000-01-10, base 0 for the data

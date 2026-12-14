@@ -10,4 +10,4 @@ pixi run gen-amei
 
 CI regenerates them and fails if anything changes. To add a package, list it under its source in
 `versions.json`. MONICA uses a package only through a binding in
-`../monica/modules/<process>/` (see `plan-crop2ml-modules.md`).
+`../monica/modules/<process>/` (see `docs/crop2ml-modules.md`).

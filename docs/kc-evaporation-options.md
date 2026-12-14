@@ -13,7 +13,7 @@ coefficient method. Agricultural Water Management 250, 106827,
 ## What MONICA does today
 
 Soil evaporation per layer is `E_i = E_pot x e_reducer_1 x e_reducer_2 x e_reducer_3`
-(`odin/monica/core/soil_moisture.odin`, the per-layer loop in `evapotranspiration`):
+(`src/monica/core/soil_moisture.odin`, the per-layer loop in `evapotranspiration`):
 
 - `e_reducer_1` (HERMES): dryness of the layer, from its relative evaporable water
   `(θ - 0.33 pwp) / (fc - 0.33 pwp)`.
@@ -174,9 +174,9 @@ potato, wheat, w. barley, s. barley, rape).
   made for bare soil, only acts with `use_dual_kc_without_crop`.
 
 The runs: `tools/kc_evaporation_options.py` writes the scenario documents
-(from `odin/format2/hohenfinow2.jsonc`), runs them and prints the tables:
+(from `docs/format2/hohenfinow2.jsonc`), runs them and prints the tables (from the repository
+root):
 
-    cd odin
     MONICA_PARAMETERS=/path/to/monica-parameters \
       pixi run python tools/kc_evaporation_options.py --out /tmp/kc-runs
 

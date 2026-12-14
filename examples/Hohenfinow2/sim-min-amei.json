@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "sim-min.json plus the swappable processes (plan-crop2ml-modules.md, Odin MONICA only).",
+    "sim-min.json plus the swappable processes (docs/crop2ml-modules.md, Odin MONICA only).",
     "Modules.<Process>: {impl, mode} picks the implementation MONICA uses; impl 'internal'",
     "(or no entry) is MONICA's own, mode 'integrated' is the only mode so far.",
     "Modules.<Process>Drivers: modules run alongside on the same inputs, only reported",
@@ -12,7 +12,7 @@
     "Monica_AMEI_potential_Evapotranspiration (only ET0 and potential ET, driver only),",
     "Monica_Reference_Evapotranspiration (only ET0, driver only).",
     "All but Monica_SoilTemp and Monica_Evapotranspiration are in the plugin library plugins/amei",
-    "(plan-module-plugins.md): 'pixi run python tools/odinw.py build-plugin amei' in odin/, then",
+    "(docs/module-plugins.md): 'pixi run python tools/odinw.py build-plugin amei' (from the repository root), then",
     "Modules.Plugins below finds it when run from this directory (no extension: .so or .dll).",
     "Output columns given by path get the field's unit; 'unit' overrides it. 'calc' applies",
     "steps [op, operand] or [op] left to right; an operand is a number or another output.",

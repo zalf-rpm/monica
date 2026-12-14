@@ -1,7 +1,6 @@
-// Phase 7 checkpoint 3: src/io/csv-format.h/.cpp - writeOutputHeaderRows and
-// writeOutput. writeOutputObj is not ported: it's the "obj-outputs?" sibling
-// of writeOutput, and sim-min.json never sets "obj-outputs?" (see
-// output.odin's Output_Data comment) - "port on demand".
+// Port of io/csv-format.{h,cpp} of the C++ MONICA 3 - writeOutputHeaderRows and
+// writeOutput, and writeOutputObj, the "obj-outputs?" sibling of writeOutput
+// (see output.odin's Output_Data comment).
 //
 // Number formatting: C++'s `ostream << double` with no precision/flags set
 // anywhere in csv-format.cpp uses the stream's default - 6 significant

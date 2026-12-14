@@ -5,8 +5,8 @@
 // C++'s SoilParameters.calculateAndSetPwpFcSat is a std::function<Errors(SoilParameters*)>,
 // built by wrapping createEqualSizedSoilPMs's 2-arg
 // function<Errors(SoilParameters*,int)> parameter in a closure that captures the
-// per-layer repeat index `i`. Per plan-odin.md prep 2 (std::function removal),
-// this is not ported as a stored closure field: Soil_Parameters has no
+// per-layer repeat index `i`. The port has no std::function, so this is not
+// ported as a stored closure field: Soil_Parameters has no
 // calculateAndSetPwpFcSat field at all. Instead soil_parameters_merge takes the
 // method selector, the soil-table directory and the layer number as explicit
 // parameters and dispatches with apply_pwp_fc_sat_method (enum + switch, see

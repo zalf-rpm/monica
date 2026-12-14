@@ -7,8 +7,8 @@
     that old values may not be reused for new constants.
     *************************************************************************
  */
-// Vendored from https://github.com/qxuken/odin-zmq-bindings (libzmq 4.3.5),
-// per plan-odin.md's ZeroMQ server phase. The upstream package expects
+// Vendored from https://github.com/qxuken/odin-zmq-bindings (libzmq 4.3.5)
+// for the ZeroMQ server. The upstream package expects
 // "libzmq.lib" to already be on the linker's LIB path; this fork instead
 // vendors the import lib at windows/libzmq.lib (built from vcpkg's
 // zeromq:x64-windows port) so the build doesn't depend on machine-local

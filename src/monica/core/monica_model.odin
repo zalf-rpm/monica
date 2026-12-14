@@ -1,29 +1,26 @@
-// Phase 6 checkpoint 1: src/core/monica-model.h's MonicaModel struct and the
-// standalone (non-step()) half of src/core/monica-model.cpp -
+// The MonicaModel struct of monica-model.h (C++ MONICA 3) and
+// monica-model.cpp's functions -
 // makeMonicaModel, CO2ForDate (both overloads), groundwaterDepthForDate,
 // clearEvents, the daily-sum accumulators, dailyReset, the fertiliser/
 // irrigation/tillage apply wrappers, and setOtherCropHeightAndLAIt.
 //
-// Dropped, per plan-odin.md's "Explicitly dropped" table: serialize/
-// deserialize (Cap'n Proto), the Intercropping field and step()'s
-// Intercropping-async branch (Cap'n Proto RPC). Also dropped: both
+// Not ported: serialize/deserialize (they need Cap'n Proto), the
+// Intercropping field and step()'s Intercropping-async branch (they need
+// Cap'n Proto RPC). Also dropped: both
 // monicamodel::seedCrop overloads - the mas::schema::model::monica::
 // CropSpec::Reader overload's only caller is
-// src/run/daily-monica-fbp-component-main.cpp (an FBP entry point, itself
-// dropped), and the CropParameters* overload is already commented out
+// run/daily-monica-fbp-component-main.cpp (an FBP entry point, not
+// ported), and the CropParameters* overload is already commented out
 // (dead code) in the C++ source itself. Sowing/AutomaticSowing worksteps
-// (checkpoint 3) inline the equivalent crop-construction logic directly,
+// inline the equivalent crop-construction logic directly,
 // exactly like the real seedCrop's caller-less sibling would have.
 //
-// harvestCurrentCrop/incorporateCurrentCrop are added at the end of this
-// file (their prerequisites - the cropmodule:: yield/N-content getters and
-// HarvestData::Spec/OptCarbonManagementData - now exist: the getters landed
-// in crop_module.odin, and Spec/OptCarbonManagementData are hoisted into
-// this package below as Harvest_Spec/Harvest_Opt_Carbon_Management_Data,
-// the same circular-dependency break used for Cutting_Value in
-// crop_module.odin - the Harvest workstep lives in the `run` package, which
-// imports `core`, so `core` cannot import it back).
-// step()/generalStep()/cropStep() are checkpoint 6.
+// harvestCurrentCrop/incorporateCurrentCrop are at the end of this file.
+// HarvestData::Spec/OptCarbonManagementData are hoisted into this package as
+// Harvest_Spec/Harvest_Opt_Carbon_Management_Data, the same
+// circular-dependency break used for Cutting_Value in crop_module.odin - the
+// Harvest workstep lives in the `run` package, which imports `core`, so
+// `core` cannot import it back.
 //
 // Every monicamodel:: function here is prefixed monica_model_ to avoid
 // colliding with the same-named soilcolumn:: function it wraps (e.g.
@@ -75,7 +72,7 @@ Monica_Model :: struct {
 	// what the model was made with (make_monica_model) - in the servers the
 	// request's arena - for what the run adds to it later (the climate days,
 	// worksteps' crops and residues), so that it goes with the request
-	// (PERFORMANCE.md O3)
+	// (docs/performance.md O3)
 	allocator:                     runtime.Allocator,
 	climate_present:               bit_set[clim.ACD],
 	current_events:                map[string]bool,
@@ -160,7 +157,7 @@ make_monica_model :: proc(
 	// The C++ wires fireEvent/addOrganicMatter/getSnowDepthAndCalcTempUnderSnow
 	// callbacks into every CropModule; here the crop step returns its events,
 	// gets the snow state and soil organic as parameters, and harvest and
-	// cutting return their residues (plan-component-interfaces.md A4, A5, E1).
+	// cutting return their residues (docs/component-interfaces.md A4, A5, E1).
 
 	// NOTE(deviation): evapotranspiration modules; nothing without sim.json
 	// "Modules" (evapotranspiration_impl.odin)
@@ -435,7 +432,7 @@ groundwater_depth_for_date :: proc(
 // currentEvents gets the map previousDaysEvents had, cleared - rather than
 // clearing currentEvents in place after the alias (which would also empty
 // previousDaysEvents, since they'd share the same backing store). The two maps
-// are reused, not one made per day (PERFORMANCE.md O3).
+// are reused, not one made per day (docs/performance.md O3).
 monica_model_clear_events :: proc(model: ^Monica_Model) {
 	model.previous_days_events, model.current_events = model.current_events, model.previous_days_events
 	clear(&model.current_events)
@@ -504,8 +501,7 @@ make_harvest_opt_carbon_management_data :: proc() -> Harvest_Opt_Carbon_Manageme
 // std::map's sorted iteration - the accumulators below (cropYield,
 // primaryCropYield, sumOrganResidueBiomassAsOverlay,
 // sumOrganResidueBiomassToIncorporate) are order-sensitive floating-point
-// sums, the same "sort keys first" precaution phase 5 checkpoint 6's oracle
-// regression and this phase's applyCutting both already needed.
+// sums (applyCutting sorts its keys for the same reason).
 monica_model_harvest_current_crop :: proc(
 	model: ^Monica_Model,
 	exported: bool,
@@ -700,12 +696,11 @@ monica_model_incorporate_current_crop :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 6 checkpoint 6: step() / generalStep() / cropStep() - the daily
-// orchestration entry points, closing out src/core/monica-model.cpp.
+// step() / generalStep() / cropStep() - the daily orchestration entry
+// points.
 //
-// step() drops the Intercropping-async branch (Cap'n Proto RPC, per
-// plan-odin.md's "Explicitly dropped" table) - only the crop-step dispatch
-// survives.
+// step() drops the Intercropping-async branch (it needs Cap'n Proto RPC) -
+// only the crop-step dispatch survives.
 // ---------------------------------------------------------------------------
 
 // C++: void monica::monicamodel::step(MonicaModel*)
@@ -739,9 +734,7 @@ monica_model_step :: proc(model: ^Monica_Model, allocator := context.allocator) 
 //
 // soil_temperature_step takes soil_coverage/snow_depth/temp_under_snow as
 // explicit parameters instead of reading them through a `monica` back-
-// pointer the way the C++ SoilTemperature does (phase 4's design decision,
-// documented in soil_temperature.odin) - this is the first production call
-// site that actually supplies live values instead of a bare-soil 0.0/nil.
+// pointer the way the C++ SoilTemperature does (see soil_temperature.odin).
 monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.allocator) {
 	date := model.current_step_date
 	julday := d.julian_day(date)
@@ -898,8 +891,7 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 
 	// C++ genuine dead store: computed (`unsigned int julday =
 	// date.julianDay();`) but never read anywhere in the rest of cropStep -
-	// kept for fidelity, matching the same "_ = x, not removed" precedent
-	// phase 5 checkpoints 5-6 already established for other C++ dead stores.
+	// kept for fidelity, like the port's other C++ dead stores ("_ = x").
 	julday := d.julian_day(date)
 	_ = julday
 

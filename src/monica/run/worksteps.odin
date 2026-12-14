@@ -1,12 +1,12 @@
-// Phase 6 checkpoint 2: the concrete workstep merge/apply/condition/reinit
-// functions and make_*_workstep factories, normally spread across
-// src/worksteps/*.cpp - see workstep.odin's header comment for why they all
+// The concrete workstep merge/apply/condition/reinit functions and
+// make_*_workstep factories, spread across src/worksteps/*.cpp in the C++
+// MONICA 3 - see workstep.odin's header comment for why they all
 // live in this `run` package instead.
 //
 // make*Workstep's non-JSON overloads (e.g. makeIrrigationWorkstep(Date,
-// double, ...)) are not ported: grepped src/ and confirmed only the
-// JSON-taking overload is ever called (from src/run/workstep.cpp's
-// makeWorkstep) - the others have no caller anywhere in this codebase.
+// double, ...)) are not ported: in the C++ only the JSON-taking overload is
+// ever called (from run/workstep.cpp's makeWorkstep) - the others have no
+// caller.
 package run
 
 import clim "../../support/climate"
@@ -33,7 +33,7 @@ import "core:strings"
 // every such field silently reads back as 0 instead of its real default -
 // this exact gap froze crop growth solid from the second phenological stage
 // onward (KC25=KO25=0 makes vc_CO2CompensationPoint's Mkc*Oi/Mko a 0/0 NaN),
-// caught by the phase 7 checkpoint 4 runMonica oracle. The same
+// caught by comparing a full run with the C++. The same
 // "make_X() before merge" fix already applies to Env.params in
 // run_monica.odin's env_merge.
 sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocator) -> tl.Errors {
@@ -356,7 +356,7 @@ automatic_sowing_avg_soil_temp :: proc(as: ^Automatic_Sowing_Data, model: ^core.
 		// C++: model->soilTemperature->soilColumn->layers.at(int(i)).vs_SoilTemperature
 		// NOTE(deviation): read from the model's soil column, which is the
 		// same column - every soil temperature implementation writes there
-		// (plan-crop2ml-modules.md §1.2), so this doesn't depend on which runs.
+		// (docs/crop2ml-modules.md §1.2), so this doesn't depend on which runs.
 		avg_soil_temp += model.soil_column.layers[i].temperature
 	}
 	return avg_soil_temp / f64(i)
@@ -953,8 +953,8 @@ n_demand_fertilization_apply :: proc(
 		rd < nd.depth ? rd : nd.depth,
 		nd.n_demand,
 	)
-	// daily AND sum (SumNFert), as in the original C++ - the converted C++ only
-	// added to the daily value (fixed there too)
+	// daily AND sum (SumNFert), as in the original C++ - the C-style
+	// refactoring the port started from only added to the daily value
 	core.monica_model_add_daily_sum_fertiliser(model, applied_amount)
 	nd.applied_fertilizer = true
 	// record date of application until next reinit

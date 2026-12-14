@@ -2,7 +2,7 @@
 // (tools.format_g17_fast) against strconv's exact one, at its boundaries -
 // range ends, decade changes, ties at the 17th digit and their neighbours,
 // whole numbers, the u128 limit. The fuzz check against libc on 38 million
-// values was a one-off (PERFORMANCE.md).
+// values was a one-off (docs/performance.md).
 package tests
 
 import "core:math"

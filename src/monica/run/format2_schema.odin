@@ -1,4 +1,4 @@
-// A JSON Schema of format 2 (plan-format2.md, Rules; step 4), for editors:
+// A JSON Schema of format 2 (docs/format2/README.md, Rules; step 4), for editors:
 // completion, the units, checks while typing. Written from what the reader
 // knows - the structure's keys (F2_*), the names of every kind (monica/names)
 // and their fields' types and units (format2_check.odin) - so it can't say

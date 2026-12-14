@@ -326,7 +326,7 @@ run_loop :: proc(
 	    fbp.port_connector_out_connected(ports, PORT_RESULT) {
 		// this message's temp allocations - capnp_dyn copies every string it
 		// sends into the temp allocator, the result JSON too - go with it
-		// (PERFORMANCE.md O3)
+		// (docs/performance.md O3)
 		iter_arena: jx.Arena
 		jx.arena_init(&iter_arena)
 		defer jx.arena_destroy(&iter_arena)
@@ -339,7 +339,7 @@ run_loop :: proc(
 			return
 		}
 		// what capnp_dyn decodes per message lives on the heap until freed
-		// (PERFORMANCE.md O3); deferred to the end of this iteration
+		// (docs/performance.md O3); deferred to the end of this iteration
 		defer mcapnp.free_params(msg)
 		// C++: if (msg.isDone()) break;
 		if _, done := capnp_dyn.field_get(msg, "done"); done {
@@ -438,7 +438,7 @@ run_one :: proc(
 		return text, true
 
 	case ^mcapnp.Run_Monica:
-		// one arena per run, gone after the run (PERFORMANCE.md O3); the
+		// one arena per run, gone after the run (docs/performance.md O3); the
 		// result is copied out of it, the caller frees it
 		arena: jx.Arena
 		jx.arena_init(&arena)

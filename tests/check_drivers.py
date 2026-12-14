@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The checks of the modules in MONICA (plan-crop2ml-modules.md, phases 3, 4).
+"""The checks of the modules in MONICA (docs/crop2ml-modules.md, phases 3, 4).
 
     python tests/check_drivers.py --monica-run build/monica-run \\
         --monica-module build/monica-module --work build/check-drivers
@@ -21,7 +21,7 @@
    MONICA reads - are exactly the driver's.
 4. The same for the evapotranspiration modules: drivers change nothing,
    Monica_Evapotranspiration integrated changes nothing either (MONICA's own
-   ET, extracted into Crop2ML units - identical since C++ master 445fa61c and
+   ET, extracted into Crop2ML units - identical since C++ MONICA 3 445fa61c and
    EvapoTranspirationModels b65ec8c), and MONICA's soil moisture outputs are
    exactly the module's.
 5. Monica_AMEI_potential_Evapotranspiration: refused integrated; as a driver

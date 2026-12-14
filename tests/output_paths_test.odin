@@ -1,7 +1,8 @@
-// The alias table's safety net (plan-reflective-outputs.md §5).
+// The built-in output names' safety net (outputs.jsonc, docs/CONVENTIONS.md
+// §9).
 //
-// The reflection tier restores ~125 legacy output names for the cost of one
-// table row each. The failure mode that buys is silent: a typo in a path, or
+// Each of MONICA 3's output names is one definition, mostly a path. The
+// failure mode of a path is silent: a typo in a path, or
 // a field the Odin port spells differently from the C++, compiles fine and
 // then emits 0.0 for every day of every run. Nothing downstream notices.
 //

@@ -122,11 +122,11 @@
           export HOME=$TMPDIR
           mkdir -p build
           # -o:speed, like `odinw.py build`: same results as unoptimized
-          # (PERFORMANCE.md O1), checked against the C++ in CI.
+          # (docs/performance.md O1), checked against the C++ in CI.
           for t in monica-run monica-zmq-server monica-zmq-proxy monica-capnp-server monica-capnp-fbp-component monica-module; do
             odin build src/cmd/$t -o:speed -out:build/$t
           done
-          # the AMEI modules as a plugin library (plan-module-plugins.md)
+          # the AMEI modules as a plugin library (docs/module-plugins.md)
           odin build src/plugins/amei -build-mode:shared -o:speed -out:build/amei.so
           runHook postBuild
         '';

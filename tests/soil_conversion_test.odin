@@ -4,10 +4,9 @@ import "core:testing"
 import soil "../src/monica/soil"
 import tl "../src/support/tools"
 
-// The KA5/bulk-density/lambda patterns are covered end to end by
-// tests/cpp_ref/run_env.sh via the sim+ fixture, but humusClass2corg and
-// KA5texture2sand are not reached by any config in the repo, so they are pinned
-// here. Values are read straight off src/soil/conversion.cpp.
+// humusClass2corg and KA5texture2sand are not reached by any config in the
+// repo, so they are pinned here. Values are read straight off the C++'s
+// soil/conversion.cpp.
 @(test)
 test_humus_class_2_corg :: proc(t: ^testing.T) {
 	check :: proc(t: ^testing.T, cls: int, expected: f64) {

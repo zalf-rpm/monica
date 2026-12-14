@@ -4,7 +4,7 @@
 //
 // Exact path: strconv.write_float(.., 'g', precision, 64) - correctly rounded
 // via an arbitrary-precision decimal, but slow (~half of monica-run's
-// instructions for Hohenfinow2's sim.json, PERFORMANCE.md O4).
+// instructions for Hohenfinow2's sim.json, docs/performance.md O4).
 //
 // Fast path for precision 6 (all of the C++-compatible output): scale |x| into
 // [1e5, 1e6) with ONE multiplication or division by an exact power of ten

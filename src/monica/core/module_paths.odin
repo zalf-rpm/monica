@@ -1,6 +1,6 @@
 // Output paths into a module's own state, e.g.
 // modules.soil_temperature_drivers.DSSAT_ST_standalone.module.Dssat_St.s.srftemp
-// (plan-module-plugins.md). A module is opaque to MONICA's types
+// (docs/module-plugins.md). A module is opaque to MONICA's types
 // (modules/<process>'s Module: a pointer and the binding's type), so
 // reflectpath hands the rest of such a path to the hooks registered here: they
 // find the module by the driver's name (the map key before it) and compile the

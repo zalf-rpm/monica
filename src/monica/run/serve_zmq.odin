@@ -1,11 +1,10 @@
-// Port of src/run/serve-monica-zmq.{h,cpp} (serveZmqMonicaFull), plus the
+// Port of run/serve-monica-zmq.{h,cpp} of the C++ MONICA 3 (serveZmqMonicaFull), plus the
 // Msg struct and receiveMsg/s_send/s_sendmore helpers from
 // mas_cpp_misc/zeromq/zmq-helper.{h,cpp} that it depends on.
 //
-// Dropped, per plan-odin.md's "Explicitly dropped" table and run_monica.odin's
-// own file header: Cap'n Proto sturdy-ref support (INCLUDE_SR_SUPPORT - the
+// Not ported (see also run_monica.odin's file header): Cap'n Proto sturdy-ref support (INCLUDE_SR_SUPPORT - the
 // kj::setupAsyncIo/ConnectionManager, soil-profile and climate-timeseries
-// sturdy-ref branches) and Intercropping (isIC, the second MonicaModel/out2
+// sturdy-ref branches) and Intercropping (needs Cap'n Proto RPC; isIC, the second MonicaModel/out2
 // half, the "1"/"2" object reply). The debug() trace calls are dropped too -
 // no debug-trace facility is ported (see monica-run's main.odin); the
 // env.debugMode assignment itself is kept for structural parity even though
@@ -14,7 +13,7 @@
 // A request is today's env ("type": "Env") or a format 2 document: env_merge
 // turns it into the resolved format 2 document (env_format2.odin), whose
 // climate (climate.files/text/data, read with climate.csv) read_env_climate
-// reads - real producers (installer/Hohenfinow2/python/run-producer.py) send
+// reads - real producers (examples/Hohenfinow2/python/run-producer.py) send
 // pathToClimateCSV and csvViaHeaderOptions and expect the server to read the
 // CSV itself.
 //
@@ -183,7 +182,7 @@ handle_env_message :: proc(
 	// one for building the env and running the model, so that what MONICA
 	// allocates without naming an allocator - arrays and maps growing from
 	// their zero value - goes with the request instead of staying on the heap
-	// (PERFORMANCE.md O3). Process-lifetime caches name the heap explicitly
+	// (docs/performance.md O3). Process-lifetime caches name the heap explicitly
 	// (tools.process_cache_allocator); nothing in here frees through the
 	// context what was allocated elsewhere. The same for temp allocations: the
 	// thread's temp allocator is never reset in a server (run_monica's day loop
@@ -358,7 +357,7 @@ serve_zmq_monica_full :: proc(
 		defer jx.arena_destroy(&msg_arena)
 		msg_allocator := jx.arena_allocator(&msg_arena)
 		// temp allocations of this message (e.g. jx.dump's sorted keys) go with
-		// it - the thread's temp allocator is never reset (PERFORMANCE.md O3)
+		// it - the thread's temp allocator is never reset (docs/performance.md O3)
 		context.temp_allocator = msg_allocator
 
 		msg: Msg

@@ -1,5 +1,5 @@
 // Evapotranspiration modules: Crop2ML packages (amei/<package>/) behind one
-// interface, like monica/modules/soil_temperature (plan-crop2ml-modules.md
+// interface, like monica/modules/soil_temperature (docs/crop2ml-modules.md
 // §§1.2-1.3, phase 5).
 //
 // The process is the part of MONICA's soil moisture step that the C++ AMEI

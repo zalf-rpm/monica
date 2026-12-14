@@ -1,5 +1,5 @@
 // Hohenfinow2 (examples/Hohenfinow2/sim.json + crop.json + site.json) in
-// MONICA's format 2 (plan-format2.md); the release's copy:
+// MONICA's format 2 (docs/format2/README.md); the release's copy:
 // examples/format2/projects/Hohenfinow2-single-run. One file; any section could also be
 // {"include": "file.jsonc"} (see site.jsonc / library.jsonc).
 //

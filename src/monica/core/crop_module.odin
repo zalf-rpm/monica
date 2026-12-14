@@ -1,25 +1,12 @@
-// Phase 5 checkpoint 2: src/core/crop-module.h's CropModule struct and
-// src/core/crop-module.cpp's makeCropModule constructor (the first overload -
-// the second, `mas::schema::model::monica::CropModuleState::Reader`-based, is
-// Cap'n Proto deserialize and dropped, per plan-odin.md's "Explicitly
-// dropped" table). Replaces crop_module_stub.odin's 11-field placeholder
-// wholesale; every field here originally kept its exact C++ name, so the
-// phase-4 modules that already hold a `cropModule: ^Crop_Module` pointer
-// (soilmoisture, soiltransport, soilorganic) compiled unchanged against this
-// drop-in replacement. Fields were later renamed to snake_case in the
-// post-port cleanup - see docs/NAME_MAP.md for the C++ name each one had.
+// The crop module: the CropModule struct of crop-module.h and
+// makeCropModule of crop-module.cpp (C++ MONICA 3). The second makeCropModule
+// overload (from a Cap'n Proto CropModuleState::Reader) is not ported: state
+// serialization needs Cap'n Proto. Fields kept their exact C++ names during
+// the port and were renamed to snake_case afterwards - see docs/NAME_MAP.md
+// for the C++ name each one had.
 //
-// Phase 5 checkpoint 3 adds the phenology + canopy-geometry cropmodule::
-// functions: fcRadiation, fcDaylengthFactor, fcVernalisationFactor,
-// fcOxygenDeficiency, fcCropDevelopmentalStage (+ its
-// fcUpdateCropParametersForPerennial dependency), fcKcFactor, fcCropSize,
-// fcCropGreenArea, fcSoilCoverage, setStage, the anthesis/maturity query
-// functions, and the small pure getters. Not yet ported: fcCropPhotosynthesis
-// onward (checkpoint 4+), step() itself and every fire_event-driven bit of
-// orchestration inline in it (checkpoint 7), forceTransplantState (fired by a
-// Transplant workstep, checkpoint 7), setPerennialCropParameters (fired by
-// Sowing, checkpoint 7), organIdsForPrimaryYield (yield, checkpoint 5),
-// getEffectiveRootingDepth (root/water, checkpoint 6).
+// The cropmodule:: functions are ported here and in the crop_*.odin
+// component files (architecture.md section 5).
 package core
 
 import d "../../support/date"
@@ -30,17 +17,10 @@ import "core:fmt"
 import "core:slice"
 import "../../support/cr_math"
 
-// Phase 5 checkpoint 4 adds fcCropPhotosynthesis (the largest function in
-// crop-module.cpp, ~1100 lines) plus fcGrossPrimaryProduction,
-// fcNetPrimaryProduction and calculateVOCEmissions - the functions that wire
-// the phase-5-checkpoint-1 satellite modules (photosynthesis-FvCB,
-// O3-impact, voc-guenther, voc-jjv) into the crop module proper.
-
 // C++: monica::OId::ORGAN (src/io/output.h) - a plain (unscoped) C++ enum
 // nested in struct OId, so OId::LEAF etc. are usable directly as organ
-// indices into organ_biomass and friends. io/output.h itself is phase 7
-// (not yet ported); crop-module.cpp only ever needs the bare index values,
-// not the rest of OId, so they're defined locally here instead of waiting.
+// indices into organ_biomass and friends. crop-module.cpp only needs the
+// bare index values, not the rest of OId, so they're defined locally here.
 Organ_Root :: 0
 Organ_Leaf :: 1
 Organ_Shoot :: 2
@@ -51,7 +31,7 @@ Organ_Sugar :: 5
 // C++: struct monica::CropModule (src/core/crop-module.h)
 //
 // The fields are grouped by the component that owns them (architecture.md
-// section 5, plan-component-interfaces.md C2) into sub-structs embedded with
+// section 5, docs/component-interfaces.md C2) into sub-structs embedded with
 // `using`: `cm.leaf_area_index` still works, output paths (`crop.<field>`)
 // too (reflectpath looks through `using`), and the grouping is visible in the
 // type. Owner = the procedure that computes a field; which procedures still
@@ -60,10 +40,9 @@ Crop_Module :: struct {
 	no_of_organs:                   int `unit:"" unit_guess:"high"`, // C++ size_t
 	number_of_developmental_stages: int `unit:"" unit_guess:"high"`, // C++ size_t
 	storage_organ:                  int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
-	// C++: Intercropping *intercropping - Intercropping itself is dropped
-	// (Cap'n Proto RPC, see plan-odin.md's dropped table); every real use of
-	// this field is behind `if (isIntercropping)`, always false in every
-	// fixture in this repo, so it stays a typed-but-inert pointer.
+	// C++: Intercropping *intercropping - Intercropping is not ported (it
+	// needs Cap'n Proto RPC); every real use of this field is behind
+	// `if (isIntercropping)`, so it stays a typed-but-inert pointer.
 	intercropping:  rawptr,
 	soil_column:    ^Soil_Column,
 	site_params:    ^p.Site_Parameters,
@@ -75,7 +54,7 @@ Crop_Module :: struct {
 	// evapotranspiration (C++: the literal 6.5); set by the sowing workstep
 	max_potential_evapotranspiration: f64 `unit:"mm d-1"`,
 	// C++: kj::Own<CropParameters> perennial_crop_params - nil unless a
-	// Sowing workstep's separatePerennialCropParams is set (phase 6).
+	// Sowing workstep's separatePerennialCropParams is set.
 	perennial_crop_params: ^p.Crop_Parameters,
 	error_status:          bool,
 	error_message:         string,
@@ -238,8 +217,8 @@ clone_cultivar_parameters :: proc(
 // copies [dynamic]T headers, aliasing the backing storage. This is not
 // hypothetical: `crop_params` typically points at a Sowing workstep's own,
 // long-lived CropParameters, reused every time that workstep fires again
-// across a multi-year crop rotation (see src/worksteps/sowing.cpp). Without
-// this clone, a later checkpoint mutating cm.crop_params (perennial-crop
+// across a multi-year crop rotation (see the C++'s worksteps/sowing.cpp).
+// Without this clone, code mutating cm.crop_params (perennial-crop
 // handling, cutting) would corrupt the workstep's source object for the next
 // season instead of only this crop's own copy.
 clone_crop_parameters :: proc(
@@ -406,7 +385,7 @@ make_crop_module :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 5 checkpoint 3: phenology + canopy geometry
+// Phenology + canopy geometry
 // ---------------------------------------------------------------------------
 
 // C++: std::pair<const vector<double>&, const vector<double>&>
@@ -522,7 +501,7 @@ set_stage :: proc(cm: ^Crop_Module, new_stage: int) {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 5 checkpoint 4: photosynthesis + assimilation
+// Photosynthesis + assimilation
 // ---------------------------------------------------------------------------
 
 // C++: void monica::cropmodule::calculateVOCEmissions(CropModule*, const Voc::MicroClimateData&)
@@ -559,22 +538,14 @@ calculate_voc_emissions :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 5 checkpoint 5: biomass/dry matter + stress
+// Biomass/dry matter + stress
 //
-// Ported: fcHeatStressImpact, fcFrostKill, fcDroughtImpactOnFertility,
-// fcCropNitrogen (a prerequisite pulled forward from the "water + nitrogen"
-// bucket - it computes crop_n_reduction/root_n_reduction and, despite its name, most
-// of the crop's root-growth-rate machinery, which fcCropDryMatter's root
-// distribution genuinely depends on to be worth testing), fcCropDryMatter,
-// fcMoveDeadRootBiomassToSoil, addAndDistributeRootBiomassInSoil,
-// calcRootDensityFactorAndSum. fcCropNUptake (actual N uptake amounts from
-// soil layers, a separate and larger concern) stays in checkpoint 6 as
-// planned. Deliberately not ported here: the ~15 yield/N-content getters
-// (getFruitBiomassNContent, getPrimaryCropYield, ...) and
-// numberOfAbovegroundOrgans/organIdsForPrimaryYield - none of them are
-// called anywhere inside crop-module.cpp itself (checked directly), they're
-// pure output-API surface for build-output.cpp, so they can wait for
-// whichever checkpoint actually needs them (phase 7's output table).
+// fcHeatStressImpact, fcFrostKill, fcDroughtImpactOnFertility,
+// fcCropNitrogen (despite its name it also computes most of the crop's
+// root-growth-rate machinery, which fcCropDryMatter's root distribution
+// depends on), fcCropDryMatter, fcMoveDeadRootBiomassToSoil,
+// addAndDistributeRootBiomassInSoil, calcRootDensityFactorAndSum. The
+// yield/N-content getters are further below.
 // ---------------------------------------------------------------------------
 
 // C++: pair<vector<double>,double> monica::cropmodule::calcRootDensityFactorAndSum(const CropModule*)
@@ -615,16 +586,11 @@ add_and_distribute_root_biomass_in_soil :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 5 checkpoint 6: water + nitrogen uptake
+// Water + nitrogen uptake
 //
-// Ported: fcReferenceEvapotranspiration, fcCropWaterUptake, fcCropNUptake,
-// getEffectiveRootingDepth (deferred here from checkpoint 3 - it reads
-// root_effectivity, populated by fcCropWaterUptake below, so this is where
-// it's actually meaningful to test). Together with checkpoint 5's
-// fcCropNitrogen (root growth + N-redux factor) and fcCropDryMatter, this
-// closes out every cropmodule:: function step() calls in its
-// developmental_stage>0 block except the fire_event-driven bookkeeping
-// (checkpoint 7).
+// fcReferenceEvapotranspiration, fcCropWaterUptake, fcCropNUptake,
+// getEffectiveRootingDepth (reads root_effectivity, set by
+// fcCropWaterUptake).
 // ---------------------------------------------------------------------------
 
 // C++: double monica::cropmodule::getEffectiveRootingDepth(const CropModule*)
@@ -643,22 +609,14 @@ get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 5 checkpoint 7: step() orchestration
+// step() orchestration
 //
-// Ported: step() itself (crop_module_step - "step" collides with the other
+// step() itself (crop_module_step - "step" collides with the other
 // core/*.odin files' own step functions, so it gets the same owning-struct
-// prefix soil_temperature_step/soil_moisture_step/soil_organic_step already
-// established), the FAO-56 dual-Kc block (never a separate cropmodule::
-// function in C++ - inline in step() there too), forceTransplantState,
-// setPerennialCropParameters. This is where every function ported in
-// checkpoints 3-6 is finally wired together into one real, callable daily
-// entry point, and where fire_event stops being a no-op stub in the oracle.
-//
-// Deliberately not ported here: applyCutting. It takes a
-// map<int, CuttingData::Value> - CuttingData is declared in
-// src/worksteps/cutting.h, which this port hasn't reached yet (worksteps are
-// phase 6, a separate later phase from this phase-5 checkpoint). Deferred to
-// whichever phase-6 checkpoint ports the Cutting workstep itself.
+// prefix as soil_temperature_step/soil_moisture_step/soil_organic_step),
+// the FAO-56 dual-Kc block (inline in step() in the C++ too),
+// forceTransplantState, setPerennialCropParameters. applyCutting is further
+// below, with the Cutting workstep's payload types.
 // ---------------------------------------------------------------------------
 
 // C++: void monica::cropmodule::setPerennialCropParameters(CropModule*, const CropParameters&)
@@ -678,10 +636,9 @@ set_perennial_crop_parameters :: proc(
 }
 
 // C++: the icSendRcv lambda inside step(). The intercropping RPC exchange
-// body is unreachable (Intercropping is a dropped feature, see
-// plan-odin.md's "Explicitly dropped" table; crop_mod_params.use_intercropping
-// is false in every fixture in this repo) and is not ported, matching
-// checkpoint 4's fcCropPhotosynthesis precedent. Kept as a real, callable
+// body is not ported: Intercropping needs Cap'n Proto RPC, and
+// crop_mod_params.use_intercropping is false in every fixture in this repo
+// (fcCropPhotosynthesis drops its intercropping branch the same way). Kept as a real, callable
 // no-op so step()'s call sites and control flow stay literal.
 @(private)
 crop_module_ic_send_rcv :: proc(cm: ^Crop_Module, outmsg: string) {
@@ -714,11 +671,11 @@ frost_kill_in :: proc(cm: ^Crop_Module, max_air_temperature, min_air_temperature
 // grossPrecipitation, double referenceEvapotranspiration)
 //
 // The daily orchestration entry point: calls every cropmodule:: function
-// ported in checkpoints 3-6 in step()'s real order, plus the FAO-56 dual-Kc
+// in step()'s real order, plus the FAO-56 dual-Kc
 // block below.
 //
 // Returns the day's events instead of the C++'s `fireEvent` callback
-// (plan-component-interfaces.md A4); the model adds them to its current
+// (docs/component-interfaces.md A4); the model adds them to its current
 // events (monica_model_add_crop_events). Nothing in the step reads them.
 crop_module_step :: proc(
 	cm: ^Crop_Module,
@@ -795,7 +752,7 @@ crop_module_step :: proc(
 		}
 		if reset_perennial {
 			// the perennial reset replaces the crop parameters (parameters as
-			// state, plan-component-interfaces.md F6), then resets phenology
+			// state, docs/component-interfaces.md F6), then resets phenology
 			// with the new ones - the C++ order
 			fc_update_crop_parameters_for_perennial(cm, allocator)
 			phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.number_of_developmental_stages, current_date)
@@ -980,7 +937,7 @@ crop_module_step :: proc(
 				prev.n_concentration_root,
 			)
 		}
-		delete(dead_roots) // daily (PERFORMANCE.md O3)
+		delete(dead_roots) // daily (docs/performance.md O3)
 
 		growth_limit_n_demand(
 			&cm.growth,
@@ -1029,21 +986,18 @@ crop_module_step :: proc(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 6 checkpoint 2 prerequisite: the yield/N-content getters and
-// applyCutting, deferred from phase 5 (checkpoint 5's writeup: "whichever
-// checkpoint actually needs them") - the Harvest workstep (harvestCurrentCrop,
-// monica_model.odin) and the Cutting workstep both need these.
+// The yield/N-content getters and applyCutting - the Harvest workstep
+// (harvestCurrentCrop, monica_model.odin) and the Cutting workstep need these.
 //
-// getRawProteinConcentration is NOT ported: grepped and confirmed it has no
-// callers anywhere in crop-module.cpp, harvestCurrentCrop, or any workstep in
-// this port's scope - pure build-output.cpp API surface (phase 7), same
-// "port on demand" call phase 5 checkpoint 5 already made for its siblings.
+// getRawProteinConcentration is NOT ported: it has no callers in
+// crop-module.cpp, harvestCurrentCrop or any workstep - it was only output
+// API surface for the C++'s build-output.cpp.
 // ---------------------------------------------------------------------------
 
 // C++: std::set<int> monica::cropmodule::organIdsForPrimaryYield(const CropModule*)
 //
 // std::set<int> -> map[int]bool, the same set idiom used elsewhere in this
-// port (e.g. MonicaModel.currentEvents, phase 6 checkpoint 1).
+// port (e.g. MonicaModel.currentEvents).
 organ_ids_for_primary_yield :: proc(
 	cm: ^Crop_Module,
 	allocator := context.allocator,
@@ -1207,11 +1161,9 @@ get_organ_specific_npp :: proc(cm: ^Crop_Module, organ: int) -> f64 {
 }
 
 // ---------------------------------------------------------------------------
-// applyCutting - deferred from phase 5 checkpoint 7 to whichever checkpoint
-// ports the Cutting workstep (this one). Its payload types (CuttingData::
-// Value's Unit/CL enums) are hoisted into `core` here, the same
-// circular-dependency-breaking move phase 6 checkpoint 1 used for
-// HarvestData::Spec - the Cutting workstep itself lives in the `run` package,
+// applyCutting. Its payload types (CuttingData::Value's Unit/CL enums) are
+// hoisted into `core` here, the same circular-dependency-breaking move as
+// for HarvestData::Spec - the Cutting workstep itself lives in the `run` package,
 // which imports `core`, so `core` cannot import it back.
 // ---------------------------------------------------------------------------
 

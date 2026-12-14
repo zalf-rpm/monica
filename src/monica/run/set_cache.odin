@@ -1,4 +1,4 @@
-// Parameter sets by content hash (plan-format2.md, "Servers: content hashes").
+// Parameter sets by content hash (docs/format2/README.md, "Servers: content hashes").
 //
 // A server request may give a parameter set - or a list of them, a soil
 // profile - as {"sha256": hash} (with an "override" if wanted) instead of in

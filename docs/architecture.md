@@ -1,29 +1,41 @@
-# The Odin MONICA's structure: dependencies, and how the crop module could be split
+# MONICA 4's structure: packages, dependencies, and the crop components
 
-A map of what depends on what in the Odin MONICA (as of `ac1002f1`), and an
-analysis of `monica/core/crop_module.odin`: which single-purpose components it
-consists of, which data flows between them, and what stands in the way of
-making them separate. The numbers come from scanning the code (imports,
-references between files, and for the crop module which `Crop_Module` fields
-each procedure reads and writes); the conclusions were checked by hand.
+The structure of MONICA 4's code: which package depends on which (section 1),
+the files of `core` and how a day runs (sections 2-3), and how the crop
+module (`src/monica/core/crop_module.odin`) is split into components, each
+with its own state and declared inputs, wired in `crop_module_step`. The
+conventions a component follows are in [`CONVENTIONS.md`](CONVENTIONS.md) §9b;
+the components as they are now - graph, state, inputs - are generated from
+the code into [`components.md`](components.md). The steps of the split are in
+[`component-interfaces.md`](component-interfaces.md).
 
-Apart from the bindings' previous-day state (section 11), nothing here
-changes the code. It is a basis for deciding where MONICA's interfaces should
-be. Sections 7-10 look at the other modules, sketch the two new structs the
-plan needs (previous-day values, crop-soil exchange), and estimate what such
-explicit interfaces cost; section 11 explains Crop2ML's `s`/`s1` and rates and
-states, and how MONICA relates to them; section 12 discusses how components
-could declare their inputs and outputs (global map vs. parameters vs.
-per-component structs with tagged metadata) and lists designs left out for
-compatibility.
+This document began (at commit `ac1002f1`) as the analysis that led to the
+split: what the crop module consisted of, which data flowed between its parts,
+and what stood in the way of separating them. Much of it is kept because it
+explains why the components look as they do. How to read it:
 
-The scans can be repeated with `tools/field_deps.py` (run from `odin/`):
+- **Describes the code as it is:** sections 1 and 7 (the other modules), the
+  conventions of section 12 as implemented, and the notes marked
+  *Implemented*, *Resolved* or *Since phase ...*.
+- **The state before the split:** sections 2-4 (the crop ↔ soil interface,
+  the day, the crop module's procedures and couplings) describe the single
+  `Crop_Module` the split started from; the notes in them say what changed.
+- **The proposal:** sections 5, 6, 8, 9 and 12 were written as proposals;
+  most of it is implemented (the sub-structs, the carry-over struct,
+  `Crop_To_Soil`, the components with `*_In` inputs). Sections 10, 11 and the
+  end of 12 ("Further designs", "Suggested order") are background and ideas
+  not taken up.
 
-    pixi run python tools/field_deps.py files monica/core
-    pixi run python tools/field_deps.py fields monica/core/crop_module.odin Crop_Module cm
-    pixi run python tools/field_deps.py lag monica/core/crop_module.odin Crop_Module cm crop_module_step
-    pixi run python tools/field_deps.py fields monica/core/soil_moisture.odin Soil_Moisture sm --soil sm.soil_column
-    pixi run python tools/field_deps.py writers monica/core/soil_column.odin Soil_Layer monica
+The numbers come from scanning the code (imports, references between files,
+and for the crop module which `Crop_Module` fields each procedure reads and
+writes); the conclusions were checked by hand. The scans can be repeated with
+`tools/field_deps.py` (from the repository root):
+
+    pixi run python tools/field_deps.py files src/monica/core
+    pixi run python tools/field_deps.py fields src/monica/core/crop_module.odin Crop_Module cm
+    pixi run python tools/field_deps.py lag src/monica/core/crop_module.odin Crop_Module cm crop_module_step
+    pixi run python tools/field_deps.py fields src/monica/core/soil_moisture.odin Soil_Moisture sm --soil sm.soil_column
+    pixi run python tools/field_deps.py writers src/monica/core/soil_column.odin Soil_Layer src/monica
 
 `files`: which file uses which other file's declarations; `fields`: per
 procedure the struct's fields written and read (including those of the
@@ -90,15 +102,19 @@ flowchart TB
 (Edges to `support/date`, `tools`, `jsonx` and `cr_math` from most packages
 left out.) The package level is clean: no cycles, and the layers are clear -
 programs → `run`/`capnp` → `io` → `core` → `modules` → `amei`, with `params`
-and `soil` below `core`. `monica/trace` is unused.
+and `soil` below `core`.
 
-**The problem is inside `core`**: one package with 17 files, among them
-`crop_module.odin` (4116 lines, 72 procedures, 172 fields in `Crop_Module`).
-Package boundaries don't say anything about the model's structure.
+The model's structure is inside `core`, one package: package boundaries don't
+say anything about it. When this analysis began, `core` had 17 files, among
+them `crop_module.odin` (4116 lines, 72 procedures, 172 fields in
+`Crop_Module`); since the split the crop components are files of their own
+(`crop_phenology.odin`, `crop_canopy.odin`, ...) and `crop_module.odin` is
+about 1200 lines.
 
 ## 2. Inside `core`
 
-References between the files of `core` (an arrow: uses a declaration of; the
+*The state before the split* (see the note at the end of "The crop ↔ soil
+interface today" for what changed). References between the files of `core` (an arrow: uses a declaration of; the
 number: how many references):
 
 ```mermaid
@@ -164,7 +180,7 @@ not *declared*: it consists of whatever fields the other side happens to read.
 | crop → model | `monica_model.odin` | `crop_n_redux`, `transpiration_deficit`, `crop_heat_redux`, `oxygen_deficit` (stress sums), `soil_coverage` (soil temperature), crop params (N-min fertilising) |
 | soil → crop | `crop_module.odin` | per layer: `soil_moisture_m3`, `field_capacity`, `permanent_wilting_point`, `saturation`, `soil_no3`, `soil_temperature`, `layer_thickness_m`, `soil_clay_content`, `soil_sand_content`; column: `surface_water_storage`, `soil_surface_temperature`, `groundwater_table_layer_idx`, `number_of_organic_layers`; snow via callback |
 
-**Since phases A and E of `plan-component-interfaces.md`** (branch
+**Since phases A and E of `docs/component-interfaces.md`** (branch
 `component-interfaces`): the soil components no longer hold a
 `^Crop_Module`, and the crop module no longer calls back into the model
 (the callbacks and `g_current_model` are gone; the dead roots go to soil
@@ -302,6 +318,9 @@ Things a split has to deal with, because one part changes another part's data:
 
 ## 5. Proposed components
 
+*The proposal; implemented as components with their own files and state
+(`components.md` shows them as they are).*
+
 Grouping the procedures by the state they own and the data they exchange gives
 these components (bold arrows: same day; dashed: yesterday's value):
 
@@ -391,6 +410,9 @@ section 2). The soil components' `crop_module: ^Crop_Module` fields would go.
 
 ## 6. A way there, without changing a single result
 
+*The plan of the split; steps 1-6 are done (see the notes below and
+`component-interfaces.md`), step 7 (swappable crop components) is not.*
+
 Every step below is a pure restructuring: the same floating-point operations
 in the same order, so the CI comparison with the C++ stays identical and
 checks each step.
@@ -431,7 +453,7 @@ checks each step.
 After the crop module, `soil_organic.odin` (1676 lines) and
 `soil_moisture.odin` (1483 lines) would deserve the same analysis.
 
-### Field ownership after step 1 (plan-component-interfaces.md C2/C3)
+### Field ownership after step 1 (docs/component-interfaces.md C2/C3)
 
 Step 1 is done: `Crop_Module`'s fields are in 16 sub-structs embedded with
 `using` (`crop_module.odin`), named after the components of section 5. A
@@ -651,7 +673,7 @@ crop_module_step :: proc(cm: ^Crop_Module, ...) {
 }
 ```
 
-*Implemented in phase B of `plan-component-interfaces.md`:*
+*Implemented in phase B of `docs/component-interfaces.md`:*
 `core/crop_carry_over.odin`, with 15 values (the scan also found oxygen
 deficiency reading yesterday's stage, and crop N status yesterday's biomass
 and N concentrations). One difference to the sketch below: the clamp of the
@@ -687,7 +709,10 @@ instead would allocate every day.
 
 ## 9. The crop-soil exchange structs
 
-Today the soil components hold a `^Crop_Module` and read what they need
+*Implemented as `Crop_To_Soil` (`src/monica/core/crop_to_soil.odin`); the
+text is the proposal, with the findings of the implementation as notes.*
+
+Before, the soil components held a `^Crop_Module` and read what they needed
 (section 2). The idea: the crop step fills a declared struct with what it
 gives the soil, and the soil components get that struct instead of the
 crop. Names stay those of the crop's fields, so output paths can stay
@@ -862,8 +887,8 @@ value *before* that day's writer has run - and the point of making it
 explicit is that it shows: "the development stage uses yesterday's daylength
 factor" is then in a signature, not hidden in the order of the calls.
 
-**How the bindings do it.** Every binding in `monica/modules/` calls
-`c2m.copy_state(&b.s1, &b.s, allocator)` (`monica/modules/crop2ml/state.odin`)
+**How the bindings do it.** Every binding in `src/monica/modules/` calls
+`c2m.copy_state(&b.s1, &b.s, allocator)` (`src/monica/modules/crop2ml/state.odin`)
 right before `calculate_model`, so a package with `_t1` inputs works when it
 is added:
 
@@ -958,7 +983,7 @@ Where it would gain most:
    MONICA and STICS variants are already swapped. It changes the results.
    *Implemented behind the switch `use_mineral_n_as_rates` (off by default) in
    `core/soil_mineral_n.odin`; the limiting rule and the measured divergence
-   are in plan-component-interfaces.md, phase I.*
+   are in docs/component-interfaces.md, phase I.*
 2. **Soil water within the day.** Infiltration, percolation, capillary rise,
    evaporation and transpiration change the water content in sequence. Mostly
    deliberate operator splitting, and the crop's transpiration is already a
@@ -1063,7 +1088,7 @@ Odin keyword. Examples: `core/crop_canopy.odin`, `crop_stress.odin`,
   uses `unit` tags already). From this one source one could generate the
   output documentation and units, the dependency graph of section 5 (instead
   of a hand-drawn one), Crop2ML descriptions, and the MCP server's
-  `monica://docs/outputs` (`odin/mcp`). Simplace's self-description, without
+  `monica://docs/outputs` (`tools/mcp`). Simplace's self-description, without
   the dynamic map.
 - **Checkable.** Odin doesn't warn about struct fields nobody reads. A small
   tool in the spirit of `tools/field_deps.py` could report `In` fields a
@@ -1075,9 +1100,10 @@ or their order, so it is bit-compatible and fits section 6 as a sharpened
 step 2: leaves first (radiation, Kc, the stresses, crop N), then the medium
 components as they get cut out (root system, growth, photosynthesis).
 
-**New components.** The "Canopy" of section 5 is only a grouping of today's
-procedures (`fc_crop_size`, `fc_crop_green_area`, `fc_soil_coverage`,
-`fc_kc_factor`); MONICA has no canopy component yet. A planned one would be the
+**New components.** *(Written before the split; the canopy is now the
+component `Crop_Canopy`, `src/monica/core/crop_canopy.odin`.)* The "Canopy" of
+section 5 was only a grouping of the procedures (`fc_crop_size`,
+`fc_crop_green_area`, `fc_soil_coverage`, `fc_kc_factor`). A new one would be the
 natural first component written in this form from the start: its `In` says
 which phenology, growth and weather values it needs, its state replaces the
 grouped fields, and photosynthesis, water uptake and the soil's

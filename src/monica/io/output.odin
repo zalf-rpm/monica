@@ -1,11 +1,10 @@
-// Phase 7 checkpoint 1: src/io/output.h/.cpp - the OId/Output data model.
+// Port of io/output.{h,cpp} of the C++ MONICA 3 - the OId/Output data model.
 //
 // oid::merge/to_json, Output::merge/to_json, and every makeOId(...) factory
 // overload are not ported: their only callers are RPC/env-round-trip paths
-// (Cap'n Proto bridging, env_to_json debug dumps) this port drops - the CSV
-// write path this phase targets builds OId values directly via
-// parseOutputIds (build_output.odin) and never serializes them back to
-// JSON. "Port on demand" if a later feature needs them.
+// (Cap'n Proto bridging, env_to_json debug dumps) - the CSV write path builds
+// OId values directly via parseOutputIds (build_output.odin) and never
+// serializes them back to JSON. "Port on demand" if a feature needs them.
 package monica_io
 
 import "core:fmt"
@@ -51,7 +50,7 @@ OId_Cast :: enum {
 // path/plan/derived/roundToDigits/castTo/calc/missing are this port's
 // extension, not in the C++: an oid reads a field by *path* (plan) or a
 // derived value (derived.odin) - the C++'s lambda per id is gone
-// (plan-reflective-outputs.md §2.3, outputs.jsonc). `id` is -1, kept for the
+// (outputs.jsonc). `id` is -1, kept for the
 // structure's sake.
 OId :: struct {
 	id:              int, // C++ default: -1
@@ -75,7 +74,7 @@ OId :: struct {
 	path:           string, // the path ("derived.*" too)
 	// OId is copied by value all over this port (`oid := oid_in`), so the
 	// plan MUST be a pointer into a setup-time allocation and never an owned
-	// value - see the risk register in plan-reflective-outputs.md §8.
+	// value, or it dangles.
 	plan:            ^rp.Path_Plan, // nil for a derived value
 	// a derived value (derived.odin: "derived.<name>"); then plan is nil
 	derived:         ^Derived_Value,
@@ -252,10 +251,9 @@ Output_Data :: struct {
 
 // C++: struct monica::Output
 //
-// customId/errors/warnings were dropped by phase 7 ("nothing in the CSV
-// write path reads them" - "port on demand"); the ZMQ server phase is that
-// demand, since serve-monica-zmq.cpp round-trips customId and reports
-// env-merge/climate-read errors back over the wire via output::to_json.
+// customId/errors/warnings: the ZMQ server needs them - serve-monica-zmq.cpp
+// round-trips customId and reports env-merge/climate-read errors back over
+// the wire via output::to_json.
 Output :: struct {
 	data:      [dynamic]Output_Data,
 	custom_id: jx.Value,
@@ -268,7 +266,7 @@ Output :: struct {
 
 // C++: Output monica::makeOutput(std::string error)
 //
-// The makeOutput(json11::Json) overload alongside it in src/io/output.cpp is
+// The makeOutput(json11::Json) overload alongside it in the C++ is
 // not ported - nothing calls it here (it needs output::merge, itself unported).
 make_output :: proc(error: string, allocator := context.allocator) -> Output {
 	output: Output

@@ -230,9 +230,7 @@ test_jsonx_iso_date_value :: proc(t: ^testing.T) {
 	testing.expect(t, d.eq(keep, d.make_date(1, 1, 2000)))
 }
 
-// dump must match json11 byte for byte - this is what makes the phase 1
-// env_to_json oracle work. The heavy verification is run_json.sh over 455 real
-// parameter files; these are the shape-level checks.
+// dump must match json11 byte for byte; these are the shape-level checks.
 @(test)
 test_jsonx_dump :: proc(t: ^testing.T) {
 	// keys sorted (json11's object is a std::map), ", " and ": " separators

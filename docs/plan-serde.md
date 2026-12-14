@@ -4,18 +4,19 @@ Goal: restore what the C++ MONICA could do and this port dropped — write the *
 `MonicaModel` state** to a file mid-run and reconstruct a running model from it. JSON first,
 Cap'n Proto second, one reflection-driven walker underneath both.
 
-Replaces the two "dropped, Cap'n Proto" entries in `plan-odin.md`: `src/worksteps/
-save-monica-state.cpp` (see `odin/monica/run/workstep.odin`'s header) and run-monica's
-`loadSerializedMonicaStateAtStart` / `serializeMonicaStateAtEnd` (see
-`odin/monica/run/run_monica.odin`'s header). Both parameter fields are already parsed by
-`site_sim_parameters.odin` and currently do nothing.
+What the port dropped (with Cap'n Proto): the C++ MONICA 3's (branch `monica_cpp_legacy`)
+`src/worksteps/save-monica-state.cpp` (see `src/monica/run/workstep.odin`'s header) and
+run-monica's `loadSerializedMonicaStateAtStart` / `serializeMonicaStateAtEnd` (see
+`src/monica/run/run_monica.odin`'s header). Both parameter fields are already parsed by
+`src/monica/params/site_sim_parameters.odin` and currently do nothing (`docs/open-issues.md`).
+In this plan, `src/...cpp` paths and `run-monica.cpp`, `monica-model.cpp` are the C++ MONICA 3's.
 
-Read `odin/CONVENTIONS.md` first; §9 (path-over-lambda) and `plan-reflective-outputs.md` are the
-precedent this plan copies — same "compile once against a typeid, then walk pointers" shape as
-`odin/support/reflectpath`.
+Read `docs/CONVENTIONS.md` first; §9 (path-over-lambda) and the output paths
+(`src/monica/io/output_paths.odin`) are the precedent this plan copies — same "compile once
+against a typeid, then walk pointers" shape as `src/support/reflectpath`.
 
 **Revised 2026-10-28.** The first draft (2026-09-11) predates two things: the renaming pass (done
-since, `odin/NAME_MAP.md`) and the swappable modules (`plan-crop2ml-modules.md`), which put
+since, `docs/NAME_MAP.md`) and the swappable modules (`docs/crop2ml-modules.md`), which put
 generated Crop2ML state, unions, proc tables and an arena into `Monica_Model`. §0, §1.2, §1.5
 (new), §2, the steps and the decisions are updated for both.
 
@@ -24,7 +25,7 @@ generated Crop2ML state, unions, proc tables and an arena into `Monica_Model`. �
 ## 0. The two things that decide the design
 
 **(a) The Odin field names are not the C++ ones.** The renaming pass is done: fields are
-snake_case without the C++ prefixes, and `odin/NAME_MAP.md` maps them back (CONVENTIONS §2).
+snake_case without the C++ prefixes, and `docs/NAME_MAP.md` maps them back (CONVENTIONS §2).
 Today's `monica_state.capnp` describes the C++ names. So:
 
 - **JSON maps 1:1 to the Odin field names.** No name table, no tags, nothing to maintain — a rename
@@ -45,7 +46,7 @@ wire field. It shares the tag string with the `unit` tags the outputs read (CONV
 `reflect.struct_tag_lookup` takes one key at a time. The first draft wanted the tags in place
 *before* the renaming, while the C++ names still matched; that chance is gone, but nothing is lost:
 the pairs come from the C++ `serialize()` bodies (§1.4, 94% mechanical), and translating their C++
-field names to the Odin ones is what `odin/tools/gen_output_aliases.py` already does
+field names to the Odin ones is what `tools/gen_output_aliases.py` did (deleted since; `git show c2bc1786:odin/tools/gen_output_aliases.py`)
 (`NAME_MAP.md` first, then the naming convention, accepting a name only if the field exists).
 
 ---
@@ -56,7 +57,7 @@ field names to the Odin ones is what `odin/tools/gen_output_aliases.py` already 
 
 | | |
 | --- | --- |
-| Schema | `mas_cpp_misc/mas_capnproto_schemas/zalfmas_capnp_schemas/model/monica/monica_state.capnp` — `RuntimeState` → `MonicaModelState` + 13 sibling structs |
+| Schema | `vendor/mas_cpp_misc/mas_capnproto_schemas/zalfmas_capnp_schemas/model/monica/monica_state.capnp` — `RuntimeState` → `MonicaModelState` + 13 sibling structs |
 | Write | `monicamodel::serialize` (`src/core/monica-model.cpp:237`), one hand-written `builder.setX(model->y)` per field, recursing into each submodule's `serialize` |
 | Read | `monicamodel::deserialize` (`:87`), the mirror, **plus explicit re-wiring** — `soilcolumn::putCrop`, `soilMoisture->cropModule = ...`, `makeSoilTransport(soilColumn, ..., &model->sitePs, ...)` |
 | File | `src/worksteps/save-monica-state.cpp` — `capnp::messageToFlatArray`, or `capnp::JsonCodec::encode` when `"toJson": true` |
@@ -68,7 +69,7 @@ dialect — with an opt-in compat mode (§4, "Name modes") for reading files the
 
 Two C++ behaviours worth knowing before copying them:
 
-- `Tools::Date::serialize` writes **only** `_d/_m/_y` (`mas_cpp_misc/tools/date.cpp:126`). The
+- `Tools::Date::serialize` writes **only** `_d/_m/_y` (`vendor/mas_cpp_misc/tools/date.cpp:126`). The
   `useLeapYears` / `isRelative` flags — Odin's `_no_leap_years`, `_common_year_dim`, `_is_relative`
   — are silently lost. Ours can do better (§6).
 - `runMonicaIC` restores the model but **not** the crop-rotation iterators; the C++ has the
@@ -98,8 +99,8 @@ The pointers: back-pointers into the model (skip + rewire, §2.4) — `soil_colu
 `Modules.model`, `Soil_Moisture.modules`; owning pointers — `Monica_Model.current_crop_module`,
 `Crop_Module.perennial_crop_params`, and the module pointers of §1.5.
 
-Of the 105 new struct types, about 95 are the generated Crop2ML packages (`odin/amei/`) and their
-bindings (`odin/monica/modules/`). The heavy hand-written ones: `Crop_Module` 174 fields,
+Of the 105 new struct types, about 95 are the generated Crop2ML packages (`src/amei/`) and their
+bindings (`src/monica/modules/`). The heavy hand-written ones: `Crop_Module` 174 fields,
 `Species_Parameters` 57, `Soil_Moisture` 50, `Soil_Organic` / `Soil_Organic_Module_Parameters` 43
 each.
 
@@ -123,7 +124,7 @@ set" or "truncate this array to N entries". So: our own walker, in `support/`.
 
 ### 1.4 How much of the capnp tagging is mechanical
 
-A throwaway regex pass over every `::serialize` body in `src/**/*.cpp` (three statement forms:
+A throwaway regex pass over every `::serialize` body in the C++ `src/**/*.cpp` (three statement forms:
 `builder.setX(v->y)`, `setCapnpList(v->y, builder.initX(..))`, `ns::serialize(&v->y,
 builder.initX())`) pairs **565 of 604 fields — 94%**. The 39 left over are the recognisable
 container forms, and a slightly better parser gets most of them too:
@@ -145,7 +146,7 @@ These pairs are C++ field ↔ capnp field. The Odin field comes from the C++ nam
 
 ### 1.5 The modules' state (new since the first draft)
 
-With modules configured (`sim.json` `"Modules"`, `plan-crop2ml-modules.md`), a part of the state is
+With modules configured (`sim.json` `"Modules"`, `docs/crop2ml-modules.md`), a part of the state is
 not MONICA's own and has no counterpart in the C++ `monica_state.capnp`:
 
 - `Monica_Model.soil_temperature` is a union, `Soil_Temperature_Impl`: MONICA's own
@@ -162,7 +163,7 @@ not MONICA's own and has no counterpart in the C++ `monica_state.capnp`:
   are not state: recreate them with `modules_init`.
 - `Soil_Moisture.modules` is `&model.modules` if an ET module is configured, `nil` otherwise — a
   back-pointer whose rewire depends on the configuration.
-- The generated structs (`odin/amei/`) are plain data — `f64`, `int`, `bool`, `string`,
+- The generated structs (`src/amei/`) are plain data — `f64`, `int`, `bool`, `string`,
   `[dynamic]f64`/`[dynamic]int`, nested structs, no pointers — so they are walked structurally with
   no annotation. They can't be annotated by hand anyway (generated, never edited); should they ever
   need tags, the generator writes them, as it does the `unit` tags (PyCrop2ML e3e0194).
@@ -177,13 +178,13 @@ not MONICA's own and has no counterpart in the C++ `monica_state.capnp`:
 Three tiers, mirroring `support/reflectpath` → `monica/io/output_paths.odin` → `monica/io`:
 
 ```
-odin/support/serde/          generic. no monica import. reflection + a value tree + JSON.
+src/support/serde/           generic. no monica import. reflection + a value tree + JSON.
   plan.odin                  Type_Plan: compile once per typeid (offsets, kinds, names, flags)
   value.odin                 Value: null|bool|int|uint|float|text|list|struct — the intermediate
   walk.odin                  any -> Value   (encode)  /  Value -> any  (decode/bind)
   json.odin                  Value <-> JSON bytes
-odin/support/capnpwire/      generic capnp wire format, driven by a layout table (phase 2)
-odin/monica/state/           the monica glue
+src/support/capnpwire/       generic capnp wire format, driven by a layout table (phase 2)
+src/monica/state/            the monica glue
   schema_gen.odin            GENERATED capnp layout table (phase 2)
   state.odin                 save/load MonicaModel, the rewire pass, the custom hooks
 ```
@@ -331,7 +332,7 @@ generated (from the Crop2ML packages or from the Odin structs), never hand-writt
 
 ### 3.2 Encoding: pure Odin, using the offsets the schema repo already ships
 
-`mas_cpp_misc/mas_capnproto_schemas/gen/capnp_offsets/model/monica/monica_state.capnp` is the
+`vendor/mas_cpp_misc/mas_capnproto_schemas/gen/capnp_offsets/model/monica/monica_state.capnp` is the
 schema **with the computed layout in comments** — exactly what a wire encoder needs:
 
 ```capnp
@@ -342,14 +343,14 @@ struct CropState @0x8b008567c93f7c7d {  # 16 bytes, 11 ptrs
   seedDate @3 :import "/common/date.capnp".Date;  # ptr[3]
 ```
 
-So `odin/tools/gen_capnp_layout.py` turns those files into an Odin table (struct id, data words,
+So `tools/gen_capnp_layout.py` turns those files into an Odin table (struct id, data words,
 pointer count, per-field bit offset / pointer index / type / default), and `support/capnpwire`
 implements the wire format against that table: single-segment message, struct and list pointers,
 `Text`, composite lists, default-value XOR. ~600 lines for the writer, ~600 for the reader. No
 native dependency, so `monica-run` keeps working with no shim DLL.
 
 **Alternative, if that is more than it is worth:** add two entry points to
-`odin/support/capnp/shim_dynamic` — `capnp_dyn_value_to_message_bytes(schema, struct_name, value)`
+`src/support/capnp/shim_dynamic` — `capnp_dyn_value_to_message_bytes(schema, struct_name, value)`
 and its inverse, plus `JsonCodec` encode/decode — and hand it the §2.2 value tree, which is already
 the shape the shim's C API takes. ~150 lines of C++, byte-correct by construction, and it also
 gives capnp-JSON for free. The cost is that saving state then requires the shim DLL and the
@@ -360,12 +361,12 @@ is the destination.
 
 ## 4. Steps
 
-Each step ends at a gate. `bash odin/tests/diff_outputs.sh` must stay byte-identical throughout —
+Each step ends at a gate. `bash tests/diff_outputs.sh` must stay byte-identical throughout —
 none of this may perturb the simulation.
 
 ### Step 1 — `capnp` tags · gate: nothing changed
 
-`odin/tools/gen_serde_tags.py`, modelled on `gen_output_aliases.py` (print, don't write; the rows
+`tools/gen_serde_tags.py`, modelled on `gen_output_aliases.py` (print, don't write; the rows
 are hand-audited). Extracts the §1.4 pairs from the C++ `serialize()` bodies, maps C++ struct names
 to Odin ones (`SnowComponent` → `Snow_Component`) and C++ field names to Odin ones with
 `gen_output_aliases.py`'s renaming (`NAME_MAP.md`, then the convention), and emits the tagged field
@@ -425,7 +426,7 @@ MONICA's own columns.
 
 ### Step 5 — capnp-JSON cross-check (optional, do it if C++ interop matters)
 
-Add a `--compat` name mode (below) and a `cpp_ref` driver that dumps the same state through
+Add a `--compat` name mode (below) and a small driver built against the C++ MONICA 3 that dumps the same state through
 `monicamodel::serialize` + `JsonCodec`, then diff. Expect to discover, and then either match or
 document: whether `JsonCodec` omits default-valued fields, how it renders `UInt64` and `Data`, and
 that `kj`'s shortest-round-trip double formatting is not `%.17g`. This is a compatibility exercise,

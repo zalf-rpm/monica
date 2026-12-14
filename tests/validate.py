@@ -16,7 +16,7 @@ efficiency. Writes to --out:
                    dots), one self-contained file
   validation.json  the statistics, for --baseline in a later run
 
-With --baseline (validation.json of an earlier run, e.g. the previous master
+With --baseline (validation.json of an earlier run, e.g. the previous main
 build) the tables also show how the RMSE changed. The statistics are only
 information: the exit code is 0 unless something can't be read.
 

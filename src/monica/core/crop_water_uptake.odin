@@ -1,6 +1,6 @@
 package core
 
-// Water uptake (plan-component-interfaces.md F3; architecture.md section 5):
+// Water uptake (docs/component-interfaces.md F3; architecture.md section 5):
 // interception, potential and actual transpiration per layer, the water
 // stress (transpiration deficit). State: Crop_Water_Uptake (embedded in
 // Crop_Module); the per-layer transpiration goes to soil moisture through

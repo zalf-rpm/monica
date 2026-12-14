@@ -44,8 +44,9 @@ default_merge :: proc(
 // C++: struct monica::SoilMoistureModuleParameters
 //
 // The C++ also carries a `std::function<double(string,size_t)> getCapillaryRiseRate`
-// member; per plan-odin.md prep 2 that callback is not part of the data struct
-// here - the capillary-rise lookup is wired up at the call site instead.
+// member; that callback is not part of the data struct here (the port has no
+// std::function) - the capillary-rise lookup is wired up at the call site
+// instead.
 Soil_Moisture_Module_Parameters :: struct {
 	saturated_hydraulic_conductivity:        f64 `unit:"mm d-1" unit_guess:"medium"`,
 	surface_roughness:                       f64 `unit:"m" unit_guess:"medium"`,
@@ -621,7 +622,7 @@ Soil_Organic_Module_Parameters :: struct {
 	use_kaiteew_moisture_on_decomposition:    bool,
 	use_kaiteew_clay_on_decomposition:        bool,
 	stics_params:                                Stics_Parameters,
-	// Odin only, not in the C++ (plan-component-interfaces.md phase I): soil
+	// Odin only, not in the C++ (docs/component-interfaces.md phase I): soil
 	// mineral N as rate/state with explicit limiting (core/soil_mineral_n.odin)
 	// instead of the in-place sequence. JSON "MineralNAsRates"; the
 	// environment variable MONICA_MINERAL_N_AS_RATES=1 switches it on in

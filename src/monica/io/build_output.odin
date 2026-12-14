@@ -1,4 +1,4 @@
-// src/io/build-output.h/.cpp: the output ids - how a name, a path or a
+// Port of io/build-output.{h,cpp} of the C++ MONICA 3: the output ids - how a name, a path or a
 // column object becomes an OId (parse_output_ids), and the layer and time
 // aggregation of their values.
 //
@@ -119,7 +119,7 @@ apply_oid_op_json :: proc(op: OId_Op, js: []jx.Value, allocator := context.alloc
 //
 // get_value takes `model` as an explicit parameter instead of capturing it -
 // Odin `proc` values can't close over anything, the same capture-workaround
-// shape used throughout this port since phase 5.
+// shape used throughout this port.
 get_complex_values :: proc(
 	model: ^core.Monica_Model,
 	oid_in: OId,
@@ -538,7 +538,7 @@ oid_organ_of :: proc(arr: []jx.Value, index: int, def: OId_Organ = .UNDEFINED_OR
 // the array form, which is a layer number, a layer range, an organ name or a
 // time-aggregation op depending on its JSON type. Lifted verbatim so the
 // object form's "layers" key means exactly what the array form's slot 1
-// means (plan-reflective-outputs.md §2.6).
+// means.
 //
 // Not in the C++: an object, {"depth": [from, to, op]} - a depth range
 // (oid_apply_depth); msg says what's wrong with it.

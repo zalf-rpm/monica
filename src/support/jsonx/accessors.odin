@@ -20,8 +20,8 @@ import tl "../tools"
 
 // C++: std::function<double(double)> Tools::transformIfPercent(const Json& j, const string& key)
 //
-// Returned as an enum + apply pair rather than a closure (CONVENTIONS §4 of
-// plan-odin.md: std::function is not ported).
+// Returned as an enum + apply pair rather than a closure (std::function is
+// not ported: Odin procs can't capture).
 Transform :: enum {
 	IDENTITY,
 	PERCENT, // /100

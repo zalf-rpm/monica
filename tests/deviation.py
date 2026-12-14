@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Show how much two result directories written by tests/run.py differ.
 
-    python tests/deviation.py results/master results/fix
+    python tests/deviation.py results/main results/fix
 
 compare.py answers whether two runs differ; this answers by how much, for
 changes that are meant to change results (a bug fix, a parameter change, a

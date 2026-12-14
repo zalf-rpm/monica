@@ -1,6 +1,6 @@
 package core
 
-// Growth and partitioning (plan-component-interfaces.md F2; architecture.md
+// Growth and partitioning (docs/component-interfaces.md F2; architecture.md
 // section 5): organ biomass, senescence, reallocation, the N demand. The first
 // and last part of the C++ fcCropDryMatter (the root system in between is
 // crop_root_system.odin). State: Crop_Growth (embedded in Crop_Module).

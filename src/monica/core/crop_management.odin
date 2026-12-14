@@ -2,7 +2,7 @@ package core
 
 import p "../params"
 
-// Management of a growing crop (plan-component-interfaces.md F6): what a
+// Management of a growing crop (docs/component-interfaces.md F6): what a
 // Transplant or Cutting workstep does to it, as commands each owning
 // component applies to its own state - instead of one procedure writing
 // phenology, canopy, growth, root and N state directly. State:
@@ -77,8 +77,7 @@ management_cut :: proc(m: ^Crop_Management, ps: ^p.Crop_Parameters, sum_cut_biom
 // Iterates `organs` in ascending key order to match C++ std::map's sorted
 // iteration - Odin map iteration order is unspecified and floating-point
 // addition (aboveground_biomass -=, sumCutBiomass +=, sumResidueBiomass +=)
-// is not associative, the same "sort keys first" fix phase 5 checkpoint 6's
-// oracle regression needed.
+// is not associative (harvest sorts its keys for the same reason).
 apply_cutting :: proc(
 	cm: ^Crop_Module,
 	organs: map[int]Cutting_Value,

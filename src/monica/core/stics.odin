@@ -4,8 +4,7 @@
 // in every fixture in this repo, so soil_organic.odin's own oracle never
 // exercises this branch, but it must still compile and be correct).
 //
-// Fully self-contained: only depends on p.Stics_Parameters (phase 1c, already
-// ported). The C++ file-local `nit::`/`denit::`/`n2o::` namespaces and the two
+// Fully self-contained: only depends on p.Stics_Parameters. The C++ file-local `nit::`/`denit::`/`n2o::` namespaces and the two
 // stepwiseLinearFunction helpers become @(private) procs prefixed with their
 // namespace, since Odin has no nested namespaces.
 package core

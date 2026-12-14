@@ -1,6 +1,6 @@
-# Open issues (temporary, updated 2026-12-10)
+# Open issues (temporary, updated 2026-12-14)
 
-A list to check back on. Points 1 and 2 wait for the scientists; points 3-5
+A list to check back on. Points 1-4 wait for the scientists or the MONICA team; points 5-9
 are ours.
 
 ## 1. Waiting for Claas (model questions)
@@ -12,11 +12,11 @@ are ours.
 
   **Status 2026-12-08:** implemented as switches (Odin, defaults = today):
   `use_dual_kc_without_crop`, `use_texture_kr`, `use_hermes_reducer_with_dual_kc`; the KA5
-  REW bug fixed (Odin and the C++ master); sand/clay missing: the FAO Kr. Runs
+  REW bug fixed (Odin and the C++ MONICA 3); sand/clay missing: the FAO Kr. Runs
   and analysis: `kc-evaporation-options.md`.
 
   - Would evaporation be reduced twice, together with the HERMES factor?
-    (`odin/monica/core/soil_moisture.odin`: Kr in `dual_kc_precomputation`,
+    (`src/monica/core/soil_moisture.odin`: Kr in `dual_kc_precomputation`,
     and `get_e_reducer_1` in the per-layer evaporation loop)
 
     Only with the dual Kc (`dual_kc_method` on and a crop emerged, `:1119`) is
@@ -62,7 +62,7 @@ are ours.
 - **Transplant efficiency:** dividing the total root effectivity by an
   efficiency below 1 raises the planned water uptake by 1/eff (also in the C++,
   crop-module.cpp; not changed).
-- **From the 40 x 5 cm check:**
+- **From the 40 x 5 cm check** (`docs/format2/README.md`, "Soil layers"):
   - The diffusive N uptake is summed without the layer thickness.
   - The per-layer N uptake caps.
   - The dual Kc takes its 10 cm from the top layer only (`ze = 0.1`, but the
@@ -74,7 +74,7 @@ are ours.
 Hohenfinow2 1991-1997 at 40 x 5 cm still differs from 20 x 10 cm: rye +11 %,
 silage maize +18 %, potato +7 %, spring barley +5 %, soil evaporation -4.5 %.
 The diagnosis (2026-12-09, branch `experiment-5cm-diagnosis`,
-`experiments/5cm-diagnosis/RESULTS.md`) tried the two suspected causes - the
+`experiments/5cm-diagnosis/RESULTS.md` there) tried the two suspected causes - the
 per-layer evaporation, the root zone rounded to layers - and the emergence's
 top layer as switches that make 5 cm behave like 10 cm: they don't remove the
 differences, the causes are resolution effects amplified by threshold rules:
@@ -96,14 +96,86 @@ Questions: which layer size fits measured data better (topsoil moisture,
 emergence dates)? Should the threshold rules become gradual (the emergence
 moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
-## 3. Ours: format 2 and monica-run
+## 3. Mineral N as rates - a decision with the MONICA team
+
+The soil's mineral N processes as rates applied by the owner of the pools
+(`docs/component-interfaces.md`, phase I) are merged behind a switch, off by
+default: `use_mineral_n_as_rates` in the soil organic parameters, or
+`MONICA_MINERAL_N_AS_RATES=1` for monica-run. Yields change by ±0.1 % on average,
+N pools and fluxes by up to a few percent; SOC can't tell the variants apart.
+To decide before it can be switched on:
+
+- **N data to validate against** (Nmin, N uptake, leaching) - the V140 suite
+  has none.
+- **The sharing rule**: committed claims (immobilization, crop uptake) first,
+  the rest shared proportionally - or a fixed priority?
+- **Same-day inflows** counted as available (pure explicit Euler would not).
+- **Two C++ quirks**, kept on both paths (also questions on their own, in
+  `src/monica/core/soil_organic.odin`): after the immobilization-limited
+  recalculation, `|n_balance|` is *added* to NH4 even when it is still
+  negative; the ALFAM volatilization cap compares kg m-3 with kg m-2.
+
+## 4. For the scientists: possible model bugs, unit guesses
+
+**Possible bugs found in the unit scan** (`docs/unit-proposals-structs.md`),
+the same in the C++ MONICA 3; not changed, results would change:
+
+- **VOC Guenther PAR factor:** `lemi.pho.par = mcd.rad * VOC_FPAR * VOC_W_IN_UMOL`
+  (`src/monica/core/voc_guenther.odin:83`) multiplies by 1/4.57
+  (`VOC_W_IN_UMOL`, `voc_common.odin:16`), where its own comment and the JJV
+  path multiply by 4.57 (`VOC_UMOL_IN_W`).
+- **`LightInterception2`** (`src/monica/io/outputs.jsonc`, via
+  `derived.crop.intercepted_radiation_2`) reads
+  `Crop_Photosynthesis.fraction_of_intercepted_radiation2`
+  (`src/monica/core/crop_photosynthesis.odin:34`), which nothing sets: always 0.
+- **`sum_nh3_volatilized`** (`src/monica/core/soil_organic.odin:1785`) sums
+  `nh3_volatilized`, the urea part only, not `total_nh3_volatilized` (urea +
+  manure, `:1755`).
+- **`total_root_length`** is `root_biomass * specific_root_length` daily
+  (`src/monica/core/crop_root_system.odin:167`) but
+  `(root_biomass * 100000 * 100 / 7) / (0.015² π)` when the crop is made
+  (`crop_module.odin:334`, with the C++'s todo) and at a transplant
+  (`crop_root_system.odin:298`).
+- **The unit of `gross_photosynthesis_reference_mol`:** "mol m-2 s-1" in
+  `Crop_Photosynthesis` and `Crop_Et0_In` (`src/monica/core/crop_et0.odin:26`),
+  "umol m-2 s-1" in the ET module's input
+  (`src/monica/modules/evapotranspiration/evapotranspiration.odin:73`), and its
+  `22414 / (10 * 3600 * 24 * 44)` factor (`crop_photosynthesis.odin:614`) fits
+  neither exactly.
+
+**611 `unit_guess` tags** (`git grep -o 'unit_guess:"' -- src | wc -l`) mark
+units we inferred, 197 of them in the parameter structs (`src/monica/params`).
+The reasons: `docs/unit-proposals.md` (parameters) and
+`docs/unit-proposals-structs.md` (the other structs; also the possible bugs
+above). Both were written for 626 tags (203 + 423); a few are gone since.
+Confirming one means correcting `unit` if needed and deleting `unit_guess`
+(`docs/CONVENTIONS.md` §9a). Until then a value in format 2 must be given in
+the field's own unit.
+
+## 5. Ours: before MONICA 4.0.0
+
+- **Saving/loading the model state is not implemented.** `serialized_state`
+  (`load.at_start`, `load.from_json`, `load.path`, `save.at_end`, ...) is parsed
+  in `src/monica/params/site_sim_parameters.odin` and silently ignored.
+  Decided: implement it before 4.0.0, as in `docs/plan-serde.md` (module state
+  included, `docs/crop2ml-modules.md` §1.8). Until then a run that sets it
+  should at least warn.
+- **Intercropping is not ported**, but its parameters are still read
+  (`use_intercropping`, `intercropping_*` in `site_sim_parameters.odin`; the
+  crop's `Crop_Intercropping` is a stub). `hohenfinow2/sim-min-ic` is left out
+  of the comparison with the C++ (`versions.json`, `cpp_reference.ignore`); the
+  C++ at `cpp_reference` still has it, to compare against. Open: can it be made
+  to work cleanly in MONICA 4? To look at before the switch; if not, drop its
+  parameters (or refuse them) instead of reading them silently.
+
+## 6. Ours: format 2 and monica-run
 
 - **Named outputs: done (2026-12-11).** An output name is a definition (a
   column object: `path`, `calc`, `unit`, `round`, `layers`, `agg`,
-  `missing`, ...). The built-in ones are `odin/monica/io/outputs.jsonc`; a
+  `missing`, ...). The built-in ones are `src/monica/io/outputs.jsonc`; a
   document adds or redefines names in `library.outputs` (an object, a file,
   or a list of them). What a path can't reach is a derived value
-  (`odin/monica/io/derived.odin`, `derived.*`); no output has code of its
+  (`src/monica/io/derived.odin`, `derived.*`); no output has code of its
   own. `calc` has a conditional step (`["?", then, else]`), a missing value
   stays missing and is written as `"missing"` says (0, a number, NaN, null,
   "last"); organs by name in paths. Byte-identical over the suites' 66
@@ -112,6 +184,9 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
   fewer, the row's later columns shifted). Open:
   - The C++'s inconsistent names stay as they are; a file of new, readable
     names (to include) could follow once the names are agreed.
+  - Output descriptions from tags: the fields have no description tags
+    (`docs/component-interfaces.md` H3); the MCP server's
+    `monica://docs/outputs` describes its own daily columns.
 - **Clean up monica-run's command line.** Old and new options are mixed:
   - Single-dash long options (`-sd`, `-ed`, `-op`).
   - The old three-file options (`-c`, `-s`, `-w`).
@@ -123,27 +198,73 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
   Possibly subcommands (`monica-run convert ...`) and the same style for the
   servers' options. Old options kept with a warning until MONICA 4.0.
-- **Performance (low priority):** local slices in the hot per-layer loops
-  (`PERFORMANCE.md` O7), a few percent at most. Wanted, but first as a diff to
-  judge whether the code gets harder to read.
 
-## 4. Ours: release
+## 7. Ours: modules (Crop2ML)
 
-- **Odin becomes the default branch**, maybe the week of 2026-12-14. The plan:
-  `plan-main-switch.md` in the C++ repo (committed on master, 42933eb9).
-  `.github/workflows/release.yml` can only be started by hand once it is on
-  the default branch. When the Odin MONICA replaces the C++ one, it gets the
-  tag trigger and `on-tag.yml` loses its Windows job.
+See `docs/crop2ml-modules.md`.
+
+- **The hand-written variant** (the "PhD student" case that proves R3 for a
+  new implementation) isn't written.
+- **No "integrated" ET mode with MONICA's own evaporation and transpiration**
+  using a module's ET0 and potential ET (what
+  Monica_AMEI_potential_Evapotranspiration and
+  Monica_Reference_Evapotranspiration compute); they run as drivers only. The
+  current design has no such mode.
+- **Probably outdated: "MONICA's own ET behind a union"** like soil
+  temperature's. Evapotranspiration has no union (a nil
+  `Soil_Moisture.modules` is MONICA's own), but Monica_Evapotranspiration -
+  MONICA's own ET as a Crop2ML package, byte-identical when integrated - is a
+  built-in module now. Decide whether anything is still missing, else drop it.
+- **Soil properties gathered once** for the soil temperature modules
+  (`docs/crop2ml-modules.md` §1.2): a SetValue or the model changing them
+  during a run isn't seen. Gather daily where a real case needs it.
+- **Upstream (Crop2ML packages, PyCrop2ML):** B9 (BiomaSurfacePartonSoilSWATHourlyPartonC
+  can't run), B10/B11 (MONICA ET's `radiation.pyx`, `stomata_resistance.pyx`:
+  a result unassigned with the default input, 0.0 in Odin); PyCrop2ML's
+  `Inputs` in `odin_reference.py` invents values for parameters a binding
+  doesn't set.
+- **Stics_soil_temperature:** below about 50 cm every layer has the same
+  temperature, following the season without damping or lag (deep layers
+  warmer than the surface in summer). The generated Python and the C++ AMEI
+  build agree; to check against STICS.
+- **Monica_SoilTemp's constant soil moisture** (0.25 m3 m-3, as MONICA's own
+  soil temperature): the actual moisture would be a variant of its own.
+
+## 8. Ours: later / optional (low priority)
+
+- **Performance** (`docs/performance.md`):
+  - local slices in the hot per-layer loops (O7), a few percent at most;
+    wanted, but first as a diff to judge whether the code gets harder to read;
+  - the hourly FvCB path's maps allocated per day (O3; off by default);
+  - the climate history is never trimmed (O5; 272 bytes per day);
+  - getters writing straight into the output columns (O4);
+  - the C++ findings B4, B7-B12 and the quirks A4-A7 only together with the
+    C++ MONICA 3.
+- **Code structure** (`docs/component-interfaces.md`):
+  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column`;
+  - the same split into components for `soil_moisture.odin` (water balance
+    vs. ET vs. snow and frost) and `soil_organic.odin` (`docs/architecture.md`
+    §7);
+  - debug-build mass-balance asserts per component (water, N, C);
+  - unit types (`distinct f64`) at component boundaries.
+
+## 9. Ours: release, housekeeping
+
+- **Odin becomes the default branch** (`plan-main-switch.md` at the
+  repository root, until the switch): `main-next` becomes `main`, the C++
+  `master` becomes `monica_cpp_legacy`. `.github/workflows/release.yml` can
+  only be started by hand once it is on the default branch. When the Odin
+  MONICA replaces the C++ one, it gets the tag trigger and `on-tag.yml` loses
+  its Windows job.
 - **monica-parameters `format2`**: reconverted 2026-12-10 so that values keep
   their units (`[0.002, "d-1"]`, documentation) and the descriptions (a third
   element) are dropped. The suite gives identical results.
 
-## 5. Housekeeping
-
 Branches on GitHub kept for reference:
 - `water-uptake-10cm-blocks` (option 1)
-- `experiment-static-soil-temperature` (fixed-size arrays, `PERFORMANCE.md` O7)
+- `experiment-static-soil-temperature` (fixed-size arrays, `docs/performance.md` O7)
 - `experiment-5cm-diagnosis` (point 2)
+- `soil-n-rates` (point 3, merged behind the switch)
 
 ## Done since 2026-12-08 (for reference)
 
@@ -153,8 +274,7 @@ Branches on GitHub kept for reference:
 - **Linux release:** standalone binaries on Linux (glibc 2.28+, libzmq linked
   in), release packages for Linux and Windows (`tools/package.py`,
   `release.yml`), and format 2 examples in `examples/format2/`.
-- **monica-parameters:** branch `format2` (worktree
-  `~/GitHub/monica-parameters-format2`).
+- **monica-parameters:** branch `format2`.
 - **Defaults:** the structs' defaults are `monica-parameters/general/*.json`,
   checked by a test against the pinned parameters. A left-out set reads
   nothing.
@@ -162,5 +282,5 @@ Branches on GitHub kept for reference:
   `${MONICA_PARAMETERS}/soil/` overrides.
 - **Housekeeping:** the Amazirh paper is cited by DOI (not open access, not in the repo); the C++ repo's run
   leftovers are deleted.
-- **Booleans:** one naming rule, flat with `use_` (`plan-booleans.md`); the old
+- **Booleans:** one naming rule, flat with `use_` (`docs/CONVENTIONS.md`); the old
   names are still read.

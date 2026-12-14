@@ -1,10 +1,10 @@
-// Phase 7 checkpoint 4: src/run/run-monica.h/.cpp.
+// Port of run/run-monica.{h,cpp} of the C++ MONICA 3.
 //
 // Ports only the non-Intercropping half of runMonicaIC (the C++ isIC=false
 // path): CropRotation/Env/Spec/StoreData, setupStorage, and a genuinely
 // single-model runMonica rather than isIC-branch-pruning of the dual-model
-// C++ function. Dropped entirely, all "port on demand": the second
-// MonicaModel and every isSyncIC/Intercropping branch; Cap'n Proto state
+// C++ function. Not ported: the second MonicaModel and every
+// isSyncIC/Intercropping branch (Intercropping needs Cap'n Proto RPC); Cap'n Proto state
 // load-at-start/save-at-end (loadSerializedMonicaStateAtStart,
 // serializeMonicaStateAtEnd); env_to_json/
 // env_to_string/spec_to_json/crop_rotation_to_json (debug/RPC dumps);
@@ -240,7 +240,7 @@ spec_expr_eval :: proc(e: Spec_Expr, model: ^core.Monica_Model) -> bool {
 // the columns (reset after every store); `agg_buf` is aggregation scratch.
 // `allocator`: the run's (run_monica's), which every result is made with -
 // in the servers the request's arena, so that nothing of a request's results
-// stays on the heap after its reply (PERFORMANCE.md O3).
+// stays on the heap after its reply (docs/performance.md O3).
 Store_Data :: struct {
 	allocator:                    mem.Allocator,
 	within_event_start_end_range: Maybe(bool),
@@ -313,11 +313,10 @@ store_results :: proc(
 	{
 		context.allocator = mem.dynamic_arena_allocator(&sd.scratch)
 		for oid, i in sd.output_ids {
-			// Reflection-backed oids (an alias or a raw path in sim.json) resolve
-			// their value by walking a plan compiled at setup; everything else is
-			// still a registered lambda. oid_get_value picks
-			// (plan-reflective-outputs.md §2.5), and reports false only when the
-			// oid has neither, in which case the C++ appends nothing either.
+			// An oid's value comes from its path plan compiled at setup, a
+			// derived value or a calc; oid_get_value (output_paths.odin) picks,
+			// and reports false only when the oid has none of them, in which
+			// case the C++ appends nothing either.
 			if v, ok := mio.oid_get_value(model, oid); ok {
 				mio.column_append(&results^[i], v, allocator)
 			}
@@ -795,10 +794,10 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	}
 
 	// NOTE(deviation): no C++ counterpart - sim.json's "Modules" section
-	// (plan-crop2ml-modules.md §1.4). An unknown implementation is refused here,
+	// (docs/crop2ml-modules.md §1.4). An unknown implementation is refused here,
 	// for the same reasons as the soil profile above, before make_monica_model
 	// would have to. First the module plugin libraries (MONICA_MODULE_PLUGINS,
-	// Modules.Plugins; plan-module-plugins.md), whose modules the names may
+	// Modules.Plugins; docs/module-plugins.md), whose modules the names may
 	// refer to.
 	{
 		errs := pl.load_from_env(allocator)
@@ -873,7 +872,7 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	model.current_events["run-started"] = true
 
 	// The day loop's temp allocations (the model's work arrays, formatting)
-	// go to an arena reset after every day (PERFORMANCE.md O2) - not the
+	// go to an arena reset after every day (docs/performance.md O2) - not the
 	// global temp allocator, which setup has allocated from. Nothing may keep
 	// a temp allocation from one day to the next.
 	day_temp: mem.Dynamic_Arena

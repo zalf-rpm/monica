@@ -4,7 +4,7 @@
 // Numerics note: the C++ round_to_digits computes in `double` on every platform
 // (it used `long double`, which is 80 bits with GCC on x86-64 and rounded ties
 // differently from MSVC), so f64 here matches it exactly. See
-// ../../CONVENTIONS.md §1.
+// docs/CONVENTIONS.md §1.
 package tools
 
 import "core:math"
@@ -30,7 +30,7 @@ is_even :: proc(v: int) -> bool {
 
 // 10^n. 10^0 .. 10^22 are exact doubles, and cr_math.pow is correctly rounded,
 // so the table gives the same bits as cr_math.pow(10, n) - without a call per
-// output value (round_or_not, PERFORMANCE.md O4). Other n: cr_math.pow.
+// output value (round_or_not, docs/performance.md O4). Other n: cr_math.pow.
 pow10 :: proc(n: int) -> f64 {
 	@(static, rodata)
 	table := [23]f64 {

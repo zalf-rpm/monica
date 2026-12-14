@@ -174,7 +174,7 @@
   "Stage": {"path": "derived.crop.stage", "cast": "INT", "unit": "1-6/7", "description": "DevelopmentalStage"},
   // NOTE(deviation): the C++ path goes through soilTemperature's back-pointer to
   // the same soil column; this one doesn't depend on which soil temperature
-  // implementation runs (plan-crop2ml-modules.md §1.2)
+  // implementation runs (docs/crop2ml-modules.md §1.2)
   "STemp": {"path": "soil_column.layers.temperature", "round": 1, "unit": "°C"},
   "StomRes": {"path": "current_crop_module.stomata_resistance", "round": 2, "unit": "s m-1"},
   "Stone": {"path": "soil_column.layers.stone_content", "round": 2, "unit": "kg kg-1"},
@@ -187,7 +187,7 @@
   "Surface": {"path": "soil_column.surface_water_storage", "round": 1, "unit": "mm"},
   // NOTE(deviation): the C++ reads soilTemperature's own copy; this is the soil
   // column's, which MONICA's own step sets to the same value and an integrated
-  // module writes too (plan-crop2ml-modules.md §1.2)
+  // module writes too (docs/crop2ml-modules.md §1.2)
   "SurfTemp": {"path": "soil_column.surface_temperature", "round": 1, "unit": "°C"},
   "Target": {"path": "current_crop_module.target_n_concentration", "round": 3, "unit": "kgN ha-1"},
   "Tavg": {"path": "climate_data.#last.tavg", "round": 4, "unit": "°C"},

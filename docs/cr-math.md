@@ -1,9 +1,9 @@
 # Why CORE-MATH: correct rounding and the "last bit"
 
-The rule is in `CONVENTIONS.md` §1 ("Transcendental functions: `cr_math` only"): every `exp`,
-`log`, `pow`, `sin`, ... goes through `support/cr_math`, i.e. CORE-MATH, the library the C++
-MONICA calls as well (`cr::exp` ..., `mas_cpp_misc/cr_math`). How the switch was done is in
-`../plan-cr-math.md`. This document explains *why*: what "rounding" and "the last bit" mean here,
+The rule is in [`CONVENTIONS.md`](CONVENTIONS.md) §1 ("Transcendental functions: `cr_math`
+only"): every `exp`, `log`, `pow`, `sin`, ... goes through `src/support/cr_math`, i.e. CORE-MATH,
+the library the C++ MONICA 3 calls as well (`cr::exp` ..., `mas_cpp_misc/cr_math`, in this
+repository `vendor/mas_cpp_misc/cr_math`). This document explains *why*: what "rounding" and "the last bit" mean here,
 and why one bit matters for MONICA.
 
 ## 1. Doubles are a grid of numbers
@@ -85,7 +85,7 @@ A relative difference of 10⁻¹⁶ is physically meaningless, but it doesn't st
 Measured before the switch: C++ builds on Windows (MSVC + UCRT) and Linux (GCC + glibc) differed
 in all 48 muencheberg_v140 simulations, in 8-21% of all output values, harvest yields by up to
 3.3%, starting after a few simulated years - the model state diverged, not just the output
-rounding (`../plan-cr-math.md`).
+rounding.
 
 With correctly rounded functions on both sides, Odin and C++, on Linux and Windows, produce the
 same bits, and any difference in the test suites points to a real change in the code.
@@ -95,7 +95,7 @@ same bits, and any difference in the test suites points to a real change in the 
 PyCrop2ML's Odin generator uses Odin's `core:math` by default: a generated package should run on
 its own, without MONICA's source tree or the CORE-MATH C library. It imports `cr_math` instead
 when the environment variable `CYML_ODIN_MATH` gives the path to it; `pixi run gen-amei` sets it
-(`../../support/cr_math`, as seen from `amei/<package>/`). That's why the packages in `amei/`
+(`../../support/cr_math`, as seen from `src/amei/<package>/`). That's why the packages in `src/amei/`
 differ from the Odin code in the Crop2ML repositories only in the math import and calls - and
 why a module like Monica_SoilTemp, integrated, reproduces MONICA's own results bit for bit.
 

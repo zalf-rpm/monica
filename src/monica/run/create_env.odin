@@ -9,7 +9,7 @@
 //
 // The C++ supportedPatterns() is a map<string, std::function<...>>; none of its
 // lambdas capture anything, so this is a map of plain procedure values rather
-// than a closure table (plan-odin.md prep 2).
+// than a closure table.
 package run
 
 import "core:fmt"
