@@ -126,7 +126,7 @@
           ],
           "partition": [
             "include-from-file",
-            "mineral-fertilisers/AN.json"
+            "mineral-fertilizers/AN.json"
           ]
         },
         {
@@ -142,7 +142,7 @@
           ],
           "partition": [
             "include-from-file",
-            "mineral-fertilisers/AN.json"
+            "mineral-fertilizers/AN.json"
           ]
         },
         {
@@ -158,7 +158,7 @@
           ],
           "partition": [
             "include-from-file",
-            "mineral-fertilisers/AN.json"
+            "mineral-fertilizers/AN.json"
           ]
         },
         {
@@ -181,7 +181,7 @@
           ],
           "parameters": [
             "include-from-file",
-            "organic-fertilisers/CAM.json"
+            "organic-fertilizers/CAM.json"
           ],
           "incorporation": true,
           "incorporateIntoLayerNo": 2

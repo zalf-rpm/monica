@@ -174,7 +174,7 @@
   },
   "NMinFertiliserPartition": [
     "include-from-file",
-    "mineral-fertilisers/AN.json"
+    "mineral-fertilizers/AN.json"
   ],
   "JulianDayAutomaticFertilising": 89,
   "UseAutomaticIrrigation": false

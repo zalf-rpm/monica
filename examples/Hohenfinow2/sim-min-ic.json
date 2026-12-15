@@ -113,6 +113,6 @@
 
 	"UseNMinMineralFertilisingMethod": true,
 	"NMinUserParams": { "min": 40, "max": 120, "delayInDays": 10 },
-	"NMinFertiliserPartition": ["include-from-file", "mineral-fertilisers/AN.json"],
+	"NMinFertiliserPartition": ["include-from-file", "mineral-fertilizers/AN.json"],
 	"JulianDayAutomaticFertilising": 89
 }

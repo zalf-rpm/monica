@@ -39,21 +39,21 @@
                     "date": "0001-03-15",
                     "N-demand": [40.0, "kg"],
                     "depth": [0.3, "m"],
-                    "partition": ["include-from-file", "mineral-fertilisers/AN.json"]
+                    "partition": ["include-from-file", "mineral-fertilizers/AN.json"]
                 },
                 {
                     "type": "NDemandFertilization",
                     "date": "0001-04-15",
                     "N-demand": [80.0, "kg"],
                     "depth": [0.3, "m"],
-                    "partition": ["include-from-file", "mineral-fertilisers/AN.json"]
+                    "partition": ["include-from-file", "mineral-fertilizers/AN.json"]
                 },
                 {
                     "type": "NDemandFertilization",
                     "date": "0001-05-15",
                     "N-demand": [40.0, "kg"],
                     "depth": [0.3, "m"],
-                    "partition": ["include-from-file", "mineral-fertilisers/AN.json"]
+                    "partition": ["include-from-file", "mineral-fertilizers/AN.json"]
                 },
                 {
                     "type": "AutomaticHarvest",
@@ -70,7 +70,7 @@
                     "days": 1,
                     "after": "Harvest",
                     "amount": [15000, "kg N"],
-                    "parameters": ["include-from-file", "organic-fertilisers/CAM.json"],
+                    "parameters": ["include-from-file", "organic-fertilizers/CAM.json"],
                     "incorporation": true,
                     "incorporateIntoLayerNo": 2
                 }
