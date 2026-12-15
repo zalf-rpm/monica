@@ -7,7 +7,7 @@ Start a fresh server as a REP socket, e.g.
 
     monica-zmq-server -s tcp://127.0.0.1:6666 [--set-cache-mb 0]
 
-and run with a format 2 request (monica-run --resolved f2.json ENV makes one
+and run with a format 2 request (monica-run resolve ENV f2.json makes one
 from an env; pyzmq, e.g. examples/Hohenfinow2/python's pixi environment)
 
     python zmq_hashes_client.py tcp://127.0.0.1:6666 cache|no-cache f2.json

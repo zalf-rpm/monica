@@ -23,4 +23,4 @@ crops' yields, and the state on each 31 March, as the file's `"output"` says.
 To see what MONICA actually runs - every include read, every value in
 MONICA's units:
 
-    ../../bin/monica-run --resolved resolved.jsonc hohenfinow2.jsonc
+    ../../bin/monica-run resolve hohenfinow2.jsonc resolved.jsonc

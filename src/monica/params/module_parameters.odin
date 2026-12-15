@@ -624,9 +624,8 @@ Soil_Organic_Module_Parameters :: struct {
 	stics_params:                                Stics_Parameters,
 	// Odin only, not in the C++ (docs/component-interfaces.md phase I): soil
 	// mineral N as rate/state with explicit limiting (core/soil_mineral_n.odin)
-	// instead of the in-place sequence. JSON "MineralNAsRates"; the
-	// environment variable MONICA_MINERAL_N_AS_RATES=1 switches it on in
-	// monica-run for comparisons. Off by default.
+	// instead of the in-place sequence. MONICA 3 name "MineralNAsRates".
+	// Off by default.
 	use_mineral_n_as_rates: bool,
 }
 

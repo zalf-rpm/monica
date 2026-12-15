@@ -11,7 +11,7 @@
 //
 // A procedure may call the model's procedures but must not change the model.
 // A new one: an entry below (unit and description are the documentation:
-// `monica-run --reference` lists them).
+// `monica-run reference` lists them).
 package monica_io
 
 import d "../../support/date"

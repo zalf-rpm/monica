@@ -11,7 +11,7 @@ Start the server as a REP socket, e.g.
 
 make the document (monica-run resolves it; from examples/Hohenfinow2)
 
-    monica-run --resolved ic.json sim-min-ic.json
+    monica-run resolve sim-min-ic.json ic.json
 
 and run (pyzmq, e.g. examples/Hohenfinow2/python's pixi environment)
 

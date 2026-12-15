@@ -1,5 +1,10 @@
 // The monica-run CLI, ported from run/monica-run-main.cpp of the C++
-// MONICA 3.
+// MONICA 3 - its command line cleaned up for MONICA 4: a run is
+// `monica-run [-o FILE] DOCUMENT`, everything else a command (resolve,
+// convert, convert-parameters, schema, reference). MONICA 3's options that
+// changed the simulation (-c, -s, -w, -sd, -ed, -op, -m, -d) are gone - the
+// document says it; using one is an error naming the replacement
+// (REMOVED_OPTIONS).
 //
 // Not ported (see also run_monica.odin's header comment): Cap'n
 // Proto/ZeroMQ RPC (kj::setupAsyncIo, ConnectionManager, sturdy-ref
@@ -35,33 +40,50 @@ APP_NAME :: "monica-run"
 VERSION :: version.VERSION
 
 print_help :: proc() {
-	fmt.printfln("%s [options] path-to-sim-json", APP_NAME)
+	fmt.printfln("%s [-o FILE] DOCUMENT ... run a simulation", APP_NAME)
+	fmt.printfln("%s COMMAND ...", APP_NAME)
+	fmt.println()
+	fmt.println("DOCUMENT: a format 2 document (docs/format2/README.md), a MONICA 3 sim.json")
+	fmt.println("(with its crop.json and site.json) or a saved server request (\"type\": \"Env\").")
 	fmt.println()
 	fmt.println("options:")
+	fmt.println(" -o FILE ... the output file (default: the document's output.file, or stdout)")
+	fmt.println(" -h | --help ... this help")
+	fmt.println(" -v | --version ... the version")
 	fmt.println()
-	fmt.println(" -h   | --help ... this help output")
-	fmt.printfln(" -v   | --version ... outputs %s version", APP_NAME)
-	fmt.println()
-	fmt.println(" -d   | --debug ... show debug outputs")
-	fmt.println(
-		" -sd  | --start-date ISO-DATE (default: start of given climate data) ... date in iso-date-format yyyy-mm-dd",
-	)
-	fmt.println(
-		" -ed  | --end-date ISO-DATE (default: end of given climate data) ... date in iso-date-format yyyy-mm-dd",
-	)
-	fmt.println(" -m   | --write-multiple-output-files ... (old) a file per event - \"file_per_event\": true in the output section")
-	fmt.println(" -op  | --path-to-output DIRECTORY (default: .) ... path to output directory")
-	fmt.println(" -o   | --path-to-output-file FILE ... path to output file")
-	fmt.println(" -c   | --path-to-crop FILE (default: ./crop.json) ... path to crop.json file")
-	fmt.println(" -s   | --path-to-site FILE (default: ./site.json) ... path to site.json file")
-	fmt.println(" -w   | --path-to-climate FILE (default: ./climate.csv) ... path to climate.csv")
-	fmt.println(" -r   | --resolved FILE ... write the env MONICA would run (everything resolved, command line applied) to FILE and stop")
-	fmt.println("      --convert FILE ... write the sim.json (with its crop.json and site.json) as one format 2 document (docs/format2/README.md) to FILE and stop")
-	fmt.println("      --schema FILE ... write the JSON Schema of format 2 (for editors) to FILE and stop")
-	fmt.println("      --reference FILE ... write the reference of format 2's parameters (Markdown) to FILE and stop")
-	fmt.println("      --convert-parameters DIR ... convert the parameter sets of a monica-parameters directory (crops, crop-residues, fertilisers, general) to format 2's names, in place, and stop")
-	fmt.println()
-	fmt.println("path-to-sim-json may also be such an env file (\"type\": \"Env\"): it is run as it is.")
+	fmt.println("commands:")
+	fmt.println(" resolve DOCUMENT FILE ... write the document as MONICA runs it (format 2, everything resolved) to FILE")
+	fmt.println(" convert SIM.json FILE ... write a MONICA 3 sim.json (with its crop.json and site.json) as one format 2 document to FILE")
+	fmt.println(" convert-parameters DIR ... convert the parameter sets of a monica-parameters directory to format 2's names, in place")
+	fmt.println(" schema FILE ... write format 2's JSON Schema (docs/format2/monica-format2.schema.json)")
+	fmt.println(" reference FILE ... write format 2's reference (docs/format2/reference.md)")
+}
+
+// The options and modes before MONICA 4 - an error naming what replaces them
+@(private)
+REMOVED_OPTIONS := [?][2]string {
+	{"-c", "the crop file is the sim.json's crop.json (or the format 2 document's rotation)"},
+	{"--path-to-crop", "the crop file is the sim.json's crop.json (or the format 2 document's rotation)"},
+	{"-s", "the site file is the sim.json's site.json (or the format 2 document's site)"},
+	{"--path-to-site", "the site file is the sim.json's site.json (or the format 2 document's site)"},
+	{"-w", "the climate is the document's (climate.files)"},
+	{"--path-to-climate", "the climate is the document's (climate.files)"},
+	{"-sd", "the start date is the document's run.start"},
+	{"--start-date", "the start date is the document's run.start"},
+	{"-ed", "the end date is the document's run.end"},
+	{"--end-date", "the end date is the document's run.end"},
+	{"-op", "the output directory is part of the document's output.file (or -o FILE)"},
+	{"--path-to-output", "the output directory is part of the document's output.file (or -o FILE)"},
+	{"-m", "a file per event: \"file_per_event\": true in the document's output section"},
+	{"--write-multiple-output-files", "a file per event: \"file_per_event\": true in the document's output section"},
+	{"-d", "warnings are always printed"},
+	{"--debug", "warnings are always printed"},
+	{"-r", "monica-run resolve DOCUMENT FILE"},
+	{"--resolved", "monica-run resolve DOCUMENT FILE"},
+	{"--convert", "monica-run convert SIM.json FILE"},
+	{"--convert-parameters", "monica-run convert-parameters DIR"},
+	{"--schema", "monica-run schema FILE"},
+	{"--reference", "monica-run reference FILE"},
 }
 
 @(private)
@@ -108,147 +130,90 @@ main :: proc() {
 			fmt.eprintfln("monica-run: the built-in Cap'n Proto schemas: %s - sturdy refs won't be read", err)
 		}
 	}
-	args := os.args
-
-	debug := false
-	debug_set := false
-	start_date := ""
-	end_date := ""
-	path_to_output := ""
-	path_to_output_file := ""
-	path_to_output_dir := "."
-	write_multiple_output_files := false
-	path_to_sim_json := "./sim.json"
-	path_to_resolved := ""
-	path_to_convert := ""
-	crop := ""
-	site := ""
-	climate := ""
-
-	if len(args) <= 1 {
+	args := os.args[1:]
+	if len(args) == 0 {
 		print_help()
 		return
 	}
+	a := context.allocator
 
-	i := 1
-	for i < len(args) {
+	// the commands: monica-run COMMAND ARGS
+	command_args :: proc(args: []string, names: string) -> []string {
+		n := strings.count(names, " ") + 1
+		if len(args) != n + 1 {
+			fmt.eprintfln("Usage: %s %s %s", APP_NAME, args[0], names)
+			os.exit(1)
+		}
+		return args[1:]
+	}
+	switch args[0] {
+	case "resolve":
+		p := command_args(args, "DOCUMENT FILE")
+		doc := document(p[0], a)
+		os.exit(write_resolved_env(p[1], doc, a) ? 0 : 1)
+	case "convert":
+		p := command_args(args, "SIM.json FILE")
+		simr := read_json(p[0], a)
+		path_of_sim_json, _ := tl.split_path_to_file(p[0], a)
+		os.exit(convert_to_format2(p[1], simr, path_of_sim_json, a) ? 0 : 1)
+	case "convert-parameters":
+		p := command_args(args, "DIR")
+		os.exit(convert_parameters(p[0]) ? 0 : 1)
+	case "schema":
+		p := command_args(args, "FILE")
+		schema := jx.dump_pretty(run.format2_schema(a), a)
+		os.exit(write_file(p[0], strings.concatenate({schema, "\n"}, a)) ? 0 : 1)
+	case "reference":
+		p := command_args(args, "FILE")
+		os.exit(write_file(p[0], run.format2_reference(a)) ? 0 : 1)
+	}
+
+	// a run: [-o FILE] DOCUMENT
+	path_to_output_file := ""
+	path_to_doc := ""
+	for i := 0; i < len(args); i += 1 {
 		arg := args[i]
 		switch {
-		case arg == "-d" || arg == "--debug":
-			debug = true
-			debug_set = true
-		case (arg == "-sd" || arg == "--start-date") && i + 1 < len(args):
-			i += 1
-			start_date = args[i]
-		case (arg == "-ed" || arg == "--end-date") && i + 1 < len(args):
-			i += 1
-			end_date = args[i]
-		case (arg == "-op" || arg == "--path-to-output") && i + 1 < len(args):
-			i += 1
-			path_to_output = args[i]
-		case (arg == "-o" || arg == "--path-to-output-file") && i + 1 < len(args):
-			i += 1
-			path_to_output_file = args[i]
-		case (arg == "-m" || arg == "--write-multiple-output-files"):
-			write_multiple_output_files = true
-		case arg == "--schema" && i + 1 < len(args):
-			i += 1
-			schema := jx.dump_pretty(run.format2_schema(context.allocator), context.allocator)
-			if err := os.write_entire_file(args[i], transmute([]byte)strings.concatenate({schema, "\n"})); err != nil {
-				fmt.eprintfln("Error: couldn't write %s: %v", args[i], err)
-				os.exit(1)
-			}
-			os.exit(0)
-		case arg == "--reference" && i + 1 < len(args):
-			i += 1
-			if err := os.write_entire_file(args[i], transmute([]byte)run.format2_reference(context.allocator)); err != nil {
-				fmt.eprintfln("Error: couldn't write %s: %v", args[i], err)
-				os.exit(1)
-			}
-			os.exit(0)
-		case arg == "--convert" && i + 1 < len(args):
-			i += 1
-			path_to_convert = args[i]
-		case arg == "--convert-parameters" && i + 1 < len(args):
-			i += 1
-			os.exit(convert_parameters(args[i]) ? 0 : 1)
-		case (arg == "-r" || arg == "--resolved") && i + 1 < len(args):
-			i += 1
-			path_to_resolved = args[i]
-		case (arg == "-c" || arg == "--path-to-crop") && i + 1 < len(args):
-			i += 1
-			crop = args[i]
-		case (arg == "-s" || arg == "--path-to-site") && i + 1 < len(args):
-			i += 1
-			site = args[i]
-		case (arg == "-w" || arg == "--path-to-climate") && i + 1 < len(args):
-			i += 1
-			climate = args[i]
 		case arg == "-h" || arg == "--help":
 			print_help()
 			os.exit(0)
 		case arg == "-v" || arg == "--version":
 			fmt.printfln("%s version %s", APP_NAME, VERSION)
 			os.exit(0)
+		case arg == "-o" && i + 1 < len(args):
+			i += 1
+			path_to_output_file = args[i]
+		case arg == "-o":
+			fmt.eprintln("Error: -o needs the output file: -o FILE.")
+			os.exit(1)
+		case strings.has_prefix(arg, "-") && len(arg) > 1:
+			for r in REMOVED_OPTIONS {
+				if r[0] == arg {
+					fmt.eprintfln("Error: %s is gone (MONICA 4): %s.", arg, r[1])
+					os.exit(1)
+				}
+			}
+			fmt.eprintfln("Error: unknown option %s (%s --help).", arg, APP_NAME)
+			os.exit(1)
+		case path_to_doc != "":
+			fmt.eprintfln("Error: one document to run, not %s and %s.", path_to_doc, arg)
+			os.exit(1)
 		case:
-			path_to_sim_json = arg
+			path_to_doc = arg
 		}
-		i += 1
 	}
-
-	a := context.allocator
-
-	path_of_sim_json, _ := tl.split_path_to_file(path_to_sim_json, a)
-
-	simr := jx.read_and_parse_json_file(path_to_sim_json, a)
-	if tl.failure(simr.errs) {
-		tl.print_possible_errors(simr.errs)
+	if path_to_doc == "" {
+		fmt.eprintfln("Error: no document to run (%s --help).", APP_NAME)
 		os.exit(1)
 	}
 
-	if path_to_convert != "" {
-		if !convert_to_format2(path_to_convert, simr.result, path_of_sim_json, crop, site, a) {
-			os.exit(1)
-		}
-		return
-	}
-
-	// the env MONICA runs: the resolved format 2 document (docs/format2/README.md)
-	cli := Cli_Overrides{start_date, end_date, debug_set, debug, path_to_output, crop, site, climate}
-	doc: jx.Value
-	doc_errs: tl.Errors
-	if jx.string_value(simr.result, "type") == "Env" {
-		doc, doc_errs = run.old_env_to_format2(env_from_env_file(simr.result, path_of_sim_json, cli), a)
-	} else if run.is_format2(simr.result) {
-		doc, doc_errs = run.format2_resolve(simr.result, path_of_sim_json, a)
-		apply_cli(doc, cli, a)
-	} else {
-		// sim.json (+ crop.json, site.json): converted
-		sim, crop_doc, site_doc := docs_from_sim_json(simr.result, path_to_sim_json, path_of_sim_json, cli)
-		f2, cerrs := run.old_to_format2(sim, crop_doc, site_doc, a)
-		if tl.failure(cerrs) {
-			tl.print_possible_errors(cerrs)
-			os.exit(1)
-		}
-		doc, doc_errs = run.format2_resolve(f2, "", a)
-	}
-	tl.print_possible_errors(doc_errs, true)
-	if tl.failure(doc_errs) {
-		os.exit(1)
-	}
-
-	if path_to_resolved != "" {
-		if !write_resolved_env(path_to_resolved, doc, a) {
-			os.exit(1)
-		}
-		return
-	}
+	doc := document(path_to_doc, a)
 
 	path_to_soil_dir := tl.fix_system_separator(tl.replace_env_vars("${MONICA_PARAMETERS}/soil/", a), a)
 
 	env: run.Env
 	merge_errs := run.env_merge_resolved(&env, doc, path_to_soil_dir, a)
-	tl.print_possible_errors(merge_errs, debug) // like the C++: warnings only with -d
+	tl.print_possible_errors(merge_errs, true)
 	if tl.failure(merge_errs) {
 		os.exit(1)
 	}
@@ -257,11 +222,6 @@ main :: proc() {
 	tl.print_possible_errors(clim_r.errs, true)
 	if tl.failure(clim_r.errs) {
 		os.exit(1)
-	}
-	// Odin only: switch on soil mineral N as rate/state (plan phase I) for
-	// comparison runs without editing the simulation's parameter files.
-	if os.get_env("MONICA_MINERAL_N_AS_RATES", a) == "1" {
-		env.params.soil_organic_mod_params.use_mineral_n_as_rates = true
 	}
 
 	// intercropping (format 2's intercrops): the crops in two runs, linked
@@ -294,27 +254,25 @@ main :: proc() {
 		os.exit(1)
 	}
 
-	write_run_output(outs[0], jx.get(doc, "output"), path_to_output_file, path_to_output_dir, write_multiple_output_files, return_obj_outputs, a)
+	write_run_output(outs[0], jx.get(doc, "output"), path_to_output_file, return_obj_outputs, a)
 	// the intercrop's output: its own file (-o is the document's crop's)
 	for out, i in outs[1:] {
-		write_run_output(out, jx.get(jx.array_items(jx.get(doc, "intercrops"))[i], "output"), "", ".", write_multiple_output_files, return_obj_outputs, a)
+		write_run_output(out, jx.get(jx.array_items(jx.get(doc, "intercrops"))[i], "output"), "", return_obj_outputs, a)
 	}
 }
 
 // Writes a run's output as the document's output section says (or the
-// command line: path_to_output_file, -m).
+// command line's -o: path_to_output_file).
 @(private)
 write_run_output :: proc(
 	out: mio.Output,
 	output: jx.Value,
 	path_to_output_file_: string,
-	path_to_output_dir_: string,
-	write_multiple_output_files: bool,
 	return_obj_outputs: bool,
 	a := context.allocator,
 ) {
 	path_to_output_file := path_to_output_file_
-	path_to_output_dir := path_to_output_dir_
+	path_to_output_dir := "."
 	if path_to_output_file == "" && jx.bool_value_of(jx.get(output, "write_file")) {
 		path_to_output_file = tl.fix_system_separator(jx.string_value(output, "file"), a)
 		if dir, _ := tl.split_path_to_file(path_to_output_file, a); dir != "" {
@@ -338,10 +296,6 @@ write_run_output :: proc(
 	// file_per_event (named after the output file: sim-out_daily.csv), else
 	// the output file, or stdout
 	file_per_event := jx.bool_value_of(jx.get(output, "file_per_event"))
-	if write_multiple_output_files {
-		fmt.eprintln("Warning: -m is the old way to write a file per event - set \"file_per_event\": true in the output section (format 2)")
-		file_per_event = true
-	}
 	write_file := jx.bool_value_of(jx.get(output, "write_file"))
 	events := jx.array_items(jx.get(output, "events"))
 	targets := make([]string, len(out.data), a)
@@ -435,104 +389,83 @@ write_run_output :: proc(
 	}
 }
 
-// What the command line changes in the simulation (the sim.json's or the env's)
+// A JSON file, or the errors and exit
 @(private)
-Cli_Overrides :: struct {
-	start_date, end_date: string,
-	debug_set, debug:     bool,
-	path_to_output:       string,
-	crop, site, climate:  string,
+read_json :: proc(path: string, a := context.allocator) -> jx.Value {
+	r := jx.read_and_parse_json_file(path, a)
+	if tl.failure(r.errs) {
+		tl.print_possible_errors(r.errs)
+		os.exit(1)
+	}
+	return r.result
 }
 
-// sim.json -> the sim.json as amended (paths relative to the current
-// directory, the command line), its crop.json and site.json - as the C++'s
-// monica-run takes them
+@(private)
+write_file :: proc(path, text: string) -> bool {
+	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
+		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
+		return false
+	}
+	return true
+}
+
+// The document MONICA runs: the resolved format 2 document
+// (docs/format2/README.md) of a format 2 document, a sim.json (+ crop.json,
+// site.json, converted) or a saved server request ("type": "Env"). Or the
+// errors and exit.
+@(private)
+document :: proc(path: string, a := context.allocator) -> jx.Value {
+	in_ := read_json(path, a)
+	dir, _ := tl.split_path_to_file(path, a)
+	doc: jx.Value
+	errs: tl.Errors
+	if jx.string_value(in_, "type") == "Env" {
+		doc, errs = run.old_env_to_format2(env_from_env_file(in_, dir), a)
+	} else if run.is_format2(in_) {
+		doc, errs = run.format2_resolve(in_, dir, a)
+	} else {
+		sim, crop_doc, site_doc := docs_from_sim_json(in_, path, dir)
+		f2, cerrs := run.old_to_format2(sim, crop_doc, site_doc, a)
+		if tl.failure(cerrs) {
+			tl.print_possible_errors(cerrs)
+			os.exit(1)
+		}
+		doc, errs = run.format2_resolve(f2, "", a)
+	}
+	tl.print_possible_errors(errs, true)
+	if tl.failure(errs) {
+		os.exit(1)
+	}
+	return doc
+}
+
+// sim.json -> the sim.json with its paths (crop.json, site.json,
+// climate.csv) relative to the current directory, its crop.json and
+// site.json - as the C++'s monica-run takes them
 @(private)
 docs_from_sim_json :: proc(
 	sim_in: jx.Value,
 	path_to_sim_json, path_of_sim_json: string,
-	cli: Cli_Overrides,
 ) -> (
 	sim_v, crop_doc, site_doc: jx.Value,
 ) {
-	start_date, end_date := cli.start_date, cli.end_date
-	debug_set, debug := cli.debug_set, cli.debug
-	path_to_output, crop, site, climate := cli.path_to_output, cli.crop, cli.site, cli.climate
 	a := context.allocator
 	simm := make(jx.Object, 0, a)
-	for _m in jx.object_items(sim_in) {
-		k, v := _m.key, _m.value
-		jx.obj_set(&simm, k, v, a)
+	for m in jx.object_items(sim_in) {
+		jx.obj_set(&simm, m.key, m.value, a)
 	}
-
-	// climate.csv-options: overlay CLI start-date/end-date onto whatever the
-	// sim.json already had
-	csvos := make(jx.Object, 0, a)
-	for _m in jx.object_items(jx.get(jx.Value(simm), "climate.csv-options")) {
-		k, v := _m.key, _m.value
-		jx.obj_set(&csvos, k, v, a)
-	}
-	if start_date != "" {
-		jx.obj_set(&csvos, "start-date", jx.s(start_date, a), a)
-	}
-	if end_date != "" {
-		jx.obj_set(&csvos, "end-date", jx.s(end_date, a), a)
-	}
-	jx.obj_set(&simm, "climate.csv-options", jx.Value(csvos), a)
-
-	if debug_set {
-		jx.obj_set(&simm, "debug?", jx.b(debug), a)
-	}
-
-	if path_to_output != "" {
-		jx.obj_set(&simm, "path-to-output", jx.s(path_to_output, a), a)
-	}
-
 	jx.obj_set(&simm, "sim.json", jx.s(path_to_sim_json, a), a)
-
-	if crop != "" {
-		jx.obj_set(&simm, "crop.json", jx.s(crop, a), a)
-	}
-	path_to_crop_json := jx.string_value(jx.Value(simm), "crop.json")
-	if !tl.is_absolute_path(path_to_crop_json) {
-		jx.obj_set(&simm, "crop.json", jx.s(strings.concatenate({path_of_sim_json, path_to_crop_json}, a), a), a)
-	}
-
-	if site != "" {
-		jx.obj_set(&simm, "site.json", jx.s(site, a), a)
-	}
-	path_to_site_json := jx.string_value(jx.Value(simm), "site.json")
-	if !tl.is_absolute_path(path_to_site_json) {
-		jx.obj_set(&simm, "site.json", jx.s(strings.concatenate({path_of_sim_json, path_to_site_json}, a), a), a)
-	}
-
-	if climate != "" {
-		jx.obj_set(&simm, "climate.csv", jx.s(climate, a), a)
-	}
-	climate_csv_v := jx.get(jx.Value(simm), "climate.csv")
-	if jx.is_string(climate_csv_v) {
-		path_to_climate_csv := jx.string_value_of(climate_csv_v)
-		if !tl.is_absolute_path(path_to_climate_csv) {
-			jx.obj_set(&simm, "climate.csv", jx.s(
-				strings.concatenate({path_of_sim_json, path_to_climate_csv}, a),
-				a,
-			), a)
+	for key in ([]string{"crop.json", "site.json"}) {
+		p := jx.string_value(jx.Value(simm), key)
+		if !tl.is_absolute_path(p) {
+			jx.obj_set(&simm, key, jx.s(strings.concatenate({path_of_sim_json, p}, a), a), a)
 		}
-	} else if jx.is_array(climate_csv_v) {
-		ps := make(jx.Array, 0, a)
-		for jv in jx.array_items(climate_csv_v) {
-			path_to_climate_csv := jx.string_value_of(jv)
-			if tl.is_absolute_path(path_to_climate_csv) {
-				append(&ps, jx.s(path_to_climate_csv, a))
-			} else {
-				append(&ps, jx.s(strings.concatenate({path_of_sim_json, path_to_climate_csv}, a), a))
-			}
-		}
-		jx.obj_set(&simm, "climate.csv", jx.Value(ps), a)
+	}
+	if c := jx.get(jx.Value(simm), "climate.csv"); !jx.is_null(c) {
+		jx.obj_set(&simm, "climate.csv", climate_paths_relative_to(c, path_of_sim_json, a), a)
 	}
 
 	sim_v = jx.Value(simm)
-
 	cropr := jx.read_and_parse_json_file(jx.string_value(sim_v, "crop.json"), a)
 	tl.print_possible_errors(cropr.errs)
 	siter := jx.read_and_parse_json_file(jx.string_value(sim_v, "site.json"), a)
@@ -540,66 +473,15 @@ docs_from_sim_json :: proc(
 	return sim_v, cropr.result, siter.result
 }
 
-// the command line's changes in a resolved format 2 document
+// A saved server request ("type": "Env"): its relative climate paths are
+// relative to the file
 @(private)
-apply_cli :: proc(doc: jx.Value, cli: Cli_Overrides, a := context.allocator) {
-	d, ok := doc.(jx.Object)
-	if !ok {
-		return
-	}
-	run_s, _ := jx.get(doc, "run").(jx.Object)
-	if cli.start_date != "" {
-		jx.obj_set(&run_s, "start", jx.s(cli.start_date, a), a)
-	}
-	if cli.end_date != "" {
-		jx.obj_set(&run_s, "end", jx.s(cli.end_date, a), a)
-	}
-	if cli.debug_set {
-		jx.obj_set(&run_s, "debug", jx.b(cli.debug), a)
-	}
-	jx.obj_set(&d, "run", jx.Value(run_s), a)
-	if cli.climate != "" {
-		c, _ := jx.get(doc, "climate").(jx.Object)
-		jx.obj_set(&c, "files", jx.Value(jx.arr(a, jx.s(cli.climate, a))), a)
-		jx.obj_remove(&c, "data")
-		jx.obj_remove(&c, "text")
-		jx.obj_set(&d, "climate", jx.Value(c), a)
-	}
-}
-
-// Today's env file (a server request saved as a file): with the command
-// line's changes. Relative climate paths are relative to the file.
-@(private)
-env_from_env_file :: proc(env_in: jx.Value, path_of_env_file: string, cli: Cli_Overrides) -> jx.Value {
+env_from_env_file :: proc(env_in: jx.Value, path_of_env_file: string) -> jx.Value {
 	a := context.allocator
 	env := jx.clone(env_in, a).(jx.Object)
-
-	if cli.start_date != "" || cli.end_date != "" {
-		csvos := jx.clone(jx.get(jx.Value(env), "csvViaHeaderOptions"), a)
-		o, ok := csvos.(jx.Object)
-		if !ok {
-			o = make(jx.Object, 0, a)
-		}
-		if cli.start_date != "" {
-			jx.obj_set(&o, "start-date", jx.s(cli.start_date, a), a)
-		}
-		if cli.end_date != "" {
-			jx.obj_set(&o, "end-date", jx.s(cli.end_date, a), a)
-		}
-		jx.obj_set(&env, "csvViaHeaderOptions", jx.Value(o), a)
-	}
-	if cli.debug_set {
-		jx.obj_set(&env, "debugMode", jx.b(cli.debug), a)
-	}
-	if cli.climate != "" {
-		jx.obj_set(&env, "pathToClimateCSV", jx.s(cli.climate, a), a)
-		jx.obj_remove(&env, "climateData")
-	} else {
-		jx.obj_set(&env, "pathToClimateCSV", climate_paths_relative_to(
-			jx.get(jx.Value(env), "pathToClimateCSV"), path_of_env_file, a,
-		), a)
-	}
-
+	jx.obj_set(&env, "pathToClimateCSV", climate_paths_relative_to(
+		jx.get(jx.Value(env), "pathToClimateCSV"), path_of_env_file, a,
+	), a)
 	return jx.Value(env)
 }
 
@@ -669,12 +551,7 @@ write_resolved_env :: proc(path: string, doc: jx.Value, a := context.allocator) 
 			jx.obj_put(&out, m.key, m.value)
 		}
 	}
-	text := jx.dump_pretty(jx.Value(out), a)
-	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
-		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
-		return false
-	}
-	return true
+	return write_file(path, jx.dump_pretty(jx.Value(out), a))
 }
 
 // The converted document's relative paths - the climate files, the output
@@ -796,22 +673,22 @@ convert_parameters :: proc(dir: string) -> bool {
 convert_to_format2 :: proc(
 	path: string,
 	sim: jx.Value,
-	path_of_sim_json, crop_path, site_path: string,
+	path_of_sim_json: string,
 	a := context.allocator,
 ) -> bool {
 	if run.is_format2(sim) {
 		fmt.eprintln("Error: the document is format 2 already.")
 		return false
 	}
-	doc_path :: proc(given: string, sim: jx.Value, key, dir: string, a := context.allocator) -> string {
-		p := given != "" ? given : jx.string_value(sim, key)
-		if p == "" || tl.is_absolute_path(p) || given != "" {
+	doc_path :: proc(sim: jx.Value, key, dir: string, a := context.allocator) -> string {
+		p := jx.string_value(sim, key)
+		if p == "" || tl.is_absolute_path(p) {
 			return p
 		}
 		return strings.concatenate({dir, p}, a)
 	}
-	cropr := jx.read_and_parse_json_file(doc_path(crop_path, sim, "crop.json", path_of_sim_json, a), a)
-	siter := jx.read_and_parse_json_file(doc_path(site_path, sim, "site.json", path_of_sim_json, a), a)
+	cropr := jx.read_and_parse_json_file(doc_path(sim, "crop.json", path_of_sim_json, a), a)
+	siter := jx.read_and_parse_json_file(doc_path(sim, "site.json", path_of_sim_json, a), a)
 	if tl.failure(cropr.errs) || tl.failure(siter.errs) {
 		tl.print_possible_errors(cropr.errs)
 		tl.print_possible_errors(siter.errs)
@@ -823,10 +700,5 @@ convert_to_format2 :: proc(
 		return false
 	}
 	rebase_converted_paths(doc, path_of_sim_json, path, a)
-	text := jx.dump_pretty(doc, a)
-	if err := os.write_entire_file(path, transmute([]byte)text); err != nil {
-		fmt.eprintfln("Error: couldn't write '%s': %v", path, err)
-		return false
-	}
-	return true
+	return write_file(path, jx.dump_pretty(doc, a))
 }

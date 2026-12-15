@@ -1,5 +1,5 @@
 """Checks format 2's JSON Schema (docs/format2/monica-format2.schema.json, written
-by `monica-run --schema`, monica/run/format2_schema.odin): it is a valid
+by `monica-run schema`, monica/run/format2_schema.odin): it is a valid
 draft-07 schema, and the example documents in docs/format2/ and the release's
 projects (examples/format2/projects: .jsonc and .json files with a
 "format" key; the others are included sections or old formats) are valid

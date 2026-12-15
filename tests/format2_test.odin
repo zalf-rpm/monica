@@ -533,8 +533,8 @@ test_format2_value_checks :: proc(t: ^testing.T) {
 	testing.expect_value(t, cd.max_assimilation_rate_after_cut, 0.5)
 }
 
-// format2/monica-format2.schema.json is what monica-run --schema writes
-// (regenerate: build/monica-run --schema format2/monica-format2.schema.json)
+// format2/monica-format2.schema.json is what monica-run schema writes
+// (regenerate: build/monica-run schema format2/monica-format2.schema.json)
 @(test)
 test_format2_schema_current :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
@@ -542,7 +542,7 @@ test_format2_schema_current :: proc(t: ^testing.T) {
 	have_bytes, rerr := os.read_entire_file("docs/format2/monica-format2.schema.json", context.allocator)
 	testing.expectf(t, rerr == nil, "docs/format2/monica-format2.schema.json: %v", rerr)
 	have, _ := strings.replace_all(string(have_bytes), "\r\n", "\n")
-	testing.expect(t, have == want, "docs/format2/monica-format2.schema.json isn't current - regenerate it: build/monica-run --schema docs/format2/monica-format2.schema.json")
+	testing.expect(t, have == want, "docs/format2/monica-format2.schema.json isn't current - regenerate it: build/monica-run schema docs/format2/monica-format2.schema.json")
 }
 
 @(test)
@@ -552,7 +552,7 @@ test_format2_reference_current :: proc(t: ^testing.T) {
 	have_bytes, rerr := os.read_entire_file("docs/format2/reference.md", context.allocator)
 	testing.expectf(t, rerr == nil, "docs/format2/reference.md: %v", rerr)
 	have, _ := strings.replace_all(string(have_bytes), "\r\n", "\n")
-	testing.expect(t, have == want, "docs/format2/reference.md isn't current - regenerate it: build/monica-run --reference docs/format2/reference.md")
+	testing.expect(t, have == want, "docs/format2/reference.md isn't current - regenerate it: build/monica-run reference docs/format2/reference.md")
 }
 
 // output: an event's own "file" (relative to the document), file_per_event,

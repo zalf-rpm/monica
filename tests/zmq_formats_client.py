@@ -8,7 +8,7 @@ Start the server as a REP socket, e.g.
 
 make the format 2 document from the env (monica-run resolves it)
 
-    monica-run --resolved f2.json examples/Hohenfinow2/python/test_env.json
+    monica-run resolve examples/Hohenfinow2/python/test_env.json f2.json
 
 and run (pyzmq, e.g. examples/Hohenfinow2/python's pixi environment)
 

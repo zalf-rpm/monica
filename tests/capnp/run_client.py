@@ -12,7 +12,7 @@ talking about the same schema text.
   python run_client.py <zalfmas_capnp_schemas-dir> <host:port or monicaSR> [out.json] [request.json]
 
 With request.json that request is sent as it is instead - an old env or a
-format 2 document ("format": "monica/2"; monica-run --resolved writes one).
+format 2 document ("format": "monica/2"; monica-run resolve one writes).
 """
 
 import json

@@ -19,7 +19,7 @@ Run the component against it with:
   python fbp_harness.py <zalfmas_capnp_schemas-dir> <envPort> <resPort> [--to-attr NAME] [--request FILE]
 
 --request: send that request (an old env or a format 2 document, e.g. what
-monica-run --resolved writes) as every Env IP instead of the fixture's env; with
+monica-run resolve as writes) every Env IP instead of the fixture's env; with
 intercrops the results are both crops' outputs, {"1": ..., "2": ...}.
 """
 

@@ -83,7 +83,7 @@ build-standalone = { cmd = "python tools/odinw.py build monica-run monica-zmq-se
 package = { cmd = "python tools/package.py", description = "The release zip from the standalone binaries (tools/package.py: --version, --parameters, --check)" }
 build-plain = { cmd = "python tools/odinw.py build monica-run --no-capnp", depends-on = ["bootstrap"], description = "Build monica-run with plain Odin: no Cap'n Proto shim needed, no sturdy refs" }
 gen-amei = { cmd = "python tools/odinw.py gen-amei", description = "Regenerate src/amei/<package>/ from the pinned Crop2ML packages (PyCrop2ML runs in its own pixi env)" }
-check-format2-schema = { cmd = "pixi exec --spec 'python>=3.11' --spec jsonschema python tools/check_format2_schema.py", description = "Check docs/format2/monica-format2.schema.json (monica-run --schema) and the example documents against it" }
+check-format2-schema = { cmd = "pixi exec --spec 'python>=3.11' --spec jsonschema python tools/check_format2_schema.py", description = "Check docs/format2/monica-format2.schema.json (monica-run schema) and the example documents against it" }
 check-components = { cmd = "python tools/component_check.py check", description = "Check the crop components' declared inputs (CONVENTIONS.md 9b): unused fields, previous-day values, order, sources" }
 gen-components-doc = { cmd = "python tools/component_check.py doc -o docs/components.md", description = "Regenerate docs/components.md (the crop components' graph, states and inputs) from the code" }
 suites = { cmd = "python tests/run.py", description = "Run the test suites (tests/suites.toml) with a monica-run: -- --monica build/monica-run --out DIR" }

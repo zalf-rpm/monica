@@ -148,7 +148,7 @@ old_env_policy_from_string :: proc(s: string) -> (policy: Old_Env_Policy, ok: bo
 	return .Accept, false
 }
 
-OLD_ENV_MESSAGE :: "the old env (\"type\": \"Env\") is deprecated on this server - send format 2 (\"format\": \"monica/2\"; `monica-run --resolved FILE` converts an env)"
+OLD_ENV_MESSAGE :: "the old env (\"type\": \"Env\") is deprecated on this server - send format 2 (\"format\": \"monica/2\"; `monica-run resolve converts FILE` an env)"
 
 // Whether a server request is one MONICA runs: format 2 or the old env.
 is_run_request :: proc(j: jx.Value) -> bool {
@@ -264,7 +264,6 @@ env_merge_resolved :: proc(
 		append(&env.intercrops, ic)
 	}
 
-	env.debug_mode = jx.bool_value_of(jx.get_path(doc, "run", "debug"))
 	return res
 }
 

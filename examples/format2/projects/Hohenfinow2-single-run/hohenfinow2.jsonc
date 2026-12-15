@@ -25,8 +25,7 @@
   // what to run
   "run": {
     "start": "1991-01-01", // was climate.csv-options.start-date
-    "end": "1997-12-31", //   was climate.csv-options.end-date
-    "debug": false
+    "end": "1997-12-31" //   was climate.csv-options.end-date
   },
 
   // ---------------------------------------------------------------------------

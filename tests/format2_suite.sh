@@ -14,5 +14,5 @@ case "${1:-}" in -v|--version|-h|--help|"") exec "$R" "$@" ;; esac
 sim="${!#}"
 conv="$(dirname "$sim")/.format2-$$-$(basename "$sim" .json).jsonc"
 trap 'rm -f "$conv"' EXIT
-"$R" --convert "$conv" "$sim" || exit 1
+"$R" convert "$sim" "$conv" || exit 1
 "$R" "${@:1:$#-1}" "$conv"

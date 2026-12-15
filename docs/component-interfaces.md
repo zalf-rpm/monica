@@ -225,7 +225,7 @@ and does the documented hand-overs: the carry-over, the water-stress clamp, the 
 Not bit-compatible: it is validated, not diffed.
 
 - **The switch**: `Soil_Organic_Module_Parameters.use_mineral_n_as_rates` (in the soil organic
-  parameters, MONICA 3 name `MineralNAsRates`; for comparison runs `MONICA_MINERAL_N_AS_RATES=1` in monica-run's environment),
+  parameters, MONICA 3 name `MineralNAsRates`; for comparison runs set in the document),
   off by default. Off is the C++'s in-place path, unchanged, so the gate passes and CI keeps its
   exact check, and one binary runs both variants for comparisons.
 - **I1** Each N process (`soil_organic_urea`, `_mit`, `_volatilisation`, both nitrification and

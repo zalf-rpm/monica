@@ -7,9 +7,9 @@
 // sturdy-ref branches). Intercropping (isIC) runs as in monica-run
 // (run_env_monica: run_monica_ic's two linked runs instead of the C++ second
 // MonicaModel), the reply the C++ "1"/"2" object. The debug() trace calls are dropped too -
-// no debug-trace facility is ported (see monica-run's main.odin); the
-// env.debugMode assignment itself is kept for structural parity even though
-// nothing downstream reads Env.debugMode.
+// no debug-trace facility is ported (see monica-run's main.odin), and the
+// env's debug mode is gone (nothing read it): -d is accepted and does nothing
+// (the servers' options: docs/open-issues.md).
 //
 // A request is today's env ("type": "Env") or a format 2 document: env_merge
 // turns it into the resolved format 2 document (env_format2.odin), whose
@@ -223,7 +223,6 @@ handle_env_message :: proc(
 	eda := read_env_climate(&env, allocator)
 
 	if tl.success(eda.errs) {
-		env.debug_mode = started_server_in_debug_mode && env.debug_mode
 		out, ic_out = run_env_monica(&env, allocator)
 		out.custom_id = custom_id
 	} else if len(env.intercrops) > 0 {

@@ -623,7 +623,6 @@ run_monica_env :: proc(
 		if clim.data_accessor_is_valid(&eda.result) {
 			env.climate_data = eda.result
 		}
-		env.debug_mode = rm.started_server_in_debug_mode && env.debug_mode
 		// C++ also installs env.params.userSoilMoistureParameters.getCapillaryRiseRate
 		// here; this port reads the capillary-rise table directly instead.
 		out, ic_out = run.run_env_monica(&env, allocator)

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/zalf-rpm/monica/main/docs/format2/monica-format2.schema.json",
   "title": "MONICA format 2",
-  "description": "One MONICA simulation (docs/how-to-use.md, docs/format2/README.md). Written by monica-run --schema.",
+  "description": "One MONICA simulation (docs/how-to-use.md, docs/format2/README.md). Written by monica-run schema.",
   "type": "object",
   "required": ["format"],
   "properties": {
@@ -13,7 +13,7 @@
       "anyOf": [
         {
           "type": "object",
-          "properties": {"start": {"$ref": "#/definitions/date"}, "end": {"$ref": "#/definitions/date"}, "debug": {"type": "boolean"}},
+          "properties": {"start": {"$ref": "#/definitions/date"}, "end": {"$ref": "#/definitions/date"}},
           "additionalProperties": false,
           "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
         },

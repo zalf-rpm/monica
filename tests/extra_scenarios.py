@@ -144,7 +144,7 @@ def run(binary, d, sub):
     sim["output"]["path-to-output"] = f"./{sub}/"
     (d / f"sim-{sub}.json").write_text(json.dumps(sim, indent=1))
     env = dict(os.environ, MONICA_PARAMETERS=str(mj.MONICA_PARAMETERS))
-    r = subprocess.run([str(binary), "-m", f"sim-{sub}.json"], cwd=d, env=env, capture_output=True, text=True)
+    r = subprocess.run([str(binary), f"sim-{sub}.json"], cwd=d, env=env, capture_output=True, text=True)
     (out / "run.log").write_text(r.stdout + r.stderr)
     if r.returncode != 0:
         raise SystemExit(f"{d.name}: {binary} failed, see {out / 'run.log'}")

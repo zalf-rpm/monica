@@ -143,7 +143,7 @@ oid_bind_path :: proc(
 	if strings.has_prefix(path, DERIVED_PREFIX) {
 		dv, found := derived_value(path)
 		if !found {
-			return rp.Compile_Error{msg = fmt.tprintf("no derived value %q (monica-run --reference lists them)", path[len(DERIVED_PREFIX):])}
+			return rp.Compile_Error{msg = fmt.tprintf("no derived value %q (monica-run reference lists them)", path[len(DERIVED_PREFIX):])}
 		}
 		oid.derived = dv
 		oid.path = path

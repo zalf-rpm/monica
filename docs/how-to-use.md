@@ -134,10 +134,25 @@ these files into the usual dicts. A parse error says where, e.g.
 "is-winter-crop", found '"cropParams"'`. A key twice in one object is an
 error. The keys keep the files' order (the C++ sorts them).
 
+### monica-run's command line
+
+    monica-run [-o FILE] DOCUMENT            # a run; -o: the output file instead of output.file
+    monica-run resolve DOCUMENT FILE         # what runs, as one document (below)
+    monica-run convert SIM.json FILE         # a MONICA 3 sim.json as one format 2 document
+    monica-run convert-parameters DIR        # a monica-parameters directory in format 2's names
+    monica-run schema FILE                   # format 2's JSON Schema (docs/format2)
+    monica-run reference FILE                # format 2's reference (docs/format2)
+
+DOCUMENT is a format 2 document, a MONICA 3 sim.json (with its crop.json and
+site.json) or a saved server request (`"type": "Env"`). Everything else is in
+the document: MONICA 3's options that changed the simulation (`-c`, `-s`,
+`-w`, `-sd`, `-ed`, `-op`, `-m`, `-d`) are gone - using one is an error
+saying what replaces it. Warnings are always printed.
+
 ### Format 2: one file
 
-    monica-run --convert sim.jsonc sim.json    # sim.json + crop.json + site.json -> one file
-    monica-run sim.jsonc                       # runs it
+    monica-run convert sim.json sim.jsonc    # sim.json + crop.json + site.json -> one file
+    monica-run sim.jsonc                     # runs it
 
 A document with `"format": "monica/2"` is the whole simulation in one file,
 with snake_case names: `run`, `climate`, `site`, `parameters`, `library`
@@ -148,7 +163,7 @@ keys are left alone (for scripts), any other unknown key is an error that
 names the closest known one. A parameter set left out of `parameters` is
 MONICA's defaults, which are its general parameters
 (`monica-parameters/general/*.json`; `tests/general_defaults_test.odin` checks
-they are the same) - nothing is read for it. `--convert` writes it from
+they are the same) - nothing is read for it. `convert` writes it from
 today's files (`sim.json`'s `__` texts become comments); running the result
 gives the same output (checked for all the suite's simulations).
 
@@ -169,30 +184,29 @@ number is in the parameter's unit; `[value, "unit"]` gives another one, which
 is converted if it fits (`[30, "cm"]` for a depth in m, `[1.4, "g cm-3"]` for
 a density in kg m-3, `[80, "%"]` for a fraction) and an error if it doesn't
 (`[40, "kg N"]` for an amount in kgN ha-1). A share is always a fraction (0-1);
-percent only as `[80, "%"]`. `--convert` writes today's values as MONICA 3 read
+percent only as `[80, "%"]`. `convert` writes today's values as MONICA 3 read
 them: where it ignored a unit, the plain number (with a warning if the unit
 said something else).
 
 For editors: `format2/monica-format2.schema.json` (a JSON Schema, written by
-`monica-run --schema FILE`) gives completion, every parameter's unit and the
+`monica-run schema FILE`) gives completion, every parameter's unit and the
 checks while typing - put `"$schema": "monica-format2.schema.json"` (the path
 to it) at the top of a document, or map `*.jsonc` to it in the editor's
 settings.
 
 Every parameter, its value, its unit and its old names: `format2/reference.md`
-(written by `monica-run --reference FILE`, from the same tables).
+(written by `monica-run reference FILE`, from the same tables).
 
-### What runs: `--resolved`
+### What runs: `resolve`
 
-    monica-run --resolved env.jsonc sim.json    # writes env.jsonc, runs nothing
-    monica-run env.jsonc                        # runs it
+    monica-run resolve sim.json env.jsonc    # writes env.jsonc, runs nothing
+    monica-run env.jsonc                     # runs it
 
 What MONICA runs is always a format 2 document, resolved: a sim.json (with
 its crop.json and site.json) and a server request in today's form (`"type":
-"Env"`) are converted first, as `--convert` does. `--resolved FILE` writes
+"Env"`) are converted first, as `convert` does. `monica-run resolve DOCUMENT FILE` writes
 it: every include read, every `override` (today's `"="`) applied, library ids
-replaced by the entries (`library.outputs` kept, as one object), the output's defaults filled in, the command line
-(`-sd`, `-ed`, `-d`, `-w`, ...) applied - in the same structure, with the new
+replaced by the entries (`library.outputs` kept, as one object), the output's defaults filled in - in the same structure, with the new
 names, the keys in the files' order. Keys MONICA doesn't read (a parameter
 file's `"type"`, its explanations) are left out. It doesn't contain the
 climate data, only the climate files' absolute paths (the output file's too),
@@ -234,7 +248,7 @@ phases it out without changing the clients:
     --old-env warn      # converted, with a warning in each reply
     --old-env reject    # refused with an error
 
-To move a script over, `monica-run --resolved request.json env.json` turns an
+To move a script over, `monica-run resolve env.json request.json` turns an
 env saved as a file into the format 2 request (with its `custom_id`). Tests:
 `tests/zmq_formats_client.py` (both formats, each policy), `tests/capnp/run_client.py`
 with a request file.
@@ -441,8 +455,8 @@ stdout without one. An event with its own `"file"` (relative to the document)
 goes there, only its rows: `{"event": "crop", "file": "crops.csv", "columns":
 [...]}`. With `"file_per_event": true` every event without a file of its own
 gets one named after `output.file` and the event: `sim-out_daily.csv`,
-`sim-out_crop.csv`. (`monica-run -m` does that too, with a warning; it was
-`sim-out_section_daily.csv`.)
+`sim-out_crop.csv` (MONICA 3's `monica-run -m`; in a MONICA 3 sim.json too:
+`"file_per_event": true` in its `output`).
 
 A value per soil layer is given for layers, `["Mois", [1, 3]]` (one column
 each) or `["Mois", [1, 3, "AVG"]]` (one value), or for a depth range, whatever
@@ -514,7 +528,7 @@ column object (`path`, `name`, `unit`, `round`, `cast`, `layers`, `organ`,
   column object that uses it.
 - An explicit `"round"` also rounds a value aggregated over layers or a depth
   range; MONICA 3's names don't round those (as before).
-- `--resolved` writes the definitions as one object in `library.outputs`.
+- `resolve` writes the definitions as one object in `library.outputs`.
 
 **Derived values** (`src/monica/io/derived.odin`, listed with units in
 [`format2/reference.md`](format2/reference.md)): what a path can't reach because MONICA computes it -

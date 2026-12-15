@@ -2,7 +2,7 @@
 // completion, the units, checks while typing. Written from what the reader
 // knows - the structure's keys (F2_*), the names of every kind (monica/names)
 // and their fields' types and units (format2_check.odin) - so it can't say
-// something else than MONICA reads. `monica-run --schema FILE` writes it;
+// something else than MONICA reads. `monica-run schema FILE` writes it;
 // docs/format2/monica-format2.schema.json is that file (a test checks that
 // it is current).
 //
@@ -100,7 +100,7 @@ format2_schema :: proc(allocator := context.allocator) -> jx.Value {
 	jx.obj_put(&top, "$schema", str(&s, "http://json-schema.org/draft-07/schema#"))
 	jx.obj_put(&top, "$id", str(&s, SCHEMA_ID))
 	jx.obj_put(&top, "title", str(&s, "MONICA format 2"))
-	jx.obj_put(&top, "description", str(&s, "One MONICA simulation (docs/how-to-use.md, docs/format2/README.md). Written by monica-run --schema."))
+	jx.obj_put(&top, "description", str(&s, "One MONICA simulation (docs/how-to-use.md, docs/format2/README.md). Written by monica-run schema."))
 	jx.obj_put(&top, "type", str(&s, "object"))
 	jx.obj_put(&top, "required", arr(&s, str(&s, "format")))
 
@@ -351,7 +351,6 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		p := make(jx.Object, 0, s.a)
 		jx.obj_put(&p, "start", ref(s, "date"))
 		jx.obj_put(&p, "end", ref(s, "date"))
-		jx.obj_put(&p, "debug", obj(s, {"type", str(s, "boolean")}))
 		assert(len(p) == len(F2_RUN_KEYS))
 		return closed(s, p)
 	case "climate":

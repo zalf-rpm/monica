@@ -43,7 +43,7 @@ unit and its old name in `documentation/reference.md`; editors that know JSON
 Schema (VS Code, ...) check and complete a file with
 `documentation/monica-format2.schema.json` (the examples' `"$schema"`). The
 old input files (sim.json + crop.json + site.json, the env of the Python
-scripts) are still read; `monica-run --convert new.jsonc sim.json` converts
+scripts) are still read; `monica-run convert sim.json new.jsonc` converts
 them.
 
 MONICA: https://github.com/zalf-rpm/monica - license: `bin/LICENSE` (MPL 2.0).

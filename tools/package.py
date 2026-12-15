@@ -149,7 +149,7 @@ def check(root: Path) -> None:
     feats = root / "projects" / "Hohenfinow2-format2-features"
     run([mr, "split.jsonc"], feats, env)
     run([mr, "climate-scenario.jsonc"], feats, env)
-    run([mr, "--resolved", "resolved.jsonc", "split.jsonc"], feats, env)
+    run([mr, "resolve", "split.jsonc", "resolved.jsonc"], feats, env)
     for csv_path in [single / "sim-out.csv", feats / "split-crops-out.csv", feats / "climate-scenario-out.csv"]:
         ys = yields(csv_path)
         if not any(y > 0 for y in ys):
@@ -161,7 +161,7 @@ def check(root: Path) -> None:
     # writes next to the old files.
     run([mr, "old-format/sim.json"], feats, env)
     old = (feats / "sim-out.csv").read_text()
-    run([mr, "--convert", "converted.jsonc", "old-format/sim.json"], feats, env)
+    run([mr, "convert", "old-format/sim.json", "converted.jsonc"], feats, env)
     run([mr, "converted.jsonc"], feats, env)
     if (feats / "old-format" / "sim-out.csv").read_text() != old:
         die("converted.jsonc gives other results than old-format/sim.json")

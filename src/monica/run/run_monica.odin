@@ -83,7 +83,6 @@ Env :: struct {
 	outputs:        jx.Value,
 	custom_id:      jx.Value,
 	params:         p.Central_Parameter_Provider,
-	debug_mode:     bool,
 	doc:            jx.Value, // the resolved format 2 document (env_format2.odin)
 	// the crops grown together with the one above (format 2's intercrops; the
 	// C++ cropRotation2/cropRotations2/events2): run_monica_ic

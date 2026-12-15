@@ -17,7 +17,7 @@ All three must give byte-identical data.
   python sturdy_ref_services_client.py <zalfmas_capnp_schemas-dir> capnp <host:port or monicaSR> MONICA_RUN
   python sturdy_ref_services_client.py <zalfmas_capnp_schemas-dir> run - MONICA_RUN
 
-MONICA_RUN: a monica-run, to make the format 2 request (--resolved); with
+MONICA_RUN: a monica-run, to make the format 2 request (resolve); with
 "run" it also runs them (as format 2 files) and the CSV outputs are compared.
 """
 
@@ -64,11 +64,11 @@ async def serve(bootstrap):
 
 
 def format2_of(env):
-    """the old env as a format 2 request (monica-run --resolved)"""
+    """the old env as a format 2 request (monica-run resolve)"""
     with tempfile.TemporaryDirectory() as d:
         src, dst = os.path.join(d, "env.json"), os.path.join(d, "f2.json")
         json.dump(env, open(src, "w"))
-        subprocess.run([MONICA_RUN, "--resolved", dst, src], check=True, capture_output=True)
+        subprocess.run([MONICA_RUN, "resolve", src, dst], check=True, capture_output=True)
         return json.load(open(dst))
 
 

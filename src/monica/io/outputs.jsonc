@@ -12,7 +12,7 @@
 //
 // "derived.*" paths are values computed by MONICA's code (the date, the crop's
 // name, the yields, the organic layers' pools, ...: src/monica/io/derived.odin,
-// listed by `monica-run --reference`).
+// listed by `monica-run reference`).
 // "missing": "last" - MONICA 3's organic outputs: a layer below the organic
 // layers gives the last organic layer's value; aggregates leave it out.
 //

@@ -35,12 +35,12 @@ old three files (sim.json, crop.json, site.json). MONICA still runs them:
 and converts them into one format 2 file (with a warning for each old name
 and each value whose meaning needed a guess):
 
-    ../../bin/monica-run --convert converted.jsonc old-format/sim.json
+    ../../bin/monica-run convert old-format/sim.json converted.jsonc
     ../../bin/monica-run converted.jsonc
 
 ## What runs
 
-    ../../bin/monica-run --resolved resolved.jsonc split.jsonc
+    ../../bin/monica-run resolve split.jsonc resolved.jsonc
 
 writes the document MONICA runs: the includes read, the old names renamed,
 the values in MONICA's units.

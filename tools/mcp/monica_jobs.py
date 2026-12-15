@@ -416,6 +416,7 @@ def build_sim_json(extra_daily: list[str]) -> dict:
             "write-file?": True,
             "path-to-output": "./",
             "file-name": "out.csv",
+            "file_per_event": True,  # out_daily.csv, out_crop.csv, ...
             "csv-options": {
                 "include-header-row": True,
                 "include-units-row": True,
@@ -498,7 +499,7 @@ class LocalExecutor:
         env = {**os.environ, "MONICA_PARAMETERS": str(MONICA_PARAMETERS)}
         try:
             p = subprocess.run(
-                [str(self.binary), "-m", "sim.json"],
+                [str(self.binary), "sim.json"],
                 cwd=job.dir,
                 env=env,
                 capture_output=True,

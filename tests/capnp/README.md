@@ -109,7 +109,7 @@ Here the server connects to the services itself (`run/sturdy_refs.odin`,
 bootstrap (`capnp://host:port`), and sends three requests to either server: the
 data inline, an old env with `pathToClimateCSV`/`SoilProfileParameters` as sturdy
 refs, and format 2 with `climate.capnp`/`site.soil_profile`. All three must give
-byte-identical data. `monica-run` makes the format 2 request (`--resolved`). With
+byte-identical data. `monica-run` makes the format 2 request (`resolve`). With
 `run` instead of a server (`$PY sturdy_ref_services_client.py $SCHEMAS run - ../../build/monica-run`)
 `monica-run` runs the three requests itself and the CSV outputs are compared.
 
@@ -175,8 +175,8 @@ Both MONICA paths are covered — inline (the component runs the model itself) a
 remote (it calls an EnvInstance over a sturdy ref).
 
 `--request FILE` sends that request as both Env IPs instead of the fixture's
-env, e.g. an intercropping document (`monica-run --resolved ic.json
-sim-min-ic.json` in `examples/Hohenfinow2`): then each result must be both
+env, e.g. an intercropping document (`monica-run resolve sim-min-ic.json
+ic.json` in `examples/Hohenfinow2`): then each result must be both
 crops' outputs, `{"1": ..., "2": ...}`, each with results and the right
 `customId`.
 

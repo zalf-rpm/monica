@@ -2,7 +2,7 @@
 // parameter set, every name with its value, unit and old names, and where
 // the set stands in a document. Written from the same tables as the reader
 // and the JSON Schema (monica/names, format2_check.odin), so it can't say
-// something else than MONICA reads. `monica-run --reference FILE` writes it;
+// something else than MONICA reads. `monica-run reference FILE` writes it;
 // docs/format2/reference.md is that file (a test checks that it is current).
 package run
 
@@ -61,14 +61,14 @@ format2_reference :: proc(allocator := context.allocator) -> string {
 	b := strings.builder_make(allocator)
 
 	strings.write_string(&b, "# MONICA format 2: reference\n\n")
-	strings.write_string(&b, "Written by `monica-run --reference FILE` from the names and fields MONICA reads - don't edit it.\n")
+	strings.write_string(&b, "Written by `monica-run reference FILE` from the names and fields MONICA reads - don't edit it.\n")
 	strings.write_string(&b, "How documents are built: `docs/how-to-use.md`; the design: `docs/format2/README.md`.\n\n")
 	strings.write_string(&b, "Values:\n\n")
 	strings.write_string(&b, "- a number is in the unit shown; `[value, \"unit\"]` is converted into it if the unit fits, an error if it doesn't\n")
 	strings.write_string(&b, "- unit *(guess)*: the unit isn't documented in the code; only that unit is taken, not converted\n")
 	strings.write_string(&b, "- shares are fractions (0.8); `[80, \"%\"]` is percent\n")
 	strings.write_string(&b, "- a parameter set may also be `{\"include\": \"file\", \"override\": {...}}` (relative to `include_base_path`), in a server's requests `{\"sha256\": \"...\"}` (also a soil profile; `docs/how-to-use.md`, \"Parameter sets by hash\")\n")
-	strings.write_string(&b, "- old names are read with a warning; `monica-run --convert` writes the new ones\n\n")
+	strings.write_string(&b, "- old names are read with a warning; `monica-run convert` writes the new ones\n\n")
 
 	strings.write_string(&b, "## Document\n\n| key | |\n|---|---|\n")
 	for t, i in TOP_DESCRIPTIONS {

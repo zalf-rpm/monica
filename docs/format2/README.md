@@ -6,8 +6,8 @@ MONICA 3 files (sim.json, crop.json, site.json, the env) are converted to it. Ne
 file, both generated from the Odin structs' field tags (don't edit them by hand):
 
 - `reference.md`: every parameter set with its names, values, units, old names and where it
-  stands (`monica-run --reference FILE`);
-- `monica-format2.schema.json`: a JSON Schema for editors (`monica-run --schema FILE`).
+  stands (`monica-run reference FILE`);
+- `monica-format2.schema.json`: a JSON Schema for editors (`monica-run schema FILE`).
 
 How to run documents, the servers and their options: `docs/how-to-use.md`. Examples in this
 directory:
@@ -57,9 +57,9 @@ directory:
   `use_...` (`docs/CONVENTIONS.md`).
 - **Old names are aliases**: `Latitude`, `csv-separator`, `fertiliser`, ... are read, each
   with a warning that names the new one. Both names in one object: an error.
-- The converter, `--resolved` and everything MONICA writes in format 2 use the new names.
+- The converter, `resolve` and everything MONICA writes in format 2 use the new names.
   The `monica-parameters` submodule is on its branch `format2`, whose files have the new
-  names (written by `monica-run --convert-parameters`; values keep their units). Its master
+  names (written by `monica-run convert-parameters`; values keep their units). Its master
   keeps the old names for the C++ MONICA 3; MONICA 4 reads those too.
 - `x-` keeps its dash: it can never be a snake_case name.
 
@@ -205,8 +205,7 @@ also take depth ranges, `["Mois", {"depth": [0, 0.3]}]`, an `INT` op (integrates
 `output.file` is one path (was `path-to-output` + `file-name`). Each `events` entry may have
 its own `"file"`; the entries without go to `output.file`, or - with `"file_per_event":
 true` - each to a file of its own named after the event (`sim-out_daily.csv`). monica-run's
-`-m` is `file_per_event` now, with a warning (its files were `sim-out_section_daily.csv`);
-it goes with MONICA 4.0.
+`-m` is gone: `file_per_event` (its files were `sim-out_section_daily.csv`).
 
 The CSV's defaults: `,`, a header row and a units row; the file is written when `file` is
 given (`write_file` false switches it off). MONICA 3's defaults were no separator and no
@@ -230,8 +229,8 @@ warning where the unit says something else; `[70, "kg N"]` without "per ha" - th
 "per ha" was meant), so old files give the same results. Included parameter files in the old
 names (monica-parameters' master) aren't checked.
 
-From the same tables and fields: `monica-run --schema FILE` writes
-`monica-format2.schema.json`, `monica-run --reference FILE` writes `reference.md`. A unit
+From the same tables and fields: `monica-run schema FILE` writes
+`monica-format2.schema.json`, `monica-run reference FILE` writes `reference.md`. A unit
 test checks that both are current, `pixi run check-format2-schema` that the examples (and
 the suite's converted documents) are valid under the schema.
 
@@ -239,9 +238,9 @@ A Cutting's shares are fractions: `max_assimilation_rate_after_cut` and `export_
 (`export` is true/false only), where MONICA 3 had percent (`cut-max-assimilation-rate`,
 `export: {"leaf": 80}`).
 
-## Seeing what runs: `--resolved`
+## Seeing what runs: `resolve`
 
-`monica-run --resolved FILE sim.jsonc` writes the document with every include, library id
+`monica-run resolve sim.jsonc FILE` writes the document with every include, library id
 and hash replaced by its content, `override`s applied, defaults filled in - in the same
 structure, keys in the file's order. That is what MONICA runs; a script can work on that
 file and give it back to MONICA.
@@ -302,16 +301,16 @@ directory is deployed. `pixi run build-plain` builds `monica-run` without Cap'n 
 
 ## Old formats: the converter
 
-`monica-run --convert sim.jsonc sim.json` (`run.old_to_format2`). It is also how MONICA reads
+`monica-run convert sim.json sim.jsonc` (`run.old_to_format2`). It is also how MONICA reads
 MONICA 3 files and env requests: converted, then resolved like any format 2 document (see
-`--resolved`). `create_env_json_from_json_objects` (the MONICA 3 env) is left for the
+`resolve`). `create_env_json_from_json_objects` (the MONICA 3 env) is left for the
 reference tests, whose envs `env_merge` converts.
 
 | old | new |
 |---|---|
 | sim.json `climate.csv`, `climate.csv-options` | `climate.files`, `climate.csv` |
 | `climate.csv-options.start-date/end-date` | `run.start/end` |
-| `debug?` | `run.debug` |
+| `debug?` | - (nothing read it) |
 | `include-file-base-path` | `include_base_path` |
 | sim.json `UseSecondaryYields` ... (the keys `simulation_parameters_merge` reads) | `parameters.simulation` (`LayerThickness`, `NumberOfLayers` -> `site`) |
 | sim.json `Modules` | `modules` |

@@ -37,7 +37,7 @@ F2_TOP_KEYS :: []string {
 	"rotation", "rotations", "modules", "output", "intercrops", "custom_id", "shared_id",
 }
 F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers", "outputs"}
-F2_RUN_KEYS :: []string{"start", "end", "debug"}
+F2_RUN_KEYS :: []string{"start", "end"}
 F2_CLIMATE_KEYS :: []string {
 	"files", "csv", "data", "text", "capnp", "annual_average_temperature",
 	"annual_temperature_amplitude",

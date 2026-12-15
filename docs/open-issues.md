@@ -100,8 +100,7 @@ moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
 The soil's mineral N processes as rates applied by the owner of the pools
 (`docs/component-interfaces.md`, phase I) are merged behind a switch, off by
-default: `use_mineral_n_as_rates` in the soil organic parameters, or
-`MONICA_MINERAL_N_AS_RATES=1` for monica-run. Yields change by ±0.1 % on average,
+default: `use_mineral_n_as_rates` in the soil organic parameters. Yields change by ±0.1 % on average,
 N pools and fluxes by up to a few percent; SOC can't tell the variants apart.
 To decide before it can be switched on:
 
@@ -187,17 +186,12 @@ the field's own unit.
   - Output descriptions from tags: the fields have no description tags
     (`docs/component-interfaces.md` H3); the MCP server's
     `monica://docs/outputs` describes its own daily columns.
-- **Clean up monica-run's command line.** Old and new options are mixed:
-  - Single-dash long options (`-sd`, `-ed`, `-op`).
-  - The old three-file options (`-c`, `-s`, `-w`).
-  - `-o`/`-op` next to `output.file`.
-  - `-m` (kept until this cleanup).
-  - Modes as flags: `--convert`, `--resolved`, `--schema`, `--reference`,
-    `--convert-parameters`.
-  - Environment variables as switches (`MONICA_MINERAL_N_AS_RATES`).
-
-  Possibly subcommands (`monica-run convert ...`) and the same style for the
-  servers' options. Old options kept with a warning until MONICA 4.0.
+- **monica-run's command line: cleaned up (2026-12-15).** `monica-run [-o FILE]
+  DOCUMENT` and the commands `resolve`, `convert`, `convert-parameters`,
+  `schema`, `reference` (`docs/how-to-use.md`); MONICA 3's options are an error
+  naming the replacement, `run.debug` and `MONICA_MINERAL_N_AS_RATES` are gone.
+  Open: the servers' options in the same style (`-d` does nothing there any more;
+  single-dash long options `-bi`, `-ci`, `-bo`, `-co`, `-or`).
 
 ## 7. Ours: modules (Crop2ML)
 

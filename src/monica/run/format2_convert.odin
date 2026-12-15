@@ -1,5 +1,5 @@
 // Today's sim.json, crop.json and site.json -> one format 2 document
-// (docs/format2/README.md, "Old formats: the converter"). monica-run --convert
+// (docs/format2/README.md, "Old formats: the converter"). monica-run convert
 // writes it; MONICA runs today's files and env requests through it
 // (env_format2.odin), so running the result gives the same output as the old
 // files (the suite checks it, tests/format2_suite.sh).
@@ -87,9 +87,7 @@ old_to_format2 :: proc(
 	if v := jx.get(csvo, "end-date"); !jx.is_null(v) {
 		jx.obj_put(&run_o, "end", v)
 	}
-	if v := jx.get(sim, "debug?"); !jx.is_null(v) {
-		jx.obj_put(&run_o, "debug", v)
-	}
+	// debug?: nothing read it - left out
 	use(&used_sim, "debug?")
 	jx.obj_put(&out, "run", jx.Value(run_o))
 
@@ -872,6 +870,10 @@ output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 			continue
 		case "file-name2", "events2":
 			// the intercrop's (old_to_format2)
+			continue
+		case "file_per_event":
+			// format 2's, also in a MONICA 3 sim.json (was monica-run -m)
+			jx.obj_put(&out, m.key, m.value)
 			continue
 		}
 		if strings.has_prefix(m.key, "__") {
