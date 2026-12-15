@@ -265,14 +265,13 @@ main :: proc() {
 	}
 
 	// intercropping (format 2's intercrops): the crops in two runs, linked
-	// (run_monica_ic); the outputs: the document's crop's, then the intercrop's
+	// (run_env_monica); the outputs: the document's crop's, then the intercrop's
 	outs: [dynamic]mio.Output
 	outs.allocator = a
-	if len(env.intercrops) > 0 {
-		ic_outs := run.run_monica_ic(&env, a)
-		append(&outs, ..ic_outs[:])
-	} else {
-		append(&outs, run.run_monica(&env, a))
+	out, ic_out := run.run_env_monica(&env, a)
+	append(&outs, out)
+	if ic_out != nil {
+		append(&outs, ic_out^)
 	}
 	return_obj_outputs := run.env_return_obj_outputs(&env)
 

@@ -4,9 +4,9 @@
 //
 // Not ported (see also run_monica.odin's file header): Cap'n Proto sturdy-ref support (INCLUDE_SR_SUPPORT - the
 // kj::setupAsyncIo/ConnectionManager, soil-profile and climate-timeseries
-// sturdy-ref branches) and intercropping (isIC, the second MonicaModel/out2
-// half, the "1"/"2" object reply): run_monica refuses an env with intercrops,
-// monica-run runs them (run_monica_ic). The debug() trace calls are dropped too -
+// sturdy-ref branches). Intercropping (isIC) runs as in monica-run
+// (run_env_monica: run_monica_ic's two linked runs instead of the C++ second
+// MonicaModel), the reply the C++ "1"/"2" object. The debug() trace calls are dropped too -
 // no debug-trace facility is ported (see monica-run's main.odin); the
 // env.debugMode assignment itself is kept for structural parity even though
 // nothing downstream reads Env.debugMode.
@@ -169,7 +169,8 @@ bind_or_connect_all :: proc(socket: ^zmq.Socket, addresses: []string, op: Socket
 }
 
 // C++: the "Env" branch of serveZmqMonicaFull's message loop
-// (serve-monica-zmq.cpp:154-260), intercropping/out2 not served (run_monica refuses it).
+// (serve-monica-zmq.cpp:154-260). With intercropping (run_env_monica) also
+// the intercrop's output (ic_out), the reply both as {"1": ..., "2": ...}.
 @(private)
 handle_env_message :: proc(
 	msg_json: jx.Value,
@@ -178,7 +179,7 @@ handle_env_message :: proc(
 	old_env_policy: Old_Env_Policy,
 	set_cache: ^Set_Cache,
 	allocator := context.allocator,
-) -> mio.Output {
+) -> (out: mio.Output, ic_out: ^mio.Output) {
 	// The request's allocator (an arena in the servers) is also the ambient
 	// one for building the env and running the model, so that what MONICA
 	// allocates without naming an allocator - arrays and maps growing from
@@ -190,13 +191,13 @@ handle_env_message :: proc(
 	// has its own).
 	context.allocator = allocator
 	context.temp_allocator = allocator
-	out: mio.Output
+
 	custom_id := request_custom_id(msg_json)
 	out.custom_id = custom_id
 	is_no_data_pass_through := jx.is_object(custom_id) && jx.bool_value_of(jx.get(custom_id, "nodata"))
 
 	if is_no_data_pass_through {
-		return out
+		return
 	}
 
 	// format 2 natively, the old env converted (or refused: --old-env)
@@ -204,7 +205,7 @@ handle_env_message :: proc(
 	if tl.failure(policy_errs) {
 		out.errors = policy_errs.errors
 		out.warnings = policy_errs.warnings
-		return out
+		return
 	}
 
 	env: Env
@@ -216,15 +217,18 @@ handle_env_message :: proc(
 		out.errors = merge_errs.errors
 		out.warnings = merge_errs.warnings
 		out.unknown_hashes = sets.unknown
-		return out
+		return
 	}
 
 	eda := read_env_climate(&env, allocator)
 
 	if tl.success(eda.errs) {
 		env.debug_mode = started_server_in_debug_mode && env.debug_mode
-		out = run_monica(&env, allocator)
+		out, ic_out = run_env_monica(&env, allocator)
 		out.custom_id = custom_id
+	} else if len(env.intercrops) > 0 {
+		// the C++ replied with both outputs for intercropping, the second one empty
+		ic_out = new_clone(mio.Output{custom_id = custom_id}, allocator)
 	}
 	// C++: out.errors = eda.errors; - appended rather than assigned, because
 	// run_monica can now put an error there itself (the empty-soil-profile guard;
@@ -243,7 +247,7 @@ handle_env_message :: proc(
 	append(&out.warnings, ..merge_errs.warnings[:])
 	append(&out.warnings, ..eda.errs.warnings[:])
 
-	return out
+	return
 }
 
 // C++: void monica::serveZmqMonicaFull(zmq::context_t*, map<SocketRole, SocketConfig>)
@@ -398,7 +402,7 @@ serve_zmq_monica_full :: proc(
 			// in - so drop them before they become dangling. Without this the
 			// server died on its SECOND message; see reset_caches' own comment.
 			reset_caches()
-			out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, set_cache, msg_allocator)
+			out, ic_out := handle_env_message(msg.json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, set_cache, msg_allocator)
 
 			reply_socket := distinct_send_socket ? send_socket : socket
 			ok := true
@@ -406,7 +410,7 @@ serve_zmq_monica_full :: proc(
 				ok = s_sendmore(reply_socket, shared_id)
 			}
 			if ok {
-				ok = s_send(reply_socket, jx.dump(mio.output_to_json(&out, msg_allocator), msg_allocator))
+				ok = s_send(reply_socket, jx.dump(outputs_to_json(&out, ic_out, msg_allocator), msg_allocator))
 			}
 			if !ok {
 				fmt.eprintf(

@@ -174,6 +174,12 @@ five-section run with the right `customId`, and the out port closed at the end.
 Both MONICA paths are covered — inline (the component runs the model itself) and
 remote (it calls an EnvInstance over a sturdy ref).
 
+`--request FILE` sends that request as both Env IPs instead of the fixture's
+env, e.g. an intercropping document (`monica-run --resolved ic.json
+sim-min-ic.json` in `examples/Hohenfinow2`): then each result must be both
+crops' outputs, `{"1": ..., "2": ...}`, each with results and the right
+`customId`.
+
 Two pycapnp things this took to get right, worth knowing before writing another
 harness: a `create_server` callback must stay awaited for the life of the
 connection (`await TwoPartyServer(...).on_disconnect()`), or the peer just sees

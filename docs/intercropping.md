@@ -47,8 +47,14 @@ and sim.json's `output.events2` and `output.file-name2` become the intercrop -
 as in MONICA 3 only with `CropParameters.intercropping.is_intercropping`
 (`use_intercropping`) `true`.
 
-Only `monica-run` runs intercropping; the servers refuse it (an error in the
-reply), instead of silently running the first crop alone.
+`monica-run` writes the intercrop's output to its own file (its `output`
+section's). The servers (`monica-zmq-server`, `monica-capnp-server`,
+`monica-capnp-fbp-component`) reply with both crops' outputs in one JSON
+object, `{"1": <the crop's output>, "2": <the intercrop's output>}` - the reply
+of MONICA 3's zmq server for intercropping (MONICA 3's Cap'n Proto server and
+FBP component didn't run intercropping). Without intercrops the reply is the
+one output, as before. `tests/zmq_intercropping_client.py` and
+`tests/capnp/fbp_harness.py --request` check it.
 
 ## How it works
 

@@ -816,13 +816,13 @@ run_monica :: proc(
 		return out
 	}
 
-	// Intercrops are run by run_monica_ic (monica-run); a run on its own would
-	// silently be the first crop alone. The servers don't run them (yet).
+	// Intercrops are run by run_monica_ic (run_env_monica); a run on its own
+	// would silently be the first crop alone.
 	if len(env.intercrops) > 0 && ic_link == nil {
 		out.errors = make([dynamic]string, allocator)
 		append(
 			&out.errors,
-			"Error: intercropping (intercrops, cropRotation2) runs with monica-run only - the servers don't run it yet",
+			"Error: intercropping (intercrops, cropRotation2) runs with run_monica_ic, not run_monica on its own",
 		)
 		return out
 	}
@@ -1123,4 +1123,32 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 		thread.destroy(t)
 	}
 	return {runs[0].out, runs[1].out}
+}
+
+// An env's run, with or without intercropping: run_monica, or run_monica_ic
+// when the env has intercrops. ic_out: the intercrop's output, nil without
+// intercropping. For monica-run and the servers.
+run_env_monica :: proc(env: ^Env, allocator := context.allocator) -> (out: mio.Output, ic_out: ^mio.Output) {
+	if len(env.intercrops) == 0 {
+		return run_monica(env, allocator), nil
+	}
+	outs := run_monica_ic(env, allocator)
+	outs[1].custom_id = env.custom_id
+	return outs[0], new_clone(outs[1], allocator)
+}
+
+// The servers' reply: the output's JSON, or with intercropping both crops'
+// outputs as {"1": ..., "2": ...} - the C++ zmq server's reply for
+// intercropping (serve-monica-zmq.cpp:591-594).
+// NOTE(deviation): the Cap'n Proto server and the FBP component reply the
+// same way; their C++ didn't run intercropping.
+outputs_to_json :: proc(out: ^mio.Output, ic_out: ^mio.Output, allocator := context.allocator) -> jx.Value {
+	if ic_out == nil {
+		return mio.output_to_json(out, allocator)
+	}
+	return jx.obj(
+		allocator,
+		{"1", mio.output_to_json(out, allocator)},
+		{"2", mio.output_to_json(ic_out, allocator)},
+	)
 }

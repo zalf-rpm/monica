@@ -160,13 +160,13 @@ the field's own unit.
   Decided: implement it before 4.0.0, as in `docs/plan-serde.md` (module state
   included, `docs/crop2ml-modules.md` §1.8). Until then a run that sets it
   should at least warn.
-- **Intercropping: done (2026-12-15, branch `intercropping`).** Two runs in
+- **Intercropping: done (2026-12-15, branch `odin-intercropping`).** Two runs in
   two threads, linked at the exchange points (`docs/intercropping.md`); format
   2's `intercrops`. `hohenfinow2/sim-min-ic` is close to the C++, not identical:
   out of the exact comparison (`cpp_reference.ignore`), compared with tolerances
-  instead (`tests/check_intercropping.py`). Open: the servers refuse it (one
-  reply per request: how would the second crop's output go back?); more than
-  two crops (the light competition is between two).
+  instead (`tests/check_intercropping.py`). The servers reply
+  with both crops' outputs, `{"1": ..., "2": ...}` (as MONICA 3's zmq server).
+  Open: more than two crops (the light competition is between two).
 
 ## 6. Ours: format 2 and monica-run
 

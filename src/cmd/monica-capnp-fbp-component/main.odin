@@ -27,7 +27,7 @@ import "core:os"
 import "core:path/filepath"
 import "core:strings"
 import mcapnp "../../monica/capnp"
-import mio "../../monica/io"
+import run "../../monica/run"
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
 import "../../support/fbp"
 import jx "../../support/jsonx"
@@ -445,8 +445,8 @@ run_one :: proc(
 		defer jx.arena_destroy(&arena)
 		a := jx.arena_allocator(&arena)
 		context.temp_allocator = a
-		out := mcapnp.run_monica_env_blocking(m, env, a)
-		text := jx.dump(mio.output_to_json(&out, a), a)
+		out, ic_out := mcapnp.run_monica_env_blocking(m, env, a)
+		text := jx.dump(run.outputs_to_json(&out, ic_out, a), a)
 		if len(text) == 0 {
 			return "", false
 		}

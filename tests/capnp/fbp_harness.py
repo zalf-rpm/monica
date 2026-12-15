@@ -16,7 +16,11 @@ Run the component against it with:
     monica-capnp-fbp-component --env_in_sr capnp://localhost:<envPort> \
                                --result_out_sr capnp://localhost:<resPort>
 
-  python fbp_harness.py <zalfmas_capnp_schemas-dir> <envPort> <resPort> [--to-attr NAME]
+  python fbp_harness.py <zalfmas_capnp_schemas-dir> <envPort> <resPort> [--to-attr NAME] [--request FILE]
+
+--request: send that request (an old env or a format 2 document, e.g. what
+monica-run --resolved writes) as every Env IP instead of the fixture's env; with
+intercrops the results are both crops' outputs, {"1": ..., "2": ...}.
 """
 
 import asyncio
@@ -40,6 +44,8 @@ def opt(name):
 TO_ATTR = opt("--to-attr")
 CONF_PORT = int(opt("--conf-port")) if opt("--conf-port") else None
 MONICA_SR = opt("--monica-sr")
+REQUEST = opt("--request")
+INTERCROPPING = bool(REQUEST) and bool(json.load(open(REQUEST)).get("intercrops"))
 
 FIXTURE = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "examples", "Hohenfinow2")
@@ -50,6 +56,11 @@ N_ENVS = 2
 
 
 def build_env_json(custom_id):
+    if REQUEST:
+        with open(REQUEST) as f:
+            doc = json.load(f)
+        doc["custom_id" if doc.get("format") == "monica/2" else "customId"] = custom_id
+        return doc
     with open(os.path.join(FIXTURE, "sim-min.json")) as f:
         sim = json.load(f)
     with open(os.path.join(FIXTURE, "site-min.json")) as f:
@@ -216,6 +227,8 @@ def check(reader, writer):
         if summary:
             try:
                 d = json.loads(summary)
+                if INTERCROPPING and sorted(d) == ["1", "2"]:
+                    d = d["1"]
                 summary = f"customId={d.get('customId')!r} errors={d.get('errors')} sections={len(d.get('data', []))}"
             except json.JSONDecodeError:
                 summary = f"<unparseable, {len(summary)} chars>"
@@ -241,13 +254,24 @@ def check(reader, writer):
             failures.append(f"result {i} has no payload")
             continue
         d = json.loads(payload)
-        if d.get("customId") != f"env{i}":
-            failures.append(f"result {i} customId={d.get('customId')!r}")
-        if d.get("errors"):
-            failures.append(f"result {i} errors={d['errors']}")
-        rows = len(d["data"][1]["results"][0]) if d.get("data") else 0
-        if rows != 2557:
-            failures.append(f"result {i} has {rows} daily rows, expected 2557")
+        outs = [d]
+        if INTERCROPPING:
+            if sorted(d) != ["1", "2"]:
+                failures.append(f"result {i}: not both crops' outputs: {sorted(d)}")
+                continue
+            outs = [d["1"], d["2"]]
+        for d in outs:
+            if d.get("customId") != f"env{i}":
+                failures.append(f"result {i} customId={d.get('customId')!r}")
+            if d.get("errors"):
+                failures.append(f"result {i} errors={d['errors']}")
+            if REQUEST:
+                if not any(s.get("results") for s in d.get("data", [])):
+                    failures.append(f"result {i} has no results")
+                continue
+            rows = len(d["data"][1]["results"][0]) if d.get("data") else 0
+            if rows != 2557:
+                failures.append(f"result {i} has {rows} daily rows, expected 2557")
 
     if not writer.closed:
         failures.append("the component never closed the result port")

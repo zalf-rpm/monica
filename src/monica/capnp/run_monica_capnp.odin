@@ -445,6 +445,7 @@ run_call_finish :: proc(call: ^Run_Call) {
 	// the thread's temp allocator is never reset (docs/performance.md O3)
 	context.temp_allocator = call.allocator
 	out: mio.Output
+	ic_out: ^mio.Output
 	if call.rest_error != "" {
 		out = mio.make_output(call.rest_error, call.allocator)
 	} else {
@@ -474,15 +475,16 @@ run_call_finish :: proc(call: ^Run_Call) {
 		// its SECOND request; see run.reset_caches' own comment. Under rm.lock,
 		// since the cache is process-global.
 		run.reset_caches()
-		out = run_monica_env(call.rm, call.env_json, da, call.soil_layers, call.allocator)
+		out, ic_out = run_monica_env(call.rm, call.env_json, da, call.soil_layers, call.allocator)
 		sync.mutex_unlock(&call.rm.lock)
 	}
 
 	// C++: res.setType(JSON); res.setValue(output::to_json(&out).dump());
+	// with intercropping both outputs, as {"1": ..., "2": ...} (run.outputs_to_json)
 	out_fields := make([]capnp_dyn.Field, 2, call.allocator)
 	out_fields[0] = {
 		name  = "value",
-		value = jx.dump(mio.output_to_json(&out, call.allocator), call.allocator),
+		value = jx.dump(run.outputs_to_json(&out, ic_out, call.allocator), call.allocator),
 	}
 	out_fields[1] = {
 		name = "type",
@@ -545,7 +547,7 @@ run_monica_env :: proc(
 	da: clim.Data_Accessor,
 	soil_layers: jx.Value, // C++: J11Array soilLayers; a nil Value when absent
 	allocator := context.allocator,
-) -> mio.Output {
+) -> (out: mio.Output, ic_out: ^mio.Output) {
 	// The request's allocator (an arena in the servers) is also the ambient
 	// one for building the env and running the model, so that what MONICA
 	// allocates without naming an allocator - arrays and maps growing from
@@ -565,20 +567,20 @@ run_monica_env :: proc(
 	// format 2 natively, the old env converted (or refused: --old-env)
 	policy_errs := run.check_old_env(env_json, rm.old_env_policy, allocator)
 	if tl.failure(policy_errs) {
-		out := mio.Output{custom_id = run.request_custom_id(env_json)}
+		out = mio.Output{custom_id = run.request_custom_id(env_json)}
 		out.errors = policy_errs.errors
 		out.warnings = policy_errs.warnings
-		return out
+		return
 	}
 	sets := run.Request_Sets{cache = rm.set_cache, unknown = make([dynamic]string, allocator)}
 	errors := run.env_merge(&env, env_json, rm.path_to_soil_dir, allocator, &sets)
 	tl.append_errors(&errors, policy_errs)
 	if len(sets.unknown) > 0 {
 		// the client sends those sets in full; nothing to run
-		out := mio.Output{custom_id = run.request_custom_id(env_json), unknown_hashes = sets.unknown}
+		out = mio.Output{custom_id = run.request_custom_id(env_json), unknown_hashes = sets.unknown}
 		out.errors = errors.errors
 		out.warnings = errors.warnings
-		return out
+		return
 	}
 
 	// C++: if (!soilLayers.empty()) { erase "Soil profile is empty!"; append
@@ -601,7 +603,6 @@ run_monica_env :: proc(
 		)
 	}
 
-	out: mio.Output
 	eda: tl.EResult(clim.Data_Accessor)
 	eda.allocator = allocator
 	// C++: eda.append(errors);
@@ -625,9 +626,12 @@ run_monica_env :: proc(
 		env.debug_mode = rm.started_server_in_debug_mode && env.debug_mode
 		// C++ also installs env.params.userSoilMoistureParameters.getCapillaryRiseRate
 		// here; this port reads the capillary-rise table directly instead.
-		out = run.run_monica(&env, allocator)
+		out, ic_out = run.run_env_monica(&env, allocator)
 	} else {
 		out.custom_id = env.custom_id
+		if len(env.intercrops) > 0 {
+			ic_out = new_clone(mio.Output{custom_id = env.custom_id}, allocator)
+		}
 	}
 	// C++: out.errors = eda.errors; - appended rather than assigned, because
 	// run_monica can now put an error there itself (the empty-soil-profile guard;
@@ -643,7 +647,7 @@ run_monica_env :: proc(
 	append(&out.errors, ..eda.errs.errors[:])
 	append(&out.warnings, ..eda.errs.warnings[:])
 
-	return out
+	return
 }
 
 // The whole of RunMonica::run - reading `rest`, gathering the time series and
@@ -663,15 +667,15 @@ run_monica_env_blocking :: proc(
 	rm: ^Run_Monica,
 	env: []capnp_dyn.Field,
 	allocator := context.allocator,
-) -> mio.Output {
+) -> (out: mio.Output, ic_out: ^mio.Output) {
 	// C++: auto rest = envR.getRest();
 	rest_value, has_rest := capnp_dyn.field_get(env, "rest")
 	if !has_rest {
-		return mio.make_output("Error: env has no 'rest' field!", allocator)
+		return mio.make_output("Error: env has no 'rest' field!", allocator), nil
 	}
 	rest_ap, rest_is_ap := rest_value.(capnp_dyn.Any_Pointer)
 	if !rest_is_ap {
-		return mio.make_output("Error: 'rest' field is not an AnyPointer!", allocator)
+		return mio.make_output("Error: 'rest' field is not an AnyPointer!", allocator), nil
 	}
 	rest, as_err, as_ok := capnp_dyn.any_pointer_as_struct(
 		rest_ap,
@@ -687,12 +691,12 @@ run_monica_env_blocking :: proc(
 				allocator = allocator,
 			),
 			allocator,
-		)
+		), nil
 	}
 	// decoded with context.allocator; the JSON parser copies what it keeps
 	defer free_params(rest)
 	if !structured_text_is_json(rest) {
-		return mio.make_output("Error: 'rest' field is not valid JSON!", allocator)
+		return mio.make_output("Error: 'rest' field is not valid JSON!", allocator), nil
 	}
 	value := ""
 	if v, got := capnp_dyn.field_get(rest, "value"); got {
@@ -700,7 +704,7 @@ run_monica_env_blocking :: proc(
 	}
 	pr := jx.parse_json_string(value, allocator)
 	if !tl.success(pr.errs) {
-		return mio.make_output(pr.errs.errors[0], allocator)
+		return mio.make_output(pr.errs.errors[0], allocator), nil
 	}
 
 	// C++: if (envR.hasTimeSeries()) proms.add(dataAccessorFromTimeSeries(...))

@@ -116,8 +116,8 @@ variant).
   by `create_env_json.odin`; `Env` needs the fields.
 - monica-run writes `file-name2` as the C++ did.
 - Format 2: open (question 2).
-- Servers (zmq, capnp): refuse intercropping at first, instead of silently
-  running one crop.
+- Servers (zmq, capnp, FBP): both crops' outputs as `{"1": ..., "2": ...}`,
+  the C++ zmq server's reply for intercropping.
 
 ## Expected differences from the C++ sequential variant
 
