@@ -4,10 +4,12 @@
 // ("type": "Env") - is converted to it first.
 package run
 
+import "core:log"
 import "core:strings"
 import mio "../io"
 import p "../params"
 import clim "../../support/climate"
+import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 
@@ -376,6 +378,12 @@ read_env_climate :: proc(env: ^Env, allocator := context.allocator) -> tl.EResul
 	read_climate_sturdy_refs(&eda.result, srs, &eda.errs, allocator)
 	if tl.success(eda.errs) && clim.data_accessor_is_valid(&eda.result) {
 		env.climate_data = eda.result
+		log.debugf(
+			"climate %s: %s to %s",
+			text != "" ? "from the document" : len(paths) > 0 ? strings.join(paths[:], ", ", context.temp_allocator) : "from sturdy refs",
+			d.to_iso_date_string(clim.data_accessor_start_date(&env.climate_data), "", context.temp_allocator),
+			d.to_iso_date_string(clim.data_accessor_end_date(&env.climate_data), "", context.temp_allocator),
+		)
 	}
 	return eda
 }

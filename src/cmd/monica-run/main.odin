@@ -19,8 +19,8 @@
 // calculateAndSetPwpFcSatFunctions in central_parameter_provider_merge).
 //
 // activateDebug (the C++ global controlling debug()<<... output) is not
-// ported: nothing in this port's call graph reads it - see monica_model.odin
-// and run_monica.odin, neither of which carry a debug-trace facility.
+// ported: MONICA 4 logs with core:log (tools/logging.odin) - warnings by
+// default, --log debug for what a run does (the files read, the worksteps).
 package main
 
 import version "../../monica/version"
@@ -40,7 +40,7 @@ APP_NAME :: "monica-run"
 VERSION :: version.VERSION
 
 print_help :: proc() {
-	fmt.printfln("%s [-o FILE] DOCUMENT ... run a simulation", APP_NAME)
+	fmt.printfln("%s [--log LEVEL] [-o FILE] DOCUMENT ... run a simulation", APP_NAME)
 	fmt.printfln("%s COMMAND ...", APP_NAME)
 	fmt.println()
 	fmt.println("DOCUMENT: a format 2 document (docs/format2/README.md), a MONICA 3 sim.json")
@@ -48,6 +48,7 @@ print_help :: proc() {
 	fmt.println()
 	fmt.println("options:")
 	fmt.println(" -o FILE ... the output file (default: the document's output.file, or stdout)")
+	fmt.printfln(" --log LEVEL ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
 	fmt.println(" -h | --help ... this help")
 	fmt.println(" -v | --version ... the version")
 	fmt.println()
@@ -76,8 +77,8 @@ REMOVED_OPTIONS := [?][2]string {
 	{"--path-to-output", "the output directory is part of the document's output.file (or -o FILE)"},
 	{"-m", "a file per event: \"file_per_event\": true in the document's output section"},
 	{"--write-multiple-output-files", "a file per event: \"file_per_event\": true in the document's output section"},
-	{"-d", "warnings are always printed"},
-	{"--debug", "warnings are always printed"},
+	{"-d", "warnings are always printed, more with --log debug"},
+	{"--debug", "warnings are always printed, more with --log debug"},
 	{"-r", "monica-run resolve DOCUMENT FILE"},
 	{"--resolved", "monica-run resolve DOCUMENT FILE"},
 	{"--convert", "monica-run convert SIM.json FILE"},
@@ -130,6 +131,9 @@ main :: proc() {
 			fmt.eprintfln("monica-run: the built-in Cap'n Proto schemas: %s - sturdy refs won't be read", err)
 		}
 	}
+	// warnings (and with --log debug what a run does) to stderr
+	context.logger = tl.set_console_logger()
+	log_level := tl.console_logger.lowest_level
 	args := os.args[1:]
 	if len(args) == 0 {
 		print_help()
@@ -168,7 +172,7 @@ main :: proc() {
 		os.exit(write_file(p[0], run.format2_reference(a)) ? 0 : 1)
 	}
 
-	// a run: [-o FILE] DOCUMENT
+	// a run: [--log LEVEL] [-o FILE] DOCUMENT
 	path_to_output_file := ""
 	path_to_doc := ""
 	for i := 0; i < len(args); i += 1 {
@@ -186,6 +190,17 @@ main :: proc() {
 		case arg == "-o":
 			fmt.eprintln("Error: -o needs the output file: -o FILE.")
 			os.exit(1)
+		case arg == "--log" && i + 1 < len(args):
+			i += 1
+			level, ok := tl.parse_log_level(args[i])
+			if !ok {
+				fmt.eprintfln("Error: --log %s: the level is one of %s.", args[i], tl.LOG_LEVEL_NAMES)
+				os.exit(1)
+			}
+			log_level = level
+		case arg == "--log":
+			fmt.eprintfln("Error: --log needs the level: --log LEVEL (%s).", tl.LOG_LEVEL_NAMES)
+			os.exit(1)
 		case strings.has_prefix(arg, "-") && len(arg) > 1:
 			for r in REMOVED_OPTIONS {
 				if r[0] == arg {
@@ -202,6 +217,7 @@ main :: proc() {
 			path_to_doc = arg
 		}
 	}
+	context.logger = tl.set_console_logger(log_level)
 	if path_to_doc == "" {
 		fmt.eprintfln("Error: no document to run (%s --help).", APP_NAME)
 		os.exit(1)

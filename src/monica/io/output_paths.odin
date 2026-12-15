@@ -20,6 +20,7 @@ import tl "../../support/tools"
 import core "../core"
 import "core:sync"
 import "core:fmt"
+import "core:log"
 import "core:math"
 import "core:strings"
 
@@ -427,8 +428,8 @@ round_or_not :: proc(v: f64, digits: int) -> f64 {
 // per day for 2,500 days.
 @(private)
 warn_bad_path :: proc(name: string, err: rp.Compile_Error) {
-	fmt.eprintfln(
-		"parse_output_ids: ignoring output %q - %s%s%s",
+	log.warnf(
+		"ignoring output %q - %s%s%s",
 		name,
 		err.msg,
 		err.at == "" ? "" : " at segment ",

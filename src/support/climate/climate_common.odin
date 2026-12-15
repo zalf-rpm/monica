@@ -10,6 +10,7 @@ package climate
 
 import "base:runtime"
 import "core:fmt"
+import "core:log"
 import "core:strconv"
 import "core:strings"
 import d "../date"
@@ -393,7 +394,7 @@ data_accessor_merge_climate_data :: proc(
 	}
 
 	if d.gt(da.start_date, d.add(other.end_date, 1)) || d.gt(other.start_date, d.add(da.end_date, 1)) {
-		fmt.printfln(
+		log.warnf(
 			"Can't prepend or append climate data because together data don't give a continuous timeseries. current: %s new: %s. New climate data won't be appended or prepended.",
 			range(da.start_date, da.end_date),
 			range(other.start_date, other.end_date),
@@ -424,7 +425,7 @@ data_accessor_merge_climate_data :: proc(
 				new_end = other.end_date
 			}
 		} else {
-			fmt.printfln(
+			log.warnf(
 				"Can't extend climate data %s with %s, because the new data lack %s. Only the new data within %s will be used.",
 				range(da.start_date, da.end_date),
 				range(other.start_date, other.end_date),
@@ -453,7 +454,7 @@ data_accessor_merge_climate_data :: proc(
 		}
 
 		if ti < 0 && !other_covers_result {
-			fmt.printfln(
+			log.warnf(
 				"Can't add climate element %s from %s, because it doesn't cover the whole time range %s.",
 				acd_csv_name(ACD(i)),
 				range(other.start_date, other.end_date),

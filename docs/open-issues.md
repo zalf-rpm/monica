@@ -190,8 +190,16 @@ the field's own unit.
   DOCUMENT` and the commands `resolve`, `convert`, `convert-parameters`,
   `schema`, `reference` (`docs/how-to-use.md`); MONICA 3's options are an error
   naming the replacement, `run.debug` and `MONICA_MINERAL_N_AS_RATES` are gone.
-  Open: the servers' options in the same style (`-d` does nothing there any more;
-  single-dash long options `-bi`, `-ci`, `-bo`, `-co`, `-or`).
+  Open: the servers' options in the same style (single-dash long options
+  `-bi`, `-ci`, `-bo`, `-co`, `-or`).
+- **Logging: core:log (2026-12-15).** MONICA's warnings (an output written as 0,
+  a renamed parameter directory, climate data that can't be appended, the soil
+  moisture's "water balance wrong!") go through `core:log`
+  (`src/support/tools/logging.odin`): on stderr, and in the servers also into
+  the reply's `warnings` (each once per request). `--log debug` (monica-run,
+  the servers; `-d` in the servers, `-l` in the FBP component) adds what a run
+  does: the files included, the climate, the run's dates, each applied
+  workstep. The C++ debug() traces are not ported.
 
 ## 7. Ours: modules (Crop2ML)
 

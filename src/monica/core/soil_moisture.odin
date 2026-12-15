@@ -24,7 +24,7 @@ import tl "../../support/tools"
 import p "../params"
 import "../soil"
 import libc "core:c/libc"
-import "core:fmt"
+import "core:log"
 import "core:math"
 import "../../support/cr_math"
 
@@ -372,7 +372,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 		run_off_factor :=
 			0.02 + (sm.mod_params.surface_roughness / 4.0) + (sm.soil_coverage / 15.0)
 		if sm.site_params.slope < 0.0 || sm.site_params.slope > 1.0 {
-			fmt.eprintln("Slope value out ouf boundary")
+			log.warn("Slope value out ouf boundary")
 		} else if sm.site_params.slope == 0.0 {
 			sm.surface_runoff = 0.0
 		} else if sm.site_params.slope > run_off_factor {
@@ -450,7 +450,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 		   (sm.surface_runoff + sm.infiltration + sc.surface_water_storage),
 	   ) >
 	   0.01 {
-		fmt.eprintln("water balance wrong!")
+		log.warn("water balance wrong!")
 	}
 
 	sc.layers[1].water_flux = sm.percolation_rate[0]

@@ -6,9 +6,9 @@
 // kj::setupAsyncIo/ConnectionManager, soil-profile and climate-timeseries
 // sturdy-ref branches). Intercropping (isIC) runs as in monica-run
 // (run_env_monica: run_monica_ic's two linked runs instead of the C++ second
-// MonicaModel), the reply the C++ "1"/"2" object. The debug() trace calls are dropped too -
-// no debug-trace facility is ported (see monica-run's main.odin), and the
-// env's debug mode is gone (nothing read it): -d is accepted and does nothing
+// MonicaModel), the reply the C++ "1"/"2" object. The debug() trace calls are dropped -
+// MONICA logs with core:log instead (tools/logging.odin; a request's warnings
+// go into its reply), and the env's debug mode is gone: -d is --log debug
 // (the servers' options: docs/open-issues.md).
 //
 // A request is today's env ("type": "Env") or a format 2 document: env_merge
@@ -171,8 +171,30 @@ bind_or_connect_all :: proc(socket: ^zmq.Socket, addresses: []string, op: Socket
 // C++: the "Env" branch of serveZmqMonicaFull's message loop
 // (serve-monica-zmq.cpp:154-260). With intercropping (run_env_monica) also
 // the intercrop's output (ic_out), the reply both as {"1": ..., "2": ...}.
+// NOTE(deviation): what MONICA logs while handling the request (log.warnf: an
+// output written as 0, a climate file not appended, ...) goes into the
+// reply's warnings as well (once each) - the C++ printed it on the server's
+// console only.
 @(private)
 handle_env_message :: proc(
+	msg_json: jx.Value,
+	path_to_soil_dir: string,
+	started_server_in_debug_mode: bool,
+	old_env_policy: Old_Env_Policy,
+	set_cache: ^Set_Cache,
+	allocator := context.allocator,
+) -> (out: mio.Output, ic_out: ^mio.Output) {
+	context.allocator = allocator
+	collector: tl.Log_Collector
+	tl.log_collector_init(&collector, tl.console_logger, allocator)
+	context.logger = tl.log_collector_logger(&collector)
+	out, ic_out = handle_env_message_logged(msg_json, path_to_soil_dir, started_server_in_debug_mode, old_env_policy, set_cache, allocator)
+	append(&out.warnings, ..collector.messages[:])
+	return
+}
+
+@(private)
+handle_env_message_logged :: proc(
 	msg_json: jx.Value,
 	path_to_soil_dir: string,
 	started_server_in_debug_mode: bool,

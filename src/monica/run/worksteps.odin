@@ -17,6 +17,7 @@ import tl "../../support/tools"
 import core "../core"
 import mio "../io"
 import p "../params"
+import "core:log"
 import "core:strings"
 
 // ---------------------------------------------------------------------------
@@ -1216,6 +1217,11 @@ automatic_irrigation_apply :: proc(
 	)
 	if irrigation_triggered {
 		model.current_events["AutomaticIrrigation"] = true
+		log.debugf(
+			"%s: automatic irrigation, %v mm",
+			d.to_iso_date_string(model.current_step_date, "", context.temp_allocator),
+			irrigation_amount,
+		)
 		model.soil_organic.irrigation_amount += irrigation_amount
 		core.monica_model_add_daily_sum_irrigation_water(model, irrigation_amount)
 	}

@@ -136,18 +136,33 @@ error. The keys keep the files' order (the C++ sorts them).
 
 ### monica-run's command line
 
-    monica-run [-o FILE] DOCUMENT            # a run; -o: the output file instead of output.file
-    monica-run resolve DOCUMENT FILE         # what runs, as one document (below)
-    monica-run convert SIM.json FILE         # a MONICA 3 sim.json as one format 2 document
-    monica-run convert-parameters DIR        # a monica-parameters directory in format 2's names
-    monica-run schema FILE                   # format 2's JSON Schema (docs/format2)
-    monica-run reference FILE                # format 2's reference (docs/format2)
+    monica-run [--log LEVEL] [-o FILE] DOCUMENT  # a run; -o: the output file instead of output.file
+    monica-run resolve DOCUMENT FILE             # what runs, as one document (below)
+    monica-run convert SIM.json FILE             # a MONICA 3 sim.json as one format 2 document
+    monica-run convert-parameters DIR            # a monica-parameters directory in format 2's names
+    monica-run schema FILE                       # format 2's JSON Schema (docs/format2)
+    monica-run reference FILE                    # format 2's reference (docs/format2)
 
 DOCUMENT is a format 2 document, a MONICA 3 sim.json (with its crop.json and
 site.json) or a saved server request (`"type": "Env"`). Everything else is in
 the document: MONICA 3's options that changed the simulation (`-c`, `-s`,
 `-w`, `-sd`, `-ed`, `-op`, `-m`, `-d`) are gone - using one is an error
-saying what replaces it. Warnings are always printed.
+saying what replaces it. Warnings are always printed (on stderr); `--log debug`
+adds what the run does - the files included, the climate, each applied
+workstep:
+
+    $ monica-run --log debug examples/Hohenfinow2/sim.json
+    Debug: include .../monica-parameters/crops/rye/winter-rye.json
+    ...
+    Debug: climate .../examples/Hohenfinow2/climate.csv: 1991-01-01 to 1997-12-31
+    Debug: run: 1991-01-01 to 1997-12-31
+    Debug: 1991-09-23: sowing rye/winter rye
+    Debug: 1992-05-05: irrigation, 1 mm
+    Debug: 1992-05-07: mineral fertilization, 40 kg N/ha AN
+    Debug: 1992-07-27: harvest rye/winter rye
+    ...
+
+`--log` takes `debug`, `info`, `warning` (the default) or `error`.
 
 ### Format 2: one file
 

@@ -1,10 +1,9 @@
 // Port of src/run/monica-zmq-server-main.cpp + src/run/monica-zmq-defaults.h -
 // the monica-zmq-server CLI entry point. See run/serve_zmq.odin's file header
 // for what serveZmqMonicaFull itself drops (Cap'n Proto sturdy-refs,
-// Intercropping). debug()/activateDebug's only remaining effect
-// (Env.debugMode, itself unread downstream) is threaded through as a plain
-// bool; the "starting/stopped ZeroMQ MONICA server" debug() trace lines are
-// dropped, matching monica-run's main.odin (no debug-trace facility ported).
+// Intercropping). -d/--debug is --log debug (tools/logging.odin): what the
+// runs do on stderr; the "starting/stopped ZeroMQ MONICA server" debug()
+// trace lines are dropped.
 package main
 
 import version "../../monica/version"
@@ -40,7 +39,8 @@ print_help :: proc(serve_address, input_address, output_address, control_address
 	fmt.println(" -h | --help ... this help output")
 	fmt.printfln(" -v | --version ... outputs %s version and ZeroMQ version being used", APP_NAME)
 	fmt.println()
-	fmt.println(" -d | --debug ... show debug outputs")
+	fmt.printfln(" --log LEVEL ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
+	fmt.println(" -d | --debug ... --log debug")
 	fmt.printfln(
 		" -s | --serve-address [ADDRESS] (default: %s)] ... serve MONICA on given address",
 		serve_address,
@@ -111,6 +111,9 @@ main :: proc() {
 	zmq_context := zmq.ctx_new()
 	defer zmq.ctx_term(zmq_context)
 
+	context.logger = tl.set_console_logger()
+	log_level := tl.console_logger.lowest_level
+
 	i := 1
 	for i < len(args) {
 		arg := args[i]
@@ -118,6 +121,15 @@ main :: proc() {
 		switch {
 		case arg == "-d" || arg == "--debug":
 			activate_debug = true
+			log_level = .Debug
+		case arg == "--log" && has_value:
+			i += 1
+			level, ok := tl.parse_log_level(args[i])
+			if !ok {
+				fmt.eprintfln("%s: --log takes %s, not %q", APP_NAME, tl.LOG_LEVEL_NAMES, args[i])
+				os.exit(1)
+			}
+			log_level = level
 		case (arg == "-s" || arg == "--serve-address") && has_value:
 			i += 1
 			serve_address = args[i]
@@ -178,6 +190,7 @@ main :: proc() {
 		}
 		i += 1
 	}
+	context.logger = tl.set_console_logger(log_level)
 
 	// sturdy refs in requests (climate.capnp, site.soil_profile): read with
 	// the Cap'n Proto schemas built in

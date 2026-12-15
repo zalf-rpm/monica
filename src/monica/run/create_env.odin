@@ -12,7 +12,7 @@
 // than a closure table.
 package run
 
-import "core:fmt"
+import "core:log"
 import "core:strings"
 import "base:runtime"
 import "core:mem/virtual"
@@ -179,13 +179,14 @@ read_include :: proc(path_: string, allocator: Allocator) -> tl.EResult(jx.Value
 					}
 					if path not_in renamed_warned {
 						renamed_warned[strings.clone(path, tl.process_cache_allocator())] = true
-						fmt.eprintfln("Warning: '%s' doesn't exist, read '%s' (monica-parameters' fertilizer directories are spelled with z since MONICA 4)", path, alt)
+						log.warnf("'%s' doesn't exist, read '%s' (monica-parameters' fertilizer directories are spelled with z since MONICA 4)", path, alt)
 					}
 				}
 				path, fi, serr = alt, afi, nil
 			}
 		}
 	}
+	log.debugf("include %s", path)
 	if serr != nil {
 		// not there: the reader's message
 		return jx.read_and_parse_json_file(path, allocator)

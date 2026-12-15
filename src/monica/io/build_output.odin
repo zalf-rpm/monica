@@ -30,6 +30,7 @@ import tl "../../support/tools"
 import un "../../support/units"
 import core "../core"
 import "core:fmt"
+import "core:log"
 import "core:strings"
 import "core:sync"
 
@@ -314,7 +315,7 @@ set_complex_values :: proc(
 		return
 	}
 	if oid_is_depth_range(&oid) { 	// one value for parts of layers: nothing to set
-		fmt.eprintfln("SetValue: %s - a depth range can't be set, give layers", oid.json_input)
+		log.warnf("SetValue: %s - a depth range can't be set, give layers", oid.json_input)
 		return
 	}
 
@@ -442,7 +443,7 @@ resolve_oid_name :: proc(
 		if def, from_document, found := output_definition(n0); found {
 			if from_document {
 				if tl_definitions_depth == len(tl_definitions_in_progress) {
-					fmt.eprintfln("parse_output_ids: ignoring output %q - definitions nested too deeply", n0)
+					log.warnf("ignoring output %q - definitions nested too deeply", n0)
 					return oid, false
 				}
 				tl_definitions_in_progress[tl_definitions_depth] = n0
@@ -469,7 +470,7 @@ resolve_oid_name :: proc(
 	for n, i in tl_definitions_in_progress[:tl_definitions_depth] {
 		if n == n0 {
 			chain := strings.join(tl_definitions_in_progress[i:tl_definitions_depth], " -> ", context.temp_allocator)
-			fmt.eprintfln("parse_output_ids: ignoring output %q - its definition refers to itself: %s -> %s", n0, chain, n0)
+			log.warnf("ignoring output %q - its definition refers to itself: %s -> %s", n0, chain, n0)
 			return oid, false
 		}
 	}
@@ -645,7 +646,7 @@ oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
 	}
 	if oid.layer_agg_op != .INT {
 		if oid.layer_agg_op == .SUM && oid_is_depth_range(oid) && unit_is_per_volume(oid.unit) {
-			fmt.eprintfln(
+			log.warnf(
 				"output %s: SUM of a value per volume [%s] gives more with thinner layers - INT integrates it",
 				oid.json_input,
 				oid.unit,
@@ -657,7 +658,7 @@ oid_check_ops :: proc(oid: ^OId, allocator: jx.Allocator) -> (msg: string) {
 		return "INT integrates over layers or a depth, e.g. [1, 3, \"INT\"]"
 	}
 	if !unit_is_per_volume(oid.unit) {
-		fmt.eprintfln(
+		log.warnf(
 			"output %s: INT multiplies by the layers' thickness - [%s] isn't per volume (SUM adds the layers)",
 			oid.json_input,
 			oid.unit,
@@ -743,7 +744,7 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	pathj := jx.get(idj, "path")
 	if !jx.is_string(pathj) {
 		if def_name != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - its definition has no \"path\"", def_name)
+			log.warnf("ignoring output %q - its definition has no \"path\"", def_name)
 		}
 		return oid, false
 	}
@@ -771,13 +772,13 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	}
 	if layersj := jx.get(idj, "layers"); !jx.is_null(layersj) {
 		if msg := oid_apply_slot1(&oid, layersj); msg != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			log.warnf("ignoring output %q - %s", what, msg)
 			return
 		}
 	}
 	if o, is_obj := idj.(jx.Object); is_obj && jx.obj_has(o, "missing") {
 		if msg := oid_apply_missing(&oid, jx.get(idj, "missing")); msg != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			log.warnf("ignoring output %q - %s", what, msg)
 			return
 		}
 	}
@@ -789,12 +790,12 @@ oid_from_object :: proc(idj: jx.Value, allocator: jx.Allocator, def_name := "") 
 	}
 	oid.json_input = jx.dump(idj, allocator)
 	if msg := oid_check_ops(&oid, allocator); msg != "" {
-		fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+		log.warnf("ignoring output %q - %s", what, msg)
 		return
 	}
 	if calcj := jx.get(idj, "calc"); !jx.is_null(calcj) {
 		if msg := oid_parse_calc(&oid, calcj, allocator); msg != "" {
-			fmt.eprintfln("parse_output_ids: ignoring output %q - %s", what, msg)
+			log.warnf("ignoring output %q - %s", what, msg)
 			return
 		}
 		oid.unit = ""
@@ -867,7 +868,7 @@ parse_output_ids :: proc(
 
 			if len(arr) >= 2 {
 				if msg := oid_apply_slot1(&oid, arr[1]); msg != "" {
-					fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+					log.warnf("ignoring output %s - %s", oid.json_input, msg)
 					continue
 				}
 			}
@@ -875,7 +876,7 @@ parse_output_ids :: proc(
 				oid.time_agg_op = oid_aggregation_op(arr, 2, .AVG)
 			}
 			if msg := oid_check_ops(&oid, allocator); msg != "" {
-				fmt.eprintfln("parse_output_ids: ignoring output %s - %s", oid.json_input, msg)
+				log.warnf("ignoring output %s - %s", oid.json_input, msg)
 				continue
 			}
 
@@ -891,17 +892,17 @@ parse_output_ids :: proc(
 	// written as 0 (as in the C++) - say so
 	for &oid in output_ids {
 		if oid.derived != nil && oid.derived.kind == .PER_ORGAN && !oid_is_organ(&oid) {
-			fmt.eprintfln("Warning: output %s has a value per organ, but no organ - it is written as 0. Give it, e.g. %s or %s", oid.json_input, `["OrgBiom", "Leaf"]`, `"organ": "leaf"`)
+			log.warnf("output %s has a value per organ, but no organ - it is written as 0. Give it, e.g. %s or %s", oid.json_input, `["OrgBiom", "Leaf"]`, `"organ": "leaf"`)
 			continue
 		}
 		per_layer := oid.plan != nil && oid.plan.open_step >= 0 || oid.derived != nil && oid.derived.kind == .PER_LAYER
 		if per_layer && oid.from_layer < 0 && oid.from_depth < 0 &&
 		   oid.organ == .UNDEFINED_ORGAN && oid.layer_agg_op == .NONE {
 			if oid_is_organ(&oid) {
-				fmt.eprintfln("Warning: output %s has a value per organ, but no \"organ\" - it is written as 0", oid.json_input)
+				log.warnf("output %s has a value per organ, but no \"organ\" - it is written as 0", oid.json_input)
 			} else {
-				fmt.eprintfln(
-					"Warning: output %s has a value per soil layer, but no layers - it is written as 0. Give them, e.g. %s or %s (a path: %s)",
+				log.warnf(
+					"output %s has a value per soil layer, but no layers - it is written as 0. Give them, e.g. %s or %s (a path: %s)",
 					oid.json_input, `["Mois", [1, 3]]`, `["Mois", {"depth": [0, 0.3]}]`, `"layers": [1, 3]`,
 				)
 			}

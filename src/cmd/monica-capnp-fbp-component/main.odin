@@ -17,8 +17,8 @@
 // of indirection - and the inline case is genuinely inline either way, which is
 // the point of it.
 //
-// NOT PORTED: -l/--log_level (no logging facility in this port, as in
-// monica-run), and -n/--name, which the C++ accepts but never reads.
+// -l/--log_level LEVEL: as monica-run's --log (tools/logging.odin). NOT
+// PORTED: -n/--name, which the C++ accepts but never reads.
 package main
 
 import version "../../monica/version"
@@ -31,6 +31,7 @@ import run "../../monica/run"
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
 import "../../support/fbp"
 import jx "../../support/jsonx"
+import tl "../../support/tools"
 
 APP_NAME :: "monica-capnp-fbp-component"
 VERSION :: version.VERSION
@@ -114,7 +115,9 @@ print_help :: proc() {
 		SCHEMA_DIR_ENV,
 	)
 	fmt.println()
-	fmt.println("Accepted but ignored: -n | --name, -l | --log_level (see the file header).")
+	fmt.printfln(" -l | --log_level [LEVEL] ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
+	fmt.println()
+	fmt.println("Accepted but ignored: -n | --name (see the file header).")
 }
 
 // Where MONICA runs: a capability on some other vat, or this process.
@@ -137,6 +140,9 @@ main :: proc() {
 	output_json_default_config := false
 	schema_root := os.get_env(SCHEMA_DIR_ENV, context.allocator)
 
+	context.logger = tl.set_console_logger()
+	log_level := tl.console_logger.lowest_level
+
 	i := 1
 	for i < len(args) {
 		arg := args[i]
@@ -156,7 +162,13 @@ main :: proc() {
 		case (arg == "-n" || arg == "--name") && has_value:
 			i += 1 // accepted and ignored, as in the C++ (it never reads `name`)
 		case (arg == "-l" || arg == "--log_level") && has_value:
-			i += 1 // accepted and ignored - no logging facility in this port
+			i += 1
+			level, ok := tl.parse_log_level(args[i])
+			if !ok {
+				fmt.eprintfln("%s: --log_level takes %s, not %q", APP_NAME, tl.LOG_LEVEL_NAMES, args[i])
+				os.exit(1)
+			}
+			log_level = level
 		case arg == "--schemas" && has_value:
 			i += 1
 			schema_root = args[i]
@@ -175,6 +187,7 @@ main :: proc() {
 		}
 		i += 1
 	}
+	context.logger = tl.set_console_logger(log_level)
 
 	// C++: if (outputJsonDefaultConfig) { cout << DEFAULT_CONFIG << endl; return true; }
 	if output_json_default_config {

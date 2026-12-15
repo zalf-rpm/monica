@@ -33,6 +33,7 @@ import "core:time"
 import mcapnp "../../monica/capnp"
 import run "../../monica/run"
 import capnp_dyn "../../support/capnp/odin/capnp_dynamic"
+import tl "../../support/tools"
 
 APP_NAME :: "monica-capnp-server"
 VERSION :: version.VERSION
@@ -55,7 +56,8 @@ print_help :: proc() {
 	fmt.println("     --help ... this help output")
 	fmt.printfln(" -v | --version ... outputs %s version", APP_NAME)
 	fmt.println()
-	fmt.println(" -d | --debug ... activate debug output")
+	fmt.printfln("      --log LEVEL ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
+	fmt.println(" -d | --debug ... --log debug")
 	fmt.println(" -n | --name [NAME] ... name of service")
 	fmt.println("      --description [TEXT] ... description of service")
 	fmt.printfln(" -h | --host [HOST] (default: %s) ... host/IP to bind to (NOT help)", DEF_HOST)
@@ -128,6 +130,9 @@ main :: proc() {
 
 	schema_root := os.get_env(SCHEMA_DIR_ENV, context.allocator)
 
+	context.logger = tl.set_console_logger()
+	log_level := tl.console_logger.lowest_level
+
 	i := 1
 	for i < len(args) {
 		arg := args[i]
@@ -151,6 +156,15 @@ main :: proc() {
 		switch {
 		case arg == "-d" || arg == "--debug":
 			started_server_in_debug_mode = true
+			log_level = .Debug
+		case arg == "--log" && has_value:
+			i += 1
+			level, ok := tl.parse_log_level(args[i])
+			if !ok {
+				fmt.eprintfln("%s: --log takes %s, not %q", APP_NAME, tl.LOG_LEVEL_NAMES, args[i])
+				os.exit(1)
+			}
+			log_level = level
 		case (arg == "-n" || arg == "--name") && has_value:
 			i += 1
 			name = args[i]
@@ -200,6 +214,7 @@ main :: proc() {
 		}
 		i += 1
 	}
+	context.logger = tl.set_console_logger(log_level)
 
 	// the schemas built in (the ones this MONICA was built and tested with),
 	// or a directory given

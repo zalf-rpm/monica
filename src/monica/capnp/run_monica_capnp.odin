@@ -533,6 +533,27 @@ run_call_destroy :: proc(call: ^Run_Call) {
 	free(call)
 }
 
+// run_monica_env_logged, with what MONICA logs while running the request (log.warnf:
+// an output written as 0, a climate file not appended, ...) put into the
+// reply's warnings as well (once each), and passed on to the server's console
+// (this runs in a Cap'n Proto callback's fresh context: tl.console_logger).
+// NOTE(deviation): the C++ printed it on the server's console only.
+run_monica_env :: proc(
+	rm: ^Run_Monica,
+	env_json: jx.Value,
+	da: clim.Data_Accessor,
+	soil_layers: jx.Value,
+	allocator := context.allocator,
+) -> (out: mio.Output, ic_out: ^mio.Output) {
+	context.allocator = allocator
+	collector: tl.Log_Collector
+	tl.log_collector_init(&collector, tl.console_logger, allocator)
+	context.logger = tl.log_collector_logger(&collector)
+	out, ic_out = run_monica_env_logged(rm, env_json, da, soil_layers, allocator)
+	append(&out.warnings, ..collector.messages[:])
+	return
+}
+
 // C++: the `runMonica` lambda inside RunMonica::run
 //
 // Deliberately NOT shared with run/serve_zmq.odin's handle_env_message even
@@ -541,7 +562,8 @@ run_call_destroy :: proc(call: ^Run_Call) {
 // real ways: this one takes soil layers from a capability, has no `nodata`
 // pass-through, and reports env_merge failures through `eda` rather than
 // returning early. Porting each on its own is CONVENTIONS.md section 1.
-run_monica_env :: proc(
+@(private)
+run_monica_env_logged :: proc(
 	rm: ^Run_Monica,
 	env_json: jx.Value,
 	da: clim.Data_Accessor,
@@ -559,6 +581,7 @@ run_monica_env :: proc(
 	// has its own).
 	context.allocator = allocator
 	context.temp_allocator = allocator
+
 	env: run.Env
 
 	// C++ installs env.params.siteParameters.calculateAndSetPwpFcSatFunctions here;

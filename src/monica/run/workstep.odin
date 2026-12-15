@@ -16,8 +16,8 @@
 // cultivation-method::to_json/toString (CLI workflow dumps) and env
 // round-tripping - "port on demand" once a workflow-dump feature needs it.
 //
-// Debug logging (Tools::debug()) is dropped throughout, matching every
-// other file in this port.
+// Debug logging (Tools::debug()) isn't ported; workstep_apply logs the
+// applied worksteps instead (log.debugf, monica-run --log debug).
 package run
 
 import clim "../../support/climate"
@@ -28,6 +28,9 @@ import tl "../../support/tools"
 import core "../core"
 import mio "../io"
 import p "../params"
+import "core:fmt"
+import "core:log"
+import "core:mem"
 
 // ---------------------------------------------------------------------------
 // WorkstepType / WorkstepData / Workstep
@@ -606,6 +609,20 @@ workstep_is_active :: proc(ws: ^Workstep) -> bool {
 
 // C++: bool workstep::apply(Workstep*, MonicaModel*)
 workstep_apply :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
+	applied := workstep_apply_by_type(ws, model)
+	// NOTE(deviation): no C++ counterpart - for --log debug
+	if applied && context.logger.lowest_level <= .Debug {
+		log.debugf(
+			"%s: %s",
+			d.to_iso_date_string(model.current_step_date, "", context.temp_allocator),
+			workstep_description(ws, context.temp_allocator),
+		)
+	}
+	return applied
+}
+
+@(private)
+workstep_apply_by_type :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 	switch _ in ws.data {
 	case Sowing_Data:
 		return sowing_apply(&ws.data.(Sowing_Data), ws, model, model.allocator)
@@ -635,6 +652,50 @@ workstep_apply :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool {
 		return set_value_apply(&ws.data.(Set_Value_Data), ws, model)
 	}
 	return false // unreachable, all WorkstepType values handled above
+}
+
+// NOTE(deviation): no C++ counterpart - what an applied workstep did, for the
+// debug log
+workstep_description :: proc(ws: ^Workstep, allocator := context.allocator) -> string {
+	crop :: proc(s: ^Sowing_Data, allocator: mem.Allocator) -> string {
+		if s == nil {
+			return "?"
+		}
+		cp := &s.crop_params
+		if cp.cultivar_params.name == "" {
+			return cp.species_params.name
+		}
+		return fmt.aprintf("%s/%s", cp.species_params.name, cp.cultivar_params.name, allocator = allocator)
+	}
+	switch &w in ws.data {
+	case Sowing_Data:
+		return fmt.aprintf("sowing %s", crop(&w, allocator), allocator = allocator)
+	case Automatic_Sowing_Data:
+		return fmt.aprintf("automatic sowing %s", crop(&w.sowing, allocator), allocator = allocator)
+	case Transplant_Data:
+		return fmt.aprintf("transplanting %s", crop(&w.sowing, allocator), allocator = allocator)
+	case Harvest_Data:
+		return fmt.aprintf("harvest %s", crop(w.sowing, allocator), allocator = allocator)
+	case Automatic_Harvest_Data:
+		return fmt.aprintf("automatic harvest %s", crop(w.sowing, allocator), allocator = allocator)
+	case Cutting_Data:
+		return "cutting"
+	case Mineral_Fertilization_Data:
+		return fmt.aprintf("mineral fertilization, %v kg N/ha %s", w.amount, w.fertilizer.id, allocator = allocator)
+	case N_Demand_Fertilization_Data:
+		return fmt.aprintf("N demand fertilization, %s", w.fertilizer.id, allocator = allocator)
+	case Organic_Fertilization_Data:
+		return fmt.aprintf("organic fertilization, %v kg FM/ha", w.amount, allocator = allocator)
+	case Tillage_Data:
+		return fmt.aprintf("tillage, %v m deep", w.depth, allocator = allocator)
+	case Irrigation_Data:
+		return fmt.aprintf("irrigation, %v mm", w.amount, allocator = allocator)
+	case Automatic_Irrigation_Data:
+		return "automatic irrigation ends"
+	case Set_Value_Data:
+		return fmt.aprintf("setting %s", w.oid.json_input, allocator = allocator)
+	}
+	return ""
 }
 
 // C++: bool workstep::applyWithPossibleCondition(Workstep*, MonicaModel*)

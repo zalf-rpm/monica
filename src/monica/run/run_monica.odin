@@ -27,6 +27,7 @@ import mio "../io"
 import pl "../modules/plugin"
 import p "../params"
 import "core:fmt"
+import "core:log"
 import "core:mem"
 import "core:strconv"
 import "core:strings"
@@ -880,6 +881,12 @@ run_monica :: proc(
 	model.sim_params.end_date = clim.data_accessor_end_date(&env.climate_data)
 
 	current_date := clim.data_accessor_start_date(&env.climate_data)
+	log.debugf(
+		"run: %s to %s%s",
+		d.to_iso_date_string(model.sim_params.start_date, "", context.temp_allocator),
+		d.to_iso_date_string(model.sim_params.end_date, "", context.temp_allocator),
+		ic_link == nil ? "" : ic_side == .A ? " (intercropping: the crop)" : " (intercropping: the intercrop)",
+	)
 
 	// cropRotation is a shadow of env.cropRotations[crit].cropRotation, holding
 	// pointers to CMs, which might shrink if pure absolute CMs are finished -
@@ -1096,17 +1103,20 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 		link:      ^core.Ic_Link,
 		side:      core.Ic_Side,
 		allocator: mem.Allocator,
+		logger:    log.Logger,
 		out:       mio.Output,
 	}
 	runs := [2]Side_Run {
-		{env = env, link = link, side = .A, allocator = a},
-		{env = &env_b, link = link, side = .B, allocator = a},
+		{env = env, link = link, side = .A, allocator = a, logger = context.logger},
+		{env = &env_b, link = link, side = .B, allocator = a, logger = context.logger},
 	}
 	side_proc :: proc(t: ^thread.Thread) {
 		r := (^Side_Run)(t.data)
 		// the thread's own default context (its own temp allocator, freed when
 		// it ends), the runs' allocator
 		context.allocator = r.allocator
+		// and the caller's logger (a server's collects the request's warnings)
+		context.logger = r.logger
 		// whatever happens, the other side mustn't wait for this one anymore
 		defer core.ic_close(r.link, r.side)
 		r.out = run_monica(r.env, r.allocator, r.link, r.side)
