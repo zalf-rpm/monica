@@ -4,8 +4,9 @@
 //
 // Not ported (see also run_monica.odin's file header): Cap'n Proto sturdy-ref support (INCLUDE_SR_SUPPORT - the
 // kj::setupAsyncIo/ConnectionManager, soil-profile and climate-timeseries
-// sturdy-ref branches) and Intercropping (needs Cap'n Proto RPC; isIC, the second MonicaModel/out2
-// half, the "1"/"2" object reply). The debug() trace calls are dropped too -
+// sturdy-ref branches) and intercropping (isIC, the second MonicaModel/out2
+// half, the "1"/"2" object reply): run_monica refuses an env with intercrops,
+// monica-run runs them (run_monica_ic). The debug() trace calls are dropped too -
 // no debug-trace facility is ported (see monica-run's main.odin); the
 // env.debugMode assignment itself is kept for structural parity even though
 // nothing downstream reads Env.debugMode.
@@ -168,7 +169,7 @@ bind_or_connect_all :: proc(socket: ^zmq.Socket, addresses: []string, op: Socket
 }
 
 // C++: the "Env" branch of serveZmqMonicaFull's message loop
-// (serve-monica-zmq.cpp:154-260), Intercropping/out2 already dropped.
+// (serve-monica-zmq.cpp:154-260), intercropping/out2 not served (run_monica refuses it).
 @(private)
 handle_env_message :: proc(
 	msg_json: jx.Value,

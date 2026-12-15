@@ -40,10 +40,9 @@ Crop_Module :: struct {
 	no_of_organs:                   int `unit:"" unit_guess:"high"`, // C++ size_t
 	number_of_developmental_stages: int `unit:"" unit_guess:"high"`, // C++ size_t
 	storage_organ:                  int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
-	// C++: Intercropping *intercropping - Intercropping is not ported (it
-	// needs Cap'n Proto RPC); every real use of this field is behind
-	// `if (isIntercropping)`, so it stays a typed-but-inert pointer.
-	intercropping:  rawptr,
+	// C++: Intercropping *intercropping - here the model's end of the link to
+	// the other crop's run (intercropping.odin); nil without intercropping
+	intercropping:  ^Ic_Endpoint,
 	soil_column:    ^Soil_Column,
 	site_params:    ^p.Site_Parameters,
 	sim_params:     ^p.Simulation_Parameters,
@@ -245,7 +244,7 @@ make_crop_module :: proc(
 	site_params: ^p.Site_Parameters,
 	crop_module_params: ^p.Crop_Module_Parameters,
 	sim_params: ^p.Simulation_Parameters,
-	intercropping: rawptr,
+	intercropping: ^Ic_Endpoint,
 	allocator := context.allocator,
 ) -> Crop_Module {
 	cm := make_crop_module_defaults()
@@ -635,15 +634,13 @@ set_perennial_crop_parameters :: proc(
 	cm.perennial_crop_params = ptr
 }
 
-// C++: the icSendRcv lambda inside step(). The intercropping RPC exchange
-// body is not ported: Intercropping needs Cap'n Proto RPC, and
-// crop_mod_params.use_intercropping is false in every fixture in this repo
-// (fcCropPhotosynthesis drops its intercropping branch the same way). Kept as a real, callable
-// no-op so step()'s call sites and control flow stay literal.
+// C++: the icSendRcv lambda inside step() (the Cap'n Proto variant's height
+// exchange): the day's crop exchange with the other crop's run
+// (intercropping.odin). Without intercropping (no link) nothing.
 @(private)
 crop_module_ic_send_rcv :: proc(cm: ^Crop_Module, outmsg: string) {
-	if cm.mod_params.use_intercropping {
-		// intercropping RPC exchange - dropped feature, not ported.
+	if cm.intercropping != nil {
+		ic_crop_exchange(cm.intercropping, cm)
 	}
 }
 
@@ -700,6 +697,11 @@ crop_module_step :: proc(
 	// by-value copy of e.g. stage_temperature_sum would keep the old arrays).
 	species_ps := &cm.crop_params.species_params
 	cultivar_ps := &cm.crop_params.cultivar_params
+
+	// intercropping: the first crop as it starts the day (intercropping.odin)
+	if cm.intercropping != nil {
+		ic_crop_day_start(cm)
+	}
 
 	// The values the parts below read from yesterday (crop_carry_over.odin).
 	prev := crop_carry_over_of(cm)
@@ -808,10 +810,6 @@ crop_module_step :: proc(
 		max_crop_height :=
 			cm.mod_params.use_intercropping && cm.intercropping_other_crop_height > prev.crop_height ? cultivar_ps.max_crop_height * cm.mod_params.intercropping_ph_reduction : cultivar_ps.max_crop_height
 
-		// the intercropping exchange (a no-op stub here) sits between crop size and
-		// green area in the C++
-		crop_module_ic_send_rcv(cm, "devstage > 0: ")
-
 		canopy_growth(
 			&cm.canopy,
 			&cm.crop_params,
@@ -827,6 +825,12 @@ crop_module_step :: proc(
 				time_step = cm.time_step,
 			},
 		)
+
+		// NOTE(deviation): the intercropping exchange sits between crop size and
+		// green area in the C++ (its Cap'n Proto variant, which exchanged the
+		// LAI again in fcCropPhotosynthesis). Here once, after both: today's
+		// height and LAI of both crops, what fcCropPhotosynthesis reads.
+		crop_module_ic_send_rcv(cm, "devstage > 0: ")
 
 		photosynthesis_step(
 			&cm.photosynthesis,

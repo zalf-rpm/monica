@@ -7,7 +7,7 @@
     "capnproto.nix_src_hash: SRI hash of the GitHub source tag; nix flake prefetch github:capnproto/capnproto/v<version>.",
     "vcpkg_baseline: a vcpkg commit whose versions database has capnproto.version.",
     "After editing: python tools/odinw.py check-pins. Procedure: docs/UPDATING_VERSIONS.md.",
-    "cpp_reference: the C++ MONICA 3 commit (zalf-rpm/monica, the C++ branch) CI builds and runs its own suites with, to compare MONICA 4's results with (.github/workflows/odin.yml); tests/suites.toml's hohenfinow2 is that commit too (check-pins checks it). ignore: simulations of features MONICA 4 lacks (sim-min-ic: intercropping).",
+    "cpp_reference: the C++ MONICA 3 commit (zalf-rpm/monica, the C++ branch) CI builds and runs its own suites with, to compare MONICA 4's results with (.github/workflows/odin.yml); tests/suites.toml's hohenfinow2 is that commit too (check-pins checks it). ignore: simulations MONICA 4 doesn't run as the C++ (sim-min-ic: intercropping, two runs in two threads instead of the C++'s sequential variant - close, not identical; CI compares it with tolerances, tests/check_intercropping.py).",
     "crop2ml: what `pixi run gen-amei` generates src/amei/<package>/ from - the PyCrop2ML commit (its Odin target) and, per source repo, the Crop2ML packages taken from it. CI regenerates and checks that nothing changes."
   ],
   "odin": {

@@ -136,7 +136,7 @@ sowing_apply :: proc(
 			&model.site_params,
 			&model.crop_mod_params,
 			&model.sim_params,
-			nil,
+			model.intercropping,
 			allocator,
 		)
 		model.current_crop_module = cm

@@ -1,10 +1,12 @@
 // Port of run/run-monica.{h,cpp} of the C++ MONICA 3.
 //
-// Ports only the non-Intercropping half of runMonicaIC (the C++ isIC=false
-// path): CropRotation/Env/Spec/StoreData, setupStorage, and a genuinely
-// single-model runMonica rather than isIC-branch-pruning of the dual-model
-// C++ function. Not ported: the second MonicaModel and every
-// isSyncIC/Intercropping branch (Intercropping needs Cap'n Proto RPC); Cap'n Proto state
+// Ports the single-model half of runMonicaIC (the C++ isIC=false path):
+// CropRotation/Env/Spec/StoreData, setupStorage, and a genuinely single-model
+// runMonica rather than isIC-branch-pruning of the dual-model C++ function.
+// Intercropping (the C++ isSyncIC branches, a second MonicaModel stepped in
+// the same loop) is run_monica_ic instead: two single-model runs in two
+// threads, linked at the exchange points (core/intercropping.odin,
+// docs/intercropping.md). Not ported: Cap'n Proto state
 // load-at-start/save-at-end (loadSerializedMonicaStateAtStart,
 // serializeMonicaStateAtEnd); env_to_json/
 // env_to_string/spec_to_json/crop_rotation_to_json (debug/RPC dumps);
@@ -24,9 +26,11 @@ import core "../core"
 import mio "../io"
 import pl "../modules/plugin"
 import p "../params"
+import "core:fmt"
 import "core:mem"
 import "core:strconv"
 import "core:strings"
+import "core:thread"
 
 // ---------------------------------------------------------------------------
 // CropRotation
@@ -81,6 +85,17 @@ Env :: struct {
 	params:         p.Central_Parameter_Provider,
 	debug_mode:     bool,
 	doc:            jx.Value, // the resolved format 2 document (env_format2.odin)
+	// the crops grown together with the one above (format 2's intercrops; the
+	// C++ cropRotation2/cropRotations2/events2): run_monica_ic
+	intercrops:     [dynamic]Intercrop,
+}
+
+// An intercrop: its rotation(s) and its output's events, the rest is the
+// env's.
+Intercrop :: struct {
+	crop_rotation:  [dynamic]Cultivation_Method,
+	crop_rotations: [dynamic]Crop_Rotation,
+	events:         jx.Value,
 }
 
 // C++: Env monica::makeEnv(CentralParameterProvider&&)
@@ -761,7 +776,15 @@ find_next_cultivation_method :: proc(
 // This ports the non-Intercropping half of runMonicaIC directly (not as an
 // isIC=false branch of a dual-model function) - see the file header comment
 // for the full list of what's dropped.
-run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
+//
+// ic_link: the link to the other crop's run when intercropping (run_monica_ic),
+// this run being ic_side; nil: a run on its own.
+run_monica :: proc(
+	env: ^Env,
+	allocator := context.allocator,
+	ic_link: ^core.Ic_Link = nil,
+	ic_side := core.Ic_Side.A,
+) -> mio.Output {
 	out: mio.Output
 	// C++: out.customId = env.customId; (runMonicaIC, run-monica.cpp) - was missing
 	// here, which only showed up once the Cap'n Proto server started relying on it:
@@ -789,6 +812,17 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 		append(
 			&out.errors,
 			"Error: no soil layers - MONICA cannot run without a soil profile (SiteParameters.SoilProfileParameters)!",
+		)
+		return out
+	}
+
+	// Intercrops are run by run_monica_ic (monica-run); a run on its own would
+	// silently be the first crop alone. The servers don't run them (yet).
+	if len(env.intercrops) > 0 && ic_link == nil {
+		out.errors = make([dynamic]string, allocator)
+		append(
+			&out.errors,
+			"Error: intercropping (intercrops, cropRotation2) runs with monica-run only - the servers don't run it yet",
 		)
 		return out
 	}
@@ -834,6 +868,9 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	}
 
 	model := core.make_monica_model(&env.params, allocator)
+	if ic_link != nil {
+		model.intercropping = core.make_ic_endpoint(ic_link, ic_side, model, allocator)
+	}
 	// as the C++ AMEI branch (run-monica.cpp) for its modules: the climate's
 	// tav/tamp if given (climate.csv-options), else calculated from the data
 	if core.soil_temperature_modules_configured(model) {
@@ -901,8 +938,19 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 
 		core.monica_model_daily_reset(model, allocator)
 
+		// intercropping: the first crop takes over the second one's soil moisture
+		// of yesterday (C++ runMonicaIC: twoWaySync && sequentialWaterUse)
+		if model.intercropping != nil {
+			core.ic_day_start(model, step_no)
+		}
+
 		model.current_step_date = current_date
 		day := clim.data_accessor_all_data_for_step(&env.climate_data, step_no, env.params.site_params.latitude)
+		// intercropping with sequential water use: the second crop gets no
+		// precipitation, the first one's soil has had it (C++ runMonicaIC)
+		if model.intercropping != nil && ic_side == .B && model.intercropping.use_sequential_water_use {
+			day.values[.precip] = 0
+		}
 		append(&model.climate_data, day.values)
 		model.climate_present = day.present
 
@@ -999,4 +1047,80 @@ run_monica :: proc(env: ^Env, allocator := context.allocator) -> mio.Output {
 	}
 
 	return out
+}
+
+// ---------------------------------------------------------------------------
+// Intercropping
+// ---------------------------------------------------------------------------
+
+// Intercropping (docs/intercropping.md): the env's crop and its intercrop,
+// each a run_monica of its own in its own thread, linked at the exchange
+// points (core/intercropping.odin) - instead of the C++ runMonicaIC's second
+// MonicaModel stepped in the same loop. The outputs: the env's crop's, then
+// the intercrop's. Exactly one intercrop: the light competition is between
+// two crops.
+run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mio.Output) {
+	if len(env.intercrops) != 1 {
+		outs[0].custom_id = env.custom_id
+		outs[0].errors = make([dynamic]string, allocator)
+		append(
+			&outs[0].errors,
+			fmt.aprintf(
+				"Error: intercropping is between two crops - one intercrop, not %d",
+				len(env.intercrops),
+				allocator = allocator,
+			),
+		)
+		return
+	}
+
+	// both runs allocate from the caller's allocator: made thread-safe
+	ma: mem.Mutex_Allocator
+	mem.mutex_allocator_init(&ma, allocator)
+	a := mem.mutex_allocator(&ma)
+
+	link := core.make_ic_link(a)
+	defer core.destroy_ic_link(link)
+
+	// the intercrop's env: the env with the intercrop's rotation(s) and events
+	// (its own copy: a run changes its env's rotations and the climate's
+	// cached statistics)
+	ic := &env.intercrops[0]
+	env_b := env^
+	env_b.crop_rotation = ic.crop_rotation
+	env_b.crop_rotations = ic.crop_rotations
+	env_b.events = ic.events
+	env_b.intercrops = nil
+
+	Side_Run :: struct {
+		env:       ^Env,
+		link:      ^core.Ic_Link,
+		side:      core.Ic_Side,
+		allocator: mem.Allocator,
+		out:       mio.Output,
+	}
+	runs := [2]Side_Run {
+		{env = env, link = link, side = .A, allocator = a},
+		{env = &env_b, link = link, side = .B, allocator = a},
+	}
+	side_proc :: proc(t: ^thread.Thread) {
+		r := (^Side_Run)(t.data)
+		// the thread's own default context (its own temp allocator, freed when
+		// it ends), the runs' allocator
+		context.allocator = r.allocator
+		// whatever happens, the other side mustn't wait for this one anymore
+		defer core.ic_close(r.link, r.side)
+		r.out = run_monica(r.env, r.allocator, r.link, r.side)
+	}
+	threads: [2]^thread.Thread
+	for &r, i in runs {
+		threads[i] = thread.create(side_proc)
+		threads[i].data = &r
+		thread.start(threads[i])
+	}
+	for t in threads {
+		thread.join(t)
+		thread.destroy(t)
+	}
+	return {runs[0].out, runs[1].out}
 }

@@ -41,6 +41,10 @@ old_env_to_format2 :: proc(env: jx.Value, allocator := context.allocator) -> (do
 		if v := jx.get(env, "events"); !jx.is_null(v) {
 			jx.obj_set(&out, "events", v, a)
 		}
+		// the second crop's (intercropping)
+		if v := jx.get(env, "events2"); !jx.is_null(v) {
+			jx.obj_set(&out, "events2", v, a)
+		}
 		outputs := jx.get(env, "outputs")
 		if v := jx.get(outputs, "obj-outputs?"); !jx.is_null(v) {
 			jx.obj_set(&out, "obj-outputs", v, a)
@@ -57,6 +61,8 @@ old_env_to_format2 :: proc(env: jx.Value, allocator := context.allocator) -> (do
 	put(&crop, "CropParameters", jx.get(params, "userCropParameters"))
 	put(&crop, "cropRotation", jx.get(env, "cropRotation"))
 	put(&crop, "cropRotations", jx.get(env, "cropRotations"))
+	put(&crop, "cropRotation2", jx.get(env, "cropRotation2"))
+	put(&crop, "cropRotations2", jx.get(env, "cropRotations2"))
 
 	site := make(jx.Object, 0, a)
 	put(&site, "SiteParameters", jx.get(params, "siteParameters"))
@@ -237,12 +243,7 @@ env_merge_resolved :: proc(
 	// the output: the events as the output code reads them (today's list
 	// [event, columns, event, columns, ...])
 	output := jx.get(doc, "output")
-	events := make(jx.Array, 0, a)
-	for e in jx.array_items(jx.get(output, "events")) {
-		append(&events, jx.get(e, "event"))
-		append(&events, jx.get(e, "columns"))
-	}
-	env.events = jx.Value(events)
+	env.events = output_events_as_list(output, a)
 	// library.outputs: the run's own output names - for the SetValue
 	// worksteps read below, and the run's columns (run_monica)
 	definitions := jx.get_path(doc, "library", "outputs")
@@ -252,18 +253,51 @@ env_merge_resolved :: proc(
 		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "rows_as_objects")))},
 	))
 
-	tl.append_errors(&res, extract_and_store(jx.get(doc, "rotation"), &env.crop_rotation, a))
-	clear(&env.crop_rotations)
-	for r in jx.array_items(jx.get(doc, "rotations")) {
-		cr: Crop_Rotation
-		jx.set_iso_date_value(&cr.start, r, "start")
-		jx.set_iso_date_value(&cr.end, r, "end")
-		tl.append_errors(&res, extract_and_store(jx.get(r, "rotation"), &cr.crop_rotation, a))
-		append(&env.crop_rotations, cr)
+	rotations_merge(&res, doc, &env.crop_rotation, &env.crop_rotations, a)
+
+	// the intercrops (run_monica_ic)
+	clear(&env.intercrops)
+	for icj in jx.array_items(jx.get(doc, "intercrops")) {
+		ic: Intercrop
+		rotations_merge(&res, icj, &ic.crop_rotation, &ic.crop_rotations, a)
+		ic.events = output_events_as_list(jx.get(icj, "output"), a)
+		append(&env.intercrops, ic)
 	}
 
 	env.debug_mode = jx.bool_value_of(jx.get_path(doc, "run", "debug"))
 	return res
+}
+
+// The rotation(s) of a resolved document or intercrop
+@(private = "file")
+rotations_merge :: proc(
+	res: ^tl.Errors,
+	from: jx.Value,
+	crop_rotation: ^[dynamic]Cultivation_Method,
+	crop_rotations: ^[dynamic]Crop_Rotation,
+	a := context.allocator,
+) {
+	tl.append_errors(res, extract_and_store(jx.get(from, "rotation"), crop_rotation, a))
+	clear(crop_rotations)
+	for r in jx.array_items(jx.get(from, "rotations")) {
+		cr: Crop_Rotation
+		jx.set_iso_date_value(&cr.start, r, "start")
+		jx.set_iso_date_value(&cr.end, r, "end")
+		tl.append_errors(res, extract_and_store(jx.get(r, "rotation"), &cr.crop_rotation, a))
+		append(crop_rotations, cr)
+	}
+}
+
+// An output's events as the output code reads them (today's list [event,
+// columns, event, columns, ...])
+@(private = "file")
+output_events_as_list :: proc(output: jx.Value, a := context.allocator) -> jx.Value {
+	events := make(jx.Array, 0, a)
+	for e in jx.array_items(jx.get(output, "events")) {
+		append(&events, jx.get(e, "event"))
+		append(&events, jx.get(e, "columns"))
+	}
+	return jx.Value(events)
 }
 
 // The climate CSV reading options of a resolved document: climate.csv, its

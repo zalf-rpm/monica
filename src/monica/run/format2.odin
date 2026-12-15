@@ -34,7 +34,7 @@ FORMAT2 :: "monica/2"
 // The structure's keys (format2_schema.odin writes the same)
 F2_TOP_KEYS :: []string {
 	"format", "include_base_path", "run", "climate", "site", "parameters", "library",
-	"rotation", "rotations", "modules", "output", "custom_id", "shared_id",
+	"rotation", "rotations", "modules", "output", "intercrops", "custom_id", "shared_id",
 }
 F2_LIBRARY_KEYS :: []string{"crops", "mineral_fertilizers", "organic_fertilizers", "outputs"}
 F2_RUN_KEYS :: []string{"start", "end", "debug"}
@@ -43,6 +43,7 @@ F2_CLIMATE_KEYS :: []string {
 	"annual_temperature_amplitude",
 }
 F2_ROTATIONS_KEYS :: []string{"start", "end", "rotation"}
+F2_INTERCROP_KEYS :: []string{"rotation", "rotations", "output"}
 F2_CROP_KEYS :: []string{"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial_phase"}
 F2_COLUMN_KEYS :: []string{"from", "unit", "calc", "pattern", "value"}
 F2_OUTPUT_KEYS :: []string{"write_file", "file", "file_per_event", "rows_as_objects", "csv", "events"}
@@ -247,28 +248,32 @@ format2_resolve :: proc(
 	}
 
 	// rotation(s)
-	if rot := section(&f, doc, "rotation"); !jx.is_null(rot) {
-		jx.obj_put(&out, "rotation", rotation(&f, rot, "rotation"))
-	}
-	if rots := section(&f, doc, "rotations"); !jx.is_null(rots) {
-		list := make(jx.Array, 0, a)
-		for r, i in jx.array_items(rots) {
-			where_ := fmt.aprintf("rotations[%d]", i, allocator = a)
-			check_keys(&f, r, F2_ROTATIONS_KEYS, where_)
-			o := make(jx.Object, 0, a)
-			for k in ([]string{"start", "end"}) {
-				if v := jx.get(r, k); !jx.is_null(v) {
-					jx.obj_put(&o, k, v)
-				}
-			}
-			jx.obj_put(&o, "rotation", rotation(&f, jx.get(r, "rotation"), where_))
-			append(&list, jx.Value(o))
-		}
-		jx.obj_put(&out, "rotations", jx.Value(list))
-	}
+	rotations_into(&f, &out, doc, "")
 
 	// output
-	jx.obj_put(&out, "output", output(&f, section(&f, doc, "output")))
+	output_files := make(map[string]string, allocator = context.temp_allocator) // file -> where
+	jx.obj_put(&out, "output", output(&f, section(&f, doc, "output"), "output", &output_files))
+
+	// intercrops: the crops grown together with the one above, each with its
+	// rotation(s) and its output (docs/intercropping.md)
+	if ics := section(&f, doc, "intercrops"); !jx.is_null(ics) {
+		if !jx.is_array(ics) {
+			tl.append_error(&errs, "format 2: intercrops: a list of {\"rotation\" or \"rotations\", \"output\"}")
+		}
+		list := make(jx.Array, 0, a)
+		for ic, i in jx.array_items(ics) {
+			where_ := fmt.aprintf("intercrops[%d]", i, allocator = a)
+			check_keys(&f, ic, F2_INTERCROP_KEYS, where_)
+			o := make(jx.Object, 0, a)
+			rotations_into(&f, &o, ic, strings.concatenate({where_, "."}, a))
+			if jx.is_null(jx.get(jx.Value(o), "rotation")) && jx.is_null(jx.get(jx.Value(o), "rotations")) {
+				tl.append_errorf(&errs, "format 2: %s: a rotation or rotations", where_)
+			}
+			jx.obj_put(&o, "output", output(&f, section(&f, ic, "output", strings.concatenate({where_, "."}, a)), strings.concatenate({where_, ".output"}, a), &output_files))
+			append(&list, jx.Value(o))
+		}
+		jx.obj_put(&out, "intercrops", jx.Value(list))
+	}
 
 	// the request's own (servers): kept, so a resolved document is a request too
 	for k in ([]string{"custom_id", "shared_id"}) {
@@ -279,6 +284,32 @@ format2_resolve :: proc(
 
 	env = jx.Value(out)
 	return
+}
+
+// The rotation(s) of `from` (the document, an intercrop) into `out`; prefix:
+// where `from` is ("" or "intercrops[0].")
+@(private = "file")
+rotations_into :: proc(f: ^F2, out: ^jx.Object, from: jx.Value, prefix: string) {
+	a := f.a
+	if rot := section(f, from, "rotation", prefix); !jx.is_null(rot) {
+		jx.obj_put(out, "rotation", rotation(f, rot, strings.concatenate({prefix, "rotation"}, a)))
+	}
+	if rots := section(f, from, "rotations", prefix); !jx.is_null(rots) {
+		list := make(jx.Array, 0, a)
+		for r, i in jx.array_items(rots) {
+			where_ := fmt.aprintf("%srotations[%d]", prefix, i, allocator = a)
+			check_keys(f, r, F2_ROTATIONS_KEYS, where_)
+			o := make(jx.Object, 0, a)
+			for k in ([]string{"start", "end"}) {
+				if v := jx.get(r, k); !jx.is_null(v) {
+					jx.obj_put(&o, k, v)
+				}
+			}
+			jx.obj_put(&o, "rotation", rotation(f, jx.get(r, "rotation"), where_))
+			append(&list, jx.Value(o))
+		}
+		jx.obj_put(out, "rotations", jx.Value(list))
+	}
 }
 
 // library.outputs: name -> definition of an output (as a column object:
@@ -1094,12 +1125,15 @@ OUTPUT_CSV_NAMES :: []string{"include_header_row", "include_units_row", "include
 // the output section with its defaults: written when there is a file (unless
 // "write_file": false), the CSV "," with a header and a units row
 @(private = "file")
-output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
+// where_: "output", "intercrops[0].output"; files: the output files so far
+// (file -> where), none written twice
+output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string) -> jx.Value {
+	at := where_
 	check_keys(
 		f,
 		out,
 		{"write_file", "file", "file_per_event", "rows_as_objects", "obj_outputs", "csv", "events"}, // F2_OUTPUT_KEYS and an old name
-		"output",
+		at,
 	)
 	o := make(jx.Object, 0, f.a)
 	file := jx.get(out, "file")
@@ -1116,13 +1150,13 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	file_per_event := jx.bool_value_of(jx.get(out, "file_per_event"))
 	if file_per_event {
 		if !jx.is_string(file) {
-			tl.append_error(f.errs, "format 2: output.file_per_event: the events' files are named after output.file - give it")
+			tl.append_errorf(f.errs, "format 2: %s.file_per_event: the events' files are named after %s.file - give it", at, at)
 		}
 		jx.obj_put(&o, "file_per_event", jx.b(true))
 	}
 	rows := jx.get(out, "rows_as_objects")
 	if old := jx.get(out, "obj_outputs"); !jx.is_null(old) {
-		tl.append_warning(f.errs, "format 2: output: 'obj_outputs' is the old name of 'rows_as_objects'")
+		tl.append_warningf(f.errs, "format 2: %s: 'obj_outputs' is the old name of 'rows_as_objects'", at)
 		if jx.is_null(rows) {
 			rows = old
 		}
@@ -1130,7 +1164,7 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 	jx.obj_put(&o, "rows_as_objects", jx.b(jx.bool_value_of(rows)))
 	{
 		csv := jx.get(out, "csv")
-		check_keys(f, csv, OUTPUT_CSV_NAMES, "output.csv")
+		check_keys(f, csv, OUTPUT_CSV_NAMES, strings.concatenate({at, ".csv"}, context.temp_allocator))
 		c := make(jx.Object, 0, f.a)
 		jx.obj_put(&c, "include_header_row", jx.b(true))
 		jx.obj_put(&c, "include_units_row", jx.b(true))
@@ -1144,12 +1178,15 @@ output :: proc(f: ^F2, out: jx.Value) -> jx.Value {
 		jx.obj_put(&o, "csv", jx.Value(c))
 	}
 	evs := make(jx.Array, 0, f.a)
-	files := make(map[string]string, allocator = context.temp_allocator) // file -> where
 	if jx.is_string(file) {
-		files[jx.string_value(o, "file")] = "output.file"
+		path := jx.string_value(o, "file")
+		if other, dup := files[path]; dup {
+			tl.append_errorf(f.errs, "format 2: %s.file: '%s' is %s's file too", at, path, other)
+		}
+		files[path] = strings.concatenate({at, ".file"}, f.a)
 	}
 	for e, i in jx.array_items(jx.get(out, "events")) {
-		where_ := fmt.aprintf("output.events[%d]", i, allocator = f.a)
+		where_ := fmt.aprintf("%s.events[%d]", at, i, allocator = f.a)
 		check_keys(f, e, F2_EVENT_KEYS, where_)
 		ev := jx.get(e, "event")
 		if !jx.is_string(ev) && !jx.is_array(ev) && !jx.is_object(ev) {

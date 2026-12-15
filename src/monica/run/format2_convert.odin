@@ -193,25 +193,25 @@ old_to_format2 :: proc(
 	jx.obj_put(&out, "parameters", jx.Value(params))
 
 	// the rotation(s) fill the library: before it is written
-	rotation, rotations: jx.Value
-	if r := jx.get(crop, "cropRotation"); !jx.is_null(r) {
-		rotation = rotation_to_new(&c, r, "cropRotation")
-	}
-	if rs := jx.get(crop, "cropRotations"); !jx.is_null(rs) {
-		list := make(jx.Array, 0, a)
-		for r, i in jx.array_items(rs) {
-			o := make(jx.Object, 0, a)
-			for k in ([]string{"start", "end"}) {
-				if v := jx.get(r, k); !jx.is_null(v) {
-					jx.obj_put(&o, k, v)
-				}
-			}
-			jx.obj_put(&o, "rotation", rotation_to_new(&c, jx.get(r, "cropRotation"), fmt.aprintf("cropRotations[%d]", i, allocator = a)))
-			append(&list, jx.Value(o))
-		}
-		rotations = jx.Value(list)
-	}
+	rotation, rotations := rotations_to_new(&c, crop, "")
 	use(&used_crop, "cropRotation", "cropRotations")
+	// the C++'s second crop (cropRotation2/cropRotations2, runMonicaIC): an
+	// intercrop (docs/intercropping.md)
+	ic_rotation, ic_rotations := rotations_to_new(&c, crop, "2")
+	use(&used_crop, "cropRotation2", "cropRotations2")
+	// MONICA 3 ran it only with CropParameters.intercropping.is_intercropping
+	// (runMonicaIC's isIC)
+	if ic_rotation != nil || ic_rotations != nil {
+		icj := jx.get(jx.get(crop, "CropParameters"), "intercropping")
+		is_ic := jx.get(icj, "is_intercropping")
+		if jx.is_null(is_ic) {
+			is_ic = jx.get(icj, "use_intercropping")
+		}
+		if !jx.bool_value_of(is_ic) {
+			tl.append_warning(c.errs, "convert: cropRotation2/cropRotations2: left out - CropParameters.intercropping.is_intercropping isn't true (MONICA 3 didn't run them either)")
+			ic_rotation, ic_rotations = nil, nil
+		}
+	}
 	// crop.json's other crops: the user's library, too
 	for m in jx.object_items(jx.get(crop, "crops")) {
 		if strings.has_prefix(m.key, "__") {
@@ -259,6 +259,37 @@ old_to_format2 :: proc(
 		jx.obj_put(&out, "output", output_to_new(&c, o))
 	}
 	use(&used_sim, "output")
+
+	// the intercrop: its rotation(s), its output the C++'s second one (output's
+	// file-name2 and events2, the rest as output's)
+	if ic_rotation != nil || ic_rotations != nil {
+		ic := make(jx.Object, 0, a)
+		if ic_rotation != nil {
+			jx.obj_put(&ic, "rotation", ic_rotation)
+		}
+		if ic_rotations != nil {
+			jx.obj_put(&ic, "rotations", ic_rotations)
+		}
+		o := jx.get(sim, "output")
+		o2 := make(jx.Object, 0, a)
+		for m in jx.object_items(o) {
+			switch m.key {
+			case "file-name", "events", "file-name2", "events2":
+				continue
+			}
+			jx.obj_put(&o2, m.key, m.value)
+		}
+		if v := jx.get(o, "file-name2"); !jx.is_null(v) {
+			jx.obj_put(&o2, "file-name", v)
+		}
+		if v := jx.get(o, "events2"); !jx.is_null(v) {
+			jx.obj_put(&o2, "events", v)
+		}
+		jx.obj_put(&ic, "output", output_to_new(&c, jx.Value(o2)))
+		ics := make(jx.Array, 0, 1, a)
+		append(&ics, jx.Value(ic))
+		jx.obj_put(&out, "intercrops", jx.Value(ics))
+	}
 
 	// the comments of keys that went nowhere (crop.json, site.json, ...): at the top
 	rest := make(jx.Object, 0, a)
@@ -762,6 +793,33 @@ climate_columns_to_new :: proc(c: ^Conv, h2a: jx.Value) -> jx.Value {
 	return jx.Value(out)
 }
 
+// crop.json's cropRotation<suffix> and cropRotations<suffix> (suffix "" or
+// "2", the C++'s second crop) in format 2; nil: not there
+@(private = "file")
+rotations_to_new :: proc(c: ^Conv, crop: jx.Value, suffix: string) -> (rotation, rotations: jx.Value) {
+	a := c.a
+	key := strings.concatenate({"cropRotation", suffix}, a)
+	keys := strings.concatenate({"cropRotations", suffix}, a)
+	if r := jx.get(crop, key); !jx.is_null(r) {
+		rotation = rotation_to_new(c, r, key)
+	}
+	if rs := jx.get(crop, keys); !jx.is_null(rs) {
+		list := make(jx.Array, 0, a)
+		for r, i in jx.array_items(rs) {
+			o := make(jx.Object, 0, a)
+			for k in ([]string{"start", "end"}) {
+				if v := jx.get(r, k); !jx.is_null(v) {
+					jx.obj_put(&o, k, v)
+				}
+			}
+			jx.obj_put(&o, "rotation", rotation_to_new(c, jx.get(r, "cropRotation"), fmt.aprintf("%s[%d]", keys, i, allocator = a)))
+			append(&list, jx.Value(o))
+		}
+		rotations = jx.Value(list)
+	}
+	return
+}
+
 @(private = "file")
 output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 	out := make(jx.Object, 0, c.a)
@@ -811,6 +869,9 @@ output_to_new :: proc(c: ^Conv, o: jx.Value) -> jx.Value {
 	for m in jx.object_items(o) {
 		switch m.key {
 		case "write-file?", "path-to-output", "file-name", "obj-outputs", "use-legacy-output-fns?", "csv-options", "events":
+			continue
+		case "file-name2", "events2":
+			// the intercrop's (old_to_format2)
 			continue
 		}
 		if strings.has_prefix(m.key, "__") {

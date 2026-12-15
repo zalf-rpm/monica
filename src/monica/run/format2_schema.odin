@@ -480,6 +480,16 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		return obj(s, {"description", str(s, "servers: any value, returned in the reply (customId)")})
 	case "shared_id":
 		return obj(s, {"type", str(s, "string")}, {"description", str(s, "servers (ZeroMQ): sent ahead of the reply")})
+	case "intercrops":
+		p := make(jx.Object, 0, s.a)
+		for k in F2_INTERCROP_KEYS {
+			jx.obj_put(&p, k, top_key_schema(s, k))
+		}
+		return obj(s,
+			{"description", str(s, "crops grown together with the one of rotation/rotations (intercropping): each its rotation(s) and output")},
+			{"type", str(s, "array")},
+			{"items", closed(s, p)},
+		)
 	}
 	panic(fmt.tprintf("format2_schema: no schema for the key '%s'", key))
 }

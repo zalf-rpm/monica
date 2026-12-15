@@ -4,9 +4,10 @@
 // clearEvents, the daily-sum accumulators, dailyReset, the fertiliser/
 // irrigation/tillage apply wrappers, and setOtherCropHeightAndLAIt.
 //
-// Not ported: serialize/deserialize (they need Cap'n Proto), the
-// Intercropping field and step()'s Intercropping-async branch (they need
-// Cap'n Proto RPC). Also dropped: both
+// Not ported: serialize/deserialize (they need Cap'n Proto). The
+// Intercropping field and step()'s Intercropping-async branch are the link to
+// the other crop's run (intercropping.odin): `intercropping`, the
+// ic_after_crop_step/ic_after_soil_step calls in step(). Also dropped: both
 // monicamodel::seedCrop overloads - the mas::schema::model::monica::
 // CropSpec::Reader overload's only caller is
 // run/daily-monica-fbp-component-main.cpp (an FBP entry point, not
@@ -88,6 +89,8 @@ Monica_Model :: struct {
 	groundwater_depth:             f64 `unit:"m"`,
 	cultivation_method_count:      int `unit:"1"`,
 	modules:                       Modules, // NOTE(deviation): modules run alongside, see soil_temperature_impl.odin
+	// intercropping: this run's end of the link to the other crop's run (intercropping.odin); nil without
+	intercropping:                 ^Ic_Endpoint,
 }
 
 // C++: kj::Own<MonicaModel> monica::makeMonicaModel(const CentralParameterProvider&)
@@ -699,8 +702,8 @@ monica_model_incorporate_current_crop :: proc(
 // step() / generalStep() / cropStep() - the daily orchestration entry
 // points.
 //
-// step() drops the Intercropping-async branch (it needs Cap'n Proto RPC) -
-// only the crop-step dispatch survives.
+// step(): the Intercropping-async branch is the link to the other crop's run
+// (intercropping.odin), nil without intercropping.
 // ---------------------------------------------------------------------------
 
 // C++: void monica::monicamodel::step(MonicaModel*)
@@ -726,8 +729,17 @@ monica_model_step :: proc(model: ^Monica_Model, allocator := context.allocator) 
 	if model.current_crop_module != nil && !model.clear_crop_upon_next_day {
 		monica_model_crop_step(model, allocator)
 	}
+	// intercropping: the day's crop exchange without a crop (C++: the
+	// Intercropping-async branch), the moisture of the other crop's run
+	if model.intercropping != nil {
+		ic_after_crop_step(model)
+	}
 
 	monica_model_general_step(model, allocator)
+
+	if model.intercropping != nil {
+		ic_after_soil_step(model)
+	}
 }
 
 // C++: void monica::monicamodel::generalStep(MonicaModel*)

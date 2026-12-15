@@ -42,7 +42,7 @@ SOURCES := []string {
 	"Radiation", "Phenology", "Canopy", "Photosynthesis", "O3", "Voc", "Stress", "N_Status", "Growth",
 	"Root_System", "Et0", "Water_Uptake", "N_Uptake", "Carbon", "Management", "Intercropping",
 	// the rest of the model
-	"weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters",
+	"weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
 	"crop module parameters", "soil moisture parameters", "simulation parameters",
 }
 

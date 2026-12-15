@@ -67,6 +67,59 @@ Photosynthesis_In :: struct {
 	no_of_organs:                 int `unit:"" src:"crop parameters"`,
 	use_water_deficit_response:    bool `unit:"" src:"simulation parameters"`,
 	soil_layers:                  []Soil_Layer `src:"soil"`, // for the O3 uptake
+	// intercropping (intercropping.odin): this crop's height and the other
+	// crop's of today; without intercropping the other's is -1
+	crop_height:                     f64 `unit:"m" src:"Canopy"`,
+	intercropping_other_crop_height: f64 `unit:"m" src:"intercropping"`,
+	intercropping_other_lai:         f64 `unit:"m2 m-2" src:"intercropping"`,
+	intercropping_is_second_crop:    bool `unit:"" src:"intercropping"`,
+}
+
+// C++: the std::function<double(double)> its `code` lambda gets - which
+// fraction of the radiation a canopy intercepts (F_t1, F_s, F_t2 of the
+// intercropping), as data: Odin procs don't capture.
+Interception_Kind :: enum u8 {
+	Single, // one crop: the cultivar's light extinction coefficient
+	Upper, // F_t1: the taller crop's part above the smaller one
+	Smaller, // F_s: the smaller crop, below the taller one's upper part
+	Taller_Lower, // F_t2: the taller crop's part at the smaller one's height
+}
+
+Interception :: struct {
+	kind:               Interception_Kind,
+	lai:                f64 `unit:"m2 m-2"`, // the LAI the call is for
+	k_t, k_s:           f64 `unit:"1"`, // the taller and the smaller crop's extinction coefficients
+	// Smaller: the taller crop's LAI_t2, Taller_Lower: the smaller crop's LAI_s
+	other_lai:          f64 `unit:"m2 m-2"`,
+	one_minus_f_t1_val: f64 `unit:"0-1"`,
+}
+
+// The fraction of intercepted radiation of a canopy of `lai` (C++: F_t1,
+// F_s, F_t2 in fcCropPhotosynthesis).
+interception_fraction :: proc(i: Interception, light_extinction_coefficient, lai: f64) -> f64 {
+	switch i.kind {
+	case .Single:
+		return 1.0 - cr_math.exp(-light_extinction_coefficient * lai)
+	case .Upper:
+		return 1.0 - cr_math.exp(-i.k_t * lai)
+	case .Smaller:
+		// F_s(LAI_s), with LAI_t2
+		return(
+			(i.k_s * lai) /
+			(i.k_t * i.other_lai + i.k_s * lai) *
+			(1 - cr_math.exp(-i.k_t * i.other_lai - i.k_s * lai)) *
+			i.one_minus_f_t1_val \
+		)
+	case .Taller_Lower:
+		// F_t2(LAI_t2), with LAI_s
+		return(
+			(i.k_t * lai) /
+			(i.k_t * lai + i.k_s * i.other_lai) *
+			(1 - cr_math.exp(-i.k_t * lai - i.k_s * i.other_lai)) *
+			i.one_minus_f_t1_val \
+		)
+	}
+	return 0
 }
 
 // Fills Photosynthesis_In from the crop (crop_module_step and the test
@@ -106,6 +159,10 @@ photosynthesis_in :: proc(
 		no_of_organs = cm.no_of_organs,
 		use_water_deficit_response = cm.sim_params.use_water_deficit_response,
 		soil_layers = cm.soil_column.layers[:],
+		crop_height = cm.crop_height,
+		intercropping_other_crop_height = cm.intercropping_other_crop_height,
+		intercropping_other_lai = cm.intercropping_other_lait,
+		intercropping_is_second_crop = cm.intercropping != nil && cm.intercropping.side == .B,
 	}
 }
 
@@ -115,18 +172,12 @@ photosynthesis_in :: proc(
 // vw_AtmosphericO3Concentration, Tools::Date currentDate)
 //
 // The largest function in the port (~1100 lines in C++). Two departures from
-// a literal transliteration, both because the eliminated code is provably
-// dead or undefined, not because it's inconvenient to port:
-//   - the Intercropping branch of the C++ (a second, alternate call to its
-//     `code` lambda with a different fraction-of-intercepted-radiation
-//     function, gated on `intercropping_other_crop_height > zeroHeightEps`) is
-//     unreachable in this port: Intercropping is not ported (it needs Cap'n
-//     Proto RPC), and
-//     `intercropping_other_crop_height` starts at -1 and nothing in this port
-//     ever sets it positive (setOtherCropHeightAndLAIt is only ever called by
-//     intercropping wiring). With only one surviving call to `code`, its body
-//     is inlined directly rather than reproduced as a `std::function`-taking
-//     closure (Odin's `proc` type has no capture).
+// a literal transliteration:
+//   - the C++'s `code` lambda, called with a std::function for the fraction of
+//     intercepted radiation (F_t1, F_s, F_t2 of the intercropping), is a loop
+//     over one or two `Interception`s here (Odin's `proc` type has no
+//     capture): once for one crop or the smaller of two, twice (summed) for
+//     the taller one.
 //   - the hourly sunrise-detection check reads C++'s `hourlyGlobrads.back()`
 //     on a still-empty, freshly-constructed `std::vector` at hour 0 -
 //     undefined behaviour (likely a null-pointer dereference), not a
@@ -429,176 +480,267 @@ photosynthesis_step :: proc(
 	}
 	overcast_sky_time_fraction = max(0.0, min(overcast_sky_time_fraction, 1.0))
 
-	// C++'s `code` lambda inlined at its one surviving call site (see the
-	// function comment above) - only ever invoked with F_t1/leaf_area_index.
-	lai := input.leaf_area_index
-	fraction_of_intercepted_radiation :=
-		1.0 - cr_math.exp(-cultivar_ps.light_extinction_coefficient * lai)
-
-	phc3 := phch * fraction_of_intercepted_radiation
-	phc3_reference :=
-		phch_reference *
-		(1.0 - cr_math.exp(-cultivar_ps.light_extinction_coefficient * crop_ps.reference_leaf_area_index))
-
-	phc4 := input.radiation.astronomic_day_length * lai * ph.assimilation_rate
-	phc4_reference :=
-		input.radiation.astronomic_day_length * crop_ps.reference_leaf_area_index * assimilation_rate_reference
-
-	phcl :=
-		phc3 < phc4 ? phc3 * (1.0 - cr_math.exp(-phc4 / phc3)) : phc4 * (1.0 - cr_math.exp(-phc3 / phc4))
-
-	phcl_reference :=
-		phc3_reference < phc4_reference ? phc3_reference * (1.0 - cr_math.exp(-phc4_reference / phc3_reference)) : phc4_reference * (1.0 - cr_math.exp(-phc3_reference / phc4_reference))
-
-	z :=
-		input.radiation.overcast_day_radiation /
-		(input.radiation.effective_day_length * 3600.0) *
-		net_radiation_use_efficiency /
-		(5.0 * ph.assimilation_rate)
-
-	phoh1 := 5.0 * ph.assimilation_rate * input.radiation.effective_day_length * z / (1.0 + z)
-	phoh := 0.9935 * phoh1 + 1.1
-	pho3 := phoh * fraction_of_intercepted_radiation
-	pho3_reference :=
-		phoh *
-		(1.0 - cr_math.exp(-cultivar_ps.light_extinction_coefficient * crop_ps.reference_leaf_area_index))
-
-	phol :=
-		pho3 < phc4 ? pho3 * (1.0 - cr_math.exp(-phc4 / pho3)) : phc4 * (1.0 - cr_math.exp(-pho3 / phc4))
-
-	phol_reference :=
-		pho3_reference < phc4_reference ? pho3_reference * (1.0 - cr_math.exp(-phc4_reference / pho3_reference)) : phc4_reference * (1.0 - cr_math.exp(-pho3_reference / phc4_reference))
-
-	clear_day_co2_assimilation := lai < 5.0 ? phcl : phch // [J m-2]
-	overcast_day_co2_assimilation := lai < 5.0 ? phol : phoh // [J m-2]
-
-	clear_day_co2_assimilation_reference := phcl_reference
-	overcast_day_co2_assimilation_reference := phol_reference
-
-	// old DTGA
-	gross_co2_assimilation :=
-		overcast_sky_time_fraction * overcast_day_co2_assimilation +
-		(1.0 - overcast_sky_time_fraction) * clear_day_co2_assimilation
-
-	// used for ET0 calculation
-	gross_co2_assimilation_reference :=
-		overcast_sky_time_fraction * overcast_day_co2_assimilation_reference +
-		(1.0 - overcast_sky_time_fraction) * clear_day_co2_assimilation_reference
-
-	// Gross CO2 assimilation is used for reference evapotranspiration
-	// calculation. For this purpose it must not be affected by drought
-	// stress, as the grass reference is defined as being always well
-	// supplied with water. Water stress is acting at a later stage.
-	// NOTE(c++-quirk): the C++ multiplies vc_GrossCO2Assimilation by itself
-	// here (a no-op, per the source comment "* transpiration_deficit" being
-	// commented out) - reproduced as the no-op it is, not simplified away.
-	if water_stress < drought_stress_threshold {
-		gross_co2_assimilation = gross_co2_assimilation
-	}
-
-	julian_day := int(d.julian_day(current_date))
-	daily_gp := 0.0
-	if crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
-		hourly_globrads := make([dynamic]f64, 0, 24, context.temp_allocator)
-		hourly_extrarad := make([dynamic]f64, 0, 24, context.temp_allocator)
-		sunrise_h := 0
-		// see the function comment above re: this vs. C++'s hourlyGlobrads.back()
-		prev_hgr := 0.0
-
-		for h := 0; h < 24; h += 1 {
-			hgr := tl.hourly_rad(input.radiation.global_radiation, latitude, julian_day, f64(h))
-			if hgr > 0 && prev_hgr == 0.0 {
-				sunrise_h = h
-			}
-			append(&hourly_globrads, hgr)
-			prev_hgr = hgr
-
-			append(
-				&hourly_extrarad,
-				tl.hourly_rad(input.radiation.extraterrestrial_radiation, latitude, julian_day, f64(h)),
-			)
-		}
-
-		voc_hours: [24]Voc_Hour
-		for h := 0; h < 24; h += 1 {
-			// hourly photosynthesis
-			fvcb_in: Fvcb_Canopy_Hourly_In
-
-			hourly_temp := tl.hourly_t(min_air_temperature, max_air_temperature, f64(h), f64(sunrise_h))
-			fvcb_in.leaf_temp = hourly_temp
-			fvcb_in.global_rad = hourly_globrads[h]
-			fvcb_in.extra_terr_rad = hourly_extrarad[h]
-			fvcb_in.lai = lai
-			fvcb_in.solar_el = tl.solar_elevation(f64(h), latitude, julian_day)
-			fvcb_in.vpd = tl.hourly_vapor_pressure_deficit(
-				hourly_temp,
-				min_air_temperature,
-				mean_air_temperature,
-				max_air_temperature,
-			)
-			fvcb_in.ca = atmospheric_co2_concentration
-
-			hps := make_fvcb_canopy_hourly_params()
-			hps.vcmax_25 = species_ps.vcmax25 * o3.o3_short_term_damage * o3.o3_senescence
-
-			fvcb_res := fvcb_canopy_hourly_c3(fvcb_in, hps)
-
-			ph.sunlit_leaf_area_index[h] = fvcb_res.sunlit.lai
-			ph.shaded_leaf_area_index[h] = fvcb_res.shaded.lai
-
-			// [umol CO2 m-2 (h-1)] -> [kg CO2 ha-1 (d-1)]
-			daily_gp += fvcb_res.canopy_gross_photos * 44.0 / 100.0 / 1000.0
-
-			// hourly O3 uptake and damage: its damage lowers the next hour's vcmax
-			// (above), so the O3 component is stepped inside the hourly loop
-			o3_hourly_step(
-				o3,
-				O3_Hourly_In {
-					hour = h,
-					sunlit = fvcb_res.sunlit,
-					shaded = fvcb_res.shaded,
-					rooting_layers = rooting_depth,
-					soil_layers = input.soil_layers[:],
-					reference_et0 = reference_et0,
-					atmospheric_o3_concentration = atmospheric_o3_concentration,
-					relative_total_development = input.relative_total_development,
-					temperature_sum_to_flowering = input.temperature_sum_to_flowering,
-					total_temperature_sum = input.total_temperature_sum,
-					use_water_deficit_response = use_water_deficit_response,
-				},
-			)
-
-			// for the VOC emissions after the loop
-			voc_hours[h] = Voc_Hour {
-				global_rad = fvcb_in.global_rad,
-				leaf_temp  = fvcb_in.leaf_temp,
-				sunlit     = fvcb_res.sunlit,
-				shaded     = fvcb_res.shaded,
-			}
-		}
-
-		// VOC emissions: only reported, nothing in the crop reads them, so they
-		// are computed from the day's 24 hours after the loop
-		voc_step(
-			voc,
-			ps,
-			Voc_In {
-				hours = voc_hours,
-				lai = lai,
-				leaf_green_biomass = input.organ_green_biomass[Organ_Leaf],
-				specific_leaf_area = specific_leaf_area[input.developmental_stage],
-				atmospheric_co2_concentration = atmospheric_co2_concentration,
-				n_stress = n_stress,
-				water_stress = water_stress,
-			},
-			allocator,
+	// C++: which fraction-of-intercepted-radiation function(s) its `code`
+	// lambda gets: one crop (or the other one not there / not above ground),
+	// the smaller of two crops (F_s), or the taller one, with its upper part
+	// alone (F_t1) and its lower part sharing the light with the smaller crop
+	// (F_t2) - two calls, summed. Without intercropping the other crop's
+	// height is -1: one call with F_t1 of the cultivar's light extinction
+	// coefficient.
+	ZERO_HEIGHT_EPS :: 0.00001
+	calls: [2]Interception
+	n_calls := 1
+	other_crop_height := input.intercropping_other_crop_height
+	crop_height := input.crop_height
+	fraction_of_intercepted_radiation1 := 0.0
+	fraction_of_intercepted_radiation2 := ph.fraction_of_intercepted_radiation2
+	if other_crop_height <= ZERO_HEIGHT_EPS || crop_height <= ZERO_HEIGHT_EPS {
+		calls[0] = {kind = .Single, lai = input.leaf_area_index}
+		fraction_of_intercepted_radiation1 = interception_fraction(
+			calls[0],
+			cultivar_ps.light_extinction_coefficient,
+			input.leaf_area_index,
 		)
+	} else {
+		k_t := crop_ps.intercropping_k_t
+		k_s := crop_ps.intercropping_k_s
+		ph_redux := crop_ps.intercropping_ph_reduction
+		ph_s := min(other_crop_height, crop_height)
+		ph_t := max(other_crop_height, crop_height)
+		phr := crop_height <= ZERO_HEIGHT_EPS ? 0.0 : ph_s * ph_redux / ph_t
+		lai_t := other_crop_height < crop_height ? input.leaf_area_index : input.intercropping_other_lai
+		lai_t1 := max(0.001, (1 - phr) * lai_t)
+		// fraction of radiation intercepted for upper plant part
+		upper := Interception {
+			kind = .Upper,
+			k_t  = k_t,
+		}
+		one_minus_f_t1_val := 1 - interception_fraction(upper, 0, lai_t1)
+
+		// NOTE(deviation): with equal heights the C++ takes both crops for the
+		// taller one (both light for the upper part); here the second crop
+		// (side B) is the smaller one
+		is_smaller :=
+			crop_height < other_crop_height ||
+			(crop_height == other_crop_height && input.intercropping_is_second_crop)
+		if is_smaller {
+			// C++ (its sequential variant): LAI_t2 from the taller crop's LAI
+			lai_t2 := phr * input.intercropping_other_lai
+			calls[0] = {
+				kind               = .Smaller,
+				lai                = input.leaf_area_index,
+				k_t                = k_t,
+				k_s                = k_s,
+				other_lai          = lai_t2,
+				one_minus_f_t1_val = one_minus_f_t1_val,
+			}
+			fraction_of_intercepted_radiation1 =
+				interception_fraction(calls[0], 0, input.leaf_area_index) / one_minus_f_t1_val
+		} else {
+			// this crop is larger than the other
+			lai_t2 := max(0.001, phr * input.leaf_area_index)
+			lai_s := input.intercropping_other_lai
+			upper.lai = lai_t1
+			calls[0] = upper
+			calls[1] = {
+				kind               = .Taller_Lower,
+				lai                = lai_t2,
+				k_t                = k_t,
+				k_s                = k_s,
+				other_lai          = lai_s,
+				one_minus_f_t1_val = one_minus_f_t1_val,
+			}
+			n_calls = 2
+			fraction_of_intercepted_radiation1 = interception_fraction(upper, 0, lai_t1)
+			fraction_of_intercepted_radiation2 =
+				interception_fraction(calls[1], 0, lai_t2) / one_minus_f_t1_val
+		}
 	}
 
-	gross_co2_assimilation =
-		crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 ? daily_gp : gross_co2_assimilation
+	// C++'s `code` lambda: once, or twice for the taller crop (summed)
+	gross_co2_assimilation, gross_co2_assimilation_reference: f64
+	for call, call_i in calls[:n_calls] {
+		lai := call.lai
+		fraction_of_intercepted_radiation := interception_fraction(
+			call,
+			cultivar_ps.light_extinction_coefficient,
+			lai,
+		)
 
-	ph.fraction_of_intercepted_radiation1 = fraction_of_intercepted_radiation
+		phc3 := phch * fraction_of_intercepted_radiation
+		phc3_reference :=
+			phch_reference *
+			interception_fraction(call, cultivar_ps.light_extinction_coefficient, crop_ps.reference_leaf_area_index)
+
+		phc4 := input.radiation.astronomic_day_length * lai * ph.assimilation_rate
+		phc4_reference :=
+			input.radiation.astronomic_day_length * crop_ps.reference_leaf_area_index * assimilation_rate_reference
+
+		phcl :=
+			phc3 < phc4 ? phc3 * (1.0 - cr_math.exp(-phc4 / phc3)) : phc4 * (1.0 - cr_math.exp(-phc3 / phc4))
+
+		phcl_reference :=
+			phc3_reference < phc4_reference ? phc3_reference * (1.0 - cr_math.exp(-phc4_reference / phc3_reference)) : phc4_reference * (1.0 - cr_math.exp(-phc3_reference / phc4_reference))
+
+		z :=
+			input.radiation.overcast_day_radiation /
+			(input.radiation.effective_day_length * 3600.0) *
+			net_radiation_use_efficiency /
+			(5.0 * ph.assimilation_rate)
+
+		phoh1 := 5.0 * ph.assimilation_rate * input.radiation.effective_day_length * z / (1.0 + z)
+		phoh := 0.9935 * phoh1 + 1.1
+		pho3 := phoh * fraction_of_intercepted_radiation
+		pho3_reference :=
+			phoh *
+			interception_fraction(call, cultivar_ps.light_extinction_coefficient, crop_ps.reference_leaf_area_index)
+
+		phol :=
+			pho3 < phc4 ? pho3 * (1.0 - cr_math.exp(-phc4 / pho3)) : phc4 * (1.0 - cr_math.exp(-pho3 / phc4))
+
+		phol_reference :=
+			pho3_reference < phc4_reference ? pho3_reference * (1.0 - cr_math.exp(-phc4_reference / pho3_reference)) : phc4_reference * (1.0 - cr_math.exp(-pho3_reference / phc4_reference))
+
+		clear_day_co2_assimilation := lai < 5.0 ? phcl : phch // [J m-2]
+		overcast_day_co2_assimilation := lai < 5.0 ? phol : phoh // [J m-2]
+
+		clear_day_co2_assimilation_reference := phcl_reference
+		overcast_day_co2_assimilation_reference := phol_reference
+
+		// old DTGA
+		call_gross_co2_assimilation :=
+			overcast_sky_time_fraction * overcast_day_co2_assimilation +
+			(1.0 - overcast_sky_time_fraction) * clear_day_co2_assimilation
+
+		// used for ET0 calculation
+		call_gross_co2_assimilation_reference :=
+			overcast_sky_time_fraction * overcast_day_co2_assimilation_reference +
+			(1.0 - overcast_sky_time_fraction) * clear_day_co2_assimilation_reference
+
+		// Gross CO2 assimilation is used for reference evapotranspiration
+		// calculation. For this purpose it must not be affected by drought
+		// stress, as the grass reference is defined as being always well
+		// supplied with water. Water stress is acting at a later stage.
+		// NOTE(c++-quirk): the C++ multiplies vc_GrossCO2Assimilation by itself
+		// here (a no-op, per the source comment "* transpiration_deficit" being
+		// commented out) - reproduced as the no-op it is, not simplified away.
+		if water_stress < drought_stress_threshold {
+			call_gross_co2_assimilation = call_gross_co2_assimilation
+		}
+
+		julian_day := int(d.julian_day(current_date))
+		daily_gp := 0.0
+		if crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
+			hourly_globrads := make([dynamic]f64, 0, 24, context.temp_allocator)
+			hourly_extrarad := make([dynamic]f64, 0, 24, context.temp_allocator)
+			sunrise_h := 0
+			// see the function comment above re: this vs. C++'s hourlyGlobrads.back()
+			prev_hgr := 0.0
+
+			for h := 0; h < 24; h += 1 {
+				hgr := tl.hourly_rad(input.radiation.global_radiation, latitude, julian_day, f64(h))
+				if hgr > 0 && prev_hgr == 0.0 {
+					sunrise_h = h
+				}
+				append(&hourly_globrads, hgr)
+				prev_hgr = hgr
+
+				append(
+					&hourly_extrarad,
+					tl.hourly_rad(input.radiation.extraterrestrial_radiation, latitude, julian_day, f64(h)),
+				)
+			}
+
+			voc_hours: [24]Voc_Hour
+			for h := 0; h < 24; h += 1 {
+				// hourly photosynthesis
+				fvcb_in: Fvcb_Canopy_Hourly_In
+
+				hourly_temp := tl.hourly_t(min_air_temperature, max_air_temperature, f64(h), f64(sunrise_h))
+				fvcb_in.leaf_temp = hourly_temp
+				fvcb_in.global_rad = hourly_globrads[h]
+				fvcb_in.extra_terr_rad = hourly_extrarad[h]
+				fvcb_in.lai = lai
+				fvcb_in.solar_el = tl.solar_elevation(f64(h), latitude, julian_day)
+				fvcb_in.vpd = tl.hourly_vapor_pressure_deficit(
+					hourly_temp,
+					min_air_temperature,
+					mean_air_temperature,
+					max_air_temperature,
+				)
+				fvcb_in.ca = atmospheric_co2_concentration
+
+				hps := make_fvcb_canopy_hourly_params()
+				hps.vcmax_25 = species_ps.vcmax25 * o3.o3_short_term_damage * o3.o3_senescence
+
+				fvcb_res := fvcb_canopy_hourly_c3(fvcb_in, hps)
+
+				ph.sunlit_leaf_area_index[h] = fvcb_res.sunlit.lai
+				ph.shaded_leaf_area_index[h] = fvcb_res.shaded.lai
+
+				// [umol CO2 m-2 (h-1)] -> [kg CO2 ha-1 (d-1)]
+				daily_gp += fvcb_res.canopy_gross_photos * 44.0 / 100.0 / 1000.0
+
+				// hourly O3 uptake and damage: its damage lowers the next hour's vcmax
+				// (above), so the O3 component is stepped inside the hourly loop
+				o3_hourly_step(
+					o3,
+					O3_Hourly_In {
+						hour = h,
+						sunlit = fvcb_res.sunlit,
+						shaded = fvcb_res.shaded,
+						rooting_layers = rooting_depth,
+						soil_layers = input.soil_layers[:],
+						reference_et0 = reference_et0,
+						atmospheric_o3_concentration = atmospheric_o3_concentration,
+						relative_total_development = input.relative_total_development,
+						temperature_sum_to_flowering = input.temperature_sum_to_flowering,
+						total_temperature_sum = input.total_temperature_sum,
+						use_water_deficit_response = use_water_deficit_response,
+					},
+				)
+
+				// for the VOC emissions after the loop
+				voc_hours[h] = Voc_Hour {
+					global_rad = fvcb_in.global_rad,
+					leaf_temp  = fvcb_in.leaf_temp,
+					sunlit     = fvcb_res.sunlit,
+					shaded     = fvcb_res.shaded,
+				}
+			}
+
+			// VOC emissions: only reported, nothing in the crop reads them, so they
+			// are computed from the day's 24 hours after the loop
+			voc_step(
+				voc,
+				ps,
+				Voc_In {
+					hours = voc_hours,
+					lai = lai,
+					leaf_green_biomass = input.organ_green_biomass[Organ_Leaf],
+					specific_leaf_area = specific_leaf_area[input.developmental_stage],
+					atmospheric_co2_concentration = atmospheric_co2_concentration,
+					n_stress = n_stress,
+					water_stress = water_stress,
+				},
+				allocator,
+			)
+		}
+
+		call_gross_co2_assimilation =
+			crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 ? daily_gp : call_gross_co2_assimilation
+
+		if call_i == 0 {
+			gross_co2_assimilation = call_gross_co2_assimilation
+			gross_co2_assimilation_reference = call_gross_co2_assimilation_reference
+		} else {
+			gross_co2_assimilation += call_gross_co2_assimilation
+			gross_co2_assimilation_reference += call_gross_co2_assimilation_reference
+		}
+	}
+
+	ph.fraction_of_intercepted_radiation1 = fraction_of_intercepted_radiation1
+	ph.fraction_of_intercepted_radiation2 = fraction_of_intercepted_radiation2
 
 	// [TRANSPLANT SHOCK] Photosynthesis Limitation.
 	if input.transplant_efficiency < 1.0 {

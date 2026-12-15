@@ -241,7 +241,7 @@ def cmd_check(model):
     return 1 if findings else 0
 
 
-EXTERNAL = ["weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters",
+EXTERNAL = ["weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
             "crop module parameters", "soil moisture parameters",
             "simulation parameters"]
 

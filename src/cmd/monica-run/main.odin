@@ -4,9 +4,10 @@
 // Not ported (see also run_monica.odin's header comment): Cap'n
 // Proto/ZeroMQ RPC (kj::setupAsyncIo, ConnectionManager, sturdy-ref
 // soil-profile/climate-timeseries/intercropping connections - -icrsr/-icwsr
-// and the whole "check if there were sturdy refs to time-series" block),
-// Intercropping (needs Cap'n Proto RPC; isIC/isAsyncIC, the entire `output2`
-// half, -o2/--path-to-output-file2), and the getCapillaryRiseRate closure
+// and the whole "check if there were sturdy refs to time-series" block), the
+// Cap'n Proto intercropping (isAsyncIC) and -o2/--path-to-output-file2 (the
+// intercrop's output file is its output section's: run_monica_ic,
+// write_run_output), and the getCapillaryRiseRate closure
 // wiring (already baked directly into soil_moisture.odin's
 // read_capillary_rise_rates, no per-run wiring needed - same "closure
 // becomes a package-level lookup" pattern already used for
@@ -263,21 +264,58 @@ main :: proc() {
 		env.params.soil_organic_mod_params.use_mineral_n_as_rates = true
 	}
 
-	out := run.run_monica(&env, a)
+	// intercropping (format 2's intercrops): the crops in two runs, linked
+	// (run_monica_ic); the outputs: the document's crop's, then the intercrop's
+	outs: [dynamic]mio.Output
+	outs.allocator = a
+	if len(env.intercrops) > 0 {
+		ic_outs := run.run_monica_ic(&env, a)
+		append(&outs, ..ic_outs[:])
+	} else {
+		append(&outs, run.run_monica(&env, a))
+	}
 	return_obj_outputs := run.env_return_obj_outputs(&env)
 
 	// NOTE(deviation): the C++ main ignores runMonica's Output.errors, because
 	// there runMonica never sets any. run_monica.odin's empty-soil-profile guard
 	// does (see its comment), and silently writing an empty CSV instead of saying
 	// why would be worse than the crash it replaces.
-	if len(out.errors) > 0 {
+	failed := false
+	printed := make(map[string]bool, allocator = a)
+	for out in outs {
 		for e in out.errors {
-			fmt.eprintfln("%s", e)
+			if e not_in printed { // both crops' runs may say the same
+				fmt.eprintfln("%s", e)
+				printed[e] = true
+			}
+			failed = true
 		}
+	}
+	if failed {
 		os.exit(1)
 	}
 
-	output := jx.get(doc, "output")
+	write_run_output(outs[0], jx.get(doc, "output"), path_to_output_file, path_to_output_dir, write_multiple_output_files, return_obj_outputs, a)
+	// the intercrop's output: its own file (-o is the document's crop's)
+	for out, i in outs[1:] {
+		write_run_output(out, jx.get(jx.array_items(jx.get(doc, "intercrops"))[i], "output"), "", ".", write_multiple_output_files, return_obj_outputs, a)
+	}
+}
+
+// Writes a run's output as the document's output section says (or the
+// command line: path_to_output_file, -m).
+@(private)
+write_run_output :: proc(
+	out: mio.Output,
+	output: jx.Value,
+	path_to_output_file_: string,
+	path_to_output_dir_: string,
+	write_multiple_output_files: bool,
+	return_obj_outputs: bool,
+	a := context.allocator,
+) {
+	path_to_output_file := path_to_output_file_
+	path_to_output_dir := path_to_output_dir_
 	if path_to_output_file == "" && jx.bool_value_of(jx.get(output, "write_file")) {
 		path_to_output_file = tl.fix_system_separator(jx.string_value(output, "file"), a)
 		if dir, _ := tl.split_path_to_file(path_to_output_file, a); dir != "" {
