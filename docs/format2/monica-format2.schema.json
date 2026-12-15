@@ -502,6 +502,69 @@
         {"$ref": "#/definitions/section_include"}
       ]
     },
+    "intercrops": {
+      "anyOf": [
+        {
+          "description": "crops grown together with the one of rotation/rotations (intercropping): each its rotation(s) and output",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rotation": {"$ref": "#/definitions/rotation"},
+              "rotations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {"$ref": "#/definitions/date"},
+                    "end": {"$ref": "#/definitions/date"},
+                    "rotation": {"$ref": "#/definitions/rotation"}
+                  },
+                  "additionalProperties": false,
+                  "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                }
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "write_file": {"type": "boolean"},
+                  "file": {"type": "string", "description": "relative to the document"},
+                  "file_per_event": {"type": "boolean"},
+                  "rows_as_objects": {"type": "boolean"},
+                  "csv": {
+                    "type": "object",
+                    "properties": {
+                      "include_header_row": {"type": "boolean"},
+                      "include_units_row": {"type": "boolean"},
+                      "include_aggregation_rows": {"type": "boolean"},
+                      "separator": {"type": "string"},
+                      "precision": {"type": "integer"}
+                    },
+                    "additionalProperties": false,
+                    "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {"event": {}, "columns": {"type": "array"}, "file": {"type": "string"}},
+                      "additionalProperties": false,
+                      "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                    }
+                  },
+                  "obj_outputs": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'rows_as_objects'"}
+                },
+                "additionalProperties": false,
+                "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+              }
+            },
+            "additionalProperties": false,
+            "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+          }
+        },
+        {"$ref": "#/definitions/section_include"}
+      ]
+    },
     "custom_id": {"description": "servers: any value, returned in the reply (customId)"},
     "shared_id": {"type": "string", "description": "servers (ZeroMQ): sent ahead of the reply"}
   },

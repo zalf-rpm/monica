@@ -1,0 +1,81 @@
+// Intercropping (docs/intercropping.md): winter wheat with soybean relay
+// intercropped into it in April - examples/Hohenfinow2/sim-min-ic.json (the
+// MONICA 3 files: cropRotation2, events2, file-name2) in format 2. Each crop
+// is a run of its own with its own output; the runs exchange the crops'
+// height and LAI once a day (the light) and, with use_sequential_water_use,
+// share one soil.
+{
+  "$schema": "monica-format2.schema.json", // for editors (MONICA ignores it)
+  "format": "monica/2",
+  "climate": {"files": ["../../examples/Hohenfinow2/climate-min.csv"], "csv": {"header_lines": 2, "separator": ","}},
+  "site": {
+    "latitude": 52.8,
+    "n_deposition": [30, "kg N ha-1 y-1"],
+    "soil_profile": [
+      {"thickness": [0.3, "m"], "organic_carbon": [0.8, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 0.1, "organic_carbon": [0.15, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]},
+      {"thickness": 1.6, "organic_carbon": [0.05, "%"], "ka5_texture_class": "Sl2", "raw_density": [1446, "kg m-3"]}
+    ]
+  },
+  "parameters": {
+    "simulation": {"use_nitrogen_response": true, "use_water_deficit_response": true},
+    "crop_module": {
+      "include": "general/crop.json",
+      "override": {
+        // the same for both crops
+        "intercropping": {
+          "use_intercropping": true, // the smaller crop's maximum height reduced
+          "use_sequential_water_use": true, // one soil: the first crop's run gets the rain, the second takes over its moisture
+          "use_two_way_sync": true, // ... and the first the second's, the next morning
+          "k_s": 0.6, // the smaller crop's light extinction coefficient
+          "k_t": 0.8, // the taller crop's
+          "use_auto_ph_reduction": true, // the height reduction from the first crop's development, at the second's sowing
+          "dvs_ph_reduction": 5.791262
+        }
+      }
+    }
+  },
+
+  // the first crop
+  "rotation": [
+    {"worksteps": [
+      {"date": "0000-09-23", "type": "Sowing", "crop": {
+        "is_winter_crop": true,
+        "species": {"include": "crops/wheat.json"},
+        "cultivar": {"include": "crops/wheat/winter-wheat.json"},
+        "residue": {"include": "crop-residues/wheat.json"}
+      }},
+      {"date": "0001-07-27", "type": "Harvest"}
+    ]}
+  ],
+  "output": {
+    "file": "./wheat.csv",
+    "events": [
+      {"event": "daily", "columns": ["Date", "Crop", "Stage", "AbBiom", "LAI", ["Mois", [1, 3]]]},
+      {"event": "crop", "file": "./wheat-yields.csv", "columns": ["Crop", ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+    ]
+  },
+
+  // the crop grown together with it: its rotation(s) and output (today one)
+  "intercrops": [
+    {
+      "rotation": [
+        {"worksteps": [
+          {"date": "0001-04-15", "type": "Sowing", "crop": {
+            "species": {"include": "crops/soybean.json"},
+            "cultivar": {"include": "crops/soybean/0.json"},
+            "residue": {"include": "crop-residues/soybean.json"}
+          }},
+          {"date": "0001-10-15", "type": "Harvest"}
+        ]}
+      ],
+      "output": {
+        "file": "./soybean.csv",
+        "events": [
+          {"event": "daily", "columns": ["Date", "Crop", "Stage", "AbBiom", "LAI", ["Mois", [1, 3]]]},
+          {"event": "crop", "file": "./soybean-yields.csv", "columns": ["Crop", ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+        ]
+      }
+    }
+  ]
+}

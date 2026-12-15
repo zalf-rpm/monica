@@ -16,6 +16,7 @@ directory:
   complete, in one file
 - `split.jsonc` (+ `site.jsonc`, `library.jsonc`): sections from their own files,
   several rotations with their own time ranges
+- `intercropping.jsonc`: two crops grown together (`intercrops`)
 - `server-request.jsonc`: a server request, parameter sets by content hash
 
 ## Goals
@@ -44,6 +45,7 @@ directory:
 | `rotation` / `rotations` | worksteps; several with `start`/`end` | `cropRotation` / `cropRotations` |
 | `modules` | the swappable processes and plugin libraries (`docs/crop2ml-modules.md`, `docs/module-plugins.md`) | `simulationParameters.Modules` |
 | `output` | `write_file`, `file`, `file_per_event`, `rows_as_objects`, `csv`, `events` | `output.*`, `events`, `outputs` |
+| `intercrops` | crops grown together with the one above ([`../intercropping.md`](../intercropping.md)): a list of `{rotation` or `rotations, output}` | `cropRotation2` / `cropRotations2`, `output.events2`, `output.file-name2` |
 | `x-*` | anything, at any level: ignored by MONICA, for scripts | - |
 
 ## Names

@@ -1,0 +1,131 @@
+# Intercropping
+
+Two crops on one field at the same time - e.g. soybean sown into winter wheat
+in April (relay intercropping). They compete for light (the taller crop shades
+the smaller one) and, if wanted, share the soil water. MONICA simulates each
+crop with a model of its own; the two models exchange what the other one needs
+once a day.
+
+How it came to be: [`plan-intercropping.md`](../plan-intercropping.md).
+
+## Using it
+
+In format 2 the document's crop is the first one (its `rotation`/`rotations`
+and `output`); `intercrops` lists the crop grown together with it, with its
+own rotation(s) and output:
+
+```jsonc
+"rotation": [ ... winter wheat ... ],
+"output": {"file": "./wheat.csv", "events": [ ... ]},
+"intercrops": [
+  {
+    "rotation": [ ... soybean ... ],
+    "output": {"file": "./soybean.csv", "events": [ ... ]}
+  }
+]
+```
+
+A complete example: [`format2/intercropping.jsonc`](format2/intercropping.jsonc).
+Today exactly one intercrop (the light competition is between two crops); the
+list leaves room for more. Each crop's output is written as its `output`
+section says; `monica-run -o FILE` is the first crop's file.
+
+The parameters are the crop module's (`parameters.crop_module.intercropping`,
+the same for both crops):
+
+| name | what |
+|---|---|
+| `use_intercropping` | the smaller crop's maximum height is reduced by `ph_reduction` while the other crop is taller |
+| `use_sequential_water_use` | one soil: the first crop's run gets the rain, the second one's takes over its soil moisture (below) |
+| `use_two_way_sync` | ... and the first one takes over the second one's moisture the next morning (default `true`) |
+| `k_t`, `k_s` | the light extinction coefficients of the taller and the smaller crop |
+| `ph_reduction` | the height reduction (0-1) |
+| `use_auto_ph_reduction`, `dvs_ph_reduction` | the height reduction computed from the first crop's development when the second one is sown (default `true`) |
+
+MONICA 3's files run as they are: crop.json's `cropRotation2`/`cropRotations2`
+and sim.json's `output.events2` and `output.file-name2` become the intercrop -
+as in MONICA 3 only with `CropParameters.intercropping.is_intercropping`
+(`use_intercropping`) `true`.
+
+Only `monica-run` runs intercropping; the servers refuse it (an error in the
+reply), instead of silently running the first crop alone.
+
+## How it works
+
+`run_monica_ic` (`src/monica/run/run_monica.odin`) runs the two crops as two
+ordinary single-crop runs (`run_monica`), each in its own thread, and links
+them (`src/monica/core/intercropping.odin`). The runs don't know each other;
+they only meet at the exchange points:
+
+1. **The crops, once a day.** Right after the crop's canopy growth (height and
+   LAI of today), each run sends its crop's height and LAI and waits for the
+   other's of the same day - a rendezvous, so the results don't depend on how
+   the threads are scheduled. A run without a crop that day (none sown,
+   harvested) sends "no crop" before its soil step. With both crops' heights
+   and LAIs, photosynthesis splits the light: the taller crop's upper part
+   alone (F_t1), its lower part sharing the light with the smaller crop (F_t2,
+   F_s) - the C++'s formulas (`crop_photosynthesis.odin`, `Interception`).
+2. **The soil moisture** (`use_sequential_water_use`). The first crop's run
+   steps its soil with the day's rain; the second one gets no rain and takes
+   over the first one's soil moisture of the day, right after the exchange
+   (the first run needs nothing more from it that day, so it can wait there);
+   with `use_two_way_sync` the first run takes over the second one's moisture
+   at the start of the next day. One soil, as in MONICA 3; the crop steps run
+   in parallel, the soil steps one after the other.
+3. **The automatic height reduction**: the first run sends its crop's
+   temperature sums at the start of the day; on the second crop's first day
+   its run computes the reduction (MONICA 3's formula) and sends it back with
+   the next exchange.
+
+A waiting run spins for a moment before it sleeps (`IC_SPIN`): the other run
+is mostly only microseconds away. `sim-min-ic` (7 years, both crops) takes
+about 120 ms - the C++'s sequential variant 170 ms, one crop alone 80 ms.
+
+## Compared with MONICA 3
+
+MONICA 3 had two variants: a **sequential** one, used, in which one loop
+stepped both models one after the other (with the whole setup of the run
+loop twice), and a **Cap'n Proto** one, in which the two models were separate
+processes exchanging over Cap'n Proto at the exchange points - too slow to use.
+MONICA 4 does what the Cap'n Proto variant did, in memory: two unchanged runs,
+the exchange points the only places that know about intercropping.
+
+The results are close to the sequential variant's, not identical
+(`hohenfinow2/sim-min-ic`, `tests/check_intercropping.py`; CI compares them
+with tolerances):
+
+- winter wheat (the first, taller crop): yields within 3% in every season;
+- soybean (sown into it): mostly within 10%; in a dry spring (1995) it emerges
+  4 days earlier (+25% yield), because a slightly different top-soil moisture
+  moves its emergence (a threshold) by days.
+
+Where they differ, and why:
+
+- **Same day.** In MONICA 3 the first crop saw the second one's height and LAI
+  of yesterday (the second one wasn't stepped yet), the second one the first
+  one's of today. Here both see the other one's of today.
+- **The harvest day.** MONICA 3's second crop was still shaded by the first one
+  on the day it was harvested; here the harvested crop is gone that day (as in
+  the Cap'n Proto variant). Without the water coupling this is the only
+  difference that matters: soybean then grows a day earlier after the wheat
+  harvest, its biomass 2-3% higher (1992: 8%).
+- **The moisture of the second crop's morning.** MONICA 3 gave the second crop
+  the first one's moisture of the day before its whole step. Here it takes it
+  over after the exchange, so the part of its crop step before (the oxygen
+  deficiency, the emergence's moisture control) sees the moisture of the
+  morning.
+- **Equal heights.** MONICA 3 took both crops for the taller one; here the
+  second crop is the smaller one.
+- **The automatic height reduction** reaches the first crop a day later - which
+  changes nothing: on the second crop's sowing day its height is 0, where no
+  reduction applies.
+
+## Tests
+
+- `tests/intercropping_test.odin`: the link with two threads and no model (the
+  days paired, a side that stops, the moisture hand-over), the light
+  interception adding up, the height reduction formula;
+- `tests/check_intercropping.py`: `sim-min-ic` against the C++ per season, with
+  tolerances (CI, `compare` job);
+- every other simulation of the suites is unchanged, byte for byte: without
+  intercrops no run has a link, and every exchange point is a branch not taken.

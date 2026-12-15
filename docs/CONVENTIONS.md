@@ -267,7 +267,8 @@ The model as a whole is checked by whole simulations, not unit tests:
   by value (`pixi run compare`). CI (`.github/workflows/odin.yml`) runs them on Linux and
   Windows and compares the results with the C++ MONICA 3 at the commit pinned in
   `versions.json` (`cpp_reference`); they must be identical (except `cpp_reference.ignore`:
-  intercropping, which MONICA 4 lacks).
+  intercropping, which MONICA 4 runs differently - compared with tolerances,
+  `tests/check_intercropping.py`).
 - **Before/after a change** that must not move a value: `tests/diff_outputs.sh --save` before,
   `tests/diff_outputs.sh` after (the Hohenfinow2 fixtures, byte for byte);
   `tests/refactor_gate.sh` runs this together with the unit tests and the other checks.

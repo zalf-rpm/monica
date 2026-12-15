@@ -6,7 +6,10 @@ setup in `run_monica` as the C++ `runMonicaIC` did. Two unchanged single-model
 runs in two threads, communicating only at the exchange points (like the Cap'n
 Proto variant), but as fast as the sequential variant.
 
-Written 2026-12-14 on main-next (9a0324cc). Nothing implemented yet. Not
+Written 2026-12-14 on main-next (9a0324cc). Implemented 2026-12-15 on the
+branch `intercropping`, as below with the answers to the open questions (the
+hand-over of 6; format 2's general `intercrops`; no Cap'n Proto variant) -
+what it became and how close it is to the C++: `docs/intercropping.md`. Not
 byte-identical to the C++ sequential variant by design, but close enough.
 
 ## What the C++ does

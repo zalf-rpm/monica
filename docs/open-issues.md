@@ -160,13 +160,13 @@ the field's own unit.
   Decided: implement it before 4.0.0, as in `docs/plan-serde.md` (module state
   included, `docs/crop2ml-modules.md` §1.8). Until then a run that sets it
   should at least warn.
-- **Intercropping is not ported**, but its parameters are still read
-  (`use_intercropping`, `intercropping_*` in `site_sim_parameters.odin`; the
-  crop's `Crop_Intercropping` is a stub). `hohenfinow2/sim-min-ic` is left out
-  of the comparison with the C++ (`versions.json`, `cpp_reference.ignore`); the
-  C++ at `cpp_reference` still has it, to compare against. Open: can it be made
-  to work cleanly in MONICA 4? To look at before the switch; if not, drop its
-  parameters (or refuse them) instead of reading them silently.
+- **Intercropping: done (2026-12-15, branch `intercropping`).** Two runs in
+  two threads, linked at the exchange points (`docs/intercropping.md`); format
+  2's `intercrops`. `hohenfinow2/sim-min-ic` is close to the C++, not identical:
+  out of the exact comparison (`cpp_reference.ignore`), compared with tolerances
+  instead (`tests/check_intercropping.py`). Open: the servers refuse it (one
+  reply per request: how would the second crop's output go back?); more than
+  two crops (the light competition is between two).
 
 ## 6. Ours: format 2 and monica-run
 

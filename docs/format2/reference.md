@@ -26,6 +26,7 @@ Values:
 | `rotations` | a list of `{start, end, rotation}` |
 | `modules` | [Modules](#modules): which module computes what |
 | `output` | `file`, `write_file`, `file_per_event`, `rows_as_objects`, `csv` (its options), `events` |
+| `intercrops` | crops grown together with the one of `rotation`/`rotations` (intercropping, `docs/intercropping.md`): a list of `{rotation` or `rotations, output}`, each crop its own run and output; today one intercrop |
 | `custom_id` | servers: any value, returned in the reply (`customId`); `{"nodata": true}` returns at once without running |
 | `shared_id` | servers (ZeroMQ): a text sent ahead of the reply (a router's frame) |
 

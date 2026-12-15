@@ -25,7 +25,7 @@ flowchart LR
     N_Uptake[N_Uptake]
     Carbon[Carbon]
     Management[Management]
-    Canopy -->|"leaf_area_index"| Photosynthesis
+    Canopy -->|"crop_height, leaf_area_index"| Photosynthesis
     Canopy -->|"lai"| Voc
     Canopy -->|"crop_height, kc_factor, soil_coverage"| Water_Uptake
     Et0 -.->|"reference_et0"| O3
@@ -285,6 +285,10 @@ Input `Photosynthesis_In`:
 | `no_of_organs` | `int` |  | crop parameters |  |  |
 | `use_water_deficit_response` | `bool` |  | simulation parameters |  |  |
 | `soil_layers` | `[]Soil_Layer` |  | soil |  | for the O3 uptake |
+| `crop_height` | `f64` | m | Canopy |  |  |
+| `intercropping_other_crop_height` | `f64` | m | intercropping |  |  |
+| `intercropping_other_lai` | `f64` | m2 m-2 | intercropping |  |  |
+| `intercropping_is_second_crop` | `bool` |  | intercropping |  |  |
 
 ## O3
 

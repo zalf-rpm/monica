@@ -248,8 +248,9 @@ jobs:
         run: docker run --rm monica:ci /run/monica/monica-zmq-server -v
 
   # MONICA (Linux, Windows) vs. the C++ reference, exactly; the report goes to
-  # the job summary. Simulations of features MONICA 4 lacks are skipped
-  # (cpp_reference.ignore in versions.json).
+  # the job summary. Simulations MONICA 4 doesn't run as the C++ are skipped
+  # (cpp_reference.ignore in versions.json): intercropping, compared with
+  # tolerances instead (tests/check_intercropping.py).
   compare:
     needs: [cpp-reference, pixi]
     runs-on: ubuntu-latest
@@ -274,6 +275,18 @@ jobs:
           for os in Linux Windows; do
             python3 tests/compare.py suite-cpp-reference "suite-odin-$os" \
               ${{ steps.ref.outputs.ignore && format('--ignore {0}', steps.ref.outputs.ignore) }} || status=1
+          done
+          exit $status
+
+      # intercropping: two runs in two threads, close to the C++'s sequential
+      # variant, not identical (docs/intercropping.md) - with tolerances
+      - name: Intercropping
+        run: |
+          status=0
+          for os in Linux Windows; do
+            echo "### Intercropping ($os) vs. the C++" >> "$GITHUB_STEP_SUMMARY"
+            python3 tests/check_intercropping.py suite-cpp-reference/hohenfinow2/sim-min-ic \
+              "suite-odin-$os/hohenfinow2/sim-min-ic" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
           done
           exit $status
 
