@@ -25,10 +25,6 @@ import p "../params"
 import "../soil"
 import libc "core:c/libc"
 import "core:log"
-import "core:math"
-import "../../support/cr_math"
-
-STOMATA_RESISTANCE :: 100 // FAO default value [s m-1]
 
 // C++: struct monica::SoilMoisture
 //
@@ -76,36 +72,13 @@ Soil_Water_Balance :: struct {
 	// NOTE(deviation): the water capillary rise added today, for the water
 	// balance (mass_balance.odin)
 	capillary_rise_added:    f64 `unit:"mm"`,
+	// NOTE(deviation): the water added today to keep the minimum moisture
+	// after evapotranspiration (0.01), for the water balance (mass_balance.odin)
+	minimum_moisture_added:  f64 `unit:"mm"`,
 	available_water:         [dynamic]f64 `unit:"mm"`,
 	soil_moisture_deficit:   f64 `unit:"m3 m-3"`,
 	heat_conductivity:       [dynamic]f64 `unit:"J m-1 d-1"`,
 	total_water_removal:     f64 `unit:"m3" unit_guess:"low"`,
-}
-
-// The evapotranspiration: ET0, Kc, the evaporation and transpiration taken
-// from the layers (evapotranspiration, dual_kc_precomputation)
-Soil_Evapotranspiration :: struct {
-	evaporated_from_surface:      f64 `unit:"mm"`,
-	actual_evaporation:           f64 `unit:"mm"`,
-	actual_evapotranspiration:    f64 `unit:"mm"`,
-	actual_transpiration:         f64 `unit:"mm"`,
-	evaporation:                  [dynamic]f64 `unit:"mm"`,
-	evapotranspiration:           [dynamic]f64 `unit:"mm"`,
-	transpiration:                [dynamic]f64 `unit:"mm"`,
-	residual_evapotranspiration:  [dynamic]f64 `unit:"mm"`,
-	reference_evapotranspiration: f64 `unit:"mm"`,
-	net_radiation:                f64 `unit:"MJ m-2"`,
-	kc_factor:                    f64 `unit:"1"`,
-	ke:                           f64 `unit:"1"`,
-	soil_coverage:                f64 `unit:"0-1"`,
-	interception:                 f64 `unit:"mm" unit_guess:"low"`,
-	xsa_critical_soil_moisture:   f64 `unit:"0-1" unit_guess:"medium"`,
-	last_wetting_was_rain:        bool,
-	irrigation_wetted_fraction:   f64 `unit:"0-1"`,
-	irrigation_is_drip:           bool,
-	// NOTE(deviation): the water added today to keep the minimum moisture
-	// after evapotranspiration (0.01), for the water balance (mass_balance.odin)
-	minimum_moisture_added:       f64 `unit:"mm"`,
 }
 
 // C++: kj::Own<SoilMoisture> monica::makeSoilMoisture(MonicaModel&, const
@@ -214,8 +187,6 @@ soil_moisture_step :: proc(
 	// C++: if (monica.isCropPlanted() && !monica.clearCropUponNextDay()): a
 	// harvested crop, whose step no longer runs, is no crop here
 	if crop.has_crop && !crop.being_cleared {
-		sm.soil_coverage = crop.soil_coverage
-		sm.kc_factor = crop.kc_factor
 		dev_stage = crop.developmental_stage
 		if dev_stage > 0 {
 			sm.net_precipitation = crop.net_precipitation
@@ -223,10 +194,9 @@ soil_moisture_step :: proc(
 			sm.net_precipitation = precipitation_mm
 		}
 	} else {
-		sm.kc_factor = sm.mod_params.kc_factor_without_crop
 		sm.net_precipitation = precipitation_mm
-		sm.soil_coverage = 0.0
 	}
+	evapotranspiration_cover(&sm.et, &sm.mod_params, crop)
 
 	// Recalculates current depth of groundwater table
 	sm.groundwater_table_layer = sm.no_of_soil_layers + 2
@@ -279,48 +249,61 @@ soil_moisture_step :: proc(
 		}
 	}
 
+	et_in := Evapotranspiration_In {
+		max_air_temperature         = max_air_temp_deg_c,
+		min_air_temperature         = min_air_temp_deg_c,
+		mean_air_temperature        = avg_air_temp_deg_c,
+		relative_humidity           = relative_humidity_perc,
+		wind_speed                  = wind_speed_m_per_s,
+		wind_speed_height           = wind_speed_height_m,
+		global_radiation            = global_radiation_mj_per_m2,
+		sunshine_hours              = sunshine_hours,
+		precipitation               = precipitation_mm,
+		julian_day                  = julian_day,
+		external_et0                = reference_evapotranspiration_mm,
+		irrigation                  = daily_sum_irrigation_water_mm,
+		dual_kc_method              = dual_kc_method,
+		developmental_stage         = dev_stage,
+		crop                        = crop,
+		snow_depth                  = sm.snow_component.snow_depth,
+		surface_water_storage       = sc.surface_water_storage,
+		soil_layers                 = sc.layers[:],
+		layer_thickness             = sm.layer_thickness,
+		latitude                    = sm.site_params.latitude,
+		elevation                   = sm.site_params.elevation,
+		reference_albedo            = sm.crop_mod_params.reference_albedo,
+		latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
+	}
 	// NOTE(deviation): evapotranspiration modules (evapotranspiration_impl.odin)
 	if sm.modules == nil {
-		evapotranspiration(
-			sm,
-			max_air_temp_deg_c,
-			min_air_temp_deg_c,
-			relative_humidity_perc,
-			avg_air_temp_deg_c,
-			wind_speed_m_per_s,
-			wind_speed_height_m,
-			global_radiation_mj_per_m2,
-			sunshine_hours,
-			precipitation_mm,
-			dev_stage,
-			julian_day,
-			reference_evapotranspiration_mm,
-			dual_kc_method,
-			daily_sum_irrigation_water_mm,
-			crop,
-		)
+		evapotranspiration(&sm.et, &sm.mod_params, et_in)
+		soil_moisture_take_evapotranspiration(sm)
 	} else {
-		evapotranspiration_with_modules(
-			sm,
-			max_air_temp_deg_c,
-			min_air_temp_deg_c,
-			relative_humidity_perc,
-			avg_air_temp_deg_c,
-			wind_speed_m_per_s,
-			wind_speed_height_m,
-			global_radiation_mj_per_m2,
-			sunshine_hours,
-			precipitation_mm,
-			dev_stage,
-			julian_day,
-			reference_evapotranspiration_mm,
-			dual_kc_method,
-			daily_sum_irrigation_water_mm,
-			crop,
-		)
+		evapotranspiration_with_modules(sm, et_in)
 	}
 
 	capillary_rise(sm, crop)
+}
+
+// The layers lose the water the evapotranspiration took, the surface water
+// what evaporated from it (evapotranspiration, soil_evapotranspiration.odin).
+soil_moisture_take_evapotranspiration :: proc(sm: ^Soil_Moisture) {
+	sc := sm.soil_column
+	sc.surface_water_storage -= sm.evaporated_from_surface
+	sm.minimum_moisture_added = 0.0
+	if !sm.took_from_layers {
+		return
+	}
+	for i_layer in 0 ..< sm.no_of_soil_layers {
+		scl_i := &sc.layers[i_layer]
+		scl_i.moisture -= (sm.evapotranspiration[i_layer] / 1000.0 / sm.layer_thickness)
+
+		// Generelle Begrenzung des Evaporationsentzuges
+		if scl_i.moisture < 0.01 {
+			sm.minimum_moisture_added += moisture_to_mm(0.01 - scl_i.moisture, sm.layer_thickness)
+			scl_i.moisture = 0.01
+		}
+	}
 }
 
 // NOTE(deviation): the number of layers down to mod_params.infiltration_depth
@@ -828,624 +811,6 @@ backwater_replenishment :: proc(sm: ^Soil_Moisture) {
 		} else {
 			backwater_added = 0.0
 		}
-	}
-}
-
-// C++: double monica::soilmoisture::dualKcPrecomputation(SoilMoisture*, double,
-//        double, double)
-//
-// kcb and crop_height: the crop's (the C++ reads them from the crop module);
-// 0 and 0 for bare soil (use_dual_kc_without_crop, not in the C++).
-// daily_sum_irrigation_water stands in for `sm->monica.dailySumIrrigationWater`
-// - see the package comment.
-dual_kc_precomputation :: proc(
-	sm: ^Soil_Moisture,
-	wind_speed, tmin, tmax, precip: f64,
-	daily_sum_irrigation_water: f64,
-	kcb, crop_height: f64,
-) -> f64 {
-	e_pot_dual_kc := 0.0 // [mm d-1] replaces (1-beta)*PET per layer
-
-	// ET0 is already in vm_ReferenceEvapotranspiration [mm d-1]
-	et0 := sm.reference_evapotranspiration
-
-	// --- Calculate Depletion first (FAO-56 §8.3) to inform memory logic ---
-	scl_0 := &sm.soil_column.layers[0]
-	fc0 := scl_0.field_capacity
-	wp0 := scl_0.permanent_wilting_point
-	swc0 := scl_0.moisture
-	ze := 0.1 // evaporation depth [m], FAO-56 typical top layer
-	tew := 1000.0 * (fc0 - 0.5 * wp0) * ze
-
-	// A. Dynamic REW (FAO-56 Table 19 Mapping via Pedology)
-	//
-	// NOTE(deviation): the KA5 classes are upper case (soil parameters), so are
-	// the cases now; the C++ compared mixed case ("Ss", "Su2", ...), matched
-	// nothing and always took the FC0-based fallback below. (Fixed in the C++
-	// master too.)
-	rew := 0.0
-	switch scl_0.ka5_texture_class {
-	case "SS":
-		rew = 2.5
-	case "SU2", "SL2":
-		rew = 3.5
-	case "SU3", "SL3":
-		rew = 4.5
-	case "SU4", "SL4", "ST2":
-		rew = 5.5
-	case "ST3", "LS2", "US2":
-		rew = 8.0
-	case "UU", "US3", "US4", "UL2", "UL3", "UL4":
-		rew = 8.5
-	case "LS3", "LS4", "LU2", "LU3", "LU4":
-		rew = 9.0
-	case "UT2", "UT3":
-		rew = 9.5
-	case "UT4", "LT2", "LT3", "LTS":
-		rew = 10.5
-	case "TS2", "TS3", "TS4", "TU2", "TU3", "TU4", "TL":
-		rew = 11.5
-	case "TT":
-		rew = 12.0
-	}
-
-	// Fallback if KA5 lookup is unavailable or fails:
-	if rew == 0.0 {
-		if fc0 < 0.18 {
-			// Coarse soils (Sand, Sandy Loams): REW ranges from 2.0 to 7.0 mm
-			rew = 2.5 + 25.0 * (fc0 - 0.05)
-			rew = max(2.0, min(rew, 7.0))
-		} else if fc0 >= 0.28 {
-			// Fine soils (Clays): REW ranges from 8.0 to 12.0 mm
-			rew = 8.0 + 20.0 * (fc0 - 0.28)
-			rew = max(8.0, min(rew, 12.0))
-		} else {
-			rew = 8.0
-		}
-	}
-	rew = min(rew, tew) // Hard boundary safety clamp
-
-	// Current depletion De [mm] = what the top layer is missing compared to FC
-	de := 1000.0 * max(0.0, fc0 - swc0) * ze
-
-	// --- Memory state update for wetting events ---
-	// precip := sm.vm_GrossPrecipitation
-	irrig_applied := daily_sum_irrigation_water
-	if precip > 0.0 {
-		sm.last_wetting_was_rain = true
-	} else if irrig_applied > 0.0 {
-		sm.last_wetting_was_rain = false
-	}
-
-	// --- fw: fraction of wetted soil surface (event-level, FAO-56 §8.3) ---
-	fw_today: f64
-	if precip > 0.0 {
-		fw_today = 1.0 // rain wets the full surface
-	} else if de <= rew && sm.last_wetting_was_rain {
-		fw_today = 1.0 // still in Stage 1 drying from recent rain
-	} else {
-		fw_today = sm.irrigation_wetted_fraction // carry/use the last Irrigation workstep fw
-	}
-	fw_today = max(0.0, min(fw_today, 1.0))
-
-	// Drip irrigation shading adjustment (FAO-56 §8.3)
-	fw_adj := fw_today
-	if sm.irrigation_is_drip && !sm.last_wetting_was_rain && precip == 0.0 {
-		fw_adj = fw_today * (1.0 - (2.0 / 3.0) * sm.soil_coverage)
-		fw_adj = max(0.0, min(fw_adj, 1.0))
-	}
-
-	// --- Kr: evaporation reduction coefficient (FAO-56 §8.3) ---
-	kr := 1.0
-	if sm.mod_params.use_texture_kr && scl_0.sand >= 0.0 && scl_0.clay >= 0.0 {
-		kr = texture_kr(swc0, scl_0.pore_volume, scl_0.sand, scl_0.clay)
-	} else if de > rew {
-		if (tew - rew) > 0.0 {
-			kr = (tew - de) / (tew - rew)
-		} else {
-			kr = 0.0
-		}
-	}
-	kr = max(0.0, min(kr, 1.0))
-
-	// B. Rigorous Climatic Kc_max (FAO-56 Equation 72)
-	u2 := wind_speed > 0.0 ? wind_speed : 2.0
-	eo_tmax := 0.6108 * cr_math.exp((17.27 * tmax) / (tmax + 237.3))
-	eo_tmin := 0.6108 * cr_math.exp((17.27 * tmin) / (tmin + 237.3))
-	rh_min := max(5.0, min(100.0, (eo_tmin / eo_tmax) * 100.0))
-	baseline := 1.2 // FAO-56 §6 default for most crops
-	h := max(0.01, crop_height) // native simulated height [m]
-	kc_max := baseline + (0.04 * (u2 - 2.0) - 0.004 * (rh_min - 45.0)) * cr_math.pow(h / 3.0, 0.3)
-	kc_max = max(kc_max, kcb + 0.05)
-
-	// C. few: fraction of exposed and wetted soil (FAO-56 Eq. 74)
-	fc := max(0.0, min(sm.soil_coverage, 0.99))
-	few := min(1.0 - fc, fw_adj)
-	few = max(0.001, few) // guard against zero denominator
-
-	// --- Ke: soil evaporation coefficient (FAO-56 eq. 71) ---
-	ke := kr * (kc_max - kcb)
-	ke = min(ke, few * kc_max)
-	ke = max(0.0, ke)
-
-	// Potential soil evaporation [mm d-1]
-	e_pot_dual_kc = et0 * ke
-	// Respect the cap from HERMES (6.5 mm/day by default, applies to total, cap E too)
-	e_pot_dual_kc = min(e_pot_dual_kc, sm.mod_params.max_potential_evapotranspiration)
-
-	sm.ke = ke
-
-	return e_pot_dual_kc
-}
-
-// Not in the C++: the texture-based Kr of Amazirh et al. (2021), Agric. Water
-// Manag. 250, 106827, eqs. 9-11 (the soil evaporative efficiency of Merlin et
-// al. 2011, θ½ from the PTF of Merlin et al. 2016):
-//
-//   Kr = [0.5 - 0.5 cos(π θ / θsat)]^P   (θ < θsat; 1 above)
-//   P  = ln 0.5 / ln[0.5 - 0.5 cos(π θ½ / θsat)]   (Kr(θ½) = 0.5)
-//   θ½ = 0.20 + 0.28 clay - 0.16 sand
-//
-// θ: the top layer's moisture (calibrated with 0-5 cm), θsat its pore volume
-// [m3 m-3]; sand, clay [kg kg-1]. θ½ is kept inside (0, θsat) - a clay soil
-// with a small pore volume would otherwise give P = ∞.
-texture_kr :: proc(moisture, saturation, sand, clay: f64) -> f64 {
-	if saturation <= 0.0 || moisture >= saturation {
-		return 1.0
-	}
-	if moisture <= 0.0 {
-		return 0.0
-	}
-	theta_half := 0.20 + 0.28 * clay - 0.16 * sand // [m3 m-3]
-	theta_half = clamp(theta_half, 0.01 * saturation, 0.99 * saturation)
-	p := cr_math.log(0.5) / cr_math.log(0.5 - 0.5 * cr_math.cos(math.PI * theta_half / saturation))
-	return cr_math.pow(0.5 - 0.5 * cr_math.cos(math.PI * moisture / saturation), p)
-}
-
-// C++: void monica::soilmoisture::evapotranspiration(SoilMoisture*, double,
-//        double, double, double, double, double, double, double, double,
-//        double, int, int, double, double)
-//
-// dual_kc_method stands in for `sm->monica.simPs.dualKcMethod`,
-// daily_sum_irrigation_water for `sm->monica.dailySumIrrigationWater` - see
-// the package comment. Threaded through to dual_kc_precomputation.
-evapotranspiration :: proc(
-	sm: ^Soil_Moisture,
-	max_air_temp_deg,
-	min_air_temp_deg,
-	relative_humidity_perc,
-	avg_air_temp_deg_c,
-	wind_speed_m_per_s,
-	wind_speed_height_m,
-	globral_radiation_mj_per_m2,
-	sunshine_hours,
-	precip_mm: f64,
-	developmental_stage: int,
-	julian_day: int,
-	reference_evapotranspiration_mm: f64,
-	dual_kc_method: bool,
-	daily_sum_irrigation_water_mm: f64,
-	crop: Crop_To_Soil,
-) {
-	sc := sm.soil_column
-
-	e_reducer_1 := 0.0
-	e_reducer_2 := 0.0
-	e_reducer_3 := 0.0
-	e_reducer := 0.0
-	potential_evapotranspiration := 0.0
-	evaporated_from_intercept := 0.0
-	sm.evaporated_from_surface = 0.0
-	evaporation_from_surface := false
-
-	snow_depth := sm.snow_component.snow_depth
-
-	// Berechnung der Bodenevaporation bis max. 4dm Tiefe
-	evaporation_zeta := sm.mod_params.evaporation_zeta
-
-	sm.xsa_critical_soil_moisture = sm.mod_params.xsa_critical_soil_moisture
-
-	maximum_evaporation_impact_depth := sm.mod_params.maximum_evaporation_impact_depth
-
-	// If a crop grows, ETp is taken from crop module
-	if developmental_stage > 0 {
-		if reference_evapotranspiration_mm < 0.0 {
-			sm.reference_evapotranspiration = crop.reference_evapotranspiration
-			// the net radiation of that ET0, so the output follows the crop as well
-			sm.net_radiation = crop.net_radiation
-		} else {
-			sm.reference_evapotranspiration = reference_evapotranspiration_mm
-		}
-
-		potential_evapotranspiration = crop.remaining_evapotranspiration
-		evaporated_from_intercept = crop.evaporated_from_intercept
-	} else { 	// if no crop grows ETp is calculated from ET0 * kc
-		if reference_evapotranspiration_mm < 0.0 {
-			sm.reference_evapotranspiration = reference_evapotranspiration(
-				sm,
-				max_air_temp_deg,
-				min_air_temp_deg,
-				relative_humidity_perc,
-				avg_air_temp_deg_c,
-				wind_speed_m_per_s,
-				wind_speed_height_m,
-				globral_radiation_mj_per_m2,
-				sunshine_hours,
-				julian_day,
-			)
-		} else {
-			sm.reference_evapotranspiration = reference_evapotranspiration_mm
-		}
-
-		potential_evapotranspiration = sm.reference_evapotranspiration * sm.kc_factor
-	}
-
-	sm.actual_evaporation = 0.0
-	sm.minimum_moisture_added = 0.0
-	sm.actual_transpiration = 0.0
-
-	// from HERMES (6.5 mm by default)
-	if potential_evapotranspiration > sm.mod_params.max_potential_evapotranspiration {
-		potential_evapotranspiration = sm.mod_params.max_potential_evapotranspiration
-	}
-
-	// the share of the soil evaporation left once standing water has evaporated
-	// (use_pond_evaporation_by_coverage; 1 otherwise)
-	soil_evaporation_share := 1.0
-
-	if potential_evapotranspiration > 0.0 {
-		if sc.surface_water_storage > 0.0 && sm.mod_params.use_pond_evaporation_by_coverage {
-			// NOTE(deviation): the standing water takes the soil's place, not the
-			// crop's: it gets the share of the potential that reaches the ground,
-			// as open water (Kc 1.1, capped); the soil evaporates only from what
-			// the water leaves, and the crop's transpiration stays as the crop
-			// computed it (no evaporation_from_surface override below).
-			ground_share := 1.0 - clamp(sm.soil_coverage, 0.0, 1.0)
-			pond_potential :=
-				ground_share *
-				min(
-					potential_evapotranspiration * 1.1 / sm.kc_factor,
-					sm.mod_params.max_potential_evapotranspiration,
-				)
-			if snow_depth <= 0.0 {
-				sm.evaporated_from_surface = min(sc.surface_water_storage, pond_potential)
-				sc.surface_water_storage -= sm.evaporated_from_surface
-			}
-			if pond_potential > 0.0 {
-				soil_evaporation_share = 1.0 - sm.evaporated_from_surface / pond_potential
-			}
-		} else if sc.surface_water_storage > 0.0 {
-			// If surface is water-logged, subsequent evaporation from surface water sources
-			evaporation_from_surface = true
-			// Water surface evaporates with Kc = 1.1.
-			potential_evapotranspiration = potential_evapotranspiration * (1.1 / sm.kc_factor)
-
-			// If a snow layer is present no water evaporates from surface water sources
-			if snow_depth > 0.0 {
-				sm.evaporated_from_surface = 0.0
-			} else {
-				if sc.surface_water_storage < potential_evapotranspiration {
-					potential_evapotranspiration -= sc.surface_water_storage
-					sm.evaporated_from_surface = sc.surface_water_storage
-					sc.surface_water_storage = 0.0
-				} else {
-					sc.surface_water_storage -= potential_evapotranspiration
-					sm.evaporated_from_surface = potential_evapotranspiration
-					potential_evapotranspiration = 0.0
-				}
-			}
-			potential_evapotranspiration = potential_evapotranspiration * (sm.kc_factor / 1.1)
-		}
-
-		if potential_evapotranspiration > 0 { 	// Evaporation from soil
-			// -----------------------------------------------------------------
-			// FAO-56 Dual Kc pathway - precompute potential soil evaporation
-			// (E_pot) using the Ke coefficient. Runs ONLY when dualKcMethod is
-			// enabled and a crop has emerged (or, with use_dual_kc_without_crop, on
-			// every day). Otherwise the Single Kc loop runs unchanged.
-			// -----------------------------------------------------------------
-			e_pot_dual_kc := 0.0
-			crop_emerged := developmental_stage > 0 && crop.has_crop
-			// NOTE(deviation): use_dual_kc_without_crop - also bare soil and a sown crop
-			// (Kcb 0, no height); the C++ only with an emerged crop
-			use_dual_kc :=
-				dual_kc_method &&
-				(crop_emerged || (developmental_stage <= 0 && sm.mod_params.use_dual_kc_without_crop))
-			if use_dual_kc {
-				e_pot_dual_kc = dual_kc_precomputation(
-					sm,
-					wind_speed_m_per_s,
-					min_air_temp_deg,
-					max_air_temp_deg,
-					precip_mm,
-					daily_sum_irrigation_water_mm,
-					crop_emerged ? crop.kcb_factor : 0.0,
-					crop_emerged ? crop.crop_height : 0.0,
-				)
-			} else {
-				sm.ke = 0.0
-			}
-
-			sc := sm.soil_column
-
-			for i_layer in 0 ..< sm.no_of_soil_layers {
-				e_reducer_1 = get_e_reducer_1(
-					sm,
-					i_layer,
-					sm.soil_coverage,
-					potential_evapotranspiration,
-				)
-				// NOTE(deviation): use_hermes_reducer_with_dual_kc off - Kr alone reduces the
-				// dual Kc's soil evaporation for a dry soil
-				if use_dual_kc && !sm.mod_params.use_hermes_reducer_with_dual_kc {
-					e_reducer_1 = 1.0
-				}
-
-				scl_i := &sc.layers[i_layer]
-
-				// NOTE(deviation): the layer's top depth [dm] (the C++: the
-				// layer's index, which is that with 10 cm layers)
-				if f64(i_layer) * (sm.layer_thickness * 10.0) >= maximum_evaporation_impact_depth {
-					// layer is too deep for evaporation
-					e_reducer_2 = 0.0
-				} else {
-					e_reducer_2 = get_deprivation_factor(
-						i_layer + 1,
-						maximum_evaporation_impact_depth,
-						evaporation_zeta,
-						sm.layer_thickness,
-					)
-				}
-
-				if i_layer > 0 {
-					if scl_i.moisture < sc.layers[i_layer - 1].moisture {
-						e_reducer_3 = 0.1
-					} else {
-						e_reducer_3 = 1.0
-					}
-				} else {
-					e_reducer_3 = 1.0
-				}
-				e_reducer = e_reducer_1 * e_reducer_2 * e_reducer_3
-
-				if developmental_stage > 0 {
-					// vegetation is present
-					if use_dual_kc {
-						sm.evaporation[i_layer] = e_reducer * e_pot_dual_kc
-					} else {
-						// Single Kc: original (1 - beta) * EReducer * PET partitioning
-						if sm.soil_coverage >= 0.0 && sm.soil_coverage < 1.0 {
-							sm.evaporation[i_layer] =
-								((1.0 - sm.soil_coverage) * e_reducer) *
-								potential_evapotranspiration
-						} else {
-							if sm.soil_coverage >= 1.0 {
-								sm.evaporation[i_layer] = 0.0
-							}
-						}
-					}
-
-					if snow_depth > 0.0 {
-						sm.evaporation[i_layer] = 0.0
-					}
-
-					sm.transpiration[i_layer] = crop.transpiration[i_layer]
-
-					// Transpiration is capped in case potential ET after surface
-					// and interception evaporation has occurred on same day
-					// NOTE(deviation): never with use_pond_evaporation_by_coverage, whose
-					// branch above leaves evaporation_from_surface false, so the crop's
-					// transpiration stays
-					if evaporation_from_surface {
-						sm.transpiration[i_layer] =
-							sm.soil_coverage * e_reducer * potential_evapotranspiration
-					}
-				} else {
-					// no vegetation present - Single Kc / bare soil (or the dual Kc with
-					// use_dual_kc_without_crop)
-					if snow_depth > 0.0 {
-						sm.evaporation[i_layer] = 0.0
-					} else if use_dual_kc {
-						sm.evaporation[i_layer] = e_reducer * e_pot_dual_kc
-					} else {
-						sm.evaporation[i_layer] = potential_evapotranspiration * e_reducer
-					}
-					sm.transpiration[i_layer] = 0.0
-				}
-
-				sm.evaporation[i_layer] *= soil_evaporation_share
-				sm.evapotranspiration[i_layer] =
-					sm.evaporation[i_layer] + sm.transpiration[i_layer]
-				scl_i.moisture -=
-					(sm.evapotranspiration[i_layer] / 1000.0 / sm.layer_thickness)
-
-				// Generelle Begrenzung des Evaporationsentzuges
-				if scl_i.moisture < 0.01 {
-					sm.minimum_moisture_added += moisture_to_mm(0.01 - scl_i.moisture, sm.layer_thickness)
-					scl_i.moisture = 0.01
-				}
-
-				sm.actual_transpiration += sm.transpiration[i_layer]
-				sm.actual_evaporation += sm.evaporation[i_layer]
-			}
-		}
-	}
-	sm.actual_evapotranspiration =
-		sm.actual_transpiration +
-		sm.actual_evaporation +
-		evaporated_from_intercept +
-		sm.evaporated_from_surface
-}
-
-// C++: double monica::soilmoisture::referenceEvapotranspiration(SoilMoisture*,
-//        double, double, double, double, double, double, double, double, int,
-//        double)
-//
-// Penman-Monteith method, FAO Irrigation and Drainage Paper 56.
-//
-// NOTE(deviation): `terms` gets the intermediates the evapotranspiration
-// module Monica_AMEI_potential_Evapotranspiration takes as inputs
-// (evapotranspiration_impl.odin); nil, as in MONICA's own call, changes nothing.
-reference_evapotranspiration :: proc(
-	sm: ^Soil_Moisture,
-	max_air_temperature,
-	min_air_temperature,
-	relative_humidity,
-	mean_air_temperature,
-	wind_speed,
-	wind_speed_height,
-	global_radiation,
-	sunshine_hours: f64,
-	julian_day: int,
-	terms: ^Et0_Terms = nil,
-) -> f64 {
-	// Declination, day lengths and radiation: the crop's function, whose
-	// formulas this procedure used to repeat (docs/component-interfaces.md G1;
-	// tests/radiation_shared_test.odin checks the bits). Of those values the
-	// ET0 uses the extraterrestrial radiation and the global radiation; the
-	// others (day lengths, PAR, clear and overcast day radiation) were dead
-	// stores here, in the C++ too.
-	//
-	// NOTE(deviation): the global radiation is crop_radiation's - the measured
-	// one, or without one estimated from the sunshine hours - as in the crop's
-	// ET0 (crop_et0), so that both ET0s treat a missing global radiation alike.
-	// The C++ uses the measured one here. No difference with MONICA's climate
-	// input, which already estimates a missing global radiation from the
-	// sunshine hours.
-	radiation := crop_radiation(
-		Radiation_In {
-			julian_day = f64(julian_day),
-			latitude = sm.site_params.latitude,
-			global_radiation = global_radiation,
-			sunshine_hours = sunshine_hours,
-		},
-	)
-	extraterrestrial_radiation := radiation.extraterrestrial_radiation // [MJ m-2]
-
-	// The Penman-Monteith formulas are the crop's (fao56_et0, et0.odin), which
-	// this procedure used to repeat; only the stomata resistance differs: the
-	// FAO default here, the crop's from its photosynthesis there.
-	et0, t := fao56_et0(
-		Et0_In {
-			max_air_temperature = max_air_temperature,
-			min_air_temperature = min_air_temperature,
-			relative_humidity = relative_humidity,
-			mean_air_temperature = mean_air_temperature,
-			wind_speed = wind_speed,
-			wind_speed_height = wind_speed_height,
-			elevation = sm.site_params.elevation,
-			extraterrestrial_radiation = extraterrestrial_radiation,
-			global_radiation = radiation.global_radiation,
-			reference_albedo = sm.crop_mod_params.reference_albedo,
-			latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
-		},
-		STOMATA_RESISTANCE,
-	)
-	sm.net_radiation = t.net_radiation
-	if terms != nil {
-		terms^ = t
-	}
-	return et0
-}
-
-
-// C++: double monica::soilmoisture::getEReducer1(const SoilMoisture*, int,
-//        double, double)
-get_e_reducer_1 :: proc(
-	sm: ^Soil_Moisture,
-	i_layer: int,
-	percentage_soil_coverage, reference_evapotranspiration: f64,
-) -> f64 {
-	e_reduction_factor: f64
-	evaporation_reduction_method := 1
-	// C++: vm_SoilMoisture[i_Layer] - the current moisture, after the day's
-	// infiltration and percolation. C++ used to read the soil column here,
-	// which it only writes back at the end of the step, so it saw the
-	// moisture of the start of the day (fixed in C++ master and AMEI).
-	soil_moisture_m3 := sm.soil_column.layers[i_layer].moisture
-	pwp := sm.soil_column.layers[i_layer].permanent_wilting_point
-	fk := sm.soil_column.layers[i_layer].field_capacity
-	relative_evaporable_water: f64
-	critical_soil_moisture: f64
-	xsa: f64
-	reducer: f64
-
-	if soil_moisture_m3 < (0.33 * pwp) {
-		soil_moisture_m3 = 0.33 * pwp
-	}
-
-	relative_evaporable_water = (soil_moisture_m3 - (0.33 * pwp)) / (fk - (0.33 * pwp))
-
-	if relative_evaporable_water > 1.0 {
-		relative_evaporable_water = 1.0
-	}
-
-	if evaporation_reduction_method == 0 {
-		// THESEUS
-		critical_soil_moisture = 0.65 * fk
-		if percentage_soil_coverage > 0 {
-			if reference_evapotranspiration > 2.5 {
-				xsa = (0.65 * fk - pwp) * (fk - pwp)
-				reducer =
-					xsa + (((1 - xsa) / 17.5) * (reference_evapotranspiration - 2.5))
-			} else {
-				reducer = sm.xsa_critical_soil_moisture / 2.5 * reference_evapotranspiration
-			}
-			critical_soil_moisture = sm.soil_column.layers[i_layer].field_capacity * reducer
-		}
-
-		// Calculation of an evaporation-reducing factor in relation to soil water content
-		if soil_moisture_m3 > critical_soil_moisture {
-			e_reduction_factor = 1.0
-		} else {
-			if soil_moisture_m3 > (0.33 * pwp) {
-				e_reduction_factor = relative_evaporable_water
-			} else {
-				e_reduction_factor = 0.0
-			}
-		}
-	} else if evaporation_reduction_method == 1 {
-		// HERMES
-		e_reduction_factor = 0.0
-		if relative_evaporable_water > 0.33 {
-			e_reduction_factor = 1.0 - (0.1 * (1.0 - relative_evaporable_water) / (1.0 - 0.33))
-		} else if relative_evaporable_water > 0.22 {
-			e_reduction_factor =
-				0.9 - (0.625 * (0.33 - relative_evaporable_water) / (0.33 - 0.22))
-		} else if relative_evaporable_water > 0.2 {
-			e_reduction_factor =
-				0.275 - (0.225 * (0.22 - relative_evaporable_water) / (0.22 - 0.2))
-		} else {
-			e_reduction_factor = 0.05 - (0.05 * (0.2 - relative_evaporable_water) / 0.2)
-		}
-	}
-	return e_reduction_factor
-}
-
-// C++: double monica::soilmoisture::getDeprivationFactor(int, double, double, double)
-get_deprivation_factor :: proc(
-	layer_no: int,
-	deprivation_depth, zeta, layer_thickness: f64,
-) -> f64 {
-	deprivation_factor: f64
-
-	// factor to introduce layer thickness in this algorithm, to allow layer
-	// thickness scaling (Claas Nendel)
-	layer_thickness_factor := deprivation_depth / (layer_thickness * 10.0)
-
-	if libc.fabs(zeta) < 0.0003 {
-		deprivation_factor =
-			(2.0 / layer_thickness_factor) -
-			(1.0 / (layer_thickness_factor * layer_thickness_factor)) * f64(2 * layer_no - 1)
-		return deprivation_factor
-	} else {
-		c2 := cr_math.log(
-			(layer_thickness_factor + zeta * f64(layer_no)) /
-			(layer_thickness_factor + zeta * f64(layer_no - 1)),
-		)
-		c3 := zeta / (layer_thickness_factor * (zeta + 1.0))
-		deprivation_factor = (c2 - c3) / (cr_math.log(zeta + 1.0) - zeta / (zeta + 1.0))
-		return deprivation_factor
 	}
 }
 

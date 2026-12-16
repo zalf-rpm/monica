@@ -32,6 +32,8 @@ COMPONENT_INPUTS := []typeid {
 	mcore.N_Uptake_In,
 	mcore.Photosynthesis_In,
 	mcore.Carbon_In,
+	// soil
+	mcore.Evapotranspiration_In,
 }
 
 // Where a value comes from: a crop component (its state struct without the
@@ -44,6 +46,8 @@ SOURCES := []string {
 	// the rest of the model
 	"weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
 	"crop module parameters", "soil moisture parameters", "simulation parameters",
+	// the soil components' (Crop_To_Soil, the snow component, the irrigation worksteps)
+	"crop", "snow", "irrigation",
 }
 
 @(test)

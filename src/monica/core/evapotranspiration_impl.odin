@@ -106,31 +106,22 @@ make_evapotranspiration_module :: proc(
 }
 
 // Instead of soil_moisture_step's call of `evapotranspiration` when modules
-// are configured; the same arguments.
-evapotranspiration_with_modules :: proc(
-	sm: ^Soil_Moisture,
-	max_air_temp, min_air_temp, relative_humidity, avg_air_temp: f64,
-	wind_speed, wind_speed_height, global_radiation, sunshine_hours, precipitation: f64,
-	developmental_stage, julian_day: int,
-	reference_evapotranspiration_mm: f64,
-	dual_kc_method: bool,
-	daily_sum_irrigation_water_mm: f64,
-	crop: Crop_To_Soil,
-) {
+// are configured; the same input.
+evapotranspiration_with_modules :: proc(sm: ^Soil_Moisture, input: Evapotranspiration_In) {
 	ms := sm.modules
 	model := ms.model
 	sc := sm.soil_column
 
 	// what MONICA's own would get, before anything changes it
 	day: etm.Daily
-	day.doy = julian_day
-	day.tmin, day.tavg, day.tmax = min_air_temp, avg_air_temp, max_air_temp
-	day.globrad = global_radiation
-	day.relative_humidity = relative_humidity
-	day.wind = wind_speed
-	day.wind_speed_height = wind_speed_height
-	day.has_external_et0 = reference_evapotranspiration_mm >= 0.0
-	day.external_et0 = reference_evapotranspiration_mm
+	day.doy = input.julian_day
+	day.tmin, day.tavg, day.tmax = input.min_air_temperature, input.mean_air_temperature, input.max_air_temperature
+	day.globrad = input.global_radiation
+	day.relative_humidity = input.relative_humidity
+	day.wind = input.wind_speed
+	day.wind_speed_height = input.wind_speed_height
+	day.has_external_et0 = input.external_et0 >= 0.0
+	day.external_et0 = input.external_et0
 	if vp, ok := clim.day_get(monica_model_today(model), .vaporpress); ok {
 		day.has_external_vapor_pressure = true
 		day.external_vapor_pressure = vp
@@ -138,13 +129,13 @@ evapotranspiration_with_modules :: proc(
 	day.co2 = model.atmospheric_co2_concentration
 	day.kc_factor = sm.kc_factor
 	day.soil_coverage = sm.soil_coverage
-	day.snow_depth = sm.snow_component.snow_depth
-	day.surface_water_storage = sc.surface_water_storage
+	day.snow_depth = input.snow_depth
+	day.surface_water_storage = input.surface_water_storage
 	// The whole crop, not only Crop_To_Soil: the module inputs and the crop's
 	// ET0 terms below read it.
 	cm := model.current_crop_module
 	if cm != nil {
-		day.developmental_stage = developmental_stage
+		day.developmental_stage = input.developmental_stage
 		day.carboxylation_pathway = cm.crop_params.species_params.carboxylation_pathway
 		day.crop_remaining_evapotranspiration = cm.remaining_evapotranspiration
 		day.crop_evaporated_from_intercept = cm.evaporated_from_intercept
@@ -155,37 +146,24 @@ evapotranspiration_with_modules :: proc(
 	// Calculated here rather than taken from MONICA's own calculation: on days
 	// with an ET0 from the climate data, or with an integrated module, MONICA
 	// doesn't calculate it. Soil moisture's procedure writes a field (the net
-	// radiation), which the copy keeps away from MONICA's state. The crop
+	// radiation), here a function's result. The crop
 	// module's step ran before, so its state is the day's.
 	terms: Et0_Terms
-	if developmental_stage > 0 && cm != nil {
+	if input.developmental_stage > 0 && cm != nil {
 		_, terms = crop_et0(
 			crop_et0_in(
 				cm,
-				max_air_temp,
-				min_air_temp,
-				relative_humidity,
-				avg_air_temp,
-				wind_speed,
-				wind_speed_height,
+				input.max_air_temperature,
+				input.min_air_temperature,
+				input.relative_humidity,
+				input.mean_air_temperature,
+				input.wind_speed,
+				input.wind_speed_height,
 				model.atmospheric_co2_concentration,
 			),
 		)
 	} else {
-		smc := sm^
-		_ = reference_evapotranspiration(
-			&smc,
-			max_air_temp,
-			min_air_temp,
-			relative_humidity,
-			avg_air_temp,
-			wind_speed,
-			wind_speed_height,
-			global_radiation,
-			sunshine_hours,
-			julian_day,
-			&terms,
-		)
+		_, terms = soil_reference_evapotranspiration(input)
 	}
 	day.vapor_pressure = terms.vapour_pressure
 	day.saturated_vapor_pressure = terms.saturated_vapour_pressure
@@ -229,24 +207,8 @@ evapotranspiration_with_modules :: proc(
 		sm.actual_transpiration = o.actual_transpiration
 		sm.actual_evapotranspiration = o.actual_evapotranspiration
 	} else {
-		evapotranspiration(
-			sm,
-			max_air_temp,
-			min_air_temp,
-			relative_humidity,
-			avg_air_temp,
-			wind_speed,
-			wind_speed_height,
-			global_radiation,
-			sunshine_hours,
-			precipitation,
-			developmental_stage,
-			julian_day,
-			reference_evapotranspiration_mm,
-			dual_kc_method,
-			daily_sum_irrigation_water_mm,
-			crop,
-		)
+		evapotranspiration(&sm.et, &sm.mod_params, input)
+		soil_moisture_take_evapotranspiration(sm)
 	}
 
 	for d in ms.evapotranspiration_stepping {

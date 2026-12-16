@@ -73,14 +73,20 @@ Crop components now, the soil components after A and B.
 
 1. Group `Soil_Moisture`'s 49 fields with `using`: water balance,
    evapotranspiration, snow and frost (already components). Outputs' paths as
-   in the crop's step 1.
+   in the crop's step 1. - done: `Soil_Water_Balance`, `Soil_Evapotranspiration`.
 2. Evapotranspiration as a component (`soil_evapotranspiration.odin`):
    `reference_evapotranspiration`, `dual_kc_precomputation`,
    `evapotranspiration`, `texture_kr`, `get_deprivation_factor`, with
    `evapotranspiration_impl.odin` (the swappable modules); an
    `Evapotranspiration_In` and its own state. It delivers the water taken per
    layer and the water balance applies it - identical only if the order of
-   the operations stays, to check per loop.
+   the operations stays, to check per loop. - done: the loop keeps the
+   moisture the layer above is left with in a local (the same operations as
+   `soil_moisture_take_evapotranspiration`, which then changes the layers and
+   the surface water); `soil_reference_evapotranspiration` is a function;
+   `evapotranspiration_cover` sets Kc and the coverage where the step did.
+   Identical: suites, extra scenarios, plugin check (ET modules integrated and
+   as drivers).
 3. Soil moisture is the water balance: `soil_moisture_step` keeps the order
    snow, frost, infiltration, percolation/groundwater, ET, capillary rise;
    its 15 positional parameters become a `Soil_Moisture_In`.

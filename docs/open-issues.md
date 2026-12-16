@@ -16,7 +16,7 @@ are ours.
   and analysis: `kc-evaporation-options.md`.
 
   - Would evaporation be reduced twice, together with the HERMES factor?
-    (`src/monica/core/soil_moisture.odin`: Kr in `dual_kc_precomputation`,
+    (`src/monica/core/soil_evapotranspiration.odin`: Kr in `dual_kc_precomputation`,
     and `get_e_reducer_1` in the per-layer evaporation loop)
 
     Only with the dual Kc (`dual_kc_method` on and a crop emerged, `:1119`) is

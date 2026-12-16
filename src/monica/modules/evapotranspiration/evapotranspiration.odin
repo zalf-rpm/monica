@@ -3,7 +3,7 @@
 // §§1.2-1.3, phase 5).
 //
 // The process is the part of MONICA's soil moisture step that the C++ AMEI
-// branch made replaceable: soil_moisture.odin's `evapotranspiration` (C++
+// branch made replaceable: soil_evapotranspiration.odin's `evapotranspiration` (C++
 // fm_Evapotranspiration), after infiltration and percolation, before the
 // capillary rise. Unlike soil temperature it changes MONICA's state: the soil
 // moisture and the surface water storage come in and go out again.

@@ -73,7 +73,7 @@ monica_et_init :: proc(b: ^Monica_Et, in_: ^etm.Input, allocator := context.allo
 	et.evapotranspiration_component_set_permanent_wilting_point(c, plus_one(in_.permanent_wilting_point), allocator)
 	et.evapotranspiration_component_set_field_capacity(c, plus_one(in_.field_capacity), allocator)
 	resize(&b.ex.crop_transpiration, n)
-	b.a.fixed_stomata_resistance = 100 // MONICA's STOMATA_RESISTANCE (soil_moisture.odin)
+	b.a.fixed_stomata_resistance = 100 // MONICA's STOMATA_RESISTANCE (soil_evapotranspiration.odin)
 	monica_et_inputs(b, in_)
 	et.evapotranspiration_component_init(c, &b.s, &b.s1, &b.r, &b.a, &b.ex, allocator)
 }
