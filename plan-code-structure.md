@@ -69,7 +69,7 @@ port. Instead `component_check.py` gets a `unit` finding: an `_In` field
 filled from a field with another `unit:` tag (mm vs m, kg ha-1 vs kg m-2).
 Crop components now, the soil components after A and B.
 
-## A. `soil_moisture.odin` (1477 lines)
+## A. `soil_moisture.odin` (1477 lines) - done 2026-12-16
 
 1. Group `Soil_Moisture`'s 49 fields with `using`: water balance,
    evapotranspiration, snow and frost (already components). Outputs' paths as
@@ -94,7 +94,9 @@ Crop components now, the soil components after A and B.
 4. `Soil_To_Crop` (point 1). - done: `Crop_Module.soil` replaces the
    `^Soil_Column`, a view of the layers and copies of the column's values,
    filled before each crop step (`soil_to_crop_of`, crop_to_soil.odin).
-5. `component_check.py` learns the soil files.
+5. `component_check.py` learns the soil files. - done: SOIL_FILE_COMPONENT
+   (Water_Balance, Evapotranspiration), fills found in monica_model.odin too;
+   components.md has a soil section. A is done (2026-12-16).
 
 ## B. `soil_organic.odin` (1797 lines)
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""The crop components' declared inputs (docs/CONVENTIONS.md 9b, docs/component-interfaces.md H).
+"""The crop and soil components' declared inputs (docs/CONVENTIONS.md 9b, docs/component-interfaces.md H).
 
-A text scan of src/monica/core/crop_*.odin, not a parser - like field_deps.py.
+A text scan of src/monica/core/crop_*.odin and the soil components' files
+(SOIL_FILE_COMPONENT), not a parser - like field_deps.py. The fills are also
+looked for in monica_model.odin and evapotranspiration_impl.odin (FILL_FILES).
 
   component_check.py check
       findings, exit status 1 if there are any:
@@ -42,6 +44,10 @@ FILE_COMPONENT = {
     "crop_water_uptake": "Water_Uptake", "crop_n_uptake": "N_Uptake", "crop_carbon": "Carbon",
     "crop_management": "Management",
 }
+# the soil components split so far (plan-code-structure.md A); state Soil_<component>
+SOIL_FILE_COMPONENT = {"soil_moisture": "Water_Balance", "soil_evapotranspiration": "Evapotranspiration"}
+# where inputs are filled or read besides the components' files
+FILL_FILES = ["monica_model", "evapotranspiration_impl"]
 FIELD = re.compile(r"^\t(\w+):\s+(.+?)\s*(?:`([^`]*)`)?,\s*(?://\s*(.*))?$")
 TAG = re.compile(r'(\w+):"([^"]*)"')
 
@@ -105,17 +111,30 @@ class Model:
         self.field_comp = {}   # state field -> component
         self.procs = {}        # proc name -> (sig, body, file)
         self.embed = {}        # component -> embedded field name in Crop_Module
-        for path in sorted(glob.glob(os.path.join(CORE, "crop_*.odin"))):
+        self.soil_states = {}  # soil component -> fields (not in states: the crop step's checks)
+        self.soil_inputs = set()  # the soil components' inputs
+        paths = sorted(glob.glob(os.path.join(CORE, "crop_*.odin")))
+        paths += [os.path.join(CORE, f"{b}.odin") for b in list(SOIL_FILE_COMPONENT) + FILL_FILES]
+        for path in paths:
             base = os.path.splitext(os.path.basename(path))[0]
             src = read(path)
+            soil = base in SOIL_FILE_COMPONENT
+            if base in FILL_FILES:
+                for name, (sig, body) in procs(src).items():
+                    self.procs[name] = (sig, strip_comments(body), base)
+                continue
             for name, fields in structs(src).items():
                 if name.endswith("_In"):
                     self.inputs[name] = fields
-                    self.input_comp[name] = FILE_COMPONENT.get(base, base)
+                    self.input_comp[name] = (SOIL_FILE_COMPONENT if soil else FILE_COMPONENT).get(base, base)
+                    if soil:
+                        self.soil_inputs.add(name)
                 elif name.startswith("Crop_") and name[5:] in FILE_COMPONENT.values():
                     self.states[name[5:]] = fields
                     for f in fields:
                         self.field_comp[f[0]] = name[5:]
+                elif soil and name.startswith("Soil_") and name[5:] in SOIL_FILE_COMPONENT.values():
+                    self.soil_states[name[5:]] = fields
             for name, (sig, body) in procs(src).items():
                 self.procs[name] = (sig, strip_comments(body), base)
             if base == "crop_module":
@@ -354,7 +373,7 @@ def cmd_check(model):
 
 EXTERNAL = ["weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
             "crop module parameters", "soil moisture parameters",
-            "simulation parameters"]
+            "simulation parameters", "crop", "snow", "irrigation"]
 
 
 def edges(model):
@@ -405,23 +424,37 @@ def doc(model):
            "```mermaid", graph(model), "```", ""]
     by_comp = {}
     for in_name, comp in model.input_comp.items():
-        by_comp.setdefault(comp, []).append(in_name)
-    file_of = {v: k for k, v in FILE_COMPONENT.items()}
-    for comp in FILE_COMPONENT.values():
+        by_comp.setdefault((in_name in model.soil_inputs, comp), []).append(in_name)
+    sections = [(False, "Crop_", FILE_COMPONENT, model.states), (True, "Soil_", SOIL_FILE_COMPONENT, model.soil_states)]
+    for soil, prefix, files, states in sections:
+        if soil:
+            out += ["# The soil components", "",
+                    "Split from `soil_moisture.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); "
+                    "their states are embedded in `Soil_Moisture` with `using`. What they read from the crop is "
+                    "`Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).",
+                    ""]
+        out += section(model, prefix, files, states, by_comp, soil)
+    return "\n".join(out)
+
+
+def section(model, prefix, files, states, by_comp, soil):
+    out = []
+    file_of = {v: k for k, v in files.items()}
+    for comp in files.values():
         out += [f"## {comp}", "", f"`src/monica/core/{file_of[comp]}.odin`", ""]
-        if comp in model.states:
-            out += [f"State `Crop_{comp}`:", "", "| Field | Type | Unit |", "|---|---|---|"]
-            for f, t, tags, _ in model.states[comp]:
+        if comp in states:
+            out += [f"State `{prefix}{comp}`:", "", "| Field | Type | Unit |", "|---|---|---|"]
+            for f, t, tags, _ in states[comp]:
                 out.append(f"| `{f}` | `{t}` | {tags.get('unit', '')} |")
             out.append("")
-        for in_name in sorted(by_comp.get(comp, [])):
+        for in_name in sorted(by_comp.get((soil, comp), [])):
             out += [f"Input `{in_name}`:", "", "| Field | Type | Unit | From | Previous day | Note |",
                     "|---|---|---|---|---|---|"]
             for f, t, tags, comment in model.inputs[in_name]:
                 out.append(f"| `{f}` | `{t}` | {tags.get('unit', '')} | {tags.get('src', '')} | "
                            f"{'yes' if tags.get('lag') else ''} | {comment} |")
             out.append("")
-    return "\n".join(out)
+    return out
 
 
 def main():

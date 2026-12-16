@@ -126,7 +126,7 @@ jobs:
         working-directory: monica
         run: pixi run test
 
-      # The crop components' declared inputs (CONVENTIONS.md 9b) and the
+      # The crop and soil components' declared inputs (CONVENTIONS.md 9b) and the
       # reference generated from them (components.md) must match the code.
       - name: Crop components
         if: runner.os == 'Linux'

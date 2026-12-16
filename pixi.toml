@@ -85,8 +85,8 @@ build-plain = { cmd = "python tools/odinw.py build monica-run --no-capnp", depen
 check-balances = { cmd = "python tools/odinw.py build monica-run --no-capnp --balance-checks && python tests/run.py --monica build/monica-run-balance --out build/balance-run", depends-on = ["bootstrap"], description = "Run the suites with the mass-balance checks (water, N, C per soil component; src/monica/core/mass_balance.odin): a run stops at a day whose balance doesn't close" }
 gen-amei = { cmd = "python tools/odinw.py gen-amei", description = "Regenerate src/amei/<package>/ from the pinned Crop2ML packages (PyCrop2ML runs in its own pixi env)" }
 check-format2-schema = { cmd = "pixi exec --spec 'python>=3.11' --spec jsonschema python tools/check_format2_schema.py", description = "Check docs/format2/monica-format2.schema.json (monica-run schema) and the example documents against it" }
-check-components = { cmd = "python tools/component_check.py check", description = "Check the crop components' declared inputs (CONVENTIONS.md 9b): unused fields, previous-day values, order, sources" }
-gen-components-doc = { cmd = "python tools/component_check.py doc -o docs/components.md", description = "Regenerate docs/components.md (the crop components' graph, states and inputs) from the code" }
+check-components = { cmd = "python tools/component_check.py check", description = "Check the crop and soil components' declared inputs (CONVENTIONS.md 9b): unused fields, previous-day values, order, sources" }
+gen-components-doc = { cmd = "python tools/component_check.py doc -o docs/components.md", description = "Regenerate docs/components.md (the crop and soil components' graph, states and inputs) from the code" }
 suites = { cmd = "python tests/run.py", description = "Run the test suites (tests/suites.toml) with a monica-run: -- --monica build/monica-run --out DIR" }
 compare = { cmd = "python tests/compare.py", description = "Compare two test result directories: -- DIR_A DIR_B" }
 deviation = { cmd = "python tests/deviation.py", description = "How much two test result directories differ, per harvest and per run total: -- DIR_A DIR_B" }

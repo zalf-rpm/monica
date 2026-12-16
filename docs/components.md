@@ -693,3 +693,113 @@ State `Crop_Management`:
 | `residue_cut_biomass` | `f64` | kgDM ha-1 |
 | `sum_residue_cut_biomass` | `f64` | kgDM ha-1 |
 
+# The soil components
+
+Split from `soil_moisture.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); their states are embedded in `Soil_Moisture` with `using`. What they read from the crop is `Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).
+
+## Water_Balance
+
+`src/monica/core/soil_moisture.odin`
+
+State `Soil_Water_Balance`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `net_precipitation` | `f64` | mm |
+| `infiltration` | `f64` | mm |
+| `surface_runoff` | `f64` | mm |
+| `sum_surface_runoff` | `f64` | mm |
+| `percolation_rate` | `[dynamic]f64` | mm d-1 |
+| `gravitational_water` | `[dynamic]f64` | mm |
+| `water_flux_below` | `f64` | mm |
+| `moisture_below` | `f64` | m3 m-3 |
+| `field_capacity_below` | `f64` | m3 m-3 |
+| `pore_volume_below` | `f64` | m3 m-3 |
+| `lambda_below` | `f64` | 1 |
+| `groundwater_table_layer` | `int` | layer# |
+| `groundwater_added` | `f64` | mm |
+| `capillary_water` | `[dynamic]f64` | mm |
+| `capillary_water70` | `[dynamic]f64` | mm |
+| `capillary_rise_added` | `f64` | mm |
+| `minimum_moisture_added` | `f64` | mm |
+| `available_water` | `[dynamic]f64` | mm |
+| `soil_moisture_deficit` | `f64` | m3 m-3 |
+| `heat_conductivity` | `[dynamic]f64` | J m-1 d-1 |
+| `total_water_removal` | `f64` | m3 |
+
+Input `Soil_Moisture_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `crop` | `Crop_To_Soil` |  | crop |  |  |
+| `groundwater_depth` | `f64` | m | site |  |  |
+| `precipitation` | `f64` | mm | weather |  |  |
+| `max_air_temperature` | `f64` | °C | weather |  |  |
+| `min_air_temperature` | `f64` | °C | weather |  |  |
+| `mean_air_temperature` | `f64` | °C | weather |  |  |
+| `relative_humidity` | `f64` | 0-1 | weather |  |  |
+| `wind_speed` | `f64` | m s-1 | weather |  |  |
+| `wind_speed_height` | `f64` | m | site |  |  |
+| `global_radiation` | `f64` | MJ m-2 | weather |  |  |
+| `sunshine_hours` | `f64` | h | weather |  |  |
+| `julian_day` | `int` |  | weather |  |  |
+| `external_et0` | `f64` | mm | weather |  |  |
+| `irrigation` | `f64` | mm | irrigation |  |  |
+| `dual_kc_method` | `bool` |  | simulation parameters |  |  |
+
+## Evapotranspiration
+
+`src/monica/core/soil_evapotranspiration.odin`
+
+State `Soil_Evapotranspiration`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `evaporated_from_surface` | `f64` | mm |
+| `actual_evaporation` | `f64` | mm |
+| `actual_evapotranspiration` | `f64` | mm |
+| `actual_transpiration` | `f64` | mm |
+| `evaporation` | `[dynamic]f64` | mm |
+| `evapotranspiration` | `[dynamic]f64` | mm |
+| `transpiration` | `[dynamic]f64` | mm |
+| `residual_evapotranspiration` | `[dynamic]f64` | mm |
+| `reference_evapotranspiration` | `f64` | mm |
+| `net_radiation` | `f64` | MJ m-2 |
+| `kc_factor` | `f64` | 1 |
+| `ke` | `f64` | 1 |
+| `soil_coverage` | `f64` | 0-1 |
+| `interception` | `f64` | mm |
+| `xsa_critical_soil_moisture` | `f64` | 0-1 |
+| `last_wetting_was_rain` | `bool` |  |
+| `irrigation_wetted_fraction` | `f64` | 0-1 |
+| `irrigation_is_drip` | `bool` |  |
+| `took_from_layers` | `bool` |  |
+
+Input `Evapotranspiration_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `max_air_temperature` | `f64` | °C | weather |  |  |
+| `min_air_temperature` | `f64` | °C | weather |  |  |
+| `mean_air_temperature` | `f64` | °C | weather |  |  |
+| `relative_humidity` | `f64` | 0-1 | weather |  |  |
+| `wind_speed` | `f64` | m s-1 | weather |  |  |
+| `wind_speed_height` | `f64` | m | site |  |  |
+| `global_radiation` | `f64` | MJ m-2 | weather |  |  |
+| `sunshine_hours` | `f64` | h | weather |  |  |
+| `precipitation` | `f64` | mm | weather |  |  |
+| `julian_day` | `int` |  | weather |  |  |
+| `external_et0` | `f64` | mm | weather |  |  |
+| `irrigation` | `f64` | mm | irrigation |  |  |
+| `dual_kc_method` | `bool` |  | simulation parameters |  |  |
+| `developmental_stage` | `int` |  | crop |  |  |
+| `crop` | `Crop_To_Soil` |  | crop |  |  |
+| `snow_depth` | `f64` | mm | snow |  |  |
+| `surface_water_storage` | `f64` | mm | soil |  |  |
+| `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
+| `layer_thickness` | `f64` | m | soil |  |  |
+| `latitude` | `f64` | ° | site |  |  |
+| `elevation` | `f64` | m | site |  |  |
+| `reference_albedo` | `f64` | 0-1 | crop module parameters |  |  |
+| `latent_heat_of_vaporization` | `f64` | MJ kg-1 | crop module parameters |  |  |
+
