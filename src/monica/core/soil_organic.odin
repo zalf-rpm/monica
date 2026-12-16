@@ -77,6 +77,11 @@ Soil_Decomposition :: struct {
 	organic_carbon_per_volume_high_cn:       [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	inert_organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	inert_organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	// today's N exchange with the mineral pools per layer (in place: applied
+	// by soil_decomposition_apply)
+	mineralization:                          [dynamic]f64 `unit:"kgN m-3 d-1"`, // -> NH4
+	immobilization_nh4:                      [dynamic]f64 `unit:"kgN m-3 d-1"`, // NH4 ->
+	immobilization_no3:                      [dynamic]f64 `unit:"kgN m-3 d-1"`, // NO3 ->
 	net_n_mineralization_rate:               [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
 	net_n_mineralization:                    f64 `unit:"kgN m-2" unit_guess:"high"`,
 	sum_net_n_mineralization:                f64 `unit:"kgN m-2" unit_guess:"high"`,
@@ -121,6 +126,9 @@ make_soil_organic :: proc(
 	resize(&so.inert_organic_carbon_per_volume, nools)
 	resize(&so.inert_organic_carbon_per_volume_high_cn, nools)
 	resize(&so.net_n_mineralization_rate, nools)
+	resize(&so.mineralization, nools)
+	resize(&so.immobilization_nh4, nools)
+	resize(&so.immobilization_no3, nools)
 	resize(&so.smb_co2_evolution_rate, nools)
 	resize(&so.smb_fast_delta, nools)
 	resize(&so.smb_slow_delta, nools)
@@ -235,10 +243,11 @@ work_arrays :: proc(so: ^Soil_Organic, $count: int, n: int) -> (arrays: [count][
 // variables here too, never touching `so.aom_fast_delta_sum`/
 // `so.aom_slow_delta_sum`.
 //
-// `rates` non-nil (use_mineral_n_as_rates): records net mineralisation and the
-// immobilisation from NH4 and NO3 as demands instead of changing the pools.
-// The C pools' deltas are the same either way.
-soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
+// The net mineralisation and the immobilisation from NH4 and NO3 go to
+// so.mineralization/immobilization_nh4/_no3; soil_organic_n_processes applies
+// them (soil_decomposition_apply) or takes them as the demands
+// (use_mineral_n_as_rates). Changes the organic pools it owns directly.
+soil_organic_mit :: proc(so: ^Soil_Organic) {
 	sc := so.soil_column
 	params := &so.mod_params
 
@@ -453,6 +462,9 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 
 		cn_ratio_som_slow := layi.cn_ratio
 		cn_ratio_som_fast := cn_ratio_som_slow
+		so.mineralization[i] = 0.0
+		so.immobilization_nh4[i] = 0.0
+		so.immobilization_no3[i] = 0.0
 
 		if n_balance[i] < 0.0 {
 			if libc.fabs(n_balance[i]) >=
@@ -536,37 +548,20 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 
 				// Update of Soil NH4 after recalculated N balance
 				// NOTE(c++-quirk): adds |n_balance| even if the recalculated
-				// balance is still negative (immobilisation). Kept in both
-				// paths, so the rate/state change stays separate from it.
-				if rates != nil {
-					rates.mineralization[i] = libc.fabs(n_balance[i])
-				} else {
-					layi.nh4 += libc.fabs(n_balance[i])
-				}
+				// balance is still negative (immobilisation).
+				so.mineralization[i] = libc.fabs(n_balance[i])
 			} else {
 				// Bedarf kann durch Ammonium-Pool nicht gedeckt werden --> Nitrat wird verwendet
 				if libc.fabs(n_balance[i]) >= (layi.nh4 * immobilisation_rate_coeff_nh4) {
-					if rates != nil {
-						rates.immobilization_no3[i] =
-							libc.fabs(n_balance[i]) -
-							(layi.nh4 * immobilisation_rate_coeff_nh4)
-						rates.immobilization_nh4[i] = layi.nh4 * immobilisation_rate_coeff_nh4
-					} else {
-						layi.no3 -=
-							libc.fabs(n_balance[i]) -
-							(layi.nh4 * immobilisation_rate_coeff_nh4)
-						layi.nh4 -= layi.nh4 * immobilisation_rate_coeff_nh4
-					}
-				} else if rates != nil {
-					rates.immobilization_nh4[i] = libc.fabs(n_balance[i])
+					so.immobilization_no3[i] =
+						libc.fabs(n_balance[i]) - (layi.nh4 * immobilisation_rate_coeff_nh4)
+					so.immobilization_nh4[i] = layi.nh4 * immobilisation_rate_coeff_nh4
 				} else {
-					layi.nh4 -= libc.fabs(n_balance[i])
+					so.immobilization_nh4[i] = libc.fabs(n_balance[i])
 				}
 			}
-		} else if rates != nil {
-			rates.mineralization[i] = libc.fabs(n_balance[i])
 		} else {
-			layi.nh4 += libc.fabs(n_balance[i])
+			so.mineralization[i] = libc.fabs(n_balance[i])
 		}
 
 		lay0 := &sc.layers[0]
@@ -968,7 +963,16 @@ soil_organic_n_processes :: proc(
 		}
 	}
 
-	soil_organic_mit(so, rates)
+	soil_organic_mit(so)
+	if rates == nil {
+		soil_decomposition_apply(layers, nools, &so.decomposition)
+	} else {
+		for i in 0 ..< nools {
+			rates.mineralization[i] = so.mineralization[i]
+			rates.immobilization_nh4[i] = so.immobilization_nh4[i]
+			rates.immobilization_no3[i] = so.immobilization_no3[i]
+		}
+	}
 
 	volatilisation_manure(
 		&so.volatilisation,
@@ -1021,6 +1025,22 @@ soil_organic_n_processes :: proc(
 		}
 	}
 	soil_denitrification_totals(layers, nools, &so.denitrification)
+}
+
+// The layers' NH4 and NO3 after the decomposition's mineralisation or
+// immobilisation (in place, without use_mineral_n_as_rates). A layer either
+// mineralises or immobilises (then at least one immobilisation is > 0), with
+// the C++'s operations in its order.
+soil_decomposition_apply :: proc(layers: []Soil_Layer, nools: int, d: ^Soil_Decomposition) {
+	for i in 0 ..< nools {
+		layi := &layers[i]
+		if d.immobilization_nh4[i] == 0 && d.immobilization_no3[i] == 0 {
+			layi.nh4 += d.mineralization[i]
+		} else {
+			layi.no3 -= d.immobilization_no3[i]
+			layi.nh4 -= d.immobilization_nh4[i]
+		}
+	}
 }
 
 // The days since the application of the top layer's AOM pools (C++: at the

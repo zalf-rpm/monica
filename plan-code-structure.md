@@ -114,7 +114,9 @@ Crop components now, the soil components after A and B.
    NH3 volatilisations followed (`Urea_In`, `Volatilisation_In`,
    `Manure_Volatilisation_In`); identical in the same variants, also with
    urea fertiliser. The decomposition (MIT) stays `soil_organic_mit(so)`: it
-   changes the pools soil organic owns.
+   changes the pools soil organic owns; its NH4/NO3 change (mineralisation,
+   immobilisation) goes into its state and `soil_decomposition_apply`
+   applies it, like the others.
 3. `soil_organic_add_organic_matter` (about 220 lines) to the management /
    residue side (`architecture.md` section 7). - done:
    `organic_matter.odin`, `add_organic_matter` on the soil column and the
