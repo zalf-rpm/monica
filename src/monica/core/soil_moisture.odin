@@ -20,7 +20,6 @@
 // deviation to make there.
 package core
 
-import tl "../../support/tools"
 import p "../params"
 import "../soil"
 import libc "core:c/libc"

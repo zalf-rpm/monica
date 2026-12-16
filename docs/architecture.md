@@ -608,7 +608,9 @@ the swappable-module idea, written as `if`s. What's missing are declared
 inputs and outputs: every procedure takes `^Soil_Organic` and reads and writes
 the soil layers directly. The N transformations are the obvious first
 candidates for real components; `soil_organic_add_organic_matter` (212 lines)
-belongs with the management/residue side.
+belongs with the management/residue side. (Done 2026-12-16: nitrification,
+denitrification and N2O in `soil_nitrogen.odin` with declared inputs, the
+variant chosen once; adding organic matter in `organic_matter.odin`.)
 
 **`monica_model.odin` (961 lines).** Mostly orchestration, which is its job.
 Two parts don't belong: harvest and incorporation of the crop

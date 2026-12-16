@@ -113,7 +113,10 @@ Crop components now, the soil components after A and B.
    STICS nit/denit/N2O, the rates mode and both. Urea, volatilisation and
    the decomposition (MIT) still take `^Soil_Organic`.
 3. `soil_organic_add_organic_matter` (about 220 lines) to the management /
-   residue side (`architecture.md` section 7).
+   residue side (`architecture.md` section 7). - done:
+   `organic_matter.odin`, `add_organic_matter` on the soil column and the
+   day's additions (`Soil_Organic_Additions`, embedded in Soil_Organic);
+   `soil_organic_add_organic_matter(_amount)` stay as the callers' entry.
 4. Optional: `Soil_Layer`'s fields grouped by owner (water, temperature,
    mineral N, organic pools, texture and hydraulics); `field_deps.py writers`
    shows a component writing into a group it doesn't own.
