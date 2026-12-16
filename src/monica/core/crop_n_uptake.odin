@@ -45,7 +45,7 @@ N_Uptake_In :: struct {
 	tortuosity:                              f64 `unit:"1" src:"crop module parameters"`,
 	minimum_available_n:                     f64 `unit:"kgN m-2" src:"crop module parameters"`,
 	minimum_n_concentration_root:            f64 `unit:"kgN kgDM-1" src:"crop module parameters"`,
-	max_crop_n_demand:                       f64 `unit:"kgN ha-1" src:"crop module parameters"`,
+	max_crop_n_demand:                       f64 `unit:"kgN ha-1 d-1" src:"crop module parameters"`,
 }
 
 // Fills N_Uptake_In from the crop and its soil column (crop_module_step and

@@ -268,7 +268,9 @@ See `docs/crop2ml-modules.md`.
     §7);
   - mass-balance checks per component (water, N, C): done 2026-12-16,
     `pixi run check-balances` in CI (`docs/mass-balances.md`);
-  - unit types (`distinct f64`) at component boundaries.
+  - unit types at component boundaries: instead of `distinct f64`, the
+    `unit` check of `component_check.py` (done 2026-12-16, crop components;
+    the soil components after their split).
 
 ## 9. Ours: release, housekeeping
 

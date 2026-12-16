@@ -48,7 +48,7 @@ Growth_In :: struct {
 	no_of_organs:            int `unit:"" src:"crop parameters"`,
 	storage_organ:           int `unit:"" src:"crop parameters"`, // the organ index
 	time_step:               f64 `unit:"d"`,
-	max_crop_n_demand:       f64 `unit:"kgN ha-1" src:"crop module parameters"`, // per day
+	max_crop_n_demand:       f64 `unit:"kgN ha-1 d-1" src:"crop module parameters"`,
 }
 
 // Fills Growth_In from the crop (crop_module_step and the test drivers).

@@ -210,9 +210,11 @@ and does the documented hand-overs: the carry-over, the water-stress clamp, the 
 - **H1** `tools/component_check.py check` (`pixi run check-components`): input fields a
   component never reads, previous-day inputs that are neither the carry-over nor state not yet
   written that day, same-day inputs filled before their source runs, fields filled from another
-  component than their `src`. Its first findings were fixed: `storage_organ` is a species
+  component than their `src`, and (since 2026-12-16, `plan-code-structure.md` D) fields filled
+  from a field with another `unit` tag - instead of `distinct f64` unit types, which would need
+  casts in every formula. Its first findings were fixed: `storage_organ` is a species
   constant, not growth state; the critical oxygen content at yesterday's stage and growth's
-  in/out N content are previous-day values.
+  in/out N content are previous-day values; `max_crop_n_demand` is per day (`kgN ha-1 d-1`).
 - **H2/H3** `component_check.py graph` (components only, `--all` with weather, soil, site and
   parameters) and `doc` -> `docs/components.md` (`pixi run gen-components-doc`; `doc --check`
   tells whether it is up to date): the graph, each component's state with units, its inputs with

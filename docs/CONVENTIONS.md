@@ -401,8 +401,10 @@ canopy_growth :: proc(c: ^Crop_Canopy, ps: ^p.Crop_Parameters, input: Canopy_Gro
   units and the vocabulary; add each new `*_In` there.
 - **Checks and the generated reference.** `pixi run check-components` (`tools/component_check.py`)
   reports input fields nobody reads, previous-day inputs that aren't the carry-over (or state not
-  yet written that day, read in place), same-day inputs filled before their source runs, and
-  fields filled from another component than their `src`. `pixi run gen-components-doc`
+  yet written that day, read in place), same-day inputs filled before their source runs,
+  fields filled from another component than their `src`, and fields filled from a field with
+  another `unit` (a unit without a label fits the labelled one, as in `src/support/units`:
+  `kg m-2` fits `kgN m-2`; computed values aren't compared). `pixi run gen-components-doc`
   regenerates [`components.md`](components.md) - the component graph, each component's state and inputs - from the
   code; regenerate it with every change of a component's state or inputs.
 - **Bit-identical moves.** When a procedure becomes a component, its body moves verbatim -

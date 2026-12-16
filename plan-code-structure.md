@@ -57,7 +57,11 @@ every balance closes to rounding.
    tolerances found in 1 and the known exceptions documented. A CI job builds
    with it and runs the suites.
 
-## D. Unit check (before 4.0)
+## D. Unit check (before 4.0) - done 2026-12-16
+
+Done as below for the crop components: 122 fills compared (38 are computed
+values, not compared); one finding, `max_crop_n_demand` is per day in the
+`_In` structs too (a tag, no result changed).
 
 Not `distinct f64`: such a type doesn't mix with `f64` in Odin, so every
 formula touching a boundary value would need casts - against the literal

@@ -11,6 +11,8 @@ A text scan of src/monica/core/crop_*.odin, not a parser - like field_deps.py.
       - order:  in crop_module_step, a same-day input from a component that the
                 step hasn't written yet when the input is filled
       - src:    a field filled from another component's state than its src says
+      - unit:   a field filled from a field with another unit tag (kg fits kgN,
+                as in src/support/units; computed values aren't compared)
 
   component_check.py graph [--all]
       the component graph (mermaid) from the src/lag tags: solid arrows for
@@ -137,6 +139,104 @@ class Model:
         return {f[0] for f in self.inputs.get(in_name, []) if f[2].get("lag")}
 
 
+PARAMS = os.path.join(CORE, "..", "params")
+USING = re.compile(r"^\tusing (\w+):\s+(\w+),")
+# units that are the same thing written differently
+DIMENSIONLESS = {"1", "0-1"}
+
+
+class Types:
+    """The structs of core/ and params/ for resolving a field path like
+    cm.soil_column.layers[i].moisture to its last field's unit tag."""
+
+    def __init__(self):
+        self.fields = {}  # struct -> {field: (type, tags)}
+        self.usings = {}  # struct -> [embedded struct types]
+        self.procs_src = ""
+        for path in sorted(glob.glob(os.path.join(CORE, "*.odin")) + glob.glob(os.path.join(PARAMS, "*.odin"))):
+            src = read(path)
+            self.procs_src += src
+            for m in re.finditer(r"^(\w+) :: struct \{\n(.*?)\n\}", src, re.M | re.S):
+                fs, us = {}, []
+                for line in m.group(2).split("\n"):
+                    u = USING.match(line)
+                    if u:
+                        us.append(u.group(2))
+                        fs[u.group(1)] = (u.group(2), {})
+                        continue
+                    f = FIELD.match(line)
+                    if f and not line.strip().startswith("//"):
+                        fs[f.group(1)] = (f.group(2), dict(TAG.findall(f.group(3) or "")))
+                self.fields[m.group(1)] = fs
+                self.usings[m.group(1)] = us
+
+    def field(self, struct, name):
+        """(type, tags) of struct.name, looking through `using` embeds"""
+        fs = self.fields.get(struct, {})
+        if name in fs:
+            return fs[name]
+        for u in self.usings.get(struct, []):
+            r = self.field(u, name)
+            if r:
+                return r
+        return None
+
+    @staticmethod
+    def base(t):
+        """^T, [dynamic]T, []T, [N]T, Maybe(T) -> T"""
+        t = t.strip()
+        while True:
+            m = re.fullmatch(r"\^(.+)|\[[^\]]*\](.+)|Maybe\((.+)\)", t)
+            if not m:
+                return re.sub(r"^\w+\.", "", t)  # p.Site_Parameters -> Site_Parameters
+            t = next(g for g in m.groups() if g)
+
+    def root_type(self, sig, body, name, depth=0):
+        """the struct type of a procedure's parameter or local `name`"""
+        m = re.search(rf"\b{name}\s*:\s*([\^\w\[\].]+)", sig)
+        if m:
+            return self.base(m.group(1))
+        m = re.search(rf"^\t+{name}\s*:=\s*&?(.+)$", body, re.M)
+        if m and depth < 3:
+            expr = m.group(1).strip()
+            c = re.fullmatch(r"(\w+)\(.*\)", expr)
+            if c:  # a call: its declared result type
+                p = re.search(rf"^{c.group(1)} :: proc\(.*?\)\s*->\s*([\^\w]+)", self.procs_src, re.M | re.S)
+                return self.base(p.group(1)) if p else None
+            r = self.resolve(sig, body, expr, depth + 1)
+            return self.base(r[0]) if r else None
+        return None
+
+    def resolve(self, sig, body, expr, depth=0):
+        """(type, tags) of a field path expression; None if it isn't one"""
+        parts = re.sub(r"\[[^\]]*\]", "", expr.strip()).split(".")
+        if len(parts) < 2 or not all(re.fullmatch(r"\w+", p) for p in parts):
+            return None
+        t = self.root_type(sig, body, parts[0], depth)
+        r = None
+        for p in parts[1:]:
+            if t is None:
+                return None
+            r = self.field(t, p)
+            if r is None:
+                return None
+            t = self.base(r[0])
+        return r
+
+
+MASS_LABEL = re.compile(r"\b(k?g|t|mg)(N|C|DM|FM|CO2|NO3|NH4|O3)\b")
+
+
+def same_unit(a, b):
+    """as src/support/units: a mass without a label (kg) fits one with (kgN)"""
+    a, b = (re.sub(r"\b(k?g|t|mg) (N|C|DM|FM)\b", r"\1\2", u) for u in (a, b))  # "kg N" -> "kgN"
+    if a == b or (a in DIMENSIONLESS and b in DIMENSIONLESS):
+        return True
+    if MASS_LABEL.search(a) and MASS_LABEL.search(b):
+        return False  # both labelled, differently
+    return MASS_LABEL.sub(r"\1", a) == MASS_LABEL.sub(r"\1", b)
+
+
 def derived_from_lag(body, expr, lag_inputs):
     """expr is prev.x, input.<lag field>, or a local defined from one of those."""
     expr = expr.strip()
@@ -153,29 +253,31 @@ def derived_from_lag(body, expr, lag_inputs):
 
 
 def fills(model):
-    """every place an *_In is filled: (proc, line no in body, In name, {field: expr})"""
+    """every place an *_In is filled: (proc, line no in body, In name, {field: expr},
+    {field: the proc whose parameters and locals expr is in})"""
     out = []
     for pname, (sig, body, _) in model.procs.items():
         if pname in model.helpers:
             continue
         for in_name in model.inputs:
             for m in re.finditer(rf"\b{in_name}\s*\{{", body):
-                _, k = call_args(body, m.end() - 1)
-                lit = body[m.end():k - 1]
-                out.append((pname, body.count("\n", 0, m.start()), in_name,
-                            dict(re.findall(r"^\s*(\w+)\s*=\s*(.+?),?\s*$", lit, re.M))))
+                items, _ = call_args(body, m.end() - 1)
+                fieldmap = dict(re.fullmatch(r"(\w+)\s*=\s*(.+)", it, re.S).groups() for it in items if re.fullmatch(r"(\w+)\s*=\s*(.+)", it, re.S))
+                out.append((pname, body.count("\n", 0, m.start()), in_name, fieldmap, {f: pname for f in fieldmap}))
         for hname, (in_name, params, mapping) in model.helpers.items():
             for m in re.finditer(rf"(?<![\w.]){hname}\(", body):
                 args, _ = call_args(body, m.end() - 1)
-                fieldmap = {}
+                fieldmap, where = {}, {}
                 for f, expr in mapping.items():
                     expr = expr.strip()
                     if expr in params:
                         idx = params.index(expr)
                         fieldmap[f] = args[idx] if idx < len(args) else expr
+                        where[f] = pname
                     else:
                         fieldmap[f] = expr
-                out.append((pname, body.count("\n", 0, m.start()), in_name, fieldmap))
+                        where[f] = hname
+                out.append((pname, body.count("\n", 0, m.start()), in_name, fieldmap, where))
     return out
 
 
@@ -192,6 +294,8 @@ def written_before(model, step_lines, line, comp):
 
 def cmd_check(model):
     findings = []
+    types = Types()
+    units_compared = 0
     # unused
     for in_name, fields in model.inputs.items():
         bodies = [b for (sig, b, _) in model.procs.values() if re.search(rf"\binput:\s*{in_name}\b", sig)]
@@ -204,7 +308,7 @@ def cmd_check(model):
                 findings.append(f"unused: {in_name}.{f[0]}")
     step_sig, step_body, _ = model.procs["crop_module_step"]
     step_lines = step_body.split("\n")
-    for pname, line, in_name, fieldmap in fills(model):
+    for pname, line, in_name, fieldmap, where in fills(model):
         sig, body, _ = model.procs[pname]
         enclosing_in = re.search(r"\binput:\s*(\w+_In)\b", sig)
         lag_inputs = model.lag_fields(enclosing_in.group(1)) if enclosing_in else set()
@@ -214,6 +318,13 @@ def cmd_check(model):
                 continue
             tags = fields[fname][2]
             src = tags.get("src", "")
+            # unit: filled from a field with another unit
+            wsig, wbody, _ = model.procs[where.get(fname, pname)]
+            r = types.resolve(wsig, wbody, expr) if tags.get("unit") else None
+            if r and r[1].get("unit"):
+                units_compared += 1
+                if not same_unit(tags["unit"], r[1]["unit"]):
+                    findings.append(f"unit: {in_name}.{fname} [{tags['unit']}] = {expr} [{r[1]['unit']}] in {pname}")
             m = re.fullmatch(r"(?:cm\.)?(\w+)(?:\[.*\])?(?:\[:\])?", expr)
             state_field = m.group(1) if m and expr.startswith("cm.") else None
             # lag: from the carry-over, or read in place from state the step
@@ -237,7 +348,7 @@ def cmd_check(model):
                                     f"yesterday's value without a lag tag?")
     for f in findings:
         print(f)
-    print(f"{len(model.inputs)} inputs checked, {len(findings)} findings")
+    print(f"{len(model.inputs)} inputs checked ({units_compared} units compared), {len(findings)} findings")
     return 1 if findings else 0
 
 

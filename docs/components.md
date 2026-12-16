@@ -483,7 +483,7 @@ Input `Growth_In`:
 | `no_of_organs` | `int` |  | crop parameters |  |  |
 | `storage_organ` | `int` |  | crop parameters |  | the organ index |
 | `time_step` | `f64` | d |  |  |  |
-| `max_crop_n_demand` | `f64` | kgN ha-1 | crop module parameters |  | per day |
+| `max_crop_n_demand` | `f64` | kgN ha-1 d-1 | crop module parameters |  |  |
 
 Input `Growth_N_Limit_In`:
 
@@ -655,7 +655,7 @@ Input `N_Uptake_In`:
 | `tortuosity` | `f64` | 1 | crop module parameters |  |  |
 | `minimum_available_n` | `f64` | kgN m-2 | crop module parameters |  |  |
 | `minimum_n_concentration_root` | `f64` | kgN kgDM-1 | crop module parameters |  |  |
-| `max_crop_n_demand` | `f64` | kgN ha-1 | crop module parameters |  |  |
+| `max_crop_n_demand` | `f64` | kgN ha-1 d-1 | crop module parameters |  |  |
 
 ## Carbon
 
