@@ -874,9 +874,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 			sunshine_hours = sunhours,
 			julian_day = int(julday),
 			external_et0 = et0,
-			// NOTE(deviation): 0 - the C++ passes monica.dailySumIrrigationWater
-			// (open-issues.md)
-			irrigation = 0.0,
+			irrigation = model.daily_sum_irrigation_water,
 			dual_kc_method = model.sim_params.dual_kc_method,
 		},
 	)
