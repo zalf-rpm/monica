@@ -117,9 +117,12 @@ Crop components now, the soil components after A and B.
    `organic_matter.odin`, `add_organic_matter` on the soil column and the
    day's additions (`Soil_Organic_Additions`, embedded in Soil_Organic);
    `soil_organic_add_organic_matter(_amount)` stay as the callers' entry.
-4. Optional: `Soil_Layer`'s fields grouped by owner (water, temperature,
+4. (done) `Soil_Layer`'s fields grouped by owner (water, temperature,
    mineral N, organic pools, texture and hydraulics); `field_deps.py writers`
-   shows a component writing into a group it doesn't own.
+   shows a component writing into a group it doesn't own. `Soil_Layer` embeds
+   `Soil_Layer_Properties`, `Soil_Layer_Water`, `Soil_Layer_Mineral_N` and
+   `Soil_Layer_Organic` with `using` (temperature stays a single field);
+   field access, struct literals and the output paths are unchanged.
 
 ## Order
 

@@ -55,19 +55,21 @@ make_aom_properties :: proc() -> Aom_Properties {
 
 // C++: struct monica::SoilLayer (formerly composed via `Soil::SoilParameters
 // sps;`, flattened directly - see the C++ comment at soilcolumn.h:139)
+// The fields are grouped by the component that writes them during the day
+// (plan B4); `using` keeps `layer.nh4` etc. and the output paths unchanged.
+// Tillage (apply_tillage) mixes the top layers' pools, moisture and temperature.
 Soil_Layer :: struct {
+	using properties: Soil_Layer_Properties,
+	using water:      Soil_Layer_Water,
+	temperature:      f64 `unit:"°C"`, // soil temperature
+	using mineral_n:  Soil_Layer_Mineral_N,
+	using organic:    Soil_Layer_Organic,
+}
+
+// Texture and hydraulics, set up from the soil profile and constant
+// during the run.
+Soil_Layer_Properties :: struct {
 	thickness:               f64 `unit:"m"`,
-	water_flux:              f64 `unit:"mm"`, // water flux at the upper boundary [l m-2]
-	aom_pool:                [dynamic]Aom_Properties,
-	som_slow:                f64 `unit:"kgC m-3"`,
-	som_fast:                f64 `unit:"kgC m-3"`,
-	smb_slow:                f64 `unit:"kgC m-3"`,
-	smb_fast:                f64 `unit:"kgC m-3"`,
-	urea:                    f64 `unit:"kgN m-3"`,
-	nh4:                     f64 `unit:"kgN m-3"`,
-	no2:                     f64 `unit:"kgN m-3"`,
-	no3:                     f64 `unit:"kgN m-3"`,
-	frozen:                  bool,
 	sand:                    f64 `unit:"kg kg-1"`,
 	clay:                    f64 `unit:"kg kg-1"`,
 	ph:                      f64 `unit:"1"`,
@@ -80,12 +82,36 @@ Soil_Layer :: struct {
 	cn_ratio:                f64 `unit:"1" unit_guess:"high"`,
 	// Raw/override values; -1 means "unset" and the resolved value has to be
 	// computed via the corresponding soil_xyz() proc below.
-	raw_density:    f64 `unit:"kg m-3"`,
-	bulk_density:   f64 `unit:"kg m-3"`,
+	raw_density:             f64 `unit:"kg m-3"`,
+	bulk_density:            f64 `unit:"kg m-3"`,
+	organic_matter:          f64 `unit:"kg kg-1"`,
+}
+
+// The water balance (soil_moisture.odin; frozen: the frost component).
+Soil_Layer_Water :: struct {
+	moisture:   f64 `unit:"m3 m-3"`,
+	water_flux: f64 `unit:"mm"`, // water flux at the upper boundary [l m-2]
+	frozen:     bool,
+}
+
+// Mineral N, changed through the mineral N owner (soil_mineral_n.odin), by
+// transport and by fertilisation.
+Soil_Layer_Mineral_N :: struct {
+	urea: f64 `unit:"kgN m-3"`,
+	nh4:  f64 `unit:"kgN m-3"`,
+	no2:  f64 `unit:"kgN m-3"`,
+	no3:  f64 `unit:"kgN m-3"`,
+}
+
+// The organic pools (soil_organic.odin, organic_matter.odin); organic_carbon
+// is the soil profile's value at the start and the pools' sum later.
+Soil_Layer_Organic :: struct {
+	aom_pool:       [dynamic]Aom_Properties,
+	som_slow:       f64 `unit:"kgC m-3"`,
+	som_fast:       f64 `unit:"kgC m-3"`,
+	smb_slow:       f64 `unit:"kgC m-3"`,
+	smb_fast:       f64 `unit:"kgC m-3"`,
 	organic_carbon: f64 `unit:"kg kg-1"`,
-	organic_matter: f64 `unit:"kg kg-1"`,
-	moisture:       f64 `unit:"m3 m-3"`,
-	temperature:    f64 `unit:"°C"`,
 }
 
 // C++ in-class initialisers

@@ -539,7 +539,7 @@ with the crop (section 4, couplings 6 and 7). After that, soil moisture is
 the water balance only.
 
 **`soil_column.odin` (747 lines): shared state plus management.** It holds
-`Soil_Layer` (31 fields), the soil state all components share, and the
+`Soil_Layer`, the soil state all components share, and the
 management actions on it: automatic irrigation, tillage, N-min and N-demand
 fertilising, delayed fertiliser, top dressing. Two steps:
 
@@ -582,10 +582,11 @@ correctly so. The rule that fits both:
   derived values consistent - tillage, which mixes layers and writes nearly
   everything, is the extreme case.
 
-Grouping the layer's fields by owner (water, temperature, mineral N, organic
-pools, texture and hydraulic properties) would show this in the type, like
-the `using` grouping of section 6, and `field_deps.py writers` then shows
-directly when a component writes into a group it doesn't own.
+The layer's fields are grouped by owner (`Soil_Layer_Properties`,
+`Soil_Layer_Water`, `temperature`, `Soil_Layer_Mineral_N`,
+`Soil_Layer_Organic`, embedded with `using` like the groups of section 6), so
+the type shows the owners, and `field_deps.py writers` shows when a
+component writes into a group it doesn't own.
 
 One caution, because of bit-identity: today the processes change NO3 *in
 sequence* - nitrification sees what decomposition left, denitrification what
