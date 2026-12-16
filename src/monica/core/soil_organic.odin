@@ -20,8 +20,8 @@ import libc "core:c/libc"
 // `so.decomposer_respiration` still works, output paths
 // (`soil_organic.<field>`) too (reflectpath looks through `using`).
 Soil_Organic :: struct {
-	// Per-layer work arrays of one step's procedures (urea, MIT,
-	// nitrification, denitrification), handed out zeroed by work_arrays - as
+	// Per-layer work arrays of the decomposition (soil_organic_mit),
+	// handed out zeroed by work_arrays - as
 	// the C++'s local vectors, without an allocation per day (docs/performance.md O3).
 	scratch:                 [dynamic]f64,
 	soil_column:             ^Soil_Column,
@@ -41,6 +41,7 @@ Soil_Organic :: struct {
 	produce_n2o:             N2O_Proc,
 	// the processes, each a group of fields
 	using additions:         Soil_Organic_Additions,
+	using urea:              Soil_Urea,
 	using decomposition:     Soil_Decomposition,
 	using volatilisation:    Soil_Volatilisation,
 	using nitrification:     Soil_Nitrification,
@@ -81,13 +82,6 @@ Soil_Decomposition :: struct {
 	sum_net_n_mineralization:                f64 `unit:"kgN m-2" unit_guess:"high"`,
 }
 
-// The NH3 volatilisation (soil_organic_urea, soil_organic_volatilisation)
-Soil_Volatilisation :: struct {
-	nh3_volatilized:       f64 `unit:"kgN m-2" unit_guess:"high"`,
-	total_nh3_volatilized: f64 `unit:"kgN m-2" unit_guess:"high"`,
-	sum_nh3_volatilized:   f64 `unit:"kgN m-2" unit_guess:"high"`,
-}
-
 // NEP and NEE (soil_organic_finish)
 Soil_Ecosystem :: struct {
 	net_ecosystem_production: f64 `unit:"kgC ha-1"`,
@@ -113,6 +107,7 @@ make_soil_organic :: proc(
 
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers
+	resize(&so.hydrolysis, nools)
 	resize(&so.actual_ammonia_oxidation_rate, nools)
 	resize(&so.actual_nitrification_rate, nools)
 	resize(&so.actual_denitrification_rate, nools)
@@ -226,153 +221,6 @@ work_arrays :: proc(so: ^Soil_Organic, $count: int, n: int) -> (arrays: [count][
 		arrays[i] = buf[i * n:][:n]
 	}
 	return
-}
-
-// C++: void monica::soilorganic::foUrea(SoilOrganic*)
-// `rates` non-nil (use_mineral_n_as_rates): records hydrolysis and the NH3
-// volatilisation as demands instead of changing the pools; both then see the
-// start-of-step NH4.
-soil_organic_urea :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
-	sc := so.soil_column
-	nools := sc.number_of_organic_layers
-	soil_carbamid_solid, soil_carbamid_aq, hydrolysis_rate1, hydrolysis_rate2,
-	hydrolysis_rate_max, hydrolysis_ph_effect, hydrolysis_rate := expand_values(work_arrays(so, 7, nools))
-	h3o_ion_concentration := 0.0
-	nh3_aq_equilibrium_const := 0.0
-	nh3_equilibrium_const := 0.0
-	soil_nh4_aq := 0.0
-	nh3_aq := 0.0
-	nh3_gas := 0.0
-	nh3_volatilising := 0.0
-
-	hydrolysis_km := so.mod_params.hydrolysis_km
-	hydrolysis_p1 := so.mod_params.hydrolysis_p1
-	hydrolysis_p2 := so.mod_params.hydrolysis_p2
-	activation_energy := so.mod_params.activation_energy
-
-	so.nh3_volatilized = 0.0
-
-	for i in 0 ..< nools {
-		layer := &sc.layers[i]
-
-		// kmol urea m-3 soil
-		soil_carbamid_solid[i] =
-			layer.urea / soil.UREA_MOLECULAR_WEIGHT / soil.UREA_TO_N / 1000.0
-
-		// mol urea kg Solution-1
-		soil_carbamid_aq[i] =
-			(-1258.9 +
-				13.2843 * (layer.temperature + 273.15) -
-				0.047381 *
-					((layer.temperature + 273.15) * (layer.temperature + 273.15)) +
-				5.77264e-5 * cr_math.pow(layer.temperature + 273.15, 3.0))
-
-		// kmol urea m-3 soil
-		soil_carbamid_aq[i] =
-			(soil_carbamid_aq[i] / (1.0 + (soil_carbamid_aq[i] * 0.0453))) * layer.moisture
-
-		if soil_carbamid_aq[i] >= soil_carbamid_solid[i] {
-			soil_carbamid_aq[i] = soil_carbamid_solid[i]
-			soil_carbamid_solid[i] = 0.0
-		} else {
-			soil_carbamid_solid[i] -= soil_carbamid_aq[i]
-		}
-
-		// Calculate urea hydrolysis
-		hydrolysis_rate1[i] =
-			(hydrolysis_p1 * (soil_organic_matter(layer) * 100.0) * soil.SOM_TO_C +
-				hydrolysis_p2) /
-			soil.UREA_MOLECULAR_WEIGHT
-
-		hydrolysis_rate2[i] =
-			hydrolysis_rate1[i] / cr_math.exp(-activation_energy / (8.314 * 310.0))
-
-		hydrolysis_rate_max[i] =
-			hydrolysis_rate2[i] *
-			cr_math.exp(-activation_energy / (8.314 * (layer.temperature + 273.15)))
-
-		hydrolysis_ph_effect[i] = cr_math.exp(
-			-0.064 * ((layer.ph - 6.5) * (layer.ph - 6.5)),
-		)
-
-		// kmol urea kg soil-1 s-1
-		hydrolysis_rate[i] =
-			hydrolysis_rate_max[i] *
-			soil_organic_moist_on_hydrolysis(so, soil_moisture_pf(layer)) *
-			hydrolysis_ph_effect[i] *
-			soil_carbamid_aq[i] /
-			(hydrolysis_km + soil_carbamid_aq[i])
-
-		// kmol urea m soil-3 d-1
-		hydrolysis_rate[i] = hydrolysis_rate[i] * 86400.0 * soil_bulk_density(layer)
-
-		if rates != nil {
-			if hydrolysis_rate[i] >= soil_carbamid_aq[i] {
-				rates.hydrolysis[i] = layer.urea
-			} else {
-				rates.hydrolysis[i] =
-					hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
-			}
-		} else if hydrolysis_rate[i] >= soil_carbamid_aq[i] {
-			layer.nh4 += layer.urea
-			layer.urea = 0.0
-		} else {
-			// kg N m soil-3
-			layer.urea -=
-				hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
-
-			// kg N m soil-3
-			layer.nh4 +=
-				hydrolysis_rate[i] * soil.UREA_MOLECULAR_WEIGHT * soil.UREA_TO_N * 1000.0
-		}
-
-		// Calculate general volatilisation from NH4-Pool in top layer
-		if i == 0 {
-			layer0 := &sc.layers[0]
-
-			h3o_ion_concentration = cr_math.pow(10.0, -layer0.ph) // kmol m-3
-			nh3_aq_equilibrium_const = cr_math.pow(
-				10.0,
-				(-2728.3 / (layer0.temperature + 273.15)) - 0.094219,
-			) // K2 in Sadeghi's program
-
-			nh3_equilibrium_const = cr_math.pow(
-				10.0,
-				(1630.5 / (layer0.temperature + 273.15)) - 2.301,
-			) // K1 in Sadeghi's program
-			_ = nh3_equilibrium_const
-
-			// kmol m-3, assuming that all NH4 is solved
-			soil_nh4_aq = layer0.nh4 / (soil.NH4_MOLECULAR_WEIGHT * 1000.0)
-
-			// kmol m-3
-			nh3_aq = soil_nh4_aq / (1.0 + (h3o_ion_concentration / nh3_aq_equilibrium_const))
-
-			nh3_gas = nh3_aq
-
-			// kg N m-3 d-1
-			nh3_volatilising = nh3_gas * soil.NH3_MOLECULAR_WEIGHT * 1000.0
-
-			if rates != nil {
-				nh3_volatilising = min(nh3_volatilising, layer0.nh4)
-				rates.volatilization_urea[0] = nh3_volatilising
-			} else if nh3_volatilising >= layer0.nh4 {
-				nh3_volatilising = layer0.nh4
-				layer0.nh4 = 0.0
-			} else {
-				layer0.nh4 -= nh3_volatilising
-			}
-
-			// kg N m-2 d-1
-			so.nh3_volatilized = nh3_volatilising * layer0.thickness
-		}
-	}
-
-	// set incorporation to false, if carbamid part is falling below a treshold
-	// only, if organic matter was not recently added
-	if len(soil_carbamid_aq) > 0 && soil_carbamid_aq[0] < 0.001 && !so.added_organic_matter {
-		so.incorporation = false
-	}
 }
 
 // C++: void monica::soilorganic::foMIT(SoilOrganic*)
@@ -894,127 +742,6 @@ soil_organic_moist_on_decompostion :: proc(so: ^Soil_Organic, d_soil_moisture_pf
 	return fo_moist_on_decompostion
 }
 
-// C++: double monica::soilorganic::foMoistOnHydrolysis(SoilOrganic*, double)
-soil_organic_moist_on_hydrolysis :: proc(so: ^Soil_Organic, d_soil_moisture_pf: f64) -> f64 {
-	fo_moist_on_hydrolysis := 0.0
-
-	if d_soil_moisture_pf > 0.0 && d_soil_moisture_pf <= 1.1 {
-		fo_moist_on_hydrolysis = 0.72
-	} else if d_soil_moisture_pf > 1.1 && d_soil_moisture_pf <= 2.4 {
-		fo_moist_on_hydrolysis = 0.2207 * d_soil_moisture_pf + 0.4672
-	} else if d_soil_moisture_pf > 2.4 && d_soil_moisture_pf <= 3.4 {
-		fo_moist_on_hydrolysis = 1.0
-	} else if d_soil_moisture_pf > 3.4 && d_soil_moisture_pf <= 4.6 {
-		fo_moist_on_hydrolysis = -0.8659 * d_soil_moisture_pf + 3.9849
-	} else if d_soil_moisture_pf > 4.6 {
-		fo_moist_on_hydrolysis = 0.0
-	} else {
-		so.error_message = "irregular soil water content"
-	}
-
-	return fo_moist_on_hydrolysis
-}
-
-// C++: void monica::soilorganic::foVolatilisation(SoilOrganic*, bool, double, double)
-//
-// NH3 loss after manure/slurry application (ALFAM model, Soegaard et al.
-// 2002).
-soil_organic_volatilisation :: proc(
-	so: ^Soil_Organic,
-	aom_addition: bool,
-	mean_air_temperature, wind_speed: f64,
-	rates: ^Mineral_N_Rates = nil,
-) {
-	soil_wet: f64
-	n_pot_volatilised_sum := 0.0
-	n_act_volatilised := 0.0
-	days_after_application_sum := 0
-
-	lay0 := &so.soil_column.layers[0]
-
-	if soil_moisture_pf(lay0) > 2.5 {
-		soil_wet = 0.0
-	} else {
-		soil_wet = 1.0
-	}
-
-	aom_pool := lay0.aom_pool
-	for props in aom_pool {
-		days_after_application_sum += props.days_after_application
-	}
-
-	if days_after_application_sum > 0 || aom_addition {
-		n_pot_volatilised_sum = 0.0
-
-		for props in aom_pool {
-			aom_tan_content := props.aom_nh4_content * 1000.0 * props.aom_dry_matter_content
-
-			max_volatilisation :=
-				0.0495 *
-				cr_math.pow(1.1020, soil_wet) *
-				cr_math.pow(1.0223, mean_air_temperature) *
-				cr_math.pow(1.0417, wind_speed) *
-				cr_math.pow(1.1080, props.aom_dry_matter_content) *
-				cr_math.pow(0.8280, aom_tan_content) *
-				cr_math.pow(f64(11.300), props.incorporation ? 1.0 : 0.0)
-
-			volatilisation_half_life :=
-				1.0380 *
-				cr_math.pow(1.1020, soil_wet) *
-				cr_math.pow(0.9600, mean_air_temperature) *
-				cr_math.pow(0.9500, wind_speed) *
-				cr_math.pow(1.1750, props.aom_dry_matter_content) *
-				cr_math.pow(1.1060, aom_tan_content) *
-				cr_math.pow(f64(1.0000), props.incorporation ? 1.0 : 0.0) *
-				(18869.3 * cr_math.exp(-lay0.ph / 0.63321) + 0.70165)
-
-			volatilisation_rate :=
-				max_volatilisation *
-				(volatilisation_half_life /
-						cr_math.pow(
-							f64(props.days_after_application) + volatilisation_half_life,
-							f64(2.0),
-						))
-
-			n_pot_volatilised :=
-				volatilisation_rate *
-				aom_tan_content *
-				(props.aom_slow + props.aom_fast) /
-				10000.0 /
-				1000.0
-
-			n_pot_volatilised_sum += n_pot_volatilised
-		}
-
-		if lay0.nh4 > n_pot_volatilised_sum {
-			n_act_volatilised = n_pot_volatilised_sum
-		} else {
-			n_act_volatilised = lay0.nh4
-		}
-
-		// update NH4 content of top soil layer with volatilisation balance
-		// (use_mineral_n_as_rates: recorded as the demand, limited by the owner,
-		// which also keeps NH4 from going negative - the cap above compares
-		// kg m-3 with kg m-2)
-		if rates != nil {
-			rates.volatilization_manure[0] = n_act_volatilised / lay0.thickness
-		} else {
-			lay0.nh4 -= (n_act_volatilised / lay0.thickness)
-		}
-	} else {
-		n_act_volatilised = 0.0
-	}
-
-	// NH3 volatilised from top layer NH4 pool. See Urea section
-	so.total_nh3_volatilized = n_act_volatilised + so.nh3_volatilized // [kg N m-2]
-
-	for &props in aom_pool {
-		if props.days_after_application > 0 && !aom_addition {
-			props.days_after_application += 1
-		}
-	}
-}
-
 // C++: void monica::soilorganic::foPoolUpdate(SoilOrganic*)
 soil_organic_pool_update :: proc(so: ^Soil_Organic) {
 	sc := so.soil_column
@@ -1214,19 +941,50 @@ soil_organic_n_processes :: proc(
 	mean_air_temperature, wind_speed: f64,
 	rates: ^Mineral_N_Rates = nil,
 ) {
-	soil_organic_urea(so, rates)
-	soil_organic_mit(so, rates)
-	soil_organic_volatilisation(
-		so,
-		so.added_organic_matter,
-		mean_air_temperature,
-		wind_speed,
-		rates,
-	)
-
 	sc := so.soil_column
 	layers := sc.layers[:]
 	nools := sc.number_of_organic_layers
+
+	urea_hydrolysis(&so.urea, &so.mod_params, Urea_In{soil_layers = layers, number_of_organic_layers = nools})
+	if rates == nil {
+		soil_urea_apply(layers, nools, &so.urea)
+	} else {
+		for i in 0 ..< nools {
+			rates.hydrolysis[i] = so.hydrolysis[i]
+		}
+	}
+	so.nh3_volatilized = 0.0
+	if nools > 0 {
+		volatilisation_nh4(&so.volatilisation, Volatilisation_In{top_layer = layers[0]})
+		if rates == nil {
+			layers[0].nh4 -= so.nh4_volatilising
+		} else {
+			rates.volatilization_urea[0] = so.nh4_volatilising
+		}
+		// set incorporation to false, if carbamid part is falling below a
+		// treshold only, if organic matter was not recently added
+		if so.carbamid_aq_top < 0.001 && !so.added_organic_matter {
+			so.incorporation = false
+		}
+	}
+
+	soil_organic_mit(so, rates)
+
+	volatilisation_manure(
+		&so.volatilisation,
+		Manure_Volatilisation_In {
+			top_layer = layers[0],
+			mean_air_temperature = mean_air_temperature,
+			wind_speed = wind_speed,
+			organic_matter_added = so.added_organic_matter,
+		},
+	)
+	if rates == nil {
+		layers[0].nh4 -= (so.manure_volatilised / layers[0].thickness)
+	} else {
+		rates.volatilization_manure[0] = so.manure_volatilised / layers[0].thickness
+	}
+	soil_organic_age_aom_pools(&layers[0], so.added_organic_matter)
 
 	so.nitrify(
 		&so.nitrification,
@@ -1263,6 +1021,16 @@ soil_organic_n_processes :: proc(
 		}
 	}
 	soil_denitrification_totals(layers, nools, &so.denitrification)
+}
+
+// The days since the application of the top layer's AOM pools (C++: at the
+// end of foVolatilisation)
+soil_organic_age_aom_pools :: proc(layer0: ^Soil_Layer, aom_addition: bool) {
+	for &props in layer0.aom_pool {
+		if props.days_after_application > 0 && !aom_addition {
+			props.days_after_application += 1
+		}
+	}
 }
 
 // use_mineral_n_as_rates: the reported process rates and sums from the actual

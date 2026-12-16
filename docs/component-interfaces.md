@@ -230,10 +230,11 @@ Not bit-compatible: it is validated, not diffed.
   parameters, MONICA 3 name `MineralNAsRates`; for comparison runs set in the document),
   off by default. Off is the C++'s in-place path, unchanged, so the gate passes and CI keeps its
   exact check, and one binary runs both variants for comparisons.
-- **I1** Each N process (`soil_organic_urea`, `_mit`, `_volatilisation`, both nitrification and
-  both denitrification models) takes an optional `^Mineral_N_Rates`: nil = in place, as in the
-  C++; non-nil = record its demand from the unchanged start-of-step state. One implementation of
-  each process serves both paths. Deposition and crop uptake come from soil transport
+- **I1** Each N process (urea hydrolysis, `soil_organic_mit`, both volatilisations, both
+  nitrification and both denitrification models) serves both paths: nil `^Mineral_N_Rates` = in
+  place, as in the C++; non-nil = record its demand from the unchanged start-of-step state. The
+  components of `soil_nitrogen.odin` compute their rates once and `soil_organic_n_processes`
+  applies them or records them; one implementation of each process serves both paths. Deposition and crop uptake come from soil transport
   (`soil_transport_deposition_rate`, the crop's `n_uptake_from_layer`). `soil_organic_step` and
   `soil_transport_step` are split into halves both paths use.
 - **I2** `core/soil_mineral_n.odin`: `mineral_n_apply` limits along urea -> NH4 -> NO2 -> NO3.

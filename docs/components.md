@@ -806,6 +806,53 @@ Input `Evapotranspiration_In`:
 | `reference_albedo` | `f64` | 0-1 | crop module parameters |  |  |
 | `latent_heat_of_vaporization` | `f64` | MJ kg-1 | crop module parameters |  |  |
 
+## Urea
+
+`src/monica/core/soil_nitrogen.odin`
+
+State `Soil_Urea`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `hydrolysis` | `[dynamic]f64` | kgN m-3 d-1 |
+| `carbamid_aq_top` | `f64` | kmol m-3 |
+
+Input `Urea_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
+| `number_of_organic_layers` | `int` | layer# | soil |  |  |
+
+## Volatilisation
+
+`src/monica/core/soil_nitrogen.odin`
+
+State `Soil_Volatilisation`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `nh4_volatilising` | `f64` | kgN m-3 d-1 |
+| `manure_volatilised` | `f64` | kgN m-2 |
+| `nh3_volatilized` | `f64` | kgN m-2 |
+| `total_nh3_volatilized` | `f64` | kgN m-2 |
+| `sum_nh3_volatilized` | `f64` | kgN m-2 |
+
+Input `Manure_Volatilisation_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `top_layer` | `Soil_Layer` |  | soil |  |  |
+| `mean_air_temperature` | `f64` | °C | weather |  |  |
+| `wind_speed` | `f64` | m s-1 | weather |  |  |
+| `organic_matter_added` | `bool` |  | organic matter |  | today |
+
+Input `Volatilisation_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `top_layer` | `Soil_Layer` |  | soil |  |  |
+
 ## Nitrification
 
 `src/monica/core/soil_nitrogen.odin`

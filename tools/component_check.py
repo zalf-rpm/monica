@@ -46,7 +46,7 @@ FILE_COMPONENT = {
 }
 # the soil components split so far (plan-code-structure.md A); state Soil_<component>
 SOIL_FILE_COMPONENT = {"soil_moisture": ["Water_Balance"], "soil_evapotranspiration": ["Evapotranspiration"],
-                       "soil_nitrogen": ["Nitrification", "Denitrification", "N2O"]}
+                       "soil_nitrogen": ["Urea", "Volatilisation", "Nitrification", "Denitrification", "N2O"]}
 SOIL_COMPONENTS = [c for cs in SOIL_FILE_COMPONENT.values() for c in cs]
 # where inputs are filled or read besides the components' files
 FILL_FILES = ["monica_model", "evapotranspiration_impl", "soil_organic"]
@@ -131,7 +131,9 @@ class Model:
                     if soil:
                         # the component the In is named after, else the file's first
                         comps = SOIL_FILE_COMPONENT[base]
-                        self.input_comp[name] = name[:-3] if name[:-3] in comps else comps[0]
+                        # (or ends with: Manure_Volatilisation_In)
+                        named = [c for c in comps if name[:-3] == c or name[:-3].endswith("_" + c)]
+                        self.input_comp[name] = named[0] if named else comps[0]
                         self.soil_inputs.add(name)
                     else:
                         self.input_comp[name] = FILE_COMPONENT.get(base, base)
@@ -379,7 +381,7 @@ def cmd_check(model):
 
 EXTERNAL = ["weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
             "crop module parameters", "soil moisture parameters",
-            "simulation parameters", "crop", "snow", "irrigation"]
+            "simulation parameters", "crop", "snow", "irrigation", "organic matter"]
 
 
 def edges(model):

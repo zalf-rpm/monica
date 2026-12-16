@@ -110,8 +110,11 @@ Crop components now, the soil components after A and B.
    variant chosen by make_soil_organic, rates into their own state, applied
    to the layers by `soil_nitrification_apply`/`soil_denitrification_apply`
    or taken as the demands (rates mode). Identical: suites, Hohenfinow2 with
-   STICS nit/denit/N2O, the rates mode and both. Urea, volatilisation and
-   the decomposition (MIT) still take `^Soil_Organic`.
+   STICS nit/denit/N2O, the rates mode and both. Urea hydrolysis and both
+   NH3 volatilisations followed (`Urea_In`, `Volatilisation_In`,
+   `Manure_Volatilisation_In`); identical in the same variants, also with
+   urea fertiliser. The decomposition (MIT) stays `soil_organic_mit(so)`: it
+   changes the pools soil organic owns.
 3. `soil_organic_add_organic_matter` (about 220 lines) to the management /
    residue side (`architecture.md` section 7). - done:
    `organic_matter.odin`, `add_organic_matter` on the soil column and the

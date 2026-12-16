@@ -35,6 +35,9 @@ COMPONENT_INPUTS := []typeid {
 	// soil
 	mcore.Soil_Moisture_In,
 	mcore.Evapotranspiration_In,
+	mcore.Urea_In,
+	mcore.Volatilisation_In,
+	mcore.Manure_Volatilisation_In,
 	mcore.Nitrification_In,
 	mcore.Denitrification_In,
 	mcore.N2O_In,
@@ -50,8 +53,8 @@ SOURCES := []string {
 	// the rest of the model
 	"weather", "site", "soil", "soil moisture", "species", "cultivar", "crop parameters", "intercropping",
 	"crop module parameters", "soil moisture parameters", "simulation parameters",
-	// the soil components' (Crop_To_Soil, the snow component, the irrigation worksteps)
-	"crop", "snow", "irrigation",
+	// the soil components' (Crop_To_Soil, the snow component, the irrigation worksteps, the organic matter added)
+	"crop", "snow", "irrigation", "organic matter",
 	"Decomposition", "Nitrification", "Denitrification",
 }
 

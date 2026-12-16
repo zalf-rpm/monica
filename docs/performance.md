@@ -78,8 +78,8 @@ has to happen on both sides together, with a deliberate baseline update (`cpp_re
 
 - **C++ A1-A3: fixed** on both sides (C++ `cbaae4cb`, see its `QUIRK-FIXES.md`); the fixed
   port is identical to the fixed C++ in both test suites. A1: the top soil layer is referenced
-  in `soil_organic_urea` and `soil_organic_volatilisation` (no more copy, no
-  `clone_aom_pool`); A2: the root taper divides as `f64` (`calc_root_density_factor_and_sum`);
+  in the urea hydrolysis and the volatilisations (`soil_nitrogen.odin`; no more copy
+  of the AOM pools, no `clone_aom_pool`); A2: the root taper divides as `f64` (`calc_root_density_factor_and_sum`);
   A3: the automatic sowing temperature sum runs from the sowing window's start
   (`automatic_sowing_condition`).
 - **C++ A4 (`ref` cache keyed without root): applies within a run** (`run/create_env.odin`),
