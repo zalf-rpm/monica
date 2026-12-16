@@ -128,10 +128,12 @@ commit with `git mv` (history and blame survive the moves). Local worktree:
 
 ### 1e. Check
 
-- [ ] CI green on `main-next` (all jobs; the comparison with the C++)
-- [ ] `compare-versions` once: A = last C++ release, B = `main-next`; the
-      differences are the known ones (the depth changes, ...) - started
-      2026-12-16 (run 49871286740, A = 3.7.4.updated_soil_organic_params)
+- [x] CI green on `main-next` (all jobs; the comparison with the C++)
+- [x] `compare-versions` once (2026-12-16, run 49871286740): A = 3.7.4.updated_soil_organic_params,
+      B = `main-next`. The differences are those of the C++ master since 3.7.4 (the
+      AutomaticIrrigation fix: `Irrig`, the water uptake changes, the units of the weather
+      columns, NEE and Rh); `main-next` is identical to the C++ master 8276cfab (CI's `compare`
+      job, every push).
 
 ## Step 2 - prepare `master` (the future `monica_cpp_legacy`)
 
