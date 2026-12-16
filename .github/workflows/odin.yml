@@ -166,6 +166,15 @@ jobs:
         shell: bash
         run: MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" pixi run python tests/regressions.py
 
+      # the suites with the mass-balance checks (water, N, C per soil
+      # component, src/monica/core/mass_balance.odin, docs/mass-balances.md):
+      # a run stops at a day whose balance doesn't close
+      - name: Mass balances
+        if: runner.os == 'Linux'
+        working-directory: monica
+        shell: bash
+        run: pixi run check-balances
+
       # every test driver (tests/*/) and monica-module still compile - they
       # aren't part of the build (odin check only)
       - name: Test drivers compile

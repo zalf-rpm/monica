@@ -142,6 +142,23 @@ the same in the C++ MONICA 3; not changed, results would change:
   `22414 / (10 * 3600 * 24 * 44)` factor (`crop_photosynthesis.odin:614`) fits
   neither exactly.
 
+**Found by the mass-balance checks** (`docs/mass-balances.md`), the same in
+the C++; not changed, results would change:
+
+- **Snow is a depth only:** the soil gets the precipitation as it falls, also
+  as snow, while the snowpack stores it too and loses its water when it
+  melts away (`snow_component.odin`, `calc_potential_infiltration`).
+- **NO3 leaves the bottom layer with the water flux at the leaching depth**,
+  and `leaching_at_boundary` is at the leaching depth - with a leaching depth
+  above the column's bottom (the microlysimeters: 0.2 m of 2 m) neither is
+  the column's loss.
+- **The decomposition creates C** (`soil_organic_mit`): the SMB fast pool's
+  death is recycled with `part_smb_slow_to_som_fast` (about 12 kg C ha-1 per
+  year with the general parameters); the N-limited branch zeroes SOM changes
+  that SMB and the respiration still count; the clamps against negative pools
+  use `+pool` instead of `-pool`; `crop-residues/wheat_aom.json`'s AOM
+  fractions add up to 0.6.
+
 **611 `unit_guess` tags** (`git grep -o 'unit_guess:"' -- src | wc -l`) mark
 units we inferred, 197 of them in the parameter structs (`src/monica/params`).
 The reasons: `docs/unit-proposals.md` (parameters) and
@@ -249,7 +266,8 @@ See `docs/crop2ml-modules.md`.
   - the same split into components for `soil_moisture.odin` (water balance
     vs. ET vs. snow and frost) and `soil_organic.odin` (`docs/architecture.md`
     §7);
-  - debug-build mass-balance asserts per component (water, N, C);
+  - mass-balance checks per component (water, N, C): done 2026-12-16,
+    `pixi run check-balances` in CI (`docs/mass-balances.md`);
   - unit types (`distinct f64`) at component boundaries.
 
 ## 9. Ours: release, housekeeping

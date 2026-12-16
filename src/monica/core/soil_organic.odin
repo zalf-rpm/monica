@@ -35,6 +35,13 @@ Soil_Organic :: struct {
 	aom_slow_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	c_balance:                               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	decomposer_respiration:                  f64 `unit:"kgC m-2" unit_guess:"high"`,
+	// NOTE(deviation): the C today's decomposition (soil_organic_mit) creates
+	// (< 0: loses) by inconsistencies the C++ has too, for the C balance
+	// (mass_balance.odin, docs/mass-balances.md): smb_fast_delta recycles the
+	// SMB fast pool's death with part_smb_slow_to_som_fast; the clamped and
+	// the N-limited (set to 0) pool changes; AOM fractions to SMB not adding up
+	// to 1
+	c_not_conserved:                         f64 `unit:"kgC m-2"`,
 	error_message:                           string,
 	inert_organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	inert_organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
@@ -427,6 +434,8 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 		so.som_slow_delta[i] = 0.0
 	}
 
+	so.c_not_conserved = 0.0
+
 	// Calculation of decay rate coefficients
 	for i in 0 ..< nools {
 		layi := &sc.layers[i]
@@ -526,6 +535,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 			part_som_fast_to_som_slow * som_fast_dec_rate[i] - som_slow_dec_rate[i]
 
 		if (layi.som_slow + so.som_slow_delta[i]) < 0.0 {
+			so.c_not_conserved += (layi.som_slow - so.som_slow_delta[i]) * layi.thickness
 			so.som_slow_delta[i] = layi.som_slow
 		}
 
@@ -536,6 +546,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 			som_fast_dec_rate[i]
 
 		if (layi.som_fast + so.som_fast_delta[i]) < 0.0 {
+			so.c_not_conserved += (layi.som_fast - so.som_fast_delta[i]) * layi.thickness
 			so.som_fast_delta[i] = layi.som_fast
 		}
 
@@ -608,10 +619,12 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 				}
 
 				if cn_ratio_som_slow >= (cn_ratio_smb / som_slow_utilization_efficiency) {
+					so.c_not_conserved -= so.som_slow_delta[i] * layi.thickness
 					so.som_slow_delta[i] = 0.0
 				}
 
 				if cn_ratio_som_fast >= (cn_ratio_smb / som_fast_utilization_efficiency) {
+					so.c_not_conserved -= so.som_fast_delta[i] * layi.thickness
 					so.som_fast_delta[i] = 0.0
 				}
 
@@ -625,6 +638,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 					smb_slow_dec_rate[i]
 
 				if (layi.smb_slow + so.smb_slow_delta[i]) < 0.0 {
+					so.c_not_conserved += (layi.smb_slow - so.smb_slow_delta[i]) * layi.thickness
 					so.smb_slow_delta[i] = layi.smb_slow
 				}
 
@@ -637,6 +651,7 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 					smb_fast_dec_rate[i]
 
 				if (layi.smb_fast + so.smb_fast_delta[i]) < 0.0 {
+					so.c_not_conserved += (layi.smb_fast - so.smb_fast_delta[i]) * layi.thickness
 					so.smb_fast_delta[i] = layi.smb_fast
 				}
 
@@ -721,6 +736,26 @@ soil_organic_mit :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
 			smb_slow_co2_evolution_rate[i] + smb_fast_co2_evolution_rate[i]
 
 		so.decomposer_respiration += so.smb_co2_evolution_rate[i] * sc.layers[i].thickness // [kg C m-3] -> [kg C m-2]
+		so.c_not_conserved +=
+			smb_utilization_efficiency *
+			(part_smb_fast_to_som_fast - part_smb_slow_to_som_fast) *
+			smb_fast_death_rate[i] *
+			sc.layers[i].thickness
+		// an AOM pool still decomposing passes on what its fractions to SMB say,
+		// and loses its (clamped) delta
+		for props in sc.layers[i].aom_pool {
+			if props.aom_slow_delta != 0 {
+				so.c_not_conserved +=
+					(props.aom_slow_decomposition_rate_to_smb_slow +
+						props.aom_slow_decomposition_rate_to_smb_fast +
+						props.aom_slow_delta) *
+					sc.layers[i].thickness
+			}
+			if props.aom_fast_delta != 0 {
+				so.c_not_conserved +=
+					(props.aom_fast_decomposition_rate_to_smb_fast + props.aom_fast_delta) * sc.layers[i].thickness
+			}
+		}
 	}
 }
 

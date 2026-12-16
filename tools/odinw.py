@@ -604,7 +604,7 @@ def cmd_build(ns: argparse.Namespace) -> int:
     for name in wanted:
         args = [
             "build", TARGETS[name],
-            f"-out:{(BUILD_DIR / (name + ext)).relative_to(ROOT).as_posix()}",
+            f"-out:{(BUILD_DIR / (name + ('-balance' if ns.balance_checks else '') + ext)).relative_to(ROOT).as_posix()}",
         ]
         # -o:speed by default: it gives the same results as the unoptimized
         # build (all suite simulations byte-identical, docs/performance.md O1) -
@@ -616,6 +616,10 @@ def cmd_build(ns: argparse.Namespace) -> int:
             args.append(f"-define:MONICA_VERSION={version}")  # monica/version
         if name == "monica-run" and ns.no_capnp:
             args.append("-define:MONICA_CAPNP=false")
+        if ns.balance_checks:
+            # the mass-balance checks (core/mass_balance.odin), into
+            # <name>-balance next to the normal binary
+            args.append("-define:MONICA_BALANCE_CHECKS=true")
         if name in capnp_targets and static_capnp:
             args.append("-define:MAS_CAPNP_DYN_STATIC_LINK=true")
         if name in ZMQ_TARGETS and static_capnp:
@@ -1342,6 +1346,14 @@ def main() -> int:
         help=(
             "build monica-run without Cap'n Proto (-define:MONICA_CAPNP=false): plain"
             " Odin, no shim needed, no sturdy refs (climate/soil services) in its documents"
+        ),
+    )
+    p.add_argument(
+        "--balance-checks",
+        action="store_true",
+        help=(
+            "build with the mass-balance checks (-define:MONICA_BALANCE_CHECKS=true,"
+            " src/monica/core/mass_balance.odin) as build/<target>-balance"
         ),
     )
     p.set_defaults(fn=cmd_build)

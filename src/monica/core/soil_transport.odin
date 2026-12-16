@@ -25,6 +25,9 @@ Soil_Transport :: struct {
 	dispersion:           [dynamic]f64 `unit:"kgN m-3 d-1" unit_guess:"medium"`,
 	dispersion_coeff:     [dynamic]f64 `unit:"m2 d-1" unit_guess:"medium"`,
 	leaching_at_boundary: f64 `unit:"kgN ha-1"`,
+	// NOTE(deviation): the NO3 leaving the bottom layer today, for the N balance
+	// (mass_balance.odin) - leaching_at_boundary is at the leaching depth
+	n_out_at_bottom:      f64 `unit:"kgN ha-1"`,
 	n_uptake_from_layer:  [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
 	pore_water_velocity:  [dynamic]f64 `unit:"m d-1" unit_guess:"medium"`,
 	// vs_SoilMineralNContent: [dynamic]f64, // never resized - dead field in the C++ too (only touched by dropped (de)serialize)
@@ -130,6 +133,7 @@ soil_transport_transport :: proc(st: ^Soil_Transport, min_time_step_factor: f64)
 
 	// Nitrate transport is called according to the set time step
 	st.leaching_at_boundary = 0.0
+	st.n_out_at_bottom = 0.0
 	for ts := 0; f64(ts) < (1.0 / min_time_step_factor); ts += 1 {
 		n_transport(st, st.env_params.leaching_depth, min_time_step_factor)
 	}
@@ -261,6 +265,9 @@ n_transport :: proc(st: ^Soil_Transport, leaching_depth_m, time_step_factor: f64
 			// bottom layer
 			pr_o := st.percolation_rate[i - 1] / 1000.0 * time_step_factor
 			pr := st.soil_column.flux_at_lower_boundary / 1000.0 * time_step_factor
+			if pr >= 0 {
+				st.n_out_at_bottom += no3 * pr * 10000.0 // [kg m-2] -> [kg ha-1]
+			}
 
 			if pr >= 0.0 && pr_o >= 0.0 {
 				no3_o := st.no3_aqueous[i - 1]

@@ -80,6 +80,11 @@ Soil_Moisture :: struct {
 	transpiration:                [dynamic]f64 `unit:"mm"`,
 	water_flux_below:             f64 `unit:"mm" unit_guess:"high"`,
 	xsa_critical_soil_moisture:   f64 `unit:"0-1" unit_guess:"medium"`,
+	// NOTE(deviation): the water capillary rise and the minimum moisture after
+	// evapotranspiration (0.01) added today, for the water balance
+	// (mass_balance.odin)
+	capillary_rise_added:         f64 `unit:"mm"`,
+	minimum_moisture_added:       f64 `unit:"mm"`,
 	snow_component:               Snow_Component,
 	frost_component:              Frost_Component,
 }
@@ -462,6 +467,7 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 // `crop.rooting_depth` is read for a crop being cleared too, as in the C++.
 capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := context.allocator) {
 	sc := sm.soil_column
+	sm.capillary_rise_added = 0.0
 
 	rooting_depth := crop.has_crop ? crop.rooting_layers : 0
 
@@ -507,6 +513,7 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 			)
 			if sm.available_water[i] < sm.capillary_water70[i] {
 				water_added_from_capillary_rise := capillary_rise_rate
+				sm.capillary_rise_added += water_added_from_capillary_rise * 1000.0
 				scl_i.moisture += water_added_from_capillary_rise / sm.layer_thickness
 				for j := start_layer_idx; j >= i; j -= 1 {
 					sc.layers[j].water_flux -= water_added_from_capillary_rise * 1000.0
@@ -1055,6 +1062,7 @@ evapotranspiration :: proc(
 	}
 
 	sm.actual_evaporation = 0.0
+	sm.minimum_moisture_added = 0.0
 	sm.actual_transpiration = 0.0
 
 	// from HERMES (6.5 mm by default)
@@ -1234,6 +1242,7 @@ evapotranspiration :: proc(
 
 				// Generelle Begrenzung des Evaporationsentzuges
 				if scl_i.moisture < 0.01 {
+					sm.minimum_moisture_added += moisture_to_mm(0.01 - scl_i.moisture, sm.layer_thickness)
 					scl_i.moisture = 0.01
 				}
 

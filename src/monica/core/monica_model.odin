@@ -853,6 +853,11 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		et0 = v
 	}
 
+	// plan-code-structure.md C: the components' mass balances (mass_balance.odin)
+	water_start: f64
+	when MONICA_BALANCE_CHECKS {
+		water_start = balance_water_start(model)
+	}
 	soil_moisture_step(
 		&model.soil_moisture,
 		model.crop_to_soil,
@@ -870,6 +875,13 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		model.sim_params.dual_kc_method,
 		sunshine_hours = sunhours,
 	)
+	when MONICA_BALANCE_CHECKS {
+		balance_check_water(model, water_start)
+	}
+	n_start: Balance_Start
+	when MONICA_BALANCE_CHECKS {
+		n_start = balance_n_start(model)
+	}
 
 	if model.soil_organic.mod_params.use_mineral_n_as_rates {
 		soil_n_step_as_rates(
@@ -880,9 +892,19 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 			wind,
 			model.crop_to_soil,
 		)
+		when MONICA_BALANCE_CHECKS {
+			balance_check_n_c(model, n_start)
+		}
 	} else {
 		soil_organic_step(&model.soil_organic, tavg, precip, wind, model.crop_to_soil)
+		when MONICA_BALANCE_CHECKS {
+			balance_check_n_c(model, n_start, .Organic)
+			n_start = balance_n_start(model)
+		}
 		soil_transport_step(&model.soil_transport, model.crop_to_soil)
+		when MONICA_BALANCE_CHECKS {
+			balance_check_n_c(model, n_start, .Transport)
+		}
 	}
 }
 

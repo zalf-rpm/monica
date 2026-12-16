@@ -31,7 +31,14 @@ checks only; they change no result. Anything C finds is documented first;
 fixing it changes results and is decided separately (like the mineral N
 rates).
 
-## C. Mass-balance checks (before 4.0)
+## C. Mass-balance checks (before 4.0) - done 2026-12-16
+
+Done as below: `pixi run check-balances`, in CI on Linux; what is checked
+and what it found (snow as a depth only, NO3 leaving with the water flux at
+the leaching depth, C created by the decomposition - all the same in the
+C++): `docs/mass-balances.md`. The tolerance is 1e-6 for all three: with the
+found inconsistencies accounted for (diagnostic values, no result changed),
+every balance closes to rounding.
 
 1. **Measure first.** A diagnostic computes each day's residual of every
    balance over the hohenfinow2 and muencheberg_v140 suites:
