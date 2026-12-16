@@ -7,7 +7,7 @@
 // union itself is declared, unlike C++ where each payload struct/its
 // functions can live in separate translation units compiled independently.
 //
-// Not ported: SaveMonicaState (it needs Cap'n Proto).
+// Not ported: SaveMonicaState (a run saves its state at its end: state.odin).
 //
 // SetValue: see Set_Value_Data below and set_value_merge/set_value_apply/
 // make_set_value_workstep in worksteps.odin.

@@ -6,9 +6,9 @@
 // Intercropping (the C++ isSyncIC branches, a second MonicaModel stepped in
 // the same loop) is run_monica_ic instead: two single-model runs in two
 // threads, linked at the exchange points (core/intercropping.odin,
-// docs/intercropping.md). Not ported: Cap'n Proto state
-// load-at-start/save-at-end (loadSerializedMonicaStateAtStart,
-// serializeMonicaStateAtEnd); env_to_json/
+// docs/intercropping.md). The state's load-at-start/save-at-end
+// (loadSerializedMonicaStateAtStart, serializeMonicaStateAtEnd) are JSON
+// of MONICA 4's own (state.odin), not Cap'n Proto. Not ported: env_to_json/
 // env_to_string/spec_to_json/crop_rotation_to_json (debug/RPC dumps);
 // writeDebugInputs. climateCSV/pathsToClimateCSV/csvViaHeaderOptions/
 // sharedId/berestRequestAddress are dropped from Env too - runMonicaIC's own
@@ -877,7 +877,19 @@ run_monica :: proc(
 		tamp, tav := clim.data_accessor_get_tamp_and_tav(&env.climate_data, allocator)
 		core.soil_temperature_modules_set_tav_tamp(model, tav, tamp)
 	}
-	model.sim_params.start_date = clim.data_accessor_start_date(&env.climate_data)
+	// a saved state instead of the env's start (state.odin): the model is the
+	// state's, the end date and the state settings are this run's (C++
+	// runMonicaIC)
+	if env.params.sim_params.load_serialized_monica_state_at_start {
+		errs := make([dynamic]string, allocator)
+		if !state_load(model, env.params.sim_params.path_to_load_serialization_file, &errs, allocator) {
+			out.errors = errs
+			return out
+		}
+		state_settings_from(&model.sim_params, &env.params.sim_params)
+	} else {
+		model.sim_params.start_date = clim.data_accessor_start_date(&env.climate_data)
+	}
 	model.sim_params.end_date = clim.data_accessor_end_date(&env.climate_data)
 
 	current_date := clim.data_accessor_start_date(&env.climate_data)
@@ -1033,6 +1045,14 @@ run_monica :: proc(
 		reset_scratch(&day_temp)
 	}
 	context.temp_allocator = outer_temp_allocator
+
+	// C++ runMonicaIC: serializeMonicaStateAtEnd (state.odin; JSON only)
+	if sp := &env.params.sim_params; sp.serialize_monica_state_at_end {
+		if !sp.serialize_monica_state_at_end_to_json {
+			append(&out.warnings, "Warning: the state is saved as JSON - MONICA 4 has no Cap'n Proto state (serialized_state.save.to_json)")
+		}
+		state_save(model, sp.path_to_serialization_at_end_file, int(sp.no_of_previous_days_serialized_climate_data), &out.errors, allocator)
+	}
 
 	for &sd in store {
 		// aggregate results of while events or unfinished other from/to ranges

@@ -17,7 +17,9 @@
 // (plugin_module_info).
 package plugin
 
+import jx "../../../support/jsonx"
 import rp "../../../support/reflectpath"
+import "../../../support/serde"
 import "base:runtime"
 import "core:dynlib"
 import "core:fmt"
@@ -28,7 +30,8 @@ import "core:sync"
 
 // Changed whenever Module_Info or the meaning of its procedures changes.
 // 2: path_compile, path_read (output paths into a module's state).
-ABI_VERSION :: 3
+// 4: state_save, state_load (the module's state as JSON, run/state.odin).
+ABI_VERSION :: 4
 
 // The name every plugin exports: monica_module_plugin(&n) -> n Module_Infos.
 ENTRY_SYMBOL :: "monica_module_plugin"
@@ -62,6 +65,12 @@ Module_Info :: struct {
 	// compiled once, nil and `out.error` set if it's wrong; read per value
 	path_compile: proc "c" (info: ^Module_Info, path: cstring, out: ^Path_Info) -> rawptr,
 	path_read:    proc "c" (instance: rawptr, path: rawptr, open_index: i32, value: ^f64) -> b8,
+	// the instance's state as JSON (run/state.odin, a saved model): the text
+	// is the plugin's until the next state_save or destroy, nil if it can't;
+	// state_load fills the instance from such a text and returns nil, or an
+	// error message (the plugin's). nil procedures: no state to save.
+	state_save:   proc "c" (instance: rawptr, len: ^i64) -> [^]u8,
+	state_load:   proc "c" (instance: rawptr, text: [^]u8, len: i64) -> cstring,
 	user:         rawptr, // the plugin's own (its Module_Entry)
 }
 
@@ -323,6 +332,30 @@ step_instance :: proc(i: ^Instance, input, output: rawptr) {
 	i.info.step(i.handle, input, output)
 }
 
+// The instance's state as JSON (the plugin's text, valid until the next call).
+instance_state_save :: proc(i: ^Instance) -> (text: string, ok: bool) {
+	if i.info.state_save == nil {
+		return "", false
+	}
+	n: i64
+	p := i.info.state_save(i.handle, &n)
+	if p == nil {
+		return "", false
+	}
+	return string(p[:n]), true
+}
+
+// Fills the instance from a text of instance_state_save; "" or the error.
+instance_state_load :: proc(i: ^Instance, text: string) -> string {
+	if i.info.state_load == nil {
+		return "the plugin can't load a state"
+	}
+	if err := i.info.state_load(i.handle, raw_data(text), i64(len(text))); err != nil {
+		return string(err)
+	}
+	return ""
+}
+
 destroy_instance :: proc(i: ^Instance, allocator := context.allocator) {
 	i.info.destroy(i.handle)
 	free(i, allocator)
@@ -428,4 +461,39 @@ compile_module_path :: proc(type: typeid, path: string, allocator := context.all
 // Reads a compiled module path on the module's struct at `data`.
 read_module_path :: proc(plan: ^rp.Path_Plan, data: rawptr, open_index: int) -> (f64, bool) {
 	return rp.resolve_f64(plan, any{data, plan.root}, open_index)
+}
+
+// --- a module's state as JSON (state_save, state_load), the plugin's side ---
+
+// A module's state {"stepped": .., "module": ..} as JSON in `buf` (freed and
+// replaced on every call): what state_save returns.
+module_state_to_json :: proc(data: rawptr, type: typeid, stepped: bool, buf: ^string) -> (text: [^]u8, n: i64) {
+	v, err := serde.encode(data, type, context.temp_allocator)
+	if err != nil {
+		return nil, 0
+	}
+	doc := jx.obj(context.temp_allocator, {"stepped", jx.b(stepped)}, {"module", v})
+	delete(buf^)
+	buf^ = jx.dump_pretty(doc, context.allocator)
+	free_all(context.temp_allocator)
+	return raw_data(buf^), i64(len(buf^))
+}
+
+// Fills a module from a text of module_state_to_json: what state_load does.
+// The error message is in `buf` (as above), nil: none.
+module_state_from_json :: proc(text: string, data: rawptr, type: typeid, stepped: ^bool, buf: ^string) -> cstring {
+	defer free_all(context.temp_allocator)
+	parsed := jx.parse_json_string(text, context.temp_allocator)
+	msg := ""
+	if len(parsed.errors) > 0 {
+		msg = parsed.errors[0]
+	} else if e, failed := serde.decode(jx.get(parsed.result, "module"), data, type, context.allocator).?; failed {
+		msg = serde.error_string(e, context.temp_allocator)
+	} else {
+		stepped^ = jx.bool_value_of(jx.get(parsed.result, "stepped"))
+		return nil
+	}
+	delete(buf^)
+	buf^ = strings.concatenate({msg, "\x00"})
+	return cstring(raw_data(buf^))
 }

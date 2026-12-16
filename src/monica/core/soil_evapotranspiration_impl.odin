@@ -28,7 +28,7 @@ import "core:mem"
 
 Evapotranspiration_Module :: struct {
 	name:        string,
-	entry:       etm.Module_Entry, // its table row: init, step, destroy
+	entry:       etm.Module_Entry `serde:"-"`, // its table row: init, step, destroy
 	module:      etm.Module,
 	input:       etm.Input,
 	output:      etm.Output,

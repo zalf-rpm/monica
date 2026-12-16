@@ -4,7 +4,7 @@
 // clearEvents, the daily-sum accumulators, dailyReset, the fertiliser/
 // irrigation/tillage apply wrappers, and setOtherCropHeightAndLAIt.
 //
-// Not ported: serialize/deserialize (they need Cap'n Proto). The
+// serialize/deserialize: run/state.odin (JSON, support/serde). The
 // Intercropping field and step()'s Intercropping-async branch are the link to
 // the other crop's run (intercropping.odin): `intercropping`, the
 // ic_after_crop_step/ic_after_soil_step calls in step(). Also dropped: both
@@ -90,7 +90,7 @@ Monica_Model :: struct {
 	cultivation_method_count:      int `unit:"1"`,
 	modules:                       Modules, // NOTE(deviation): modules run alongside, see soil_temperature_impl.odin
 	// intercropping: this run's end of the link to the other crop's run (intercropping.odin); nil without
-	intercropping:                 ^Ic_Endpoint,
+	intercropping:                 ^Ic_Endpoint `serde:"-"`, // not state: the link (run/state.odin)
 }
 
 // C++: kj::Own<MonicaModel> monica::makeMonicaModel(const CentralParameterProvider&)

@@ -11,6 +11,53 @@ run-monica's `loadSerializedMonicaStateAtStart` / `serializeMonicaStateAtEnd` (s
 `src/monica/params/site_sim_parameters.odin` and currently do nothing (`docs/open-issues.md`).
 In this plan, `src/...cpp` paths and `run-monica.cpp`, `monica-model.cpp` are the C++ MONICA 3's.
 
+## Status (2026-12-16): JSON done, simpler than planned below
+
+Implemented: `src/support/serde` (any struct tree <-> `jsonx.Value`, by reflection) and
+`src/monica/run/state.odin` (the model, `serialized_state.save.at_end` /
+`load.at_start`). Two things turned out simpler than this plan:
+
+- **No rewire pass, no `serde:"-"` on the back-pointers.** Loading writes the state into a model
+  the run has just made from its own env (`make_monica_model`), as the C++ fills one made from
+  the state's parameters. Pointers are written as *references*: encode first registers where
+  every struct value and every array's first element lives, with its path from the model
+  (`"soil_column.layers.3"`); a pointer there is `{"$ref": "soil_column"}`, a slice
+  `{"$ref": "...", "len": n}`; a pointer to a place nothing else holds owns it (the crop) and is
+  written in full. Decode sets the references at the end. Cycles, back-pointers and the crop's
+  pointers into the model need no annotation, and a new pointer field can't be forgotten.
+- **Not state, by type:** procedures, allocators, `typeid`. By tag (`serde:"-"`): only the
+  intercropping links, the modules' `entry` (their procedure table) and `scratch` arena.
+- **The modules:** a hook per type (`serde.Hook`): a built-in module as its binding struct
+  (`{"Dssat_St": ...}`), a plugin's through two new ABI procedures, `state_save`/`state_load`
+  (ABI 4), which use `support/serde` on the plugin's side.
+
+The format: `{"format": "monica-state/1", "monica": version, "date": the last day, "model":
+{...}}`, the Odin field names, numbers as the shortest text that reads back exactly, NaN and the
+infinities as strings, maps sorted. Hohenfinow2: ~100 KB, with six modules ~185 KB; the climate
+of the last `no_of_previous_days_serialized_climate_data` days (at least 3, the worksteps look
+back 3 days).
+
+The gate (step 4 below): a run to 1994-09-10 with a save, a second run from 1994-09-11 with the
+load: the daily values from 1994-09-11 on are exactly those of the run straight through - 171
+columns over 1208 days (all layers of moisture, N, NO3, NH4, temperature, SOC, the pools, the
+crop), with the modules 240 (the drivers' outputs). Not in the state, as in the C++: the crop
+rotation's position and the worksteps' own records (`AutomaticIrrigation`'s `done`), so a restart
+belongs between two crops. `tests/serde_test.odin` covers serde's kinds.
+
+**Cap'n Proto, the C++'s format - not done, and not recommended now:**
+
+- A C++ state file can't continue a MONICA 4 run without a name table for ~600 fields (§1.4) and
+  defaults for everything the C++ schema doesn't have (the modules, every field since the port:
+  1445 fields are reachable now against 604 in `monica_state.capnp`). The C++'s capnp-JSON
+  (`JsonCodec`) has the C++ field names, so the same holds for its JSON files.
+- The dynamic API (the shim, §3.2 "Alternative") could write a capnp message from the
+  `jsonx.Value` tree, but only under a schema of MONICA 4's structs, which would have to be
+  generated (§3.1 (a)) - and then it is a binary form of the same JSON, readable by nobody else.
+  It would also make saving a state need the shim library and the schemas at runtime.
+- So: worth it only if someone has C++ state files to carry over. Then a one-off converter (the
+  C++'s capnp-JSON -> this JSON, by the §1.4 pairs and `NAME_MAP.md`) is less work than a second
+  format. The sections below about tags, ordinals and `capnpwire` stay as the plan for that case.
+
 Read `docs/CONVENTIONS.md` first; §9 (path-over-lambda) and the output paths
 (`src/monica/io/output_paths.odin`) are the precedent this plan copies — same "compile once
 against a typeid, then walk pointers" shape as `src/support/reflectpath`.

@@ -73,6 +73,7 @@ flowchart TB
         tools
         crmath[cr_math]
         reflectpath
+        serde
         zeromq
         capnpdyn[capnp]
         sfbp[fbp]
@@ -86,7 +87,7 @@ flowchart TB
     MOD --> core & modules & mrun & params
 
     mcapnp --> mrun & io & params & capnpdyn
-    mrun --> core & io & params & soil & zeromq
+    mrun --> core & io & params & soil & zeromq & serde
     io --> core & params & reflectpath
     core --> modules & params & soil
     modules --> amei & params

@@ -254,7 +254,7 @@ soil_temperature_daily :: proc(
 
 Soil_Temperature_Module :: struct {
 	name:        string,
-	entry:       stm.Module_Entry, // its table row: init, step, destroy
+	entry:       stm.Module_Entry `serde:"-"`, // its table row: init, step, destroy
 	module:      stm.Module,
 	input:       stm.Input,
 	output:      stm.Output,
@@ -280,7 +280,7 @@ Modules :: struct {
 	// would stay until the end of the run. Steps must not keep anything
 	// allocated here (the bindings' state arrays are sized in init, with the
 	// model's allocator, and resizing keeps that).
-	scratch:                   mem.Dynamic_Arena,
+	scratch:                   mem.Dynamic_Arena `serde:"-"`,
 }
 
 @(private)

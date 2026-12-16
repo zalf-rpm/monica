@@ -231,6 +231,7 @@ src/
     jsonx/            <- the forgiving json11-style JSON reader and accessors
     climate/          <- DataAccessor + CSV reader
     reflectpath/      <- compiled field-path resolver
+    serde/            <- any struct tree as JSON and back (the saved model state)
     cr_math/          <- CORE-MATH bindings (§1)
     calc/, units/, fbp/, zeromq/, capnp/ (the Cap'n Proto shim, a submodule)
   cmd/                <- the programs: monica-run, monica-zmq-server, monica-zmq-proxy,

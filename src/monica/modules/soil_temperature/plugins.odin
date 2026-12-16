@@ -78,6 +78,7 @@ Plugin_Instance :: struct {
 	module:  Module,
 	scratch: mem.Dynamic_Arena,
 	stepped: bool,
+	text:    string, // the last state_save's text or state_load's error
 }
 
 // The Module_Info a plugin library exports for `entry` (which must outlive
@@ -98,6 +99,8 @@ plugin_module_info :: proc(entry: ^Module_Entry, name := "") -> pl.Module_Info {
 		destroy = plugin_destroy,
 		path_compile = plugin_path_compile,
 		path_read = plugin_path_read,
+		state_save = plugin_state_save,
+		state_load = plugin_state_load,
 		user = entry,
 	}
 }
@@ -138,7 +141,24 @@ plugin_destroy :: proc "c" (instance: rawptr) {
 	pi := (^Plugin_Instance)(instance)
 	pi.entry.destroy(pi.module, context.allocator)
 	mem.dynamic_arena_destroy(&pi.scratch)
+	delete(pi.text)
 	free(pi)
+}
+
+@(private = "file")
+plugin_state_save :: proc "c" (instance: rawptr, n: ^i64) -> [^]u8 {
+	context = runtime.default_context()
+	pi := (^Plugin_Instance)(instance)
+	text: [^]u8
+	text, n^ = pl.module_state_to_json(pi.module.data, pi.module.type, pi.stepped, &pi.text)
+	return text
+}
+
+@(private = "file")
+plugin_state_load :: proc "c" (instance: rawptr, text: [^]u8, n: i64) -> cstring {
+	context = runtime.default_context()
+	pi := (^Plugin_Instance)(instance)
+	return pl.module_state_from_json(string(text[:n]), pi.module.data, pi.module.type, &pi.stepped, &pi.text)
 }
 
 @(private = "file")

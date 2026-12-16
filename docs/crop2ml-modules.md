@@ -251,9 +251,12 @@ bring that mapping in its binding.
 
 ### 1.8 State and serialization
 
-Saving and loading the model state isn't implemented (`docs/plan-serde.md`,
-`docs/open-issues.md`). Module state has to be saved too. The generated structs are plain data
-like the rest, so they fit the same mechanism; for the union: the variant tag plus its data.
+A saved model state (`src/monica/run/state.odin`, `docs/plan-serde.md`) has the modules' state:
+a built-in module's binding struct is written by `support/serde` like the rest of the model
+(the generated structs are plain data), as `{"Dssat_St": {...}}`; a plugin module's by the
+plugin (`state_save`, `state_load`, `docs/module-plugins.md`), as `{"plugin": {...}}`. Loading
+needs the same modules in the run (the document's `Modules`): the state is written into the
+modules the run has made.
 
 ---
 

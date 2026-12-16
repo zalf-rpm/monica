@@ -46,7 +46,7 @@ One library can contain several modules (e.g. all AMEI soil temperature modules)
 `src/monica/modules/plugin/plugin.odin` has the definitive version; in short:
 
 ```odin
-ABI_VERSION :: 3
+ABI_VERSION :: 4
 
 Module_Info :: struct {
 	abi_version:  u32,
@@ -64,6 +64,8 @@ Module_Info :: struct {
 	destroy:      proc "c" (instance: rawptr),
 	path_compile: proc "c" (info: ^Module_Info, path: cstring, out: ^Path_Info) -> rawptr,
 	path_read:    proc "c" (instance: rawptr, path: rawptr, open_index: i32, value: ^f64) -> b8,
+	state_save:   proc "c" (instance: rawptr, len: ^i64) -> [^]u8,   // JSON, the plugin's
+	state_load:   proc "c" (instance: rawptr, text: [^]u8, len: i64) -> cstring, // nil or the error
 	user:         rawptr, // the plugin's own (its Module_Entry)
 }
 
@@ -75,7 +77,7 @@ monica_module_plugin :: proc "c" (n: ^i32) -> [^]Module_Info
 path procedures; 3: the processes and the interfaces' fields renamed to the parameters' names -
 `"soil_temperature"`, `"evapotranspiration"`, `pore_volume`, `stone_content`, `doy`,
 `reference_evapotranspiration`, `aboveground_biomass`, `elevation`, `bare_soil_kc_factor`, the
-output `surface_temperature`).
+output `surface_temperature`; 4: `state_save`, `state_load`).
 
 The package also has the host's registry (load a library, check its modules, find a module by
 process and name) and `layout_hash`. It imports no process package; the process packages import
@@ -108,6 +110,10 @@ it.
   plugin's (`path_compile`, `path_read`; both use `plugin.compile_module_path`). Read-only; unit
   and layer dimension come from the module's types. Only through a driver (the integrated module
   has no name in the path).
+- A saved model state (`src/monica/run/state.odin`): a plugin module's state is the plugin's
+  (`state_save`, `state_load`): JSON of its binding's struct (`plugin.module_state_to_json`,
+  `support/serde`), which MONICA puts into the state file as `{"plugin": ...}` and hands back
+  on loading. A plugin without them (nil) can't be in a saved state: saving fails with its name.
 
 ## Plugin side
 

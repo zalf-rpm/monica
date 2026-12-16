@@ -42,7 +42,7 @@ Crop_Module :: struct {
 	storage_organ:                  int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
 	// C++: Intercropping *intercropping - here the model's end of the link to
 	// the other crop's run (intercropping.odin); nil without intercropping
-	intercropping:  ^Ic_Endpoint,
+	intercropping:  ^Ic_Endpoint `serde:"-"`,
 	// the soil column, read only (crop_to_soil.odin); refreshed before each step
 	soil:           Soil_To_Crop,
 	site_params:    ^p.Site_Parameters,

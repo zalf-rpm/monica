@@ -586,6 +586,38 @@ says. MONICA 3's organic outputs (`SOMf`, `Nmin`, `OrgN`, ...) have
 a range past them has as many values as columns (MONICA 3 wrote fewer, the
 row's later columns shifted).
 
+## Saving and loading the model state
+
+A run can save the whole model at its end and another run can start from it,
+e.g. a spin-up of the soil carbon once, then many scenarios from there
+(`src/monica/run/state.odin`, `docs/plan-serde.md`). In format 2:
+
+```jsonc
+"parameters": {"simulation": {"serialized_state": {
+  "save": {"at_end": true, "path": "spin-up.state.json",
+           "no_of_previous_days_serialized_climate_data": 10},
+  "load": {"at_start": false, "path": "spin-up.state.json"}
+}}}
+```
+
+(MONICA 3's `serializedMonicaState`, `atEnd`, `atStart`,
+`noOfPreviousDaysSerializedClimateData` too.) The file is JSON of MONICA 4's
+own: the model with its fields' names - parameters, soil, crop, the modules'
+state, the last days of the climate (at least 3). Not MONICA 3's Cap'n Proto
+state: `to_json`/`from_json` are always JSON, and MONICA 3's files can't be
+loaded.
+
+A run that loads a state continues that model from its own first climate day:
+give it the climate from the day after the saved one (`climate.csv-options`
+`start-date`). The state has the model, not the run around it: the crop
+rotation starts anew from the run's start, and the worksteps' own records
+(`AutomaticIrrigation` remembers that it is done) start empty. So restart
+between two crops, where the rotation can begin again. The modules
+(`Modules`) must be the same as in the saved run. With soil temperature
+modules, give `tav` and `tamp` in `climate.csv-options`: otherwise they are
+calculated from each run's climate period, and two shorter runs differ from
+one long one.
+
 ## Which one do I want?
 
 ```mermaid

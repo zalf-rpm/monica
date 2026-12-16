@@ -215,12 +215,14 @@ the field's own unit.
 
 ## 5. Ours: before MONICA 4.0.0
 
-- **Saving/loading the model state is not implemented.** `serialized_state`
-  (`load.at_start`, `load.from_json`, `load.path`, `save.at_end`, ...) is parsed
-  in `src/monica/params/site_sim_parameters.odin` and silently ignored.
-  Decided: implement it before 4.0.0, as in `docs/plan-serde.md` (module state
-  included, `docs/crop2ml-modules.md` §1.8). Until then a run that sets it
-  should at least warn.
+- **Saving/loading the model state: the rest.** JSON is done (see "Done
+  since"). Open: the `SaveMonicaState` workstep (a save at a date during the
+  run; today a run saves at its end, so a second run with the climate's
+  `end-date` does the same); the crop rotation's position and the worksteps'
+  own records (`AutomaticIrrigation`'s `done`) are not in the state, as in
+  the C++, so a restart should be at a point where the rotation can start
+  anew; Cap'n Proto (binary, or the C++'s state files) - not planned, see
+  `docs/plan-serde.md` "Status".
 - **Intercropping: done (2026-12-15).** Two runs in
   two threads, linked at the exchange points (`docs/intercropping.md`); format
   2's `intercrops`; shared water use behind a switch (section 3). `hohenfinow2/sim-min-ic` is close to the C++, not identical:
@@ -329,6 +331,14 @@ Branches on GitHub kept for reference:
 - `soil-n-rates` (point 3, merged behind the switch)
 
 ## Done since 2026-12-08 (for reference)
+
+- **The model state as JSON** (2026-12-16, `docs/plan-serde.md` "Status"):
+  `serialized_state.save.at_end` writes the whole model to a JSON file,
+  `load.at_start` starts a run from it (`src/monica/run/state.odin`,
+  `src/support/serde`), the modules' state included (plugins: ABI 4,
+  `state_save`/`state_load`). A run to a day and a second one from the next
+  day give exactly the straight run's daily values (Hohenfinow2, with and
+  without modules, 240 columns).
 
 - **Code structure** (2026-12-16, `plan-code-structure.md` A-D): `Soil_To_Crop`
   as the crop's read view of the soil; soil moisture split into the water
