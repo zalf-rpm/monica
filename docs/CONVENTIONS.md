@@ -408,9 +408,9 @@ canopy_growth :: proc(c: ^Crop_Canopy, ps: ^p.Crop_Parameters, input: Canopy_Gro
   regenerates [`components.md`](components.md) - the component graph, each component's state and inputs - from the
   code; regenerate it with every change of a component's state or inputs.
 - **The soil components** follow the same rules where they are split
-  (`soil_evapotranspiration.odin`, the water balance in `soil_moisture.odin`): state
-  `Soil_<Component>` embedded in `Soil_Moisture` with `using`, inputs `<Process>_In` with the
-  same tags (`src` also `crop` = `Crop_To_Soil`, `snow`, `irrigation`), filled by the soil step or
+  (`soil_evapotranspiration.odin`, the water balance in `soil_moisture.odin`, `soil_nitrogen.odin`): state
+  `Soil_<Component>` embedded in `Soil_Moisture` or `Soil_Organic` with `using`, inputs `<Process>_In` with the
+  same tags (`src` also `crop` = `Crop_To_Soil`, `snow`, `irrigation`, or a soil component), filled by the soil step or
   `monica_model_general_step`. The checks above cover them except order and lag (crop step only).
 - **Bit-identical moves.** When a procedure becomes a component, its body moves verbatim -
   `cm.x` becomes `state.x`, `input.x` or `ps.x`, nothing else - so the C++ comparison stays

@@ -45,9 +45,11 @@ FILE_COMPONENT = {
     "crop_management": "Management",
 }
 # the soil components split so far (plan-code-structure.md A); state Soil_<component>
-SOIL_FILE_COMPONENT = {"soil_moisture": "Water_Balance", "soil_evapotranspiration": "Evapotranspiration"}
+SOIL_FILE_COMPONENT = {"soil_moisture": ["Water_Balance"], "soil_evapotranspiration": ["Evapotranspiration"],
+                       "soil_nitrogen": ["Nitrification", "Denitrification", "N2O"]}
+SOIL_COMPONENTS = [c for cs in SOIL_FILE_COMPONENT.values() for c in cs]
 # where inputs are filled or read besides the components' files
-FILL_FILES = ["monica_model", "evapotranspiration_impl"]
+FILL_FILES = ["monica_model", "evapotranspiration_impl", "soil_organic"]
 FIELD = re.compile(r"^\t(\w+):\s+(.+?)\s*(?:`([^`]*)`)?,\s*(?://\s*(.*))?$")
 TAG = re.compile(r'(\w+):"([^"]*)"')
 
@@ -126,14 +128,18 @@ class Model:
             for name, fields in structs(src).items():
                 if name.endswith("_In"):
                     self.inputs[name] = fields
-                    self.input_comp[name] = (SOIL_FILE_COMPONENT if soil else FILE_COMPONENT).get(base, base)
                     if soil:
+                        # the component the In is named after, else the file's first
+                        comps = SOIL_FILE_COMPONENT[base]
+                        self.input_comp[name] = name[:-3] if name[:-3] in comps else comps[0]
                         self.soil_inputs.add(name)
+                    else:
+                        self.input_comp[name] = FILE_COMPONENT.get(base, base)
                 elif name.startswith("Crop_") and name[5:] in FILE_COMPONENT.values():
                     self.states[name[5:]] = fields
                     for f in fields:
                         self.field_comp[f[0]] = name[5:]
-                elif soil and name.startswith("Soil_") and name[5:] in SOIL_FILE_COMPONENT.values():
+                elif soil and name.startswith("Soil_") and name[5:] in SOIL_FILE_COMPONENT[base]:
                     self.soil_states[name[5:]] = fields
             for name, (sig, body) in procs(src).items():
                 self.procs[name] = (sig, strip_comments(body), base)
@@ -425,12 +431,14 @@ def doc(model):
     by_comp = {}
     for in_name, comp in model.input_comp.items():
         by_comp.setdefault((in_name in model.soil_inputs, comp), []).append(in_name)
-    sections = [(False, "Crop_", FILE_COMPONENT, model.states), (True, "Soil_", SOIL_FILE_COMPONENT, model.soil_states)]
+    soil_files = {c: f for f, cs in SOIL_FILE_COMPONENT.items() for c in cs}
+    sections = [(False, "Crop_", {f: c for f, c in FILE_COMPONENT.items()}, model.states),
+                (True, "Soil_", soil_files, model.soil_states)]
     for soil, prefix, files, states in sections:
         if soil:
             out += ["# The soil components", "",
-                    "Split from `soil_moisture.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); "
-                    "their states are embedded in `Soil_Moisture` with `using`. What they read from the crop is "
+                    "Split from `soil_moisture.odin` and `soil_organic.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); "
+                    "their states are embedded in `Soil_Moisture` and `Soil_Organic` with `using`. What they read from the crop is "
                     "`Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).",
                     ""]
         out += section(model, prefix, files, states, by_comp, soil)
@@ -438,9 +446,10 @@ def doc(model):
 
 
 def section(model, prefix, files, states, by_comp, soil):
+    """files: file -> component (crop), or component -> file (soil)"""
     out = []
-    file_of = {v: k for k, v in files.items()}
-    for comp in files.values():
+    file_of = files if soil else {v: k for k, v in files.items()}
+    for comp in (files.keys() if soil else files.values()):
         out += [f"## {comp}", "", f"`src/monica/core/{file_of[comp]}.odin`", ""]
         if comp in states:
             out += [f"State `{prefix}{comp}`:", "", "| Field | Type | Unit |", "|---|---|---|"]

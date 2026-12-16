@@ -105,7 +105,13 @@ Crop components now, the soil components after A and B.
    NEP/NEE.
 2. The N processes get `_In` structs instead of `^Soil_Organic`; MONICA's or
    STICS' nitrification/denitrification/N2O is a procedure chosen at setup
-   (swappable like soil temperature) instead of `if`s.
+   (swappable like soil temperature) instead of `if`s. - done for
+   nitrification, denitrification and N2O (`soil_nitrogen.odin`): the
+   variant chosen by make_soil_organic, rates into their own state, applied
+   to the layers by `soil_nitrification_apply`/`soil_denitrification_apply`
+   or taken as the demands (rates mode). Identical: suites, Hohenfinow2 with
+   STICS nit/denit/N2O, the rates mode and both. Urea, volatilisation and
+   the decomposition (MIT) still take `^Soil_Organic`.
 3. `soil_organic_add_organic_matter` (about 220 lines) to the management /
    residue side (`architecture.md` section 7).
 4. Optional: `Soil_Layer`'s fields grouped by owner (water, temperature,

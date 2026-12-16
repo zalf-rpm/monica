@@ -40,6 +40,11 @@ Soil_Organic :: struct {
 	mineral_n_demand:        Mineral_N_Rates,
 	mineral_n_actual:        Mineral_N_Rates,
 	mineral_n_balance_error: f64,
+	// MONICA's or STICS' (mod_params.stics_params), chosen by make_soil_organic
+	// (soil_nitrogen.odin)
+	nitrify:                 Nitrification_Proc,
+	denitrify:               Denitrification_Proc,
+	produce_n2o:             N2O_Proc,
 	// the processes, each a group of fields
 	using decomposition:     Soil_Decomposition,
 	using volatilisation:    Soil_Volatilisation,
@@ -91,27 +96,6 @@ Soil_Volatilisation :: struct {
 	sum_nh3_volatilized:   f64 `unit:"kgN m-2" unit_guess:"high"`,
 }
 
-// The nitrification, MONICA's or STICS'
-Soil_Nitrification :: struct {
-	actual_ammonia_oxidation_rate: [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	actual_nitrification_rate:     [dynamic]f64 `unit:"kgN m-3 d-1"`,
-}
-
-// The denitrification, MONICA's or STICS'
-Soil_Denitrification :: struct {
-	actual_denitrification_rate: [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	total_denitrification:       f64 `unit:"kgN m-2" unit_guess:"high"`,
-	sum_denitrification:         f64 `unit:"kgN m-2" unit_guess:"high"`, // kg-N/m2
-}
-
-// The N2O production, MONICA's or STICS' (soil_organic_finish)
-Soil_N2O :: struct {
-	n2o_produced:                 f64 `unit:"kgN ha-1"`,
-	n2o_produced_nitrification:   f64 `unit:"kgN ha-1"`,
-	n2o_produced_denitrification: f64 `unit:"kgN ha-1"`,
-	sum_n2o_produced:             f64 `unit:"kgN ha-1" unit_guess:"high"`,
-}
-
 // NEP and NEE (soil_organic_finish)
 Soil_Ecosystem :: struct {
 	net_ecosystem_production: f64 `unit:"kgC ha-1"`,
@@ -131,6 +115,9 @@ make_soil_organic :: proc(
 	so: Soil_Organic
 	so.soil_column = soil_column
 	so.mod_params = params
+	so.nitrify = params.stics_params.use_nit ? nitrification_stics : nitrification_monica
+	so.denitrify = params.stics_params.use_denit ? denitrification_stics : denitrification_monica
+	so.produce_n2o = params.stics_params.use_n2o ? n2o_stics : n2o_monica
 
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers
@@ -936,89 +923,6 @@ soil_organic_moist_on_hydrolysis :: proc(so: ^Soil_Organic, d_soil_moisture_pf: 
 	return fo_moist_on_hydrolysis
 }
 
-// C++: double monica::soilorganic::foTempOnNitrification(SoilOrganic*, double)
-soil_organic_temp_on_nitrification :: proc(so: ^Soil_Organic, soil_temp: f64) -> f64 {
-	result := 0.0
-
-	if soil_temp <= 2.0 && soil_temp > -40.0 {
-		result = 0.0
-	} else if soil_temp > 2.0 && soil_temp <= 6.0 {
-		result = 0.15 * (soil_temp - 2.0)
-	} else if soil_temp > 6.0 && soil_temp <= 20.0 {
-		result = 0.1 * soil_temp
-	} else if soil_temp > 20.0 && soil_temp <= 70.0 {
-		result = cr_math.exp(0.47 - (0.027 * soil_temp) + (0.00193 * soil_temp * soil_temp))
-	} else {
-		so.error_message = "irregular soil temperature"
-	}
-
-	return result
-}
-
-// C++: double monica::soilorganic::foMoistOnNitrification(SoilOrganic*, double)
-soil_organic_moist_on_nitrification :: proc(so: ^Soil_Organic, d_soil_moisture_pf: f64) -> f64 {
-	fo_moist_on_nitrification := 0.0
-
-	if libc.fabs(d_soil_moisture_pf) <= 1.0e-7 {
-		fo_moist_on_nitrification = 0.6
-	} else if d_soil_moisture_pf > 0.0 && d_soil_moisture_pf <= 1.5 {
-		fo_moist_on_nitrification = 0.6 + 0.4 * (d_soil_moisture_pf / 1.5)
-	} else if d_soil_moisture_pf > 1.5 && d_soil_moisture_pf <= 2.5 {
-		fo_moist_on_nitrification = 1.0
-	} else if d_soil_moisture_pf > 2.5 && d_soil_moisture_pf <= 5.0 {
-		fo_moist_on_nitrification = 1.0 - ((d_soil_moisture_pf - 2.5) / 2.5)
-	} else if d_soil_moisture_pf > 5.0 {
-		fo_moist_on_nitrification = 0.0
-	} else {
-		so.error_message = "irregular soil water content"
-	}
-
-	return fo_moist_on_nitrification
-}
-
-// C++: double monica::soilorganic::foMoistOnDenitrification(SoilOrganic*, double, double)
-soil_organic_moist_on_denitrification :: proc(
-	so: ^Soil_Organic,
-	d_soil_moisture_m3, d_saturation: f64,
-) -> f64 {
-	denit1 := so.mod_params.denit1
-	denit2 := so.mod_params.denit2
-	denit3 := so.mod_params.denit3
-	fo_moist_on_denitrification := 0.0
-
-	if (d_soil_moisture_m3 / d_saturation) <= 0.8 {
-		fo_moist_on_denitrification = 0.0
-	} else if (d_soil_moisture_m3 / d_saturation) > 0.8 &&
-	   (d_soil_moisture_m3 / d_saturation) <= 0.9 {
-		fo_moist_on_denitrification =
-			denit1 * ((d_soil_moisture_m3 / d_saturation) - denit2) / (denit3 - denit2)
-	} else if (d_soil_moisture_m3 / d_saturation) > 0.9 &&
-	   (d_soil_moisture_m3 / d_saturation) <= 1.0 {
-		fo_moist_on_denitrification =
-			denit1 +
-			(1.0 - denit1) * ((d_soil_moisture_m3 / d_saturation) - denit3) / (1.0 - denit3)
-	} else {
-		so.error_message = "irregular soil water content"
-	}
-
-	return fo_moist_on_denitrification
-}
-
-// C++: double monica::soilorganic::foNH3onNitriteOxidation(SoilOrganic*, double, double)
-soil_organic_nh3_on_nitrite_oxidation :: proc(
-	so: ^Soil_Organic,
-	d_soil_nh4, d_soil_ph: f64,
-) -> f64 {
-	inhibitor_nh3 := so.mod_params.inhibitor_nh3
-
-	fo_nh3_on_nitrite_oxidation :=
-		inhibitor_nh3 /
-		(inhibitor_nh3 +
-				d_soil_nh4 * (1 - 1 / (1.0 + cr_math.pow(10.0, d_soil_ph - soil.PKA_NH3))))
-
-	return fo_nh3_on_nitrite_oxidation
-}
-
 // C++: void monica::soilorganic::foVolatilisation(SoilOrganic*, bool, double, double)
 //
 // NH3 loss after manure/slurry application (ALFAM model, Soegaard et al.
@@ -1117,259 +1021,6 @@ soil_organic_volatilisation :: proc(
 			props.days_after_application += 1
 		}
 	}
-}
-
-// C++: void monica::soilorganic::foNitrification(SoilOrganic*)
-soil_organic_nitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
-	sc := so.soil_column
-	params := &so.mod_params
-
-	nools := sc.number_of_organic_layers
-	ammonia_oxidation_rate_coeff_standard := params.ammonia_oxidation_rate_coeff_standard
-	nitrite_oxidation_rate_coeff_standard := params.nitrite_oxidation_rate_coeff_standard
-
-	ammonia_oxidation_rate_coeff, nitrite_oxidation_rate_coeff := expand_values(work_arrays(so, 2, nools))
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		nh4_i := layi.nh4
-
-		ammonia_oxidation_rate_coeff[i] =
-			ammonia_oxidation_rate_coeff_standard *
-			soil_organic_temp_on_nitrification(so, layi.temperature) *
-			soil_organic_moist_on_nitrification(so, soil_moisture_pf(layi))
-
-		so.actual_ammonia_oxidation_rate[i] = ammonia_oxidation_rate_coeff[i] * nh4_i
-
-		nitrite_oxidation_rate_coeff[i] =
-			nitrite_oxidation_rate_coeff_standard *
-			soil_organic_temp_on_nitrification(so, layi.temperature) *
-			soil_organic_moist_on_nitrification(so, soil_moisture_pf(layi)) *
-			soil_organic_nh3_on_nitrite_oxidation(so, nh4_i, layi.ph)
-
-		so.actual_nitrification_rate[i] = nitrite_oxidation_rate_coeff[i] * layi.no2
-
-		if rates != nil {
-			rates.ammonia_oxidation[i] = so.actual_ammonia_oxidation_rate[i]
-			rates.nitrite_oxidation[i] = so.actual_nitrification_rate[i]
-			continue
-		}
-
-		// Update NH4, NO2 and NO3 content with nitrification balance
-		// Stange, F., C. Nendel (2014): N.N., in preparation
-		if nh4_i > so.actual_ammonia_oxidation_rate[i] {
-			layi.nh4 -= so.actual_ammonia_oxidation_rate[i]
-			layi.no2 += so.actual_ammonia_oxidation_rate[i]
-		} else {
-			layi.no2 += nh4_i
-			layi.nh4 = 0.0
-		}
-
-		if layi.no2 > so.actual_nitrification_rate[i] {
-			layi.no2 -= so.actual_nitrification_rate[i]
-			layi.no3 += so.actual_nitrification_rate[i]
-		} else {
-			layi.no3 += layi.no2
-			layi.no2 = 0.0
-		}
-	}
-}
-
-// C++: void monica::soilorganic::foSticsNitrification(SoilOrganic*)
-soil_organic_stics_nitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
-	sc := so.soil_column
-	stics_params := &so.mod_params.stics_params
-
-	nools := sc.number_of_organic_layers
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		smi := layi.moisture // m3-water/m3-soil
-		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		nh4_i := layi.nh4
-
-		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
-		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
-
-		so.actual_nitrification_rate[i] = stics_vnit(
-				stics_params,
-				nh4_i * kg_n_per_m3_to_mg_n_per_kg, // kg-NH4-N/m3-soil -> mg-NH4-N/kg-soil
-				layi.ph,
-				layi.temperature,
-				smi / layi.pore_volume, // soil water-filled pore space []
-				smi * 1000 / sbdi, // gravimetric soil water content kg-water/kg-soil
-				layi.field_capacity,
-				layi.pore_volume,
-			) * mg_n_per_kg_to_kg_n_per_m3 // mg-N -> kg-N
-
-		if rates != nil {
-			rates.nitrification_direct[i] = so.actual_nitrification_rate[i]
-		} else if nh4_i > so.actual_nitrification_rate[i] {
-			layi.nh4 -= so.actual_nitrification_rate[i]
-			layi.no3 += so.actual_nitrification_rate[i]
-		} else {
-			layi.no3 += nh4_i
-			layi.nh4 = 0.0
-		}
-	}
-}
-
-// C++: void monica::soilorganic::foDenitrification(SoilOrganic*)
-soil_organic_denitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
-	sc := so.soil_column
-	params := &so.mod_params
-
-	nools := sc.number_of_organic_layers
-	pot_denitrification_rate := expand_values(work_arrays(so, 1, nools))
-	spec_anaerob_denitrification := params.specific_anaerobic_denitrification
-	transport_rate_coeff := params.transport_rate_coeff
-	so.total_denitrification = 0.0
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		no3_i := layi.no3
-
-		// Temperature function is the same as in Nitrification subroutine
-		pot_denitrification_rate[i] =
-			spec_anaerob_denitrification *
-			so.smb_co2_evolution_rate[i] *
-			soil_organic_temp_on_nitrification(so, layi.temperature)
-
-		so.actual_denitrification_rate[i] = min(
-			pot_denitrification_rate[i] *
-			soil_organic_moist_on_denitrification(so, layi.moisture, layi.pore_volume),
-			transport_rate_coeff * no3_i,
-		)
-
-		// update NO3 content of soil layer with denitrification balance [kg N m-3]
-		if rates != nil {
-			rates.denitrification[i] = so.actual_denitrification_rate[i]
-		} else if no3_i > so.actual_denitrification_rate[i] {
-			layi.no3 -= so.actual_denitrification_rate[i]
-		} else {
-			so.actual_denitrification_rate[i] = no3_i
-			layi.no3 = 0.0
-		}
-
-		so.total_denitrification += so.actual_denitrification_rate[i] * layi.thickness // [kg m-3] --> [kg m-2]
-	}
-
-	so.sum_denitrification += so.total_denitrification // [kg N m-2]
-}
-
-// C++: void monica::soilorganic::foSticsDenitrification(SoilOrganic*)
-soil_organic_stics_denitrification :: proc(so: ^Soil_Organic, rates: ^Mineral_N_Rates = nil) {
-	sc := so.soil_column
-	stics_params := &so.mod_params.stics_params
-
-	nools := sc.number_of_organic_layers
-	so.total_denitrification = 0.0
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		smi := layi.moisture // m3-water/m3-soil
-		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		lti := layi.thickness
-		no3_i := layi.no3
-
-		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
-		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
-
-		so.actual_denitrification_rate[i] = stics_vdenit(
-				stics_params,
-				soil_organic_carbon(layi), // kg-C/kg-soil
-				no3_i * kg_n_per_m3_to_mg_n_per_kg, // kg-NO3-N/m3-soil -> mg-NO3-N/kg-soil
-				layi.temperature,
-				smi / layi.pore_volume, // soil water-filled pore space []
-				smi * 1000 / sbdi, // gravimetric soil water content kg-water/kg-soil
-			) * mg_n_per_kg_to_kg_n_per_m3 // mg-N -> kg-N
-
-		// update NO3 content of soil layer with denitrification balance [kg N m-3]
-		if rates != nil {
-			rates.denitrification[i] = so.actual_denitrification_rate[i]
-		} else if no3_i > so.actual_denitrification_rate[i] {
-			layi.no3 -= so.actual_denitrification_rate[i]
-		} else {
-			so.actual_denitrification_rate[i] = no3_i
-			layi.no3 = 0.0
-		}
-		so.total_denitrification += so.actual_denitrification_rate[i] * lti // [kg m-3] --> [kg m-2]
-	}
-
-	so.sum_denitrification += so.total_denitrification // [kg N m-2]
-}
-
-// C++: double monica::soilorganic::foN2OProduction(SoilOrganic*)
-soil_organic_n2o_production :: proc(so: ^Soil_Organic) -> f64 {
-	sc := so.soil_column
-	params := &so.mod_params
-
-	nools := sc.number_of_organic_layers
-	n2o_production_rate := params.n2o_production_rate
-	pka_hno2 := soil.PKA_HNO2
-	sum_n2o_produced := 0.0
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		ph_i := layi.ph
-		no2_i := layi.no2
-		lti := layi.thickness
-		tempi := layi.temperature
-
-		// pKaHNO2 original concept pow10. We used pow2 to allow reactive HNO2
-		// being available at higher pH values
-		ph_response := 1.0 / (1.0 + cr_math.pow(2.0, ph_i - pka_hno2))
-
-		n2o_production_at_layer :=
-			no2_i *
-			soil_organic_temp_on_nitrification(so, tempi) *
-			n2o_production_rate *
-			ph_response *
-			lti *
-			10000 // convert from kg N-N2O m-3 to kg N-N2O ha-1 (for each layer)
-
-		sum_n2o_produced += n2o_production_at_layer
-	}
-
-	return sum_n2o_produced
-}
-
-// C++: SoilOrganic::NitDenitN2O monica::soilorganic::foSticsN2OProduction(SoilOrganic*)
-//
-// Returns (sumN2OProducedNit, sumN2OProducedDenit).
-soil_organic_stics_n2o_production :: proc(so: ^Soil_Organic) -> (f64, f64) {
-	sc := so.soil_column
-	stics_params := &so.mod_params.stics_params
-
-	nools := sc.number_of_organic_layers
-	sum_n2o_produced_nit := 0.0
-	sum_n2o_produced_denit := 0.0
-
-	for i in 0 ..< nools {
-		layi := &sc.layers[i]
-		smi := layi.moisture // m3-water/m3-soil
-		sbdi := soil_bulk_density(layi) // kg-soil/m3-soil
-		lti := layi.thickness
-
-		kg_n_per_m3_to_mg_n_per_kg := 1000.0 * 1000.0 / sbdi
-		mg_n_per_kg_to_kg_n_per_m3 := 1 / kg_n_per_m3_to_mg_n_per_kg
-
-		stics_to_monica_units := mg_n_per_kg_to_kg_n_per_m3 * lti * 10000.0 // /kg-soil -> /m3-soil// /m3-soil -> /m2-soil// /m2-soil -> /ha-soil
-
-		n2o_nit, n2o_denit := stics_n2o(
-			stics_params,
-			layi.no3 * kg_n_per_m3_to_mg_n_per_kg, // kg-NO3-N/m3-soil -> mg-NO3-N/kg-soil
-			smi / layi.pore_volume, // soil water-filled pore space []
-			layi.ph,
-			so.actual_nitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // nitrification rate [mg-N/kg-soil/day]
-			so.actual_denitrification_rate[i] * kg_n_per_m3_to_mg_n_per_kg, // denitrification rate [mg-N/kg-soil/day]
-		)
-
-		sum_n2o_produced_nit += n2o_nit * stics_to_monica_units
-		sum_n2o_produced_denit += n2o_denit * stics_to_monica_units
-	}
-
-	return sum_n2o_produced_nit, sum_n2o_produced_denit
 }
 
 // C++: void monica::soilorganic::foPoolUpdate(SoilOrganic*)
@@ -1787,17 +1438,45 @@ soil_organic_n_processes :: proc(
 		rates,
 	)
 
-	if so.mod_params.stics_params.use_nit {
-		soil_organic_stics_nitrification(so, rates)
+	sc := so.soil_column
+	layers := sc.layers[:]
+	nools := sc.number_of_organic_layers
+
+	so.nitrify(
+		&so.nitrification,
+		&so.mod_params,
+		Nitrification_In{soil_layers = layers, number_of_organic_layers = nools},
+	)
+	if rates == nil {
+		soil_nitrification_apply(layers, nools, &so.nitrification)
 	} else {
-		soil_organic_nitrification(so, rates)
+		for i in 0 ..< nools {
+			if so.direct {
+				rates.nitrification_direct[i] = so.actual_nitrification_rate[i]
+			} else {
+				rates.ammonia_oxidation[i] = so.actual_ammonia_oxidation_rate[i]
+				rates.nitrite_oxidation[i] = so.actual_nitrification_rate[i]
+			}
+		}
 	}
 
-	if so.mod_params.stics_params.use_denit {
-		soil_organic_stics_denitrification(so, rates)
+	so.denitrify(
+		&so.denitrification,
+		&so.mod_params,
+		Denitrification_In {
+			soil_layers = layers,
+			number_of_organic_layers = nools,
+			smb_co2_evolution_rate = so.smb_co2_evolution_rate[:],
+		},
+	)
+	if rates == nil {
+		soil_denitrification_apply(layers, nools, &so.denitrification)
 	} else {
-		soil_organic_denitrification(so, rates)
+		for i in 0 ..< nools {
+			rates.denitrification[i] = so.actual_denitrification_rate[i]
+		}
 	}
+	soil_denitrification_totals(layers, nools, &so.denitrification)
 }
 
 // use_mineral_n_as_rates: the reported process rates and sums from the actual
@@ -1830,15 +1509,16 @@ soil_organic_take_actual_rates :: proc(so: ^Soil_Organic, actual: ^Mineral_N_Rat
 soil_organic_finish :: proc(so: ^Soil_Organic, crop: Crop_To_Soil) {
 	net_primary_production := crop.has_crop ? crop.net_primary_production : 0
 
-	n2o_nit, n2o_denit: f64
-	if so.mod_params.stics_params.use_n2o {
-		n2o_nit, n2o_denit = soil_organic_stics_n2o_production(so)
-	} else {
-		n2o_nit, n2o_denit = soil_organic_n2o_production(so), 0.0
-	}
-	so.n2o_produced_nitrification = n2o_nit
-	so.n2o_produced_denitrification = n2o_denit
-	so.n2o_produced = so.n2o_produced_nitrification + so.n2o_produced_denitrification
+	so.produce_n2o(
+		&so.n2o,
+		&so.mod_params,
+		N2O_In {
+			soil_layers = so.soil_column.layers[:],
+			number_of_organic_layers = so.soil_column.number_of_organic_layers,
+			actual_nitrification_rate = so.actual_nitrification_rate[:],
+			actual_denitrification_rate = so.actual_denitrification_rate[:],
+		},
+	)
 
 	soil_organic_pool_update(so)
 

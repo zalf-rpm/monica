@@ -28,6 +28,8 @@ flowchart LR
     Canopy -->|"crop_height, leaf_area_index"| Photosynthesis
     Canopy -->|"lai"| Voc
     Canopy -->|"crop_height, kc_factor, soil_coverage"| Water_Uptake
+    Decomposition -->|"smb_co2_evolution_rate"| Denitrification
+    Denitrification -->|"actual_denitrification_rate"| N2O
     Et0 -.->|"reference_et0"| O3
     Et0 -.->|"reference_et0"| Photosynthesis
     Et0 -->|"reference_evapotranspiration"| Water_Uptake
@@ -47,6 +49,7 @@ flowchart LR
     N_Uptake -.->|"n_concentration_root, total_biomass_n_content"| Growth
     N_Uptake -.->|"n_concentration_aboveground_biomass, n_concentration_root"| N_Status
     N_Uptake -.->|"n_concentration_root"| Root_System
+    Nitrification -->|"actual_nitrification_rate"| N2O
     Phenology -->|"current_temperature_sum, current_total_temperature_sum, developmental_stage"| Canopy
     Phenology -->|"4 values"| Growth
     Phenology -->|"developmental_stage, final_developmental_stage"| N_Uptake
@@ -695,7 +698,7 @@ State `Crop_Management`:
 
 # The soil components
 
-Split from `soil_moisture.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); their states are embedded in `Soil_Moisture` with `using`. What they read from the crop is `Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).
+Split from `soil_moisture.odin` and `soil_organic.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); their states are embedded in `Soil_Moisture` and `Soil_Organic` with `using`. What they read from the crop is `Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).
 
 ## Water_Balance
 
@@ -802,4 +805,65 @@ Input `Evapotranspiration_In`:
 | `elevation` | `f64` | m | site |  |  |
 | `reference_albedo` | `f64` | 0-1 | crop module parameters |  |  |
 | `latent_heat_of_vaporization` | `f64` | MJ kg-1 | crop module parameters |  |  |
+
+## Nitrification
+
+`src/monica/core/soil_nitrogen.odin`
+
+State `Soil_Nitrification`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `actual_ammonia_oxidation_rate` | `[dynamic]f64` | kgN m-3 d-1 |
+| `actual_nitrification_rate` | `[dynamic]f64` | kgN m-3 d-1 |
+| `direct` | `bool` |  |
+
+Input `Nitrification_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
+| `number_of_organic_layers` | `int` | layer# | soil |  |  |
+
+## Denitrification
+
+`src/monica/core/soil_nitrogen.odin`
+
+State `Soil_Denitrification`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `actual_denitrification_rate` | `[dynamic]f64` | kgN m-3 d-1 |
+| `total_denitrification` | `f64` | kgN m-2 |
+| `sum_denitrification` | `f64` | kgN m-2 |
+
+Input `Denitrification_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
+| `number_of_organic_layers` | `int` | layer# | soil |  |  |
+| `smb_co2_evolution_rate` | `[]f64` | kgC m-3 d-1 | Decomposition |  | per layer |
+
+## N2O
+
+`src/monica/core/soil_nitrogen.odin`
+
+State `Soil_N2O`:
+
+| Field | Type | Unit |
+|---|---|---|
+| `n2o_produced` | `f64` | kgN ha-1 |
+| `n2o_produced_nitrification` | `f64` | kgN ha-1 |
+| `n2o_produced_denitrification` | `f64` | kgN ha-1 |
+| `sum_n2o_produced` | `f64` | kgN ha-1 |
+
+Input `N2O_In`:
+
+| Field | Type | Unit | From | Previous day | Note |
+|---|---|---|---|---|---|
+| `soil_layers` | `[]Soil_Layer` |  | soil |  |  |
+| `number_of_organic_layers` | `int` | layer# | soil |  |  |
+| `actual_nitrification_rate` | `[]f64` | kgN m-3 d-1 | Nitrification |  | per layer |
+| `actual_denitrification_rate` | `[]f64` | kgN m-3 d-1 | Denitrification |  | per layer |
 
