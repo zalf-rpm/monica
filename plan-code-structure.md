@@ -77,7 +77,7 @@ Crop components now, the soil components after A and B.
 2. Evapotranspiration as a component (`soil_evapotranspiration.odin`):
    `reference_evapotranspiration`, `dual_kc_precomputation`,
    `evapotranspiration`, `texture_kr`, `get_deprivation_factor`, with
-   `evapotranspiration_impl.odin` (the swappable modules); an
+   `soil_evapotranspiration_impl.odin` (the swappable modules); an
    `Evapotranspiration_In` and its own state. It delivers the water taken per
    layer and the water balance applies it - identical only if the order of
    the operations stays, to check per loop. - done: the loop keeps the
@@ -98,7 +98,7 @@ Crop components now, the soil components after A and B.
    (Water_Balance, Evapotranspiration), fills found in monica_model.odin too;
    components.md has a soil section. A is done (2026-12-16).
 
-## B. `soil_organic.odin` (1797 lines)
+## B. `soil_organic.odin` (1797 lines) - done 2026-12-16
 
 1. (done) Group `Soil_Organic`'s fields by process: urea, decomposition and the
    AOM/SOM/SMB pools, volatilisation, nitrification, denitrification, N2O,
@@ -119,7 +119,7 @@ Crop components now, the soil components after A and B.
    applies it, like the others.
 3. `soil_organic_add_organic_matter` (about 220 lines) to the management /
    residue side (`architecture.md` section 7). - done:
-   `organic_matter.odin`, `add_organic_matter` on the soil column and the
+   `soil_organic_matter.odin`, `add_organic_matter` on the soil column and the
    day's additions (`Soil_Organic_Additions`, embedded in Soil_Organic);
    `soil_organic_add_organic_matter(_amount)` stay as the callers' entry.
 4. (done) `Soil_Layer`'s fields grouped by owner (water, temperature,
@@ -128,6 +128,31 @@ Crop components now, the soil components after A and B.
    `Soil_Layer_Properties`, `Soil_Layer_Water`, `Soil_Layer_Mineral_N` and
    `Soil_Layer_Organic` with `using` (temperature stays a single field);
    field access, struct literals and the output paths are unchanged.
+
+## E. File names and packages
+
+1. (done 2026-12-16) Every file of `core/` that belongs to the crop or the
+   soil carries the prefix: `soil_snow`, `soil_frost`, `soil_organic_matter`,
+   `soil_stics`, `soil_evapotranspiration_impl`, `crop_o3_impact`,
+   `crop_photosynthesis_fvcb`, `crop_voc_common/_guenther/_jjv`. Without a
+   prefix: the model level (`monica_model`, `mass_balance`, `intercropping`,
+   `builtin_modules`, `module_paths`) and `et0` (crop and soil).
+2. (after 4.0) `core/` as packages `core/soil`, `core/crop` and the model on
+   top. In Odin a folder is a package and packages can't import each other in
+   a cycle, so this is the compiler enforcing the boundaries, not only
+   tidying. Needed first (`field_deps.py files src/monica/core`):
+   - a shared base package: `Soil_Column`/`Soil_Layer`, `Crop_To_Soil`,
+     `Soil_To_Crop`, `et0`;
+   - the crop calls into the soil only through the model:
+     `soil_organic_add_organic_matter` (residues, crop_module) and
+     `n_uptake` (soil_transport; crop_module, crop_management);
+   - `soil_to_crop_of` and `crop_to_soil` filled at the model level
+     (crop_to_soil.odin uses `Crop_Module` and `Soil_Moisture`);
+   - the module glue (`soil_evapotranspiration_impl`,
+     `soil_temperature_impl`, which use `Monica_Model`) in the model package,
+     soil moisture calling the ET through a procedure value;
+   - every `core.X` outside (run, io, modules, plugins, drivers, tests)
+     renamed to its package.
 
 ## Order
 

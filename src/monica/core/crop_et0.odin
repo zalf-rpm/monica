@@ -3,7 +3,7 @@ package core
 // The crop's reference evapotranspiration (docs/component-interfaces.md E3):
 // FAO-56 Penman-Monteith with the crop's stomata resistance. A pure function:
 // crop_module_step stores its results in Crop_Et0, and the evapotranspiration
-// modules (evapotranspiration_impl.odin) call it for the ET0 terms instead of
+// modules (soil_evapotranspiration_impl.odin) call it for the ET0 terms instead of
 // running fcReferenceEvapotranspiration on a copy of the whole crop.
 
 // The crop's reference evapotranspiration (crop_et0).

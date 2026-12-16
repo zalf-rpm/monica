@@ -3,7 +3,7 @@
 
 A text scan of src/monica/core/crop_*.odin and the soil components' files
 (SOIL_FILE_COMPONENT), not a parser - like field_deps.py. The fills are also
-looked for in monica_model.odin and evapotranspiration_impl.odin (FILL_FILES).
+looked for in monica_model.odin and soil_evapotranspiration_impl.odin (FILL_FILES).
 
   component_check.py check
       findings, exit status 1 if there are any:
@@ -49,7 +49,11 @@ SOIL_FILE_COMPONENT = {"soil_moisture": ["Water_Balance"], "soil_evapotranspirat
                        "soil_nitrogen": ["Urea", "Volatilisation", "Nitrification", "Denitrification", "N2O"]}
 SOIL_COMPONENTS = [c for cs in SOIL_FILE_COMPONENT.values() for c in cs]
 # where inputs are filled or read besides the components' files
-FILL_FILES = ["monica_model", "evapotranspiration_impl", "soil_organic"]
+FILL_FILES = ["monica_model", "soil_evapotranspiration_impl", "soil_organic"]
+# the sub-models the crop components call (their _In structs are theirs, not
+# component inputs): read for their procedures only, like FILL_FILES
+HELPER_FILES = ["crop_o3_impact", "crop_photosynthesis_fvcb", "crop_voc_common", "crop_voc_guenther",
+                "crop_voc_jjv"]
 FIELD = re.compile(r"^\t(\w+):\s+(.+?)\s*(?:`([^`]*)`)?,\s*(?://\s*(.*))?$")
 TAG = re.compile(r'(\w+):"([^"]*)"')
 
@@ -121,7 +125,7 @@ class Model:
             base = os.path.splitext(os.path.basename(path))[0]
             src = read(path)
             soil = base in SOIL_FILE_COMPONENT
-            if base in FILL_FILES:
+            if base in FILL_FILES or base in HELPER_FILES:
                 for name, (sig, body) in procs(src).items():
                     self.procs[name] = (sig, strip_comments(body), base)
                 continue

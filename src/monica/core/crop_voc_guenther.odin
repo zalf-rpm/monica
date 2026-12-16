@@ -2,7 +2,7 @@
 // (isoprene/monoterpene) emission model.
 //
 // Fully self-contained - confirmed by reading the header: takes SpeciesData/
-// MicroClimateData (plain data, voc_common.odin), nothing here touches
+// MicroClimateData (plain data, crop_voc_common.odin), nothing here touches
 // CropModule or MonicaModel.
 package core
 

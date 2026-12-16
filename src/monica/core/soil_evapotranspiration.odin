@@ -530,7 +530,7 @@ evapotranspiration :: proc(
 // the C++ set the net radiation, here the caller from `terms` (the
 // intermediates the evapotranspiration module
 // Monica_AMEI_potential_Evapotranspiration takes as inputs,
-// evapotranspiration_impl.odin).
+// soil_evapotranspiration_impl.odin).
 soil_reference_evapotranspiration :: proc(input: Evapotranspiration_In) -> (et0: f64, terms: Et0_Terms) {
 	// Declination, day lengths and radiation: the crop's function, whose
 	// formulas this procedure used to repeat (docs/component-interfaces.md G1;

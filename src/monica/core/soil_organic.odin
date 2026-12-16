@@ -790,7 +790,7 @@ soil_organic_pool_update :: proc(so: ^Soil_Organic) {
 
 // C++: void monica::soilorganic::addOrganicMatter(SoilOrganic*, const
 //        OrganicMatterParameters&, const map<size_t,double>&, double) -
-// add_organic_matter (organic_matter.odin)
+// add_organic_matter (soil_organic_matter.odin)
 soil_organic_add_organic_matter :: proc(
 	so: ^Soil_Organic,
 	params: ^p.Organic_Matter_Parameters,

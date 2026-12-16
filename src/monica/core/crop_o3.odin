@@ -4,9 +4,9 @@ package core
 // out of fc_crop_photosynthesis. State: Crop_O3 (embedded in Crop_Module).
 // Stepped hourly from inside photosynthesis' FvCB loop: the damage it
 // computes lowers vcmax in the next hour. The process itself is
-// o3_impact.odin's port of the C++ O3 module.
+// crop_o3_impact.odin's port of the C++ O3 module.
 
-// O3 impact (computed in fc_crop_photosynthesis, o3_impact.odin).
+// O3 impact (computed in fc_crop_photosynthesis, crop_o3_impact.odin).
 Crop_O3 :: struct {
 	o3_short_term_damage:             f64 `unit:"0-1"`,
 	o3_long_term_damage:              f64 `unit:"0-1"`,

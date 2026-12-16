@@ -33,7 +33,7 @@ import "core:log"
 // through `using`). Snow and frost are components of their own already.
 Soil_Moisture :: struct {
 	// NOTE(deviation): the evapotranspiration modules, nil without
-	// (evapotranspiration_impl.odin)
+	// (soil_evapotranspiration_impl.odin)
 	modules:                  ^Modules,
 	soil_column:              ^Soil_Column,
 	site_params:              ^p.Site_Parameters,
@@ -283,7 +283,7 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 		reference_albedo            = sm.crop_mod_params.reference_albedo,
 		latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
 	}
-	// NOTE(deviation): evapotranspiration modules (evapotranspiration_impl.odin)
+	// NOTE(deviation): evapotranspiration modules (soil_evapotranspiration_impl.odin)
 	if sm.modules == nil {
 		evapotranspiration(&sm.et, &sm.mod_params, et_in)
 		soil_moisture_take_evapotranspiration(sm)

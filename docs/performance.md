@@ -139,7 +139,7 @@ servers: roughly 1 KB per day (~35 MB per 100 years), unbounded across requests 
   ~0.3 KB; the rest is the climate history (O5). All 66 suite simulations identical (also with
   `MONICA_POISON_SCRATCH`).
 - Not done: the hourly FvCB path (off by default) still allocates its maps per day
-  (`voc_guenther.odin`, `voc_jjv.odin`: 6 maps per hour; `crop_voc.odin` drops the previous
+  (`crop_voc_guenther.odin`, `crop_voc_jjv.odin`: 6 maps per hour; `crop_voc.odin` drops the previous
   day's accumulator maps) - `docs/open-issues.md`.
 
 **Servers.** Memory stays flat over many requests. Measured with load clients
@@ -322,7 +322,7 @@ worth it (a sowing window of ~60 days is ~1800 additions per day while it is ope
 | B3 climate copies | copies **don't apply** (map assignment copies the header); history does | O5 |
 | B4 pF ~5x per layer per day | applies | `core/soil_column.odin:159-190`, called at `soil_organic.odin:267, 446, 977, 1079, 1086`; `res.m = 1.0` (`soil/soil_pwp_fc_sat.odin:445-452`) makes `pow(x, 1/m)` at `soil_column.odin:182` an exact identity |
 | B5/B6 scratch vectors | applied | O3 |
-| B7 frost constants | applies | `core/frost_component.odin:49-59` |
+| B7 frost constants | applies | `core/soil_frost.odin:49-59` |
 | B8 ET0 twice, ~13 trig each | applies | `core/soil_moisture.odin:1242-1302`, now via `crop_radiation` and the shared `fao56_et0` (`core/et0.odin:69-146`: `pow(...,5.26)` `:76`, `log` `:98`; `sin(8°)`/`sin(-6°)` `crop_radiation.odin:64, 74`); `crop_radiation.odin:43-129` (`crop_radiation`, was `fc_radiation`, 17 `cr` calls), `crop_et0.odin:70-86` (`crop_et0` -> `fao56_et0`); `pow(T, 4.0)` (`et0.odin:119-120`, shared by both) must stay |
 | B9 pH constants | applies | `soil_organic.odin:254, 260, 299, 955, 1260`; `n_temp_on_nitrification` evaluated twice per layer (`soil_nitrogen.odin`, `nitrification_monica`) |
 | B10 per-day constants | applies | deprivation factor `soil_moisture.odin:1395-1400`; soil temperature factorization `soil_temperature.odin:241-247` (`:234-235` always 0); transport `soil_transport.odin:280-301`; root density `exp` `crop_root_system.odin:228, 233` (rebuild in `fc_update_crop_parameters_for_perennial`, `crop_module.odin:466`); `referenceTempResponseExpansion` `crop_canopy.odin:226-227, 236-237`; stage sums `crop_canopy.odin:168, 189, 76-116`; REW strings `soil_moisture.odin:844-886` (cheap). Capillary rise: no `std::function`, but a string- plus int-map lookup per layer (`soil/soil_tables.odin:53-63`). FC/SAT/PWP copies **don't apply** |
@@ -340,6 +340,6 @@ worth it (a sowing window of ~60 days is ~1800 additions per day while it is ope
 | small: `.at()` | as bounds checks | O1 |
 | small: `dailyValues` | not ported | |
 | small: `allDynamicWorkstepsFinished` | doesn't apply (enum compare) | |
-| C hourly FvCB | applies 1:1 | day-invariant sums in the hour loop `crop_o3.odin:42-49` (`o3_hourly_step`, called per hour); hourly radiation `crop_photosynthesis.odin:508-520` (`[24]f64` instead of temp arrays); `vcmax`/`jmax` twice per hour (`crop_voc.odin:139, 143`); `photosynthesis_fvcb.odin` constant `pow(10, -n)` at `284, 302-303, 346-349, 558-559, 614`, `pow(x, 2)` at `143, 149, 302, 303, 306, 347, 478`; `pow(x, 3)` (`348, 475`) and the ring-buffer sums (`crop_voc.odin:78-98`) must stay |
+| C hourly FvCB | applies 1:1 | day-invariant sums in the hour loop `crop_o3.odin:42-49` (`o3_hourly_step`, called per hour); hourly radiation `crop_photosynthesis.odin:508-520` (`[24]f64` instead of temp arrays); `vcmax`/`jmax` twice per hour (`crop_voc.odin:139, 143`); `crop_photosynthesis_fvcb.odin` constant `pow(10, -n)` at `284, 302-303, 346-349, 558-559, 614`, `pow(x, 2)` at `143, 149, 302, 303, 306, 347, 478`; `pow(x, 3)` (`348, 475`) and the ring-buffer sums (`crop_voc.odin:78-98`) must stay |
 
 Any further quirk fix (A4-A7) only on both sides together, as A1-A3 were.

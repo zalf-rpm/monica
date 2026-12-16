@@ -120,8 +120,8 @@ To decide before it can be switched on:
 the same in the C++ MONICA 3; not changed, results would change:
 
 - **VOC Guenther PAR factor:** `lemi.pho.par = mcd.rad * VOC_FPAR * VOC_W_IN_UMOL`
-  (`src/monica/core/voc_guenther.odin:83`) multiplies by 1/4.57
-  (`VOC_W_IN_UMOL`, `voc_common.odin:16`), where its own comment and the JJV
+  (`src/monica/core/crop_voc_guenther.odin:83`) multiplies by 1/4.57
+  (`VOC_W_IN_UMOL`, `crop_voc_common.odin:16`), where its own comment and the JJV
   path multiply by 4.57 (`VOC_UMOL_IN_W`).
 - **`LightInterception2`** (`src/monica/io/outputs.jsonc`, via
   `derived.crop.intercepted_radiation_2`) reads
@@ -147,7 +147,7 @@ the C++; not changed, results would change:
 
 - **Snow is a depth only:** the soil gets the precipitation as it falls, also
   as snow, while the snowpack stores it too and loses its water when it
-  melts away (`snow_component.odin`, `calc_potential_infiltration`).
+  melts away (`soil_snow.odin`, `calc_potential_infiltration`).
 - **NO3 leaves the bottom layer with the water flux at the leaching depth**,
   and `leaching_at_boundary` is at the leaching depth - with a leaching depth
   above the column's bottom (the microlysimeters: 0.2 m of 2 m) neither is

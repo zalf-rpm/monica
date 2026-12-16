@@ -268,7 +268,7 @@ Modules :: struct {
 	soil_temperature_drivers:  map[string]^Soil_Temperature_Module,
 	// the same drivers in the order of sim.json, for a deterministic step
 	soil_temperature_stepping: [dynamic]^Soil_Temperature_Module,
-	// evapotranspiration (evapotranspiration_impl.odin): the module replacing
+	// evapotranspiration (soil_evapotranspiration_impl.odin): the module replacing
 	// MONICA's own, nil for MONICA's own, and the drivers as above
 	evapotranspiration:        ^Evapotranspiration_Module,
 	evapotranspiration_drivers: map[string]^Evapotranspiration_Module,

@@ -41,7 +41,7 @@ the same in the C++ MONICA 3. None is changed: each fix changes results
 (`docs/open-issues.md` section 4).
 
 **Snow: only a depth.** `calc_potential_infiltration`
-(`snow_component.odin`) returns the day's precipitation and sets the snow's
+(`soil_snow.odin`) returns the day's precipitation and sets the snow's
 release into a field the caller then overwrites with it. So the soil gets
 the precipitation on the day it falls, even as snow, while the snowpack
 stores it too; when the snowpack's depth falls below 0.01 mm its water is set

@@ -114,7 +114,7 @@ Why this meets R1 and R2:
 
 Evapotranspiration has no union: its modules hook into the soil moisture step, and a nil
 `Soil_Moisture.modules` means MONICA's own `evapotranspiration`, called unchanged
-(`src/monica/core/evapotranspiration_impl.odin`).
+(`src/monica/core/soil_evapotranspiration_impl.odin`).
 
 ### 1.2 Shared output, and shared input only where needed
 
@@ -240,7 +240,7 @@ bring that mapping in its binding.
 
 * `src/monica/modules/<process>/`: the `Input`/`Output` structs, `Module_Entry`, the table of
   modules (`register_builtin`, plugin lookup), and one package per binding. `core` imports them.
-* `src/monica/core/soil_temperature_impl.odin`, `evapotranspiration_impl.odin`: the union, the
+* `src/monica/core/soil_temperature_impl.odin`, `soil_evapotranspiration_impl.odin`: the union, the
   dispatch, gather and scatter (phase 1: the union names `Soil_Temperature`, which needs
   `Soil_Column`, and `Monica_Model` holds the union, so it can't live outside `core`).
 * `src/amei/<package>/`: generated Crop2ML packages, never edited. `pixi run gen-amei`

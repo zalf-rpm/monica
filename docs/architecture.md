@@ -129,17 +129,17 @@ flowchart LR
 
     CM -->|"Et0_Terms"| SM
     CM --> SC
-    CM --> FV[photosynthesis_fvcb]
-    CM --> O3[o3_impact]
-    CM --> VOC[voc_common, voc_guenther, voc_jjv]
+    CM --> FV[crop_photosynthesis_fvcb]
+    CM --> O3[crop_o3_impact]
+    CM --> VOC[crop_voc_common, crop_voc_guenther, crop_voc_jjv]
 
     SC -. "^Crop_Module" .-> CM
     SM -. "^Crop_Module" .-> CM
     SO -. "^Crop_Module" .-> CM
     ST -. "^Crop_Module" .-> CM
-    ETI[evapotranspiration_impl] -. "^Crop_Module,<br/>fc_reference_evapotranspiration" .-> CM
+    ETI[soil_evapotranspiration_impl] -. "^Crop_Module,<br/>fc_reference_evapotranspiration" .-> CM
 
-    SM --> SC & FR[frost_component] & SN[snow_component]
+    SM --> SC & FR[soil_frost] & SN[soil_snow]
     SM -->|"evapotranspiration_with_modules"| ETI
     ETI --> SM
     STI --> MM
@@ -176,7 +176,7 @@ not *declared*: it consists of whatever fields the other side happens to read.
 | crop → soil organic | `soil_organic.odin` | `net_primary_production`, plus dead roots and residues through `add_organic_matter` |
 | crop → soil column | `soil_column.odin` (automatic irrigation) | `current_total_temperature_sum`, the cultivar's `heat_sum_irrigation_start/_end` |
 | crop → soil temperature modules | `soil_temperature_impl.odin` | `leaf_area_index`, `crop_height`, `aboveground_biomass` |
-| crop → ET modules | `evapotranspiration_impl.odin` | `transpiration`, `remaining_evapotranspiration`, `evaporated_from_intercept`, `gross_photosynthesis_reference_mol`, species' `carboxylation_pathway`, and it *calls* `fc_reference_evapotranspiration` on a copy of the crop |
+| crop → ET modules | `soil_evapotranspiration_impl.odin` | `transpiration`, `remaining_evapotranspiration`, `evaporated_from_intercept`, `gross_photosynthesis_reference_mol`, species' `carboxylation_pathway`, and it *calls* `fc_reference_evapotranspiration` on a copy of the crop |
 | crop → model | `monica_model.odin` | `crop_n_redux`, `transpiration_deficit`, `crop_heat_redux`, `oxygen_deficit` (stress sums), `soil_coverage` (soil temperature), crop params (N-min fertilising) |
 | soil → crop | `crop_module.odin` | per layer: `soil_moisture_m3`, `field_capacity`, `permanent_wilting_point`, `saturation`, `soil_no3`, `soil_temperature`, `layer_thickness_m`, `soil_clay_content`, `soil_sand_content`; column: `surface_water_storage`, `soil_surface_temperature`, `groundwater_table_layer_idx`, `number_of_organic_layers`; snow via callback |
 
@@ -188,7 +188,7 @@ organic through an explicit parameter of the crop step). They get a `Crop_To_Soi
 that the model fills at the start of the general step; the automatic
 irrigation trigger gets an `Irrigation_Crop_Window`; the crop step returns
 its events (`Crop_Events`) and gets the snow state as an input
-(`Snow_For_Crop`). Still reading the crop directly: `evapotranspiration_impl`,
+(`Snow_For_Crop`). Still reading the crop directly: `soil_evapotranspiration_impl`,
 for the evapotranspiration modules' inputs (read-only; the crop's ET0 terms
 come from the pure `crop_et0`). The tables above describe the state before.
 
@@ -301,7 +301,7 @@ Things a split has to deal with, because one part changes another part's data:
 6. **ET0 is crop-specific and needs photosynthesis.**
    `fc_reference_evapotranspiration` uses the stomata resistance derived from
    `gross_photosynthesis_reference_mol` (from 8), and
-   `evapotranspiration_impl.odin` calls it on a copy of the crop to get the
+   `soil_evapotranspiration_impl.odin` calls it on a copy of the crop to get the
    ET0 terms - a sign it wants to be a component of its own. *(Resolved in
    phase E: the pure `crop_et0`.)*
 7. **Radiation is duplicated.** `soil_moisture.odin`'s ET0 (around line
@@ -389,13 +389,13 @@ above is the proposal it started from.*
 | Phenology | `fc_crop_developmental_stage`, `fc_daylength_factor`, `fc_vernalisation_factor`, `set_stage`, anthesis/maturity, dormancy and events from the step, `wang_engel_temperature_response`, temperature-sum getters | stage, temperature sums, vernalisation days, dormancy end, events | ~400 | medium - needs explicit yesterday's stresses; the perennial reset |
 | Canopy (a grouping of today's procedures, not an existing component; see section 12) | `fc_crop_size`, `fc_crop_green_area`, `fc_soil_coverage`, `fc_kc_factor`, the dual-Kc block | height, diameter, LAI, GAI, Kc, Kcb | ~180 | easy |
 | Photosynthesis and respiration | `fc_crop_photosynthesis` without O3 and VOC | the 24/240-step buffers (if not VOC-only) | ~550 | medium - the biggest procedure, but one purpose; FvCB is already in its own file |
-| O3 impact | the O3 part of 8, `o3_impact.odin` | `o3_*` | (in 8) | easy, already half out |
+| O3 impact | the O3 part of 8, `crop_o3_impact.odin` | `o3_*` | (in 8) | easy, already half out |
 | VOC emissions | `calculate_voc_emissions`, the buffer part of 8, `voc_*.odin` | rad/tfol buffers, emissions | (in 8) | easy - nothing in the model reads the results, only outputs: a natural *driver* |
 | Stress factors | `fc_heat_stress_impact`, `fc_frost_kill`, `fc_oxygen_deficiency`, `fc_drought_impact_on_fertility` | lt50, time under anoxia, heat sums | ~190 | easy, each its own function |
 | Crop N status | `fc_crop_nitrogen` | the "old" concentrations | 47 | easy |
 | Growth and partitioning | first part of `fc_crop_dry_matter` | organ biomass arrays, reserves, totals | ~260 | medium |
 | Root system | second part of `fc_crop_dry_matter`, `calc_root_density_factor_and_sum`, `fc_move_dead_root_biomass_to_soil`, `get_effective_rooting_depth` | rooting depth/zone, root density, diameter, length | ~180 | medium - must be cut out of the dry-matter procedure |
-| Crop reference ET | `fc_reference_evapotranspiration` | stomata resistance | 109 | easy - and then shareable with `evapotranspiration_impl` |
+| Crop reference ET | `fc_reference_evapotranspiration` | stomata resistance | 109 | easy - and then shareable with `soil_evapotranspiration_impl` |
 | Water uptake | `fc_crop_water_uptake` | interception storage, per-layer transpiration | 242 | easy |
 | N uptake | `fc_crop_n_uptake` | per-layer uptake, totals | 192 | easy |
 | Carbon balance | GPP/NPP, respiration getters | | ~20 | trivial |
@@ -441,7 +441,7 @@ checks each step.
    (events, organic matter to add) or explicit parameters (snow).
 6. **Share what is duplicated.** One radiation and day-length function for
    the crop and the soil ET0, one crop ET0 used by the crop and by
-   `evapotranspiration_impl`, and one Penman-Monteith ET0 for the crop and
+   `soil_evapotranspiration_impl`, and one Penman-Monteith ET0 for the crop and
    soil moisture, differing only in the stomata resistance passed in.
 7. **Then swappable**, like soil temperature and evapotranspiration: a
    component with declared inputs and outputs fits the `Module_Entry`
@@ -532,7 +532,7 @@ groundwater and backwater replenishment), evapotranspiration
 (`reference_evapotranspiration` 164 lines, `dual_kc_precomputation` 160,
 `evapotranspiration` 217 - a third of the file), and the snow and frost
 components (already separate files). `soil_moisture_step` writes 35 fields.
-Evapotranspiration is half out already (`evapotranspiration_impl.odin` and the
+Evapotranspiration is half out already (`soil_evapotranspiration_impl.odin` and the
 swappable modules): finishing that gives an evapotranspiration component of
 its own, which shares ET0 with the crop's and the radiation and day length
 with the crop (section 4, couplings 6 and 7). After that, soil moisture is
@@ -611,7 +611,7 @@ the soil layers directly. The N transformations are the obvious first
 candidates for real components; `soil_organic_add_organic_matter` (212 lines)
 belongs with the management/residue side. (Done 2026-12-16: nitrification,
 denitrification and N2O in `soil_nitrogen.odin` with declared inputs, the
-variant chosen once; adding organic matter in `organic_matter.odin`.)
+variant chosen once; adding organic matter in `soil_organic_matter.odin`.)
 
 **`monica_model.odin` (961 lines).** Mostly orchestration, which is its job.
 Two parts don't belong: harvest and incorporation of the crop
@@ -623,8 +623,8 @@ components their weather-like inputs. And the three callbacks over
 `g_current_model` (section 2) would go with the exchange structs (section 9).
 
 **Fine as they are:** `soil_transport.odin` (353 lines, one purpose: N
-transport), `soil_temperature.odin` (already swappable), `snow_component`,
-`frost_component`, `photosynthesis_fvcb.odin`, `o3_impact.odin`, the VOC
+transport), `soil_temperature.odin` (already swappable), `soil_snow.odin`,
+`soil_frost.odin`, `crop_photosynthesis_fvcb.odin`, `crop_o3_impact.odin`, the VOC
 files. Outside `core`, `io` and `run` are large but organised by purpose
 (output definitions, worksteps); they would only follow the renames.
 
@@ -784,7 +784,7 @@ What it gains:
   like `monica-module` does now), and a different crop model only has to fill
   this struct. The `Input` structs of the soil temperature and
   evapotranspiration modules are the same pattern already: `gather` in
-  `soil_temperature_impl.odin`/`evapotranspiration_impl.odin` fills them from
+  `soil_temperature_impl.odin`/`soil_evapotranspiration_impl.odin` fills them from
   the soil column and the crop.
 - **No callbacks over a global.** Events and organic matter come back as
   values and the model applies them; the snow depth for frost kill becomes a
@@ -841,7 +841,7 @@ negligible:
   photosynthesis loop with its exp/log/trig calls, soil organic's per-layer
   processes and the soil water loops.
 - **A bigger copy exists already, unnoticed.** With modules configured,
-  `evapotranspiration_impl.odin` copies the whole `Crop_Module` (`cmc := cm^`)
+  `soil_evapotranspiration_impl.odin` copies the whole `Crop_Module` (`cmc := cm^`)
   every day to get the ET0 terms.
 - **Many runs don't change the ratio.** Regional runs on the servers multiply
   the cost per day, but 0.1 % stays 0.1 %.

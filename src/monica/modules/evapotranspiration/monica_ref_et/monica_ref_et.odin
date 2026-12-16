@@ -7,7 +7,7 @@
 // net radiation and the stomata resistance are inputs, not calculated:
 // standalone from the input file, as a driver MONICA's own - from the ET0
 // MONICA uses that day, the crop module's with a crop, soil moisture's
-// without (core/evapotranspiration_impl.odin). The package takes the
+// without (core/soil_evapotranspiration_impl.odin). The package takes the
 // saturation deficit, calculated here from the two vapour pressures as
 // MONICA does (core/et0.odin).
 //

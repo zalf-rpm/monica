@@ -103,7 +103,7 @@ Soil_Layer_Mineral_N :: struct {
 	no3:  f64 `unit:"kgN m-3"`,
 }
 
-// The organic pools (soil_organic.odin, organic_matter.odin); organic_carbon
+// The organic pools (soil_organic.odin, soil_organic_matter.odin); organic_carbon
 // is the soil profile's value at the start and the pools' sum later.
 Soil_Layer_Organic :: struct {
 	aom_pool:       [dynamic]Aom_Properties,

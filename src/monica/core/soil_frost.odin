@@ -1,5 +1,5 @@
 // Port of src/core/frost-component.{h,cpp}: FrostComponent and every
-// frostcomponent:: proc. Fully self-contained, like snow_component.odin - no
+// frostcomponent:: proc. Fully self-contained, like soil_snow.odin - no
 // MonicaModel/CropModule dependency anywhere in the C++ file.
 package core
 

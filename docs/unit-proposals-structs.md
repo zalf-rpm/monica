@@ -44,16 +44,16 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
   [`RootWaUptak`](../src/monica/io/output_paths.odin#L176) "KgN ha-1" reads transpiration (mm); [`TimeUnderAnoxia`](../src/monica/io/output_paths.odin#L209) "0;1" is a number of
   days; [`rootDensity`](../src/monica/io/output_paths.odin#L171) has no unit (m m-3); [`SMB-CO2-ER`](../src/monica/io/build_output.odin#L1586) has none (kgC m-3 d-1); [`ActNupLayer`](../src/monica/io/build_output.odin#L1570)
   is spelled "KgN ha-1". Now "mm", "d", "m m-3", "kgC m-3 d-1" and "kgN ha-1".
-- **Comments with wrong units** *(resolved 2026-11-20 in Odin and in the C++ of all three versions; the C++ of [`Rpscd_Res`](../src/monica/soil/soil_tables.odin#L102) is in the mas_cpp_misc submodule in master and AMEI, fixed only in the C++ MONICA 3's copy ([`soil.cpp:531`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/soil/soil.cpp#L531)); no "[m]" comment on [`Soil_Temperature.b`](../src/monica/core/soil_temperature.odin#L39) exists in any version)*. [`Fvcb_Leaf_Fraction`](../src/monica/core/photosynthesis_fvcb.odin#L110): [`oi`](../src/monica/core/photosynthesis_fvcb.odin#L115), [`ci`](../src/monica/core/photosynthesis_fvcb.odin#L116), [`cc`](../src/monica/core/photosynthesis_fvcb.odin#L117) labelled "umol m-2"
-  (are mmol mol-1, umol mol-1, umol mol-1), [`kc`](../src/monica/core/photosynthesis_fvcb.odin#L113)/[`ko`](../src/monica/core/photosynthesis_fvcb.odin#L114) "umol mol-1 mbar-1"; [`Voc_Cp_Data`](../src/monica/core/voc_common.odin#L75):
-  [`oi`](../src/monica/core/voc_common.odin#L78)/[`ci`](../src/monica/core/voc_common.odin#L79) comments swapped; [`Voc_Leaf_Emissions`](../src/monica/core/voc_common.odin#L239): "ug m-2ground h-1" for values per g leaf dry
-  weight; [`Soil_Temperature.b`](../src/monica/core/soil_temperature.odin#L39) "[m]" for a value in m-1; [`O3_Impact_Params.gamma2`](../src/monica/core/o3_impact.odin#L16)
+- **Comments with wrong units** *(resolved 2026-11-20 in Odin and in the C++ of all three versions; the C++ of [`Rpscd_Res`](../src/monica/soil/soil_tables.odin#L102) is in the mas_cpp_misc submodule in master and AMEI, fixed only in the C++ MONICA 3's copy ([`soil.cpp:531`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/soil/soil.cpp#L531)); no "[m]" comment on [`Soil_Temperature.b`](../src/monica/core/soil_temperature.odin#L39) exists in any version)*. [`Fvcb_Leaf_Fraction`](../src/monica/core/crop_photosynthesis_fvcb.odin#L110): [`oi`](../src/monica/core/crop_photosynthesis_fvcb.odin#L115), [`ci`](../src/monica/core/crop_photosynthesis_fvcb.odin#L116), [`cc`](../src/monica/core/crop_photosynthesis_fvcb.odin#L117) labelled "umol m-2"
+  (are mmol mol-1, umol mol-1, umol mol-1), [`kc`](../src/monica/core/crop_photosynthesis_fvcb.odin#L113)/[`ko`](../src/monica/core/crop_photosynthesis_fvcb.odin#L114) "umol mol-1 mbar-1"; [`Voc_Cp_Data`](../src/monica/core/crop_voc_common.odin#L75):
+  [`oi`](../src/monica/core/crop_voc_common.odin#L78)/[`ci`](../src/monica/core/crop_voc_common.odin#L79) comments swapped; [`Voc_Leaf_Emissions`](../src/monica/core/crop_voc_common.odin#L239): "ug m-2ground h-1" for values per g leaf dry
+  weight; [`Soil_Temperature.b`](../src/monica/core/soil_temperature.odin#L39) "[m]" for a value in m-1; [`O3_Impact_Params.gamma2`](../src/monica/core/crop_o3_impact.odin#L16)
   "nmol m-2 s-1" for its inverse; [`Rpscd_Res.sat`](../src/monica/soil/soil_tables.odin#L103)/[`fc`](../src/monica/soil/soil_tables.odin#L104)/[`pwp`](../src/monica/soil/soil_tables.odin#L105) "[m3 m-3]" for vol% (divided by
-  100 later); [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/o3_impact.odin#L54) "per hour" for a value per second; [`O3_Impact_In.gs`](../src/monica/core/o3_impact.odin#L43)
+  100 later); [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/crop_o3_impact.odin#L54) "per hour" for a value per second; [`O3_Impact_In.gs`](../src/monica/core/crop_o3_impact.odin#L43)
   "ground area" but divided by LAI (per leaf area).
-- **Possible bugs, same in the C++.** [`Voc_Photosynth_T.par`](../src/monica/core/voc_common.odin#L211): the Guenther path multiplies by
-  [`VOC_W_IN_UMOL`](../src/monica/core/voc_common.odin#L16) (1/4.57), i.e. divides, where its own comment and the JJV path
-  ([`VOC_UMOL_IN_W`](../src/monica/core/voc_common.odin#L15)) multiply by 4.57 ([`voc_guenther.odin:83`](../src/monica/core/voc_guenther.odin#L83), C++ [`voc-guenther.cpp:96`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/core/voc-guenther.cpp#L96))
+- **Possible bugs, same in the C++.** [`Voc_Photosynth_T.par`](../src/monica/core/crop_voc_common.odin#L211): the Guenther path multiplies by
+  [`VOC_W_IN_UMOL`](../src/monica/core/crop_voc_common.odin#L16) (1/4.57), i.e. divides, where its own comment and the JJV path
+  ([`VOC_UMOL_IN_W`](../src/monica/core/crop_voc_common.odin#L15)) multiply by 4.57 ([`crop_voc_guenther.odin:83`](../src/monica/core/crop_voc_guenther.odin#L83), C++ [`voc-guenther.cpp:96`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/core/voc-guenther.cpp#L96))
   **(checked)**.
   [`Soil_Organic.sum_nh3_volatilised`](../src/monica/core/soil_organic.odin#L58) sums only the urea part, not [`total_nh3_volatilised`](../src/monica/core/soil_organic.odin#L44).
   [`Soil_Organic.net_n_mineralisation_rate`](../src/monica/core/soil_organic.odin#L43) uses layer 0's thickness for every layer.
@@ -70,12 +70,12 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
   [`Soil_Transport.time_step`](../src/monica/core/soil_transport.odin#L33), [`total_dispersion`](../src/monica/core/soil_transport.odin#L34), [`Soil_Moisture.soil_moisture_crit`](../src/monica/core/soil_moisture.odin#L75),
   [`total_water_removal`](../src/monica/core/soil_moisture.odin#L80), [`interception`](../src/monica/core/soil_moisture.odin#L59), [`sum_surface_run_off`](../src/monica/core/soil_moisture.odin#L79), [`Soil_Organic.irrigation_amount`](../src/monica/core/soil_organic.odin#L22),
   [`Aom_Properties.aom_fast_dec_rate_to_smb_slow`](../src/monica/core/soil_column.odin#L28) (never assigned),
-  [`Frost_Component.accumulated_frost_depth`](../src/monica/core/frost_component.odin#L13); VOC/FvCB: [`Voc_Cp_Data`](../src/monica/core/voc_common.odin#L75): [`jj`](../src/monica/core/voc_common.odin#L83), [`jj1000`](../src/monica/core/voc_common.odin#L84), [`jv`](../src/monica/core/voc_common.odin#L85) (and
-  the [`Fvcb_Leaf_Fraction`](../src/monica/core/photosynthesis_fvcb.odin#L110) fields feeding them), [`Voc_Micro_Climate_Data.sunlitfoliagefraction`](../src/monica/core/voc_common.odin#L176),
-  [`Voc_Leaf_Emission_T.foliage_layer`](../src/monica/core/voc_common.odin#L231), the par-temp branch's [`sunlitfoliagefraction24`](../src/monica/core/voc_common.odin#L177), [`par24`](../src/monica/core/voc_common.odin#L212),
-  [`par240`](../src/monica/core/voc_common.odin#L213) (branch never taken), [`Fvcb_Canopy_Hourly_Params.gm_25`](../src/monica/core/photosynthesis_fvcb.odin#L90) (gm hard-coded to 0.4), and in
-  [`Voc_Species_Data`](../src/monica/core/voc_common.odin#L89): [`hdj`](../src/monica/core/voc_common.odin#L111), [`sdj`](../src/monica/core/voc_common.odin#L112), [`ko25`](../src/monica/core/voc_common.odin#L115), [`qjvc`](../src/monica/core/voc_common.odin#L117), [`aejm`](../src/monica/core/voc_common.odin#L121), [`slamin`](../src/monica/core/voc_common.odin#L123) (unused), [`aekc`](../src/monica/core/voc_common.odin#L119), [`aeko`](../src/monica/core/voc_common.odin#L120),
-  [`aevc`](../src/monica/core/voc_common.odin#L122), [`kc25`](../src/monica/core/voc_common.odin#L114), [`vcmax25`](../src/monica/core/voc_common.odin#L116) (copied, never read), [`ct_is`](../src/monica/core/voc_common.odin#L100), [`ct_mt`](../src/monica/core/voc_common.odin#L101), [`ha_*`](../src/monica/core/voc_common.odin#L103), [`ds_*`](../src/monica/core/voc_common.odin#L106) (read, never
+  [`Frost_Component.accumulated_frost_depth`](../src/monica/core/soil_frost.odin#L13); VOC/FvCB: [`Voc_Cp_Data`](../src/monica/core/crop_voc_common.odin#L75): [`jj`](../src/monica/core/crop_voc_common.odin#L83), [`jj1000`](../src/monica/core/crop_voc_common.odin#L84), [`jv`](../src/monica/core/crop_voc_common.odin#L85) (and
+  the [`Fvcb_Leaf_Fraction`](../src/monica/core/crop_photosynthesis_fvcb.odin#L110) fields feeding them), [`Voc_Micro_Climate_Data.sunlitfoliagefraction`](../src/monica/core/crop_voc_common.odin#L176),
+  [`Voc_Leaf_Emission_T.foliage_layer`](../src/monica/core/crop_voc_common.odin#L231), the par-temp branch's [`sunlitfoliagefraction24`](../src/monica/core/crop_voc_common.odin#L177), [`par24`](../src/monica/core/crop_voc_common.odin#L212),
+  [`par240`](../src/monica/core/crop_voc_common.odin#L213) (branch never taken), [`Fvcb_Canopy_Hourly_Params.gm_25`](../src/monica/core/crop_photosynthesis_fvcb.odin#L90) (gm hard-coded to 0.4), and in
+  [`Voc_Species_Data`](../src/monica/core/crop_voc_common.odin#L89): [`hdj`](../src/monica/core/crop_voc_common.odin#L111), [`sdj`](../src/monica/core/crop_voc_common.odin#L112), [`ko25`](../src/monica/core/crop_voc_common.odin#L115), [`qjvc`](../src/monica/core/crop_voc_common.odin#L117), [`aejm`](../src/monica/core/crop_voc_common.odin#L121), [`slamin`](../src/monica/core/crop_voc_common.odin#L123) (unused), [`aekc`](../src/monica/core/crop_voc_common.odin#L119), [`aeko`](../src/monica/core/crop_voc_common.odin#L120),
+  [`aevc`](../src/monica/core/crop_voc_common.odin#L122), [`kc25`](../src/monica/core/crop_voc_common.odin#L114), [`vcmax25`](../src/monica/core/crop_voc_common.odin#L116) (copied, never read), [`ct_is`](../src/monica/core/crop_voc_common.odin#L100), [`ct_mt`](../src/monica/core/crop_voc_common.odin#L101), [`ha_*`](../src/monica/core/crop_voc_common.odin#L103), [`ds_*`](../src/monica/core/crop_voc_common.odin#L106) (read, never
   set: always 0).
 - **No single unit.** [`Cutting_Value.value`](../src/monica/core/crop_module.odin#L1230) is a fraction, kgDM ha-1 or m2 m-2 depending on its
   [`Cutting_Unit`](../src/monica/core/crop_module.odin#L1215) (proposed "", low). [`Monica_Model.accu_*_stress`](../src/monica/core/monica_model.odin#L76) are sums of daily 0-1 factors
@@ -201,7 +201,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`Crop_Photosynthesis.gross_assimilates`](../src/monica/core/crop_photosynthesis.odin#L23) | 23 | `f64` | `kgCH2O ha-1` | high | = assimilates (kgCH2O ha-1), crop_photosynthesis.odin:630; Carbon_In tag kgCH2O ha-1 |
 | [ ] | [`Crop_Photosynthesis.net_maintenance_respiration`](../src/monica/core/crop_photosynthesis.odin#L27) | 27 | `f64` | `kgCH2O ha-1` | high | min(gross_photosynthesis (kgCH2O ha-1), organ green biomass * maint coeff), crop_photosynthesis.odin:743 |
 | [ ] | [`Crop_Photosynthesis.total_respired`](../src/monica/core/crop_photosynthesis.odin#L28) | 28 | `f64` | `kgCH2O ha-1` | high | gross_assimilates - assimilates [kg CH2O ha-1], crop_photosynthesis.odin:723; Carbon_In tag |
-| [ ] | [`Crop_Photosynthesis.sunlit_leaf_area_index`](../src/monica/core/crop_photosynthesis.odin#L29) | 29 | `[dynamic]f64` | `m2 m-2` | high | hourly fvcb sunlit.lai (commented m2 m-2 in photosynthesis_fvcb.odin:103), crop_photosynthesis.odin:546 |
+| [ ] | [`Crop_Photosynthesis.sunlit_leaf_area_index`](../src/monica/core/crop_photosynthesis.odin#L29) | 29 | `[dynamic]f64` | `m2 m-2` | high | hourly fvcb sunlit.lai (commented m2 m-2 in crop_photosynthesis_fvcb.odin:103), crop_photosynthesis.odin:546 |
 | [ ] | [`Crop_Photosynthesis.shaded_leaf_area_index`](../src/monica/core/crop_photosynthesis.odin#L30) | 30 | `[dynamic]f64` | `m2 m-2` | high | hourly fvcb shaded.lai (m2 m-2), crop_photosynthesis.odin:547 |
 | [ ] | [`Crop_Photosynthesis.k_tkc`](../src/monica/core/crop_photosynthesis.odin#L31) | 31 | `f64` | `1` | high | Arrhenius temperature factor exp(...)*sqrt(...), crop_photosynthesis.odin:196; Growth_In.k_tkc tagged 1 |
 | [ ] | [`Crop_Photosynthesis.k_tko`](../src/monica/core/crop_photosynthesis.odin#L32) | 32 | `f64` | `1` | high | Arrhenius temperature factor scaling ko25, crop_photosynthesis.odin:197 |
@@ -281,18 +281,18 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`Crop_Water_Uptake.accumulated_et_a`](../src/monica/core/crop_water_uptake.odin#L28) | 28 | `f64` | `mm` | medium | unused (declared only); accumulated actual ET by name |
 | [ ] | [`Crop_Water_Uptake.accumulated_transpiration`](../src/monica/core/crop_water_uptake.odin#L29) | 29 | `f64` | `mm` | medium | unused (declared only); accumulated transpiration by name |
 
-## `Frost_Component` (src/monica/core/frost_component.odin)
+## `Frost_Component` (src/monica/core/soil_frost.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Frost_Component.accumulated_frost_depth`](../src/monica/core/frost_component.odin#L13) | 13 | `f64` | `m` | medium | running sum of daily frost_depth (m), frost_component.odin:68; never read elsewhere (unused; strictly m d) |
-| [ ] | [`Frost_Component.negative_degree_days`](../src/monica/core/frost_component.odin#L14) | 14 | `f64` | `°C d` | high | accumulates -temperature_under_snow (°C) per day, frost_component.odin calc_frost_depth |
-| [ ] | [`Frost_Component.frost_days`](../src/monica/core/frost_component.odin#L16) | 16 | `int` | `d` | high | incremented once per day while frost_depth > 0, frost_component.odin calc_frost_depth |
-| [ ] | [`Frost_Component.lambda_redux`](../src/monica/core/frost_component.odin#L17) | 17 | `[dynamic]f64` | `0-1` | high | set to 0 (frozen) or 1, multiplies layer lambda in soil_moisture.odin:410 |
-| [ ] | [`Frost_Component.temperature_under_snow`](../src/monica/core/frost_component.odin#L18) | 18 | `f64` | `°C` | high | air temperature scaled by snow cover; feeds soil_temperature input tagged °C (modules/soil_temperature/soil_temperature.odin:65) |
-| [ ] | [`Frost_Component.hydraulic_conductivity_redux`](../src/monica/core/frost_component.odin#L19) | 19 | `f64` | `0-1` | high | set to 0/0.1 or param HydraulicConductivityRedux (0-1), frost_component.odin update_lambda_redux |
-| [ ] | [`Frost_Component.time_step`](../src/monica/core/frost_component.odin#L20) | 20 | `f64` | `d` | high | from env_params.time_step (unit d), soil_moisture.odin:142 |
-| [ ] | [`Frost_Component.initial_hydraulic_conductivity_redux`](../src/monica/core/frost_component.odin#L21) | 21 | `f64` | `0-1` | high | from mod_params.hydraulic_conductivity_redux (0-1), soil_moisture.odin:141 |
+| [ ] | [`Frost_Component.accumulated_frost_depth`](../src/monica/core/soil_frost.odin#L13) | 13 | `f64` | `m` | medium | running sum of daily frost_depth (m), soil_frost.odin:68; never read elsewhere (unused; strictly m d) |
+| [ ] | [`Frost_Component.negative_degree_days`](../src/monica/core/soil_frost.odin#L14) | 14 | `f64` | `°C d` | high | accumulates -temperature_under_snow (°C) per day, soil_frost.odin calc_frost_depth |
+| [ ] | [`Frost_Component.frost_days`](../src/monica/core/soil_frost.odin#L16) | 16 | `int` | `d` | high | incremented once per day while frost_depth > 0, soil_frost.odin calc_frost_depth |
+| [ ] | [`Frost_Component.lambda_redux`](../src/monica/core/soil_frost.odin#L17) | 17 | `[dynamic]f64` | `0-1` | high | set to 0 (frozen) or 1, multiplies layer lambda in soil_moisture.odin:410 |
+| [ ] | [`Frost_Component.temperature_under_snow`](../src/monica/core/soil_frost.odin#L18) | 18 | `f64` | `°C` | high | air temperature scaled by snow cover; feeds soil_temperature input tagged °C (modules/soil_temperature/soil_temperature.odin:65) |
+| [ ] | [`Frost_Component.hydraulic_conductivity_redux`](../src/monica/core/soil_frost.odin#L19) | 19 | `f64` | `0-1` | high | set to 0/0.1 or param HydraulicConductivityRedux (0-1), soil_frost.odin update_lambda_redux |
+| [ ] | [`Frost_Component.time_step`](../src/monica/core/soil_frost.odin#L20) | 20 | `f64` | `d` | high | from env_params.time_step (unit d), soil_moisture.odin:142 |
+| [ ] | [`Frost_Component.initial_hydraulic_conductivity_redux`](../src/monica/core/soil_frost.odin#L21) | 21 | `f64` | `0-1` | high | from mod_params.hydraulic_conductivity_redux (0-1), soil_moisture.odin:141 |
 
 ## `Monica_Model` (src/monica/core/monica_model.odin)
 
@@ -321,117 +321,117 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`Harvest_Opt_Carbon_Management_Data.residue_heq`](../src/monica/core/monica_model.odin#L471) | 471 | `f64` | `Heq-NRW tDM-1` | medium | residue_biomass (kgDM ha-1)/1000 * residue_heq -> humus balance (Heq-NRW ha-1), monica_model.odin:535 |
 | [ ] | [`Harvest_Opt_Carbon_Management_Data.organic_fertilizer_heq`](../src/monica/core/monica_model.odin#L472) | 472 | `f64` | `Heq-NRW tDM-1` | medium | org. fertiliser DM (kg ha-1)/1000 * heq -> humus balance (Heq-NRW ha-1), monica_model.odin:531 |
 
-## `O3_Impact_Params` (src/monica/core/o3_impact.odin)
+## `O3_Impact_Params` (src/monica/core/crop_o3_impact.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`O3_Impact_Params.gamma1`](../src/monica/core/o3_impact.odin#L15) | 15 | `f64` | `1` | high | comment unitless; gamma1/gamma2 compared with O3 uptake, 1+gamma1-gamma2*up, o3_impact.odin:79 |
-| [ ] | [`O3_Impact_Params.gamma2`](../src/monica/core/o3_impact.odin#L16) | 16 | `f64` | `m2 s nmol-1` | medium | gamma2*O3_up (nmol m-2 s-1) is dimensionless, o3_impact.odin:80; comment 'nmol m-2 s-1' is the inverse |
-| [ ] | [`O3_Impact_Params.gamma3`](../src/monica/core/o3_impact.odin#L17) | 17 | `f64` | `m2 umol-1` | high | comment (umol m-2)-1; 1-gamma3*O3_tot_up (µmol m-2), o3_impact.odin:122 |
-| [ ] | [`O3_Impact_Params.upper_thr_stomatal`](../src/monica/core/o3_impact.odin#L18) | 18 | `f64` | `0-1` | high | threshold on soil water depletion fraction (0..1), clamped to [0,1], Raes et al. 2009, o3_impact.odin:146 |
-| [ ] | [`O3_Impact_Params.lower_thr_stomatal`](../src/monica/core/o3_impact.odin#L19) | 19 | `f64` | `0-1` | high | threshold on soil water depletion fraction, default 1, compared with sw_depletion_f, o3_impact.odin:170 |
-| [ ] | [`O3_Impact_Params.fshape_stomatal`](../src/monica/core/o3_impact.odin#L20) | 20 | `f64` | `1` | high | shape factor in exp(drel*fshape), o3_impact.odin:175; dimensionless |
+| [ ] | [`O3_Impact_Params.gamma1`](../src/monica/core/crop_o3_impact.odin#L15) | 15 | `f64` | `1` | high | comment unitless; gamma1/gamma2 compared with O3 uptake, 1+gamma1-gamma2*up, crop_o3_impact.odin:79 |
+| [ ] | [`O3_Impact_Params.gamma2`](../src/monica/core/crop_o3_impact.odin#L16) | 16 | `f64` | `m2 s nmol-1` | medium | gamma2*O3_up (nmol m-2 s-1) is dimensionless, crop_o3_impact.odin:80; comment 'nmol m-2 s-1' is the inverse |
+| [ ] | [`O3_Impact_Params.gamma3`](../src/monica/core/crop_o3_impact.odin#L17) | 17 | `f64` | `m2 umol-1` | high | comment (umol m-2)-1; 1-gamma3*O3_tot_up (µmol m-2), crop_o3_impact.odin:122 |
+| [ ] | [`O3_Impact_Params.upper_thr_stomatal`](../src/monica/core/crop_o3_impact.odin#L18) | 18 | `f64` | `0-1` | high | threshold on soil water depletion fraction (0..1), clamped to [0,1], Raes et al. 2009, crop_o3_impact.odin:146 |
+| [ ] | [`O3_Impact_Params.lower_thr_stomatal`](../src/monica/core/crop_o3_impact.odin#L19) | 19 | `f64` | `0-1` | high | threshold on soil water depletion fraction, default 1, compared with sw_depletion_f, crop_o3_impact.odin:170 |
+| [ ] | [`O3_Impact_Params.fshape_stomatal`](../src/monica/core/crop_o3_impact.odin#L20) | 20 | `f64` | `1` | high | shape factor in exp(drel*fshape), crop_o3_impact.odin:175; dimensionless |
 
-## `O3_Impact_In` (src/monica/core/o3_impact.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`O3_Impact_In.fc`](../src/monica/core/o3_impact.odin#L38) | 38 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of soil_layers field_capacity, crop_o3.odin:59 |
-| [ ] | [`O3_Impact_In.wp`](../src/monica/core/o3_impact.odin#L39) | 39 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of permanent_wilting_point, crop_o3.odin:60 |
-| [ ] | [`O3_Impact_In.swc`](../src/monica/core/o3_impact.odin#L40) | 40 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of soil_moisture_m3, crop_o3.odin:61 |
-| [ ] | [`O3_Impact_In.et0`](../src/monica/core/o3_impact.odin#L41) | 41 | `f64` | `mm d-1` | high | comment mm d-1; from reference_et0 (daily, tagged mm), crop_o3.odin:62; Raes adj uses (5-et0) |
-| [ ] | [`O3_Impact_In.o3a`](../src/monica/core/o3_impact.odin#L42) | 42 | `f64` | `ppb` | high | from atmospheric_o3_concentration `unit:"ppb"`, crop_o3.odin:63; comment nbar or nmol mol-1 |
-| [ ] | [`O3_Impact_In.gs`](../src/monica/core/o3_impact.odin#L43) | 43 | `f64` | `mol m-2 s-1 bar-1` | medium | crop_o3.odin:52-55 divides gs by LAI -> per leaf area; comment fixed (2026-11-20) |
-| [ ] | [`O3_Impact_In.h`](../src/monica/core/o3_impact.odin#L44) | 44 | `int` | `h` | high | hour of day 0-23, from O3_Hourly_In.hour `unit:"h"`; h==0 resets daily damage |
-| [ ] | [`O3_Impact_In.reldev`](../src/monica/core/o3_impact.odin#L45) | 45 | `f64` | `0-1` | high | from relative_total_development `unit:"0-1"`, crop_o3.odin:66 |
-| [ ] | [`O3_Impact_In.gdd_flo`](../src/monica/core/o3_impact.odin#L46) | 46 | `f64` | `°C d` | high | from temperature_sum_to_flowering `unit:"°C d"`, crop_o3.odin:67 |
-| [ ] | [`O3_Impact_In.gdd_mat`](../src/monica/core/o3_impact.odin#L47) | 47 | `f64` | `°C d` | high | from total_temperature_sum `unit:"°C d"`, crop_o3.odin:68 |
-| [ ] | [`O3_Impact_In.f_o3s_d_prev`](../src/monica/core/o3_impact.odin#L48) | 48 | `f64` | `0-1` | high | previous f_o3s_d (product of 0..1 reductions), Crop_O3.o3_short_term_damage tagged 0-1 |
-| [ ] | [`O3_Impact_In.sum_o3_up`](../src/monica/core/o3_impact.odin#L49) | 49 | `f64` | `umol m-2` | high | from Crop_O3.o3_sum_uptake `unit:"µmol m-2"`, crop_o3.odin:70 |
-
-## `O3_Impact_Out` (src/monica/core/o3_impact.odin)
+## `O3_Impact_In` (src/monica/core/crop_o3_impact.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/o3_impact.odin#L54) | 54 | `f64` | `umol m-2 s-1` | high | comment umol m-2 h-1, but code is nmol m-2 s-1 /1000 without *3600 (o3_impact.odin:209): numerically µmol m-2 s-1; tag and comment now umol m-2 s-1 (2026-11-20) |
-| [ ] | [`O3_Impact_Out.f_o3s_d`](../src/monica/core/o3_impact.odin#L55) | 55 | `f64` | `0-1` | high | product of 0..1 hourly reduction factors, o3_impact.odin:213; stored as o3_short_term_damage 0-1 |
-| [ ] | [`O3_Impact_Out.f_o3l`](../src/monica/core/o3_impact.odin#L56) | 56 | `f64` | `0-1` | high | max(0.5, 1-gamma3*O3_tot_up), o3_impact.odin:122 |
-| [ ] | [`O3_Impact_Out.f_ls`](../src/monica/core/o3_impact.odin#L57) | 57 | `f64` | `0-1` | high | between 0.6 and 1, o3_impact.odin:132-142; multiplies vcmax_25 |
-| [ ] | [`O3_Impact_Out.ws_st_clos`](../src/monica/core/o3_impact.odin#L58) | 58 | `f64` | `0-1` | high | 1-(exp(drel*fshape)-1)/(exp(fshape)-1) with drel 0..1, o3_impact.odin:175; stored as 0-1 |
+| [ ] | [`O3_Impact_In.fc`](../src/monica/core/crop_o3_impact.odin#L38) | 38 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of soil_layers field_capacity, crop_o3.odin:59 |
+| [ ] | [`O3_Impact_In.wp`](../src/monica/core/crop_o3_impact.odin#L39) | 39 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of permanent_wilting_point, crop_o3.odin:60 |
+| [ ] | [`O3_Impact_In.swc`](../src/monica/core/crop_o3_impact.odin#L40) | 40 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of soil_moisture_m3, crop_o3.odin:61 |
+| [ ] | [`O3_Impact_In.et0`](../src/monica/core/crop_o3_impact.odin#L41) | 41 | `f64` | `mm d-1` | high | comment mm d-1; from reference_et0 (daily, tagged mm), crop_o3.odin:62; Raes adj uses (5-et0) |
+| [ ] | [`O3_Impact_In.o3a`](../src/monica/core/crop_o3_impact.odin#L42) | 42 | `f64` | `ppb` | high | from atmospheric_o3_concentration `unit:"ppb"`, crop_o3.odin:63; comment nbar or nmol mol-1 |
+| [ ] | [`O3_Impact_In.gs`](../src/monica/core/crop_o3_impact.odin#L43) | 43 | `f64` | `mol m-2 s-1 bar-1` | medium | crop_o3.odin:52-55 divides gs by LAI -> per leaf area; comment fixed (2026-11-20) |
+| [ ] | [`O3_Impact_In.h`](../src/monica/core/crop_o3_impact.odin#L44) | 44 | `int` | `h` | high | hour of day 0-23, from O3_Hourly_In.hour `unit:"h"`; h==0 resets daily damage |
+| [ ] | [`O3_Impact_In.reldev`](../src/monica/core/crop_o3_impact.odin#L45) | 45 | `f64` | `0-1` | high | from relative_total_development `unit:"0-1"`, crop_o3.odin:66 |
+| [ ] | [`O3_Impact_In.gdd_flo`](../src/monica/core/crop_o3_impact.odin#L46) | 46 | `f64` | `°C d` | high | from temperature_sum_to_flowering `unit:"°C d"`, crop_o3.odin:67 |
+| [ ] | [`O3_Impact_In.gdd_mat`](../src/monica/core/crop_o3_impact.odin#L47) | 47 | `f64` | `°C d` | high | from total_temperature_sum `unit:"°C d"`, crop_o3.odin:68 |
+| [ ] | [`O3_Impact_In.f_o3s_d_prev`](../src/monica/core/crop_o3_impact.odin#L48) | 48 | `f64` | `0-1` | high | previous f_o3s_d (product of 0..1 reductions), Crop_O3.o3_short_term_damage tagged 0-1 |
+| [ ] | [`O3_Impact_In.sum_o3_up`](../src/monica/core/crop_o3_impact.odin#L49) | 49 | `f64` | `umol m-2` | high | from Crop_O3.o3_sum_uptake `unit:"µmol m-2"`, crop_o3.odin:70 |
 
-## `Fvcb_Canopy_Hourly_Params` (src/monica/core/photosynthesis_fvcb.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Fvcb_Canopy_Hourly_Params.vcmax_25`](../src/monica/core/photosynthesis_fvcb.odin#L86) | 86 | `f64` | `umol m-2 s-1` | high | = species vcmax25 `unit:"umol m-2 s-1"` * O3 factors, crop_photosynthesis.odin:542 (per leaf area) |
-| [ ] | [`Fvcb_Canopy_Hourly_Params.kn`](../src/monica/core/photosynthesis_fvcb.odin#L87) | 87 | `f64` | `1` | high | dimensionless N allocation coefficient in exp(-kn), photosynthesis_fvcb.odin:369; default 0.713 |
-| [ ] | [`Fvcb_Canopy_Hourly_Params.gb`](../src/monica/core/photosynthesis_fvcb.odin#L88) | 88 | `f64` | `mol m-2 s-1 bar-1` | high | comment; per leaf area, multiplied by LAI to ground area, photosynthesis_fvcb.odin:629 |
-| [ ] | [`Fvcb_Canopy_Hourly_Params.g0`](../src/monica/core/photosynthesis_fvcb.odin#L89) | 89 | `f64` | `mol m-2 s-1 bar-1` | high | comment; per leaf area, multiplied by LAI, photosynthesis_fvcb.odin:631 |
-| [ ] | [`Fvcb_Canopy_Hourly_Params.gm_25`](../src/monica/core/photosynthesis_fvcb.odin#L90) | 90 | `f64` | `mol m-2 s-1 bar-1` | medium | comment; only used by unused fvcb_gm_bernacchi_f (gm_t hardcoded 0.4) - effectively unused |
-
-## `Fvcb_Canopy_Hourly_In` (src/monica/core/photosynthesis_fvcb.odin)
+## `O3_Impact_Out` (src/monica/core/crop_o3_impact.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Fvcb_Canopy_Hourly_In.global_rad`](../src/monica/core/photosynthesis_fvcb.odin#L100) | 100 | `f64` | `MJ m-2 h-1` | high | comment MJ m-2 h-1; *1e6/3600 -> W m-2, photosynthesis_fvcb.odin:618 |
-| [ ] | [`Fvcb_Canopy_Hourly_In.extra_terr_rad`](../src/monica/core/photosynthesis_fvcb.odin#L101) | 101 | `f64` | `MJ m-2 h-1` | high | comment MJ m-2 h-1; ratio globrad/extra_terr_rad in diffuse fraction |
-| [ ] | [`Fvcb_Canopy_Hourly_In.solar_el`](../src/monica/core/photosynthesis_fvcb.odin#L102) | 102 | `f64` | `rad` | high | comment radians; sin(solar_elev) in extinction coefficients |
-| [ ] | [`Fvcb_Canopy_Hourly_In.lai`](../src/monica/core/photosynthesis_fvcb.odin#L103) | 103 | `f64` | `m2 m-2` | high | comment m2 m-2; leaf area index |
-| [ ] | [`Fvcb_Canopy_Hourly_In.leaf_temp`](../src/monica/core/photosynthesis_fvcb.odin#L104) | 104 | `f64` | `°C` | high | comment degC; +273 to K in fvcb_tresp_bernacchi_f |
-| [ ] | [`Fvcb_Canopy_Hourly_In.vpd`](../src/monica/core/photosynthesis_fvcb.odin#L105) | 105 | `f64` | `kPa` | high | comment KPa; fvcb_f_vpd_f b1 = 0.15 kPa-1 |
-| [ ] | [`Fvcb_Canopy_Hourly_In.ca`](../src/monica/core/photosynthesis_fvcb.odin#L106) | 106 | `f64` | `ppm` | high | = atmospheric_co2_concentration (ppm = umol mol-1), crop_photosynthesis.odin:539 |
+| [ ] | [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/crop_o3_impact.odin#L54) | 54 | `f64` | `umol m-2 s-1` | high | comment umol m-2 h-1, but code is nmol m-2 s-1 /1000 without *3600 (crop_o3_impact.odin:209): numerically µmol m-2 s-1; tag and comment now umol m-2 s-1 (2026-11-20) |
+| [ ] | [`O3_Impact_Out.f_o3s_d`](../src/monica/core/crop_o3_impact.odin#L55) | 55 | `f64` | `0-1` | high | product of 0..1 hourly reduction factors, crop_o3_impact.odin:213; stored as o3_short_term_damage 0-1 |
+| [ ] | [`O3_Impact_Out.f_o3l`](../src/monica/core/crop_o3_impact.odin#L56) | 56 | `f64` | `0-1` | high | max(0.5, 1-gamma3*O3_tot_up), crop_o3_impact.odin:122 |
+| [ ] | [`O3_Impact_Out.f_ls`](../src/monica/core/crop_o3_impact.odin#L57) | 57 | `f64` | `0-1` | high | between 0.6 and 1, crop_o3_impact.odin:132-142; multiplies vcmax_25 |
+| [ ] | [`O3_Impact_Out.ws_st_clos`](../src/monica/core/crop_o3_impact.odin#L58) | 58 | `f64` | `0-1` | high | 1-(exp(drel*fshape)-1)/(exp(fshape)-1) with drel 0..1, crop_o3_impact.odin:175; stored as 0-1 |
 
-## `Fvcb_Leaf_Fraction` (src/monica/core/photosynthesis_fvcb.odin)
+## `Fvcb_Canopy_Hourly_Params` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Fvcb_Leaf_Fraction.lai`](../src/monica/core/photosynthesis_fvcb.odin#L111) | 111 | `f64` | `m2 m-2` | high | sunlit/shaded LAI from fvcb_lai_sunlit_shaded_f |
-| [ ] | [`Fvcb_Leaf_Fraction.gs`](../src/monica/core/photosynthesis_fvcb.odin#L112) | 112 | `f64` | `mol m-2 s-1 bar-1` | medium | comment ground area: g0*LAI or derived from ground-area A; mixes leaf-area par.g0 (fvcb.odin:688) |
-| [ ] | [`Fvcb_Leaf_Fraction.kc`](../src/monica/core/photosynthesis_fvcb.odin#L113) | 113 | `f64` | `umol mol-1` | high | Bernacchi Kc ~404 at 25°C (umol mol-1=ubar), passed unscaled to VOC kc; comment 'mbar-1' is wrong |
-| [ ] | [`Fvcb_Leaf_Fraction.ko`](../src/monica/core/photosynthesis_fvcb.odin#L114) | 114 | `f64` | `mmol mol-1` | high | Bernacchi Ko ~278 at 25°C (mbar), crop_voc.odin *1000 to umol mol-1 |
-| [ ] | [`Fvcb_Leaf_Fraction.oi`](../src/monica/core/photosynthesis_fvcb.odin#L115) | 115 | `f64` | `mmol mol-1` | high | fvcb_oi_f ~210 (O2 mmol mol-1), crop_voc.odin *1000; comment 'umol m-2' is wrong |
-| [ ] | [`Fvcb_Leaf_Fraction.ci`](../src/monica/core/photosynthesis_fvcb.odin#L116) | 116 | `f64` | `umol mol-1` | high | derived intercellular CO2, same units as ca (ppm) in cubic; comment 'umol m-2' is wrong |
-| [ ] | [`Fvcb_Leaf_Fraction.cc`](../src/monica/core/photosynthesis_fvcb.odin#L117) | 117 | `f64` | `umol mol-1` | high | chloroplast CO2, same units as ca/ci; shaded.cc duplicates ci (C++ quirk); comment 'umol m-2' wrong |
-| [ ] | [`Fvcb_Leaf_Fraction.comp`](../src/monica/core/photosynthesis_fvcb.odin#L118) | 118 | `f64` | `umol mol-1` | high | comment; Gamma* = 0.5*Vomax/Vcmax*Kc*Oi/Ko (~43 at 25°C) |
-| [ ] | [`Fvcb_Leaf_Fraction.vc_max`](../src/monica/core/photosynthesis_fvcb.odin#L119) | 119 | `f64` | `umol m-2 s-1` | high | canopy Vc / fraction LAI -> per leaf area, photosynthesis_fvcb.odin:621 |
-| [ ] | [`Fvcb_Leaf_Fraction.j_max`](../src/monica/core/photosynthesis_fvcb.odin#L120) | 120 | `f64` | `umol m-2 s-1` | high | canopy Jmax / fraction LAI -> per leaf area, photosynthesis_fvcb.odin:622 |
-| [ ] | [`Fvcb_Leaf_Fraction.rad`](../src/monica/core/photosynthesis_fvcb.odin#L121) | 121 | `f64` | `W m-2` | high | share of hourly global rad (MJ m-2 h-1 *1e6/3600), photosynthesis_fvcb.odin:618-620; global, not PAR |
-| [ ] | [`Fvcb_Leaf_Fraction.jj`](../src/monica/core/photosynthesis_fvcb.odin#L122) | 122 | `f64` | `umol m-2 s-1` | high | J_c / fraction LAI -> per leaf area; not read by voc_jjv_gamma_ph (recomputed) |
-| [ ] | [`Fvcb_Leaf_Fraction.jv`](../src/monica/core/photosynthesis_fvcb.odin#L123) | 123 | `f64` | `umol m-2 s-1` | high | derive_jv_f / fraction LAI -> per leaf area; not read by VOC code |
-| [ ] | [`Fvcb_Leaf_Fraction.jj1000`](../src/monica/core/photosynthesis_fvcb.odin#L124) | 124 | `f64` | `umol m-2 s-1` | high | J at PAR=1000 umol m-2 s-1 per leaf area; not read by VOC code |
+| [ ] | [`Fvcb_Canopy_Hourly_Params.vcmax_25`](../src/monica/core/crop_photosynthesis_fvcb.odin#L86) | 86 | `f64` | `umol m-2 s-1` | high | = species vcmax25 `unit:"umol m-2 s-1"` * O3 factors, crop_photosynthesis.odin:542 (per leaf area) |
+| [ ] | [`Fvcb_Canopy_Hourly_Params.kn`](../src/monica/core/crop_photosynthesis_fvcb.odin#L87) | 87 | `f64` | `1` | high | dimensionless N allocation coefficient in exp(-kn), crop_photosynthesis_fvcb.odin:369; default 0.713 |
+| [ ] | [`Fvcb_Canopy_Hourly_Params.gb`](../src/monica/core/crop_photosynthesis_fvcb.odin#L88) | 88 | `f64` | `mol m-2 s-1 bar-1` | high | comment; per leaf area, multiplied by LAI to ground area, crop_photosynthesis_fvcb.odin:629 |
+| [ ] | [`Fvcb_Canopy_Hourly_Params.g0`](../src/monica/core/crop_photosynthesis_fvcb.odin#L89) | 89 | `f64` | `mol m-2 s-1 bar-1` | high | comment; per leaf area, multiplied by LAI, crop_photosynthesis_fvcb.odin:631 |
+| [ ] | [`Fvcb_Canopy_Hourly_Params.gm_25`](../src/monica/core/crop_photosynthesis_fvcb.odin#L90) | 90 | `f64` | `mol m-2 s-1 bar-1` | medium | comment; only used by unused fvcb_gm_bernacchi_f (gm_t hardcoded 0.4) - effectively unused |
 
-## `Fvcb_Canopy_Hourly_Out` (src/monica/core/photosynthesis_fvcb.odin)
+## `Fvcb_Canopy_Hourly_In` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_net_photos`](../src/monica/core/photosynthesis_fvcb.odin#L129) | 129 | `f64` | `umol m-2 h-1` | high | (A_sun+A_sh) [umol CO2 m-2 s-1 ground] *3600, photosynthesis_fvcb.odin:663 |
-| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_resp`](../src/monica/core/photosynthesis_fvcb.odin#L130) | 130 | `f64` | `umol m-2 h-1` | high | (rd_sun+rd_sh) [umol CO2 m-2 s-1 ground] *3600, photosynthesis_fvcb.odin:595 |
-| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_gross_photos`](../src/monica/core/photosynthesis_fvcb.odin#L131) | 131 | `f64` | `umol m-2 h-1` | high | net + resp; *44/100/1000 summed to daily, crop_photosynthesis.odin:550 |
-| [ ] | [`Fvcb_Canopy_Hourly_Out.jmax_c`](../src/monica/core/photosynthesis_fvcb.odin#L132) | 132 | `f64` | `umol m-2 s-1` | high | sum of sunlit+shaded canopy Jmax (ground area), photosynthesis_fvcb.odin:586 |
+| [ ] | [`Fvcb_Canopy_Hourly_In.global_rad`](../src/monica/core/crop_photosynthesis_fvcb.odin#L100) | 100 | `f64` | `MJ m-2 h-1` | high | comment MJ m-2 h-1; *1e6/3600 -> W m-2, crop_photosynthesis_fvcb.odin:618 |
+| [ ] | [`Fvcb_Canopy_Hourly_In.extra_terr_rad`](../src/monica/core/crop_photosynthesis_fvcb.odin#L101) | 101 | `f64` | `MJ m-2 h-1` | high | comment MJ m-2 h-1; ratio globrad/extra_terr_rad in diffuse fraction |
+| [ ] | [`Fvcb_Canopy_Hourly_In.solar_el`](../src/monica/core/crop_photosynthesis_fvcb.odin#L102) | 102 | `f64` | `rad` | high | comment radians; sin(solar_elev) in extinction coefficients |
+| [ ] | [`Fvcb_Canopy_Hourly_In.lai`](../src/monica/core/crop_photosynthesis_fvcb.odin#L103) | 103 | `f64` | `m2 m-2` | high | comment m2 m-2; leaf area index |
+| [ ] | [`Fvcb_Canopy_Hourly_In.leaf_temp`](../src/monica/core/crop_photosynthesis_fvcb.odin#L104) | 104 | `f64` | `°C` | high | comment degC; +273 to K in fvcb_tresp_bernacchi_f |
+| [ ] | [`Fvcb_Canopy_Hourly_In.vpd`](../src/monica/core/crop_photosynthesis_fvcb.odin#L105) | 105 | `f64` | `kPa` | high | comment KPa; fvcb_f_vpd_f b1 = 0.15 kPa-1 |
+| [ ] | [`Fvcb_Canopy_Hourly_In.ca`](../src/monica/core/crop_photosynthesis_fvcb.odin#L106) | 106 | `f64` | `ppm` | high | = atmospheric_co2_concentration (ppm = umol mol-1), crop_photosynthesis.odin:539 |
 
-## `Fvcb_Lumped_Coeffs` (src/monica/core/photosynthesis_fvcb.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Fvcb_Lumped_Coeffs.p`](../src/monica/core/photosynthesis_fvcb.odin#L434) | 434 | `f64` | `umol m-2 s-1` | medium | coefficient of A^2 in cubic for A (umol m-2 s-1), Yin & Struik 2009; -p/3 added to A |
-| [ ] | [`Fvcb_Lumped_Coeffs.q`](../src/monica/core/photosynthesis_fvcb.odin#L435) | 435 | `f64` | `umol2 m-4 s-2` | medium | Q=(p^2-3q)/9, sqrt(Q) added to A in fvcb_a1_f -> square of A units |
-| [ ] | [`Fvcb_Lumped_Coeffs.psi`](../src/monica/core/photosynthesis_fvcb.odin#L436) | 436 | `f64` | `rad` | high | psi = acos(...), used in cos(psi/3), photosynthesis_fvcb.odin:461 |
-
-## `Snow_Component` (src/monica/core/snow_component.odin)
+## `Fvcb_Leaf_Fraction` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Snow_Component.snow_accumulation_threshold_temperature`](../src/monica/core/snow_component.odin#L24) | 24 | `f64` | `°C` | high | compared with mean air temperature, snow_component.odin:150; param tagged °C |
-| [ ] | [`Snow_Component.temperature_limit_for_liquid_water`](../src/monica/core/snow_component.odin#L25) | 25 | `f64` | `°C` | high | compared with mean air temperature, snow_component.odin:152; param tagged °C |
-| [ ] | [`Snow_Component.correction_rain`](../src/monica/core/snow_component.odin#L26) | 26 | `f64` | `1` | high | multiplier on net precipitation (mm -> mm), snow_component.odin:160; param tagged 1 |
-| [ ] | [`Snow_Component.correction_snow`](../src/monica/core/snow_component.odin#L27) | 27 | `f64` | `1` | high | multiplier on net precipitation (mm -> mm), snow_component.odin:162; param tagged 1 |
-| [ ] | [`Snow_Component.refreeze_p1`](../src/monica/core/snow_component.odin#L29) | 29 | `f64` | `1` | low | coefficient in p1*(Trefreeze-T)^p2 giving refreeze in mm, snow_component.odin:183; strictly mm °C^-p2; param tag guessed 1 |
-| [ ] | [`Snow_Component.refreeze_p2`](../src/monica/core/snow_component.odin#L30) | 30 | `f64` | `1` | high | exponent in p1*(Trefreeze-T)^p2, snow_component.odin:184 |
-| [ ] | [`Snow_Component.new_snow_density_min`](../src/monica/core/snow_component.odin#L31) | 31 | `f64` | `kg dm-3` | medium | added to snow_max_additional_density and compared with snow_density (kg dm-3), snow_component.odin:236 |
-| [ ] | [`Snow_Component.snow_max_additional_density`](../src/monica/core/snow_component.odin#L32) | 32 | `f64` | `kg dm-3` | medium | summed with new_snow_density_min to cap snow_density (kg dm-3), snow_component.odin:237 |
-| [ ] | [`Snow_Component.snow_packing`](../src/monica/core/snow_component.odin#L33) | 33 | `f64` | `1` | medium | dimensionless densification factor (1+packing)*density, snow_component.odin:233 |
-| [ ] | [`Snow_Component.snow_retention_capacity_min`](../src/monica/core/snow_component.odin#L34) | 34 | `f64` | `0-1` | medium | lower bound of retention capacity, multiplied with snow water equivalent (mm) -> mm, snow_component.odin:257-265 |
-| [ ] | [`Snow_Component.snow_retention_capacity_max`](../src/monica/core/snow_component.odin#L35) | 35 | `f64` | `0-1` | medium | upper bound of retention capacity (fraction of SWE retained), snow_component.odin:255-265 |
+| [ ] | [`Fvcb_Leaf_Fraction.lai`](../src/monica/core/crop_photosynthesis_fvcb.odin#L111) | 111 | `f64` | `m2 m-2` | high | sunlit/shaded LAI from fvcb_lai_sunlit_shaded_f |
+| [ ] | [`Fvcb_Leaf_Fraction.gs`](../src/monica/core/crop_photosynthesis_fvcb.odin#L112) | 112 | `f64` | `mol m-2 s-1 bar-1` | medium | comment ground area: g0*LAI or derived from ground-area A; mixes leaf-area par.g0 (fvcb.odin:688) |
+| [ ] | [`Fvcb_Leaf_Fraction.kc`](../src/monica/core/crop_photosynthesis_fvcb.odin#L113) | 113 | `f64` | `umol mol-1` | high | Bernacchi Kc ~404 at 25°C (umol mol-1=ubar), passed unscaled to VOC kc; comment 'mbar-1' is wrong |
+| [ ] | [`Fvcb_Leaf_Fraction.ko`](../src/monica/core/crop_photosynthesis_fvcb.odin#L114) | 114 | `f64` | `mmol mol-1` | high | Bernacchi Ko ~278 at 25°C (mbar), crop_voc.odin *1000 to umol mol-1 |
+| [ ] | [`Fvcb_Leaf_Fraction.oi`](../src/monica/core/crop_photosynthesis_fvcb.odin#L115) | 115 | `f64` | `mmol mol-1` | high | fvcb_oi_f ~210 (O2 mmol mol-1), crop_voc.odin *1000; comment 'umol m-2' is wrong |
+| [ ] | [`Fvcb_Leaf_Fraction.ci`](../src/monica/core/crop_photosynthesis_fvcb.odin#L116) | 116 | `f64` | `umol mol-1` | high | derived intercellular CO2, same units as ca (ppm) in cubic; comment 'umol m-2' is wrong |
+| [ ] | [`Fvcb_Leaf_Fraction.cc`](../src/monica/core/crop_photosynthesis_fvcb.odin#L117) | 117 | `f64` | `umol mol-1` | high | chloroplast CO2, same units as ca/ci; shaded.cc duplicates ci (C++ quirk); comment 'umol m-2' wrong |
+| [ ] | [`Fvcb_Leaf_Fraction.comp`](../src/monica/core/crop_photosynthesis_fvcb.odin#L118) | 118 | `f64` | `umol mol-1` | high | comment; Gamma* = 0.5*Vomax/Vcmax*Kc*Oi/Ko (~43 at 25°C) |
+| [ ] | [`Fvcb_Leaf_Fraction.vc_max`](../src/monica/core/crop_photosynthesis_fvcb.odin#L119) | 119 | `f64` | `umol m-2 s-1` | high | canopy Vc / fraction LAI -> per leaf area, crop_photosynthesis_fvcb.odin:621 |
+| [ ] | [`Fvcb_Leaf_Fraction.j_max`](../src/monica/core/crop_photosynthesis_fvcb.odin#L120) | 120 | `f64` | `umol m-2 s-1` | high | canopy Jmax / fraction LAI -> per leaf area, crop_photosynthesis_fvcb.odin:622 |
+| [ ] | [`Fvcb_Leaf_Fraction.rad`](../src/monica/core/crop_photosynthesis_fvcb.odin#L121) | 121 | `f64` | `W m-2` | high | share of hourly global rad (MJ m-2 h-1 *1e6/3600), crop_photosynthesis_fvcb.odin:618-620; global, not PAR |
+| [ ] | [`Fvcb_Leaf_Fraction.jj`](../src/monica/core/crop_photosynthesis_fvcb.odin#L122) | 122 | `f64` | `umol m-2 s-1` | high | J_c / fraction LAI -> per leaf area; not read by voc_jjv_gamma_ph (recomputed) |
+| [ ] | [`Fvcb_Leaf_Fraction.jv`](../src/monica/core/crop_photosynthesis_fvcb.odin#L123) | 123 | `f64` | `umol m-2 s-1` | high | derive_jv_f / fraction LAI -> per leaf area; not read by VOC code |
+| [ ] | [`Fvcb_Leaf_Fraction.jj1000`](../src/monica/core/crop_photosynthesis_fvcb.odin#L124) | 124 | `f64` | `umol m-2 s-1` | high | J at PAR=1000 umol m-2 s-1 per leaf area; not read by VOC code |
+
+## `Fvcb_Canopy_Hourly_Out` (src/monica/core/crop_photosynthesis_fvcb.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_net_photos`](../src/monica/core/crop_photosynthesis_fvcb.odin#L129) | 129 | `f64` | `umol m-2 h-1` | high | (A_sun+A_sh) [umol CO2 m-2 s-1 ground] *3600, crop_photosynthesis_fvcb.odin:663 |
+| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_resp`](../src/monica/core/crop_photosynthesis_fvcb.odin#L130) | 130 | `f64` | `umol m-2 h-1` | high | (rd_sun+rd_sh) [umol CO2 m-2 s-1 ground] *3600, crop_photosynthesis_fvcb.odin:595 |
+| [ ] | [`Fvcb_Canopy_Hourly_Out.canopy_gross_photos`](../src/monica/core/crop_photosynthesis_fvcb.odin#L131) | 131 | `f64` | `umol m-2 h-1` | high | net + resp; *44/100/1000 summed to daily, crop_photosynthesis.odin:550 |
+| [ ] | [`Fvcb_Canopy_Hourly_Out.jmax_c`](../src/monica/core/crop_photosynthesis_fvcb.odin#L132) | 132 | `f64` | `umol m-2 s-1` | high | sum of sunlit+shaded canopy Jmax (ground area), crop_photosynthesis_fvcb.odin:586 |
+
+## `Fvcb_Lumped_Coeffs` (src/monica/core/crop_photosynthesis_fvcb.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Fvcb_Lumped_Coeffs.p`](../src/monica/core/crop_photosynthesis_fvcb.odin#L434) | 434 | `f64` | `umol m-2 s-1` | medium | coefficient of A^2 in cubic for A (umol m-2 s-1), Yin & Struik 2009; -p/3 added to A |
+| [ ] | [`Fvcb_Lumped_Coeffs.q`](../src/monica/core/crop_photosynthesis_fvcb.odin#L435) | 435 | `f64` | `umol2 m-4 s-2` | medium | Q=(p^2-3q)/9, sqrt(Q) added to A in fvcb_a1_f -> square of A units |
+| [ ] | [`Fvcb_Lumped_Coeffs.psi`](../src/monica/core/crop_photosynthesis_fvcb.odin#L436) | 436 | `f64` | `rad` | high | psi = acos(...), used in cos(psi/3), crop_photosynthesis_fvcb.odin:461 |
+
+## `Snow_Component` (src/monica/core/soil_snow.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Snow_Component.snow_accumulation_threshold_temperature`](../src/monica/core/soil_snow.odin#L24) | 24 | `f64` | `°C` | high | compared with mean air temperature, soil_snow.odin:150; param tagged °C |
+| [ ] | [`Snow_Component.temperature_limit_for_liquid_water`](../src/monica/core/soil_snow.odin#L25) | 25 | `f64` | `°C` | high | compared with mean air temperature, soil_snow.odin:152; param tagged °C |
+| [ ] | [`Snow_Component.correction_rain`](../src/monica/core/soil_snow.odin#L26) | 26 | `f64` | `1` | high | multiplier on net precipitation (mm -> mm), soil_snow.odin:160; param tagged 1 |
+| [ ] | [`Snow_Component.correction_snow`](../src/monica/core/soil_snow.odin#L27) | 27 | `f64` | `1` | high | multiplier on net precipitation (mm -> mm), soil_snow.odin:162; param tagged 1 |
+| [ ] | [`Snow_Component.refreeze_p1`](../src/monica/core/soil_snow.odin#L29) | 29 | `f64` | `1` | low | coefficient in p1*(Trefreeze-T)^p2 giving refreeze in mm, soil_snow.odin:183; strictly mm °C^-p2; param tag guessed 1 |
+| [ ] | [`Snow_Component.refreeze_p2`](../src/monica/core/soil_snow.odin#L30) | 30 | `f64` | `1` | high | exponent in p1*(Trefreeze-T)^p2, soil_snow.odin:184 |
+| [ ] | [`Snow_Component.new_snow_density_min`](../src/monica/core/soil_snow.odin#L31) | 31 | `f64` | `kg dm-3` | medium | added to snow_max_additional_density and compared with snow_density (kg dm-3), soil_snow.odin:236 |
+| [ ] | [`Snow_Component.snow_max_additional_density`](../src/monica/core/soil_snow.odin#L32) | 32 | `f64` | `kg dm-3` | medium | summed with new_snow_density_min to cap snow_density (kg dm-3), soil_snow.odin:237 |
+| [ ] | [`Snow_Component.snow_packing`](../src/monica/core/soil_snow.odin#L33) | 33 | `f64` | `1` | medium | dimensionless densification factor (1+packing)*density, soil_snow.odin:233 |
+| [ ] | [`Snow_Component.snow_retention_capacity_min`](../src/monica/core/soil_snow.odin#L34) | 34 | `f64` | `0-1` | medium | lower bound of retention capacity, multiplied with snow water equivalent (mm) -> mm, soil_snow.odin:257-265 |
+| [ ] | [`Snow_Component.snow_retention_capacity_max`](../src/monica/core/soil_snow.odin#L35) | 35 | `f64` | `0-1` | medium | upper bound of retention capacity (fraction of SWE retained), soil_snow.odin:255-265 |
 
 ## `Aom_Properties` (src/monica/core/soil_column.odin)
 
@@ -476,7 +476,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | [`Soil_Column.groundwater_table_layer_idx`](../src/monica/core/soil_column.odin#L251) | 251 | `int` | `layer#` | high | set from Soil_Moisture.groundwater_table_layer (layer index), soil_moisture.odin:221 |
-| [ ] | [`Soil_Column.snow_depth_mm`](../src/monica/core/soil_column.odin#L255) | 255 | `f64` | `mm` | high | copied from Snow_Component.snow_depth (mm), snow_component.odin:305; crop_stress input tagged mm |
+| [ ] | [`Soil_Column.snow_depth_mm`](../src/monica/core/soil_column.odin#L255) | 255 | `f64` | `mm` | high | copied from Snow_Component.snow_depth (mm), soil_snow.odin:305; crop_stress input tagged mm |
 | [ ] | [`Soil_Column.max_mineralisation_depth_m`](../src/monica/core/soil_column.odin#L256) | 256 | `f64` | `m` | high | name; summed against layer_thickness_m in calculate_number_of_organic_layers; default 0.4 |
 | [ ] | [`Soil_Column.number_of_organic_layers`](../src/monica/core/soil_column.odin#L257) | 257 | `int` | `layer#` | high | count of layers within max_mineralisation_depth, soil_column.odin calculate_number_of_organic_layers |
 | [ ] | [`Soil_Column.top_dressing`](../src/monica/core/soil_column.odin#L258) | 258 | `f64` | `kgN ha-1` | high | fertiliser_recommendation - max_application (kg N ha-1), soil_column.odin:485 |
@@ -568,114 +568,114 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`Soil_Transport.time_step`](../src/monica/core/soil_transport.odin#L33) | 33 | `f64` | `d` | low | set to 1.0 and never read (unused; env_params.time_step is used instead), soil_transport.odin:57 |
 | [ ] | [`Soil_Transport.total_dispersion`](../src/monica/core/soil_transport.odin#L34) | 34 | `[dynamic]f64` | `kgN m-3 d-1` | low | only resized, never assigned or read (unused); by analogy with dispersion |
 
-## `Voc_Cp_Data` (src/monica/core/voc_common.odin)
+## `Voc_Cp_Data` (src/monica/core/crop_voc_common.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Cp_Data.kc`](../src/monica/core/voc_common.odin#L76) | 76 | `f64` | `umol mol-1` | high | = Fvcb kc (Bernacchi, umol mol-1 = ubar); km = kc*(1+oi/ko) added to ci, voc_jjv.odin:25 |
-| [ ] | [`Voc_Cp_Data.ko`](../src/monica/core/voc_common.odin#L77) | 77 | `f64` | `umol mol-1` | high | = Fvcb ko (mmol mol-1) *1000, crop_voc.odin:128; comment swaps oi/ci descriptions |
-| [ ] | [`Voc_Cp_Data.oi`](../src/monica/core/voc_common.odin#L78) | 78 | `f64` | `umol mol-1` | high | = Fvcb oi (mmol mol-1) *1000, crop_voc.odin:129; it is O2, comment mislabels it as CO2 |
-| [ ] | [`Voc_Cp_Data.ci`](../src/monica/core/voc_common.odin#L79) | 79 | `f64` | `umol mol-1` | high | = Fvcb ci; crop_photosynthesis.odin:250 comment [umol mol-1]; comment 'umol m-2' wrong |
-| [ ] | [`Voc_Cp_Data.comp`](../src/monica/core/voc_common.odin#L80) | 80 | `f64` | `umol mol-1` | high | crop_photosynthesis.odin:255 comment [umol mol-1]; ci/comp ratio in voc_jjv.odin:40 |
-| [ ] | [`Voc_Cp_Data.vc_max`](../src/monica/core/voc_common.odin#L81) | 81 | `f64` | `umol m-2 s-1` | high | vcmax_bernacchi(t, vcmax25 umol m-2 s-1)*stress, crop_voc.odin:131 (per leaf area) |
-| [ ] | [`Voc_Cp_Data.j_max`](../src/monica/core/voc_common.odin#L82) | 82 | `f64` | `umol m-2 s-1` | high | jmax_bernacchi(t,120)*stress, crop_voc.odin:135; combined with PAR in voc_jjv.odin:28 |
-| [ ] | [`Voc_Cp_Data.jj`](../src/monica/core/voc_common.odin#L83) | 83 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jj but never read (gamma_ph recomputes jj locally) |
-| [ ] | [`Voc_Cp_Data.jj1000`](../src/monica/core/voc_common.odin#L84) | 84 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jj1000 but never read |
-| [ ] | [`Voc_Cp_Data.jv`](../src/monica/core/voc_common.odin#L85) | 85 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jv but never read (gamma_ph recomputes jv) |
+| [ ] | [`Voc_Cp_Data.kc`](../src/monica/core/crop_voc_common.odin#L76) | 76 | `f64` | `umol mol-1` | high | = Fvcb kc (Bernacchi, umol mol-1 = ubar); km = kc*(1+oi/ko) added to ci, crop_voc_jjv.odin:25 |
+| [ ] | [`Voc_Cp_Data.ko`](../src/monica/core/crop_voc_common.odin#L77) | 77 | `f64` | `umol mol-1` | high | = Fvcb ko (mmol mol-1) *1000, crop_voc.odin:128; comment swaps oi/ci descriptions |
+| [ ] | [`Voc_Cp_Data.oi`](../src/monica/core/crop_voc_common.odin#L78) | 78 | `f64` | `umol mol-1` | high | = Fvcb oi (mmol mol-1) *1000, crop_voc.odin:129; it is O2, comment mislabels it as CO2 |
+| [ ] | [`Voc_Cp_Data.ci`](../src/monica/core/crop_voc_common.odin#L79) | 79 | `f64` | `umol mol-1` | high | = Fvcb ci; crop_photosynthesis.odin:250 comment [umol mol-1]; comment 'umol m-2' wrong |
+| [ ] | [`Voc_Cp_Data.comp`](../src/monica/core/crop_voc_common.odin#L80) | 80 | `f64` | `umol mol-1` | high | crop_photosynthesis.odin:255 comment [umol mol-1]; ci/comp ratio in crop_voc_jjv.odin:40 |
+| [ ] | [`Voc_Cp_Data.vc_max`](../src/monica/core/crop_voc_common.odin#L81) | 81 | `f64` | `umol m-2 s-1` | high | vcmax_bernacchi(t, vcmax25 umol m-2 s-1)*stress, crop_voc.odin:131 (per leaf area) |
+| [ ] | [`Voc_Cp_Data.j_max`](../src/monica/core/crop_voc_common.odin#L82) | 82 | `f64` | `umol m-2 s-1` | high | jmax_bernacchi(t,120)*stress, crop_voc.odin:135; combined with PAR in crop_voc_jjv.odin:28 |
+| [ ] | [`Voc_Cp_Data.jj`](../src/monica/core/crop_voc_common.odin#L83) | 83 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jj but never read (gamma_ph recomputes jj locally) |
+| [ ] | [`Voc_Cp_Data.jj1000`](../src/monica/core/crop_voc_common.odin#L84) | 84 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jj1000 but never read |
+| [ ] | [`Voc_Cp_Data.jv`](../src/monica/core/crop_voc_common.odin#L85) | 85 | `f64` | `umol m-2 s-1` | medium | comment; copied from Fvcb jv but never read (gamma_ph recomputes jv) |
 
-## `Voc_Species_Data` (src/monica/core/voc_common.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Species_Data.id`](../src/monica/core/voc_common.odin#L90) | 90 | `int` | `` | high | species id used as map key in Voc_Emissions |
-| [ ] | [`Voc_Species_Data.ef_monos`](../src/monica/core/voc_common.odin#L93) | 93 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_monos `unit:"ug gDW-1 h-1"`, crop_voc.odin:109 |
-| [ ] | [`Voc_Species_Data.ef_mono`](../src/monica/core/voc_common.odin#L94) | 94 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_mono `unit:"ug gDW-1 h-1"`; code treats it as ugC (c0 uses MC) |
-| [ ] | [`Voc_Species_Data.ef_iso`](../src/monica/core/voc_common.odin#L95) | 95 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_iso `unit:"ug gDW-1 h-1"`; code treats it as ugC (c0 uses MC) |
-| [ ] | [`Voc_Species_Data.theta`](../src/monica/core/voc_common.odin#L98) | 98 | `f64` | `1` | high | curvature of non-rectangular hyperbola, default 0.9, voc_jjv.odin:28 |
-| [ ] | [`Voc_Species_Data.fage`](../src/monica/core/voc_common.odin#L99) | 99 | `f64` | `1` | medium | leaf age activity factor gamma_a (default 1.0), multiplies emission, voc_jjv.odin:111 |
-| [ ] | [`Voc_Species_Data.ct_is`](../src/monica/core/voc_common.odin#L100) | 100 | `f64` | `1` | high | dimensionless constant inside exp(ct_is - ha/(R T)), voc_jjv.odin:72; never set (0) |
-| [ ] | [`Voc_Species_Data.ct_mt`](../src/monica/core/voc_common.odin#L101) | 101 | `f64` | `1` | high | dimensionless constant inside exp(ct_mt - ha/(R T)), voc_jjv.odin:75; never set (0) |
-| [ ] | [`Voc_Species_Data.ha_is`](../src/monica/core/voc_common.odin#L103) | 103 | `f64` | `J mol-1` | high | comment; ha/(R[J mol-1 K-1]*T[K]), voc_jjv.odin:72; never set (0) |
-| [ ] | [`Voc_Species_Data.ha_mt`](../src/monica/core/voc_common.odin#L104) | 104 | `f64` | `J mol-1` | high | comment; ha/(R*T), voc_jjv.odin:75; never set (0) |
-| [ ] | [`Voc_Species_Data.ds_is`](../src/monica/core/voc_common.odin#L106) | 106 | `f64` | `J mol-1 K-1` | high | comment J mol-1 K-1; ds*T-hd over R*T, voc_jjv.odin:73; never set (0) |
-| [ ] | [`Voc_Species_Data.ds_mt`](../src/monica/core/voc_common.odin#L107) | 107 | `f64` | `J mol-1 K-1` | high | comment J mol-1 K-1; ds*T-hd over R*T, voc_jjv.odin:76; never set (0) |
-| [ ] | [`Voc_Species_Data.hd_is`](../src/monica/core/voc_common.odin#L108) | 108 | `f64` | `J mol-1` | high | comment; ds*T-hd over R*T, voc_jjv.odin:73; default 284600 |
-| [ ] | [`Voc_Species_Data.hd_mt`](../src/monica/core/voc_common.odin#L109) | 109 | `f64` | `J mol-1` | high | comment; ds*T-hd over R*T, voc_jjv.odin:76; default 284600 |
-| [ ] | [`Voc_Species_Data.hdj`](../src/monica/core/voc_common.odin#L111) | 111 | `f64` | `J mol-1` | medium | comment J mol-1 (deactivation energy of Jmax, default 220000); unused in the port |
-| [ ] | [`Voc_Species_Data.sdj`](../src/monica/core/voc_common.odin#L112) | 112 | `f64` | `J mol-1 K-1` | medium | entropy term of Jmax T response (default 703, typical J mol-1 K-1); unused in the port |
-| [ ] | [`Voc_Species_Data.kc25`](../src/monica/core/voc_common.odin#L114) | 114 | `f64` | `umol mol-1` | high | comment; crop param kc25 tagged umol mol-1; copied crop_voc.odin:116, otherwise unused |
-| [ ] | [`Voc_Species_Data.ko25`](../src/monica/core/voc_common.odin#L115) | 115 | `f64` | `mmol mol-1` | high | comment mmol mol-1 (default 179); unused in the port |
-| [ ] | [`Voc_Species_Data.vcmax25`](../src/monica/core/voc_common.odin#L116) | 116 | `f64` | `umol m-2 s-1` | high | comment; crop param vcmax25 tagged umol m-2 s-1; copied crop_voc.odin:112, not read via species |
-| [ ] | [`Voc_Species_Data.qjvc`](../src/monica/core/voc_common.odin#L117) | 117 | `f64` | `1` | medium | ratio Jmax/Vcmax (default 2.0); unused in the port |
-| [ ] | [`Voc_Species_Data.aekc`](../src/monica/core/voc_common.odin#L119) | 119 | `f64` | `J mol-1` | high | comment; crop param aekc tagged J mol-1; copied but not read by VOC code |
-| [ ] | [`Voc_Species_Data.aeko`](../src/monica/core/voc_common.odin#L120) | 120 | `f64` | `J mol-1` | high | comment J mol-1; copied but not read by VOC code |
-| [ ] | [`Voc_Species_Data.aejm`](../src/monica/core/voc_common.odin#L121) | 121 | `f64` | `J mol-1` | high | comment J mol-1; unused in the port |
-| [ ] | [`Voc_Species_Data.aevc`](../src/monica/core/voc_common.odin#L122) | 122 | `f64` | `J mol-1` | high | comment J mol-1; copied but not read by VOC code |
-| [ ] | [`Voc_Species_Data.slamin`](../src/monica/core/voc_common.odin#L123) | 123 | `f64` | `m2 kg-1` | medium | comment m2 kg-1 (default 20); unused in the port |
-| [ ] | [`Voc_Species_Data.scale_i`](../src/monica/core/voc_common.odin#L125) | 125 | `f64` | `1` | high | multiplier that cancels in ef_iso computation, voc_jjv.odin:183,188 |
-| [ ] | [`Voc_Species_Data.scale_m`](../src/monica/core/voc_common.odin#L126) | 126 | `f64` | `1` | high | multiplier that cancels in ef_mono computation, voc_jjv.odin:184,189 |
-| [ ] | [`Voc_Species_Data.m_fol`](../src/monica/core/voc_common.odin#L129) | 129 | `f64` | `kg m-2` | high | leaf_green_biomass kgDM ha-1 /(100*100), crop_voc.odin:104 'kg/ha -> kg/m2' |
-| [ ] | [`Voc_Species_Data.lai`](../src/monica/core/voc_common.odin#L132) | 132 | `f64` | `m2 m-2` | high | = input.lai / leaf fraction lai (m2 m-2), crop_voc.odin:103,121 |
-| [ ] | [`Voc_Species_Data.sla`](../src/monica/core/voc_common.odin#L135) | 135 | `f64` | `m2 kg-1` | high | lai/m_fol or SLA ha kg-1 *1e4, crop_voc.odin:106 'ha/kg -> m2/kg'; lsw = 1000/sla g m-2 |
-
-## `Voc_Micro_Climate_Data` (src/monica/core/voc_common.odin)
+## `Voc_Species_Data` (src/monica/core/crop_voc_common.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Micro_Climate_Data.rad`](../src/monica/core/voc_common.odin#L168) | 168 | `f64` | `W m-2` | high | globrad_wm2 or Fvcb rad (W m-2 global), crop_voc.odin:77,124 |
-| [ ] | [`Voc_Micro_Climate_Data.rad24`](../src/monica/core/voc_common.odin#L169) | 169 | `f64` | `W m-2` | high | mean of rad24 buffer (W m-2), crop_voc.odin:82 |
-| [ ] | [`Voc_Micro_Climate_Data.rad240`](../src/monica/core/voc_common.odin#L170) | 170 | `f64` | `W m-2` | high | mean of rad240 buffer (W m-2), crop_voc.odin:87 |
-| [ ] | [`Voc_Micro_Climate_Data.t_fol`](../src/monica/core/voc_common.odin#L171) | 171 | `f64` | `°C` | high | = leaf_temp °C, +273.15 to K in voc_jjv/guenther |
-| [ ] | [`Voc_Micro_Climate_Data.t_fol24`](../src/monica/core/voc_common.odin#L172) | 172 | `f64` | `°C` | high | mean of tfol24 buffer (°C), crop_voc.odin:93; +273.15 to K |
-| [ ] | [`Voc_Micro_Climate_Data.t_fol240`](../src/monica/core/voc_common.odin#L173) | 173 | `f64` | `°C` | high | mean of tfol240 buffer (°C), crop_voc.odin:98; +273.15 to K |
-| [ ] | [`Voc_Micro_Climate_Data.sunlitfoliagefraction`](../src/monica/core/voc_common.odin#L176) | 176 | `f64` | `0-1` | medium | comment fraction; never set nor read in the port - unused |
-| [ ] | [`Voc_Micro_Climate_Data.sunlitfoliagefraction24`](../src/monica/core/voc_common.odin#L177) | 177 | `f64` | `0-1` | medium | comment fraction; never set, read only in disabled par-temp branch (voc_jjv.odin:149) |
-| [ ] | [`Voc_Micro_Climate_Data.co2concentration`](../src/monica/core/voc_common.odin#L179) | 179 | `f64` | `ppm` | high | = atmospheric_co2_concentration `unit:"ppm"`, crop_voc.odin:99; f_co2 = 370/co2 |
+| [ ] | [`Voc_Species_Data.id`](../src/monica/core/crop_voc_common.odin#L90) | 90 | `int` | `` | high | species id used as map key in Voc_Emissions |
+| [ ] | [`Voc_Species_Data.ef_monos`](../src/monica/core/crop_voc_common.odin#L93) | 93 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_monos `unit:"ug gDW-1 h-1"`, crop_voc.odin:109 |
+| [ ] | [`Voc_Species_Data.ef_mono`](../src/monica/core/crop_voc_common.odin#L94) | 94 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_mono `unit:"ug gDW-1 h-1"`; code treats it as ugC (c0 uses MC) |
+| [ ] | [`Voc_Species_Data.ef_iso`](../src/monica/core/crop_voc_common.odin#L95) | 95 | `f64` | `ug gDW-1 h-1` | high | comment; copied from crop param ef_iso `unit:"ug gDW-1 h-1"`; code treats it as ugC (c0 uses MC) |
+| [ ] | [`Voc_Species_Data.theta`](../src/monica/core/crop_voc_common.odin#L98) | 98 | `f64` | `1` | high | curvature of non-rectangular hyperbola, default 0.9, crop_voc_jjv.odin:28 |
+| [ ] | [`Voc_Species_Data.fage`](../src/monica/core/crop_voc_common.odin#L99) | 99 | `f64` | `1` | medium | leaf age activity factor gamma_a (default 1.0), multiplies emission, crop_voc_jjv.odin:111 |
+| [ ] | [`Voc_Species_Data.ct_is`](../src/monica/core/crop_voc_common.odin#L100) | 100 | `f64` | `1` | high | dimensionless constant inside exp(ct_is - ha/(R T)), crop_voc_jjv.odin:72; never set (0) |
+| [ ] | [`Voc_Species_Data.ct_mt`](../src/monica/core/crop_voc_common.odin#L101) | 101 | `f64` | `1` | high | dimensionless constant inside exp(ct_mt - ha/(R T)), crop_voc_jjv.odin:75; never set (0) |
+| [ ] | [`Voc_Species_Data.ha_is`](../src/monica/core/crop_voc_common.odin#L103) | 103 | `f64` | `J mol-1` | high | comment; ha/(R[J mol-1 K-1]*T[K]), crop_voc_jjv.odin:72; never set (0) |
+| [ ] | [`Voc_Species_Data.ha_mt`](../src/monica/core/crop_voc_common.odin#L104) | 104 | `f64` | `J mol-1` | high | comment; ha/(R*T), crop_voc_jjv.odin:75; never set (0) |
+| [ ] | [`Voc_Species_Data.ds_is`](../src/monica/core/crop_voc_common.odin#L106) | 106 | `f64` | `J mol-1 K-1` | high | comment J mol-1 K-1; ds*T-hd over R*T, crop_voc_jjv.odin:73; never set (0) |
+| [ ] | [`Voc_Species_Data.ds_mt`](../src/monica/core/crop_voc_common.odin#L107) | 107 | `f64` | `J mol-1 K-1` | high | comment J mol-1 K-1; ds*T-hd over R*T, crop_voc_jjv.odin:76; never set (0) |
+| [ ] | [`Voc_Species_Data.hd_is`](../src/monica/core/crop_voc_common.odin#L108) | 108 | `f64` | `J mol-1` | high | comment; ds*T-hd over R*T, crop_voc_jjv.odin:73; default 284600 |
+| [ ] | [`Voc_Species_Data.hd_mt`](../src/monica/core/crop_voc_common.odin#L109) | 109 | `f64` | `J mol-1` | high | comment; ds*T-hd over R*T, crop_voc_jjv.odin:76; default 284600 |
+| [ ] | [`Voc_Species_Data.hdj`](../src/monica/core/crop_voc_common.odin#L111) | 111 | `f64` | `J mol-1` | medium | comment J mol-1 (deactivation energy of Jmax, default 220000); unused in the port |
+| [ ] | [`Voc_Species_Data.sdj`](../src/monica/core/crop_voc_common.odin#L112) | 112 | `f64` | `J mol-1 K-1` | medium | entropy term of Jmax T response (default 703, typical J mol-1 K-1); unused in the port |
+| [ ] | [`Voc_Species_Data.kc25`](../src/monica/core/crop_voc_common.odin#L114) | 114 | `f64` | `umol mol-1` | high | comment; crop param kc25 tagged umol mol-1; copied crop_voc.odin:116, otherwise unused |
+| [ ] | [`Voc_Species_Data.ko25`](../src/monica/core/crop_voc_common.odin#L115) | 115 | `f64` | `mmol mol-1` | high | comment mmol mol-1 (default 179); unused in the port |
+| [ ] | [`Voc_Species_Data.vcmax25`](../src/monica/core/crop_voc_common.odin#L116) | 116 | `f64` | `umol m-2 s-1` | high | comment; crop param vcmax25 tagged umol m-2 s-1; copied crop_voc.odin:112, not read via species |
+| [ ] | [`Voc_Species_Data.qjvc`](../src/monica/core/crop_voc_common.odin#L117) | 117 | `f64` | `1` | medium | ratio Jmax/Vcmax (default 2.0); unused in the port |
+| [ ] | [`Voc_Species_Data.aekc`](../src/monica/core/crop_voc_common.odin#L119) | 119 | `f64` | `J mol-1` | high | comment; crop param aekc tagged J mol-1; copied but not read by VOC code |
+| [ ] | [`Voc_Species_Data.aeko`](../src/monica/core/crop_voc_common.odin#L120) | 120 | `f64` | `J mol-1` | high | comment J mol-1; copied but not read by VOC code |
+| [ ] | [`Voc_Species_Data.aejm`](../src/monica/core/crop_voc_common.odin#L121) | 121 | `f64` | `J mol-1` | high | comment J mol-1; unused in the port |
+| [ ] | [`Voc_Species_Data.aevc`](../src/monica/core/crop_voc_common.odin#L122) | 122 | `f64` | `J mol-1` | high | comment J mol-1; copied but not read by VOC code |
+| [ ] | [`Voc_Species_Data.slamin`](../src/monica/core/crop_voc_common.odin#L123) | 123 | `f64` | `m2 kg-1` | medium | comment m2 kg-1 (default 20); unused in the port |
+| [ ] | [`Voc_Species_Data.scale_i`](../src/monica/core/crop_voc_common.odin#L125) | 125 | `f64` | `1` | high | multiplier that cancels in ef_iso computation, crop_voc_jjv.odin:183,188 |
+| [ ] | [`Voc_Species_Data.scale_m`](../src/monica/core/crop_voc_common.odin#L126) | 126 | `f64` | `1` | high | multiplier that cancels in ef_mono computation, crop_voc_jjv.odin:184,189 |
+| [ ] | [`Voc_Species_Data.m_fol`](../src/monica/core/crop_voc_common.odin#L129) | 129 | `f64` | `kg m-2` | high | leaf_green_biomass kgDM ha-1 /(100*100), crop_voc.odin:104 'kg/ha -> kg/m2' |
+| [ ] | [`Voc_Species_Data.lai`](../src/monica/core/crop_voc_common.odin#L132) | 132 | `f64` | `m2 m-2` | high | = input.lai / leaf fraction lai (m2 m-2), crop_voc.odin:103,121 |
+| [ ] | [`Voc_Species_Data.sla`](../src/monica/core/crop_voc_common.odin#L135) | 135 | `f64` | `m2 kg-1` | high | lai/m_fol or SLA ha kg-1 *1e4, crop_voc.odin:106 'ha/kg -> m2/kg'; lsw = 1000/sla g m-2 |
 
-## `Voc_Photosynth_T` (src/monica/core/voc_common.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Photosynth_T.par`](../src/monica/core/voc_common.odin#L211) | 211 | `f64` | `umol m-2 s-1` | medium | JJV: W m-2*0.45*4.57; Guenther divides by 4.57 (VOC_W_IN_UMOL, C++ bug), so not umol there |
-| [ ] | [`Voc_Photosynth_T.par24`](../src/monica/core/voc_common.odin#L212) | 212 | `f64` | `umol m-2 s-1` | high | rad24*0.45*4.57, voc_jjv.odin:215; only read in disabled par-temp branch |
-| [ ] | [`Voc_Photosynth_T.par240`](../src/monica/core/voc_common.odin#L213) | 213 | `f64` | `umol m-2 s-1` | high | rad240*0.45*4.57, voc_jjv.odin:216; only read in disabled par-temp branch |
-
-## `Voc_Foliage_T` (src/monica/core/voc_common.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Foliage_T.temp_k`](../src/monica/core/voc_common.odin#L218) | 218 | `f64` | `K` | high | t_fol + 273.15, voc_jjv.odin:217 |
-| [ ] | [`Voc_Foliage_T.temp_k24`](../src/monica/core/voc_common.odin#L219) | 219 | `f64` | `K` | high | t_fol24 + 273.15, voc_jjv.odin:218 |
-| [ ] | [`Voc_Foliage_T.temp_k240`](../src/monica/core/voc_common.odin#L220) | 220 | `f64` | `K` | high | t_fol240 + 273.15, voc_jjv.odin:219 |
-
-## `Voc_Enzyme_Activity_T` (src/monica/core/voc_common.odin)
-
-| ok | field | line | type | proposed unit | confidence | basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Enzyme_Activity_T.ef_iso`](../src/monica/core/voc_common.odin#L225) | 225 | `f64` | `ug gDW-1 h-1` | high | = species ef_iso (Guenther) or ef*f_co2 (JJV comment ugC gDW-1 h-1), voc_jjv.odin:188 |
-| [ ] | [`Voc_Enzyme_Activity_T.ef_mono`](../src/monica/core/voc_common.odin#L226) | 226 | `f64` | `ug gDW-1 h-1` | high | = species ef_mono (Guenther) or ef*f_co2 (JJV comment ugC gDW-1 h-1), voc_jjv.odin:189 |
-
-## `Voc_Leaf_Emission_T` (src/monica/core/voc_common.odin)
+## `Voc_Micro_Climate_Data` (src/monica/core/crop_voc_common.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Leaf_Emission_T.foliage_layer`](../src/monica/core/voc_common.odin#L231) | 231 | `int` | `` | high | canopy layer index (C++ size_t); never used in the port |
+| [ ] | [`Voc_Micro_Climate_Data.rad`](../src/monica/core/crop_voc_common.odin#L168) | 168 | `f64` | `W m-2` | high | globrad_wm2 or Fvcb rad (W m-2 global), crop_voc.odin:77,124 |
+| [ ] | [`Voc_Micro_Climate_Data.rad24`](../src/monica/core/crop_voc_common.odin#L169) | 169 | `f64` | `W m-2` | high | mean of rad24 buffer (W m-2), crop_voc.odin:82 |
+| [ ] | [`Voc_Micro_Climate_Data.rad240`](../src/monica/core/crop_voc_common.odin#L170) | 170 | `f64` | `W m-2` | high | mean of rad240 buffer (W m-2), crop_voc.odin:87 |
+| [ ] | [`Voc_Micro_Climate_Data.t_fol`](../src/monica/core/crop_voc_common.odin#L171) | 171 | `f64` | `°C` | high | = leaf_temp °C, +273.15 to K in voc_jjv/guenther |
+| [ ] | [`Voc_Micro_Climate_Data.t_fol24`](../src/monica/core/crop_voc_common.odin#L172) | 172 | `f64` | `°C` | high | mean of tfol24 buffer (°C), crop_voc.odin:93; +273.15 to K |
+| [ ] | [`Voc_Micro_Climate_Data.t_fol240`](../src/monica/core/crop_voc_common.odin#L173) | 173 | `f64` | `°C` | high | mean of tfol240 buffer (°C), crop_voc.odin:98; +273.15 to K |
+| [ ] | [`Voc_Micro_Climate_Data.sunlitfoliagefraction`](../src/monica/core/crop_voc_common.odin#L176) | 176 | `f64` | `0-1` | medium | comment fraction; never set nor read in the port - unused |
+| [ ] | [`Voc_Micro_Climate_Data.sunlitfoliagefraction24`](../src/monica/core/crop_voc_common.odin#L177) | 177 | `f64` | `0-1` | medium | comment fraction; never set, read only in disabled par-temp branch (crop_voc_jjv.odin:149) |
+| [ ] | [`Voc_Micro_Climate_Data.co2concentration`](../src/monica/core/crop_voc_common.odin#L179) | 179 | `f64` | `ppm` | high | = atmospheric_co2_concentration `unit:"ppm"`, crop_voc.odin:99; f_co2 = 370/co2 |
 
-## `Voc_Leaf_Emissions` (src/monica/core/voc_common.odin)
+## `Voc_Photosynth_T` (src/monica/core/crop_voc_common.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Leaf_Emissions.isoprene`](../src/monica/core/voc_common.odin#L240) | 240 | `f64` | `ug gDW-1 h-1` | medium | ef*factors; converted by lsw/(3600*12)*lai to umol m-2: per gDW (ugC), comment 'ug m-2ground h-1' wrong |
-| [ ] | [`Voc_Leaf_Emissions.monoterp`](../src/monica/core/voc_common.odin#L241) | 241 | `f64` | `ug gDW-1 h-1` | medium | ef*factors; converted by lsw/(3600*12)*lai to umol m-2: per gDW (ugC), comment 'ug m-2ground h-1' wrong |
+| [ ] | [`Voc_Photosynth_T.par`](../src/monica/core/crop_voc_common.odin#L211) | 211 | `f64` | `umol m-2 s-1` | medium | JJV: W m-2*0.45*4.57; Guenther divides by 4.57 (VOC_W_IN_UMOL, C++ bug), so not umol there |
+| [ ] | [`Voc_Photosynth_T.par24`](../src/monica/core/crop_voc_common.odin#L212) | 212 | `f64` | `umol m-2 s-1` | high | rad24*0.45*4.57, crop_voc_jjv.odin:215; only read in disabled par-temp branch |
+| [ ] | [`Voc_Photosynth_T.par240`](../src/monica/core/crop_voc_common.odin#L213) | 213 | `f64` | `umol m-2 s-1` | high | rad240*0.45*4.57, crop_voc_jjv.odin:216; only read in disabled par-temp branch |
 
-## `Voc_Jjv_Gamma_En_Res` (src/monica/core/voc_jjv.odin)
+## `Voc_Foliage_T` (src/monica/core/crop_voc_common.odin)
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`Voc_Jjv_Gamma_En_Res.en_iso`](../src/monica/core/voc_jjv.odin#L56) | 56 | `f64` | `1` | high | exp(ct-ha/RT)/(1+exp(...)): dimensionless activity factor, voc_jjv.odin:71 |
-| [ ] | [`Voc_Jjv_Gamma_En_Res.en_mono`](../src/monica/core/voc_jjv.odin#L57) | 57 | `f64` | `1` | high | exp(ct-ha/RT)/(1+exp(...)): dimensionless activity factor, voc_jjv.odin:74 |
-| [ ] | [`Voc_Jjv_Gamma_En_Res.ennorm_iso`](../src/monica/core/voc_jjv.odin#L58) | 58 | `f64` | `1` | high | same formula at reference temperature; only ratio en/ennorm used |
-| [ ] | [`Voc_Jjv_Gamma_En_Res.ennorm_mono`](../src/monica/core/voc_jjv.odin#L59) | 59 | `f64` | `1` | high | same formula at reference temperature; only ratio en/ennorm used |
+| [ ] | [`Voc_Foliage_T.temp_k`](../src/monica/core/crop_voc_common.odin#L218) | 218 | `f64` | `K` | high | t_fol + 273.15, crop_voc_jjv.odin:217 |
+| [ ] | [`Voc_Foliage_T.temp_k24`](../src/monica/core/crop_voc_common.odin#L219) | 219 | `f64` | `K` | high | t_fol24 + 273.15, crop_voc_jjv.odin:218 |
+| [ ] | [`Voc_Foliage_T.temp_k240`](../src/monica/core/crop_voc_common.odin#L220) | 220 | `f64` | `K` | high | t_fol240 + 273.15, crop_voc_jjv.odin:219 |
+
+## `Voc_Enzyme_Activity_T` (src/monica/core/crop_voc_common.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Voc_Enzyme_Activity_T.ef_iso`](../src/monica/core/crop_voc_common.odin#L225) | 225 | `f64` | `ug gDW-1 h-1` | high | = species ef_iso (Guenther) or ef*f_co2 (JJV comment ugC gDW-1 h-1), crop_voc_jjv.odin:188 |
+| [ ] | [`Voc_Enzyme_Activity_T.ef_mono`](../src/monica/core/crop_voc_common.odin#L226) | 226 | `f64` | `ug gDW-1 h-1` | high | = species ef_mono (Guenther) or ef*f_co2 (JJV comment ugC gDW-1 h-1), crop_voc_jjv.odin:189 |
+
+## `Voc_Leaf_Emission_T` (src/monica/core/crop_voc_common.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Voc_Leaf_Emission_T.foliage_layer`](../src/monica/core/crop_voc_common.odin#L231) | 231 | `int` | `` | high | canopy layer index (C++ size_t); never used in the port |
+
+## `Voc_Leaf_Emissions` (src/monica/core/crop_voc_common.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Voc_Leaf_Emissions.isoprene`](../src/monica/core/crop_voc_common.odin#L240) | 240 | `f64` | `ug gDW-1 h-1` | medium | ef*factors; converted by lsw/(3600*12)*lai to umol m-2: per gDW (ugC), comment 'ug m-2ground h-1' wrong |
+| [ ] | [`Voc_Leaf_Emissions.monoterp`](../src/monica/core/crop_voc_common.odin#L241) | 241 | `f64` | `ug gDW-1 h-1` | medium | ef*factors; converted by lsw/(3600*12)*lai to umol m-2: per gDW (ugC), comment 'ug m-2ground h-1' wrong |
+
+## `Voc_Jjv_Gamma_En_Res` (src/monica/core/crop_voc_jjv.odin)
+
+| ok | field | line | type | proposed unit | confidence | basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| [ ] | [`Voc_Jjv_Gamma_En_Res.en_iso`](../src/monica/core/crop_voc_jjv.odin#L56) | 56 | `f64` | `1` | high | exp(ct-ha/RT)/(1+exp(...)): dimensionless activity factor, crop_voc_jjv.odin:71 |
+| [ ] | [`Voc_Jjv_Gamma_En_Res.en_mono`](../src/monica/core/crop_voc_jjv.odin#L57) | 57 | `f64` | `1` | high | exp(ct-ha/RT)/(1+exp(...)): dimensionless activity factor, crop_voc_jjv.odin:74 |
+| [ ] | [`Voc_Jjv_Gamma_En_Res.ennorm_iso`](../src/monica/core/crop_voc_jjv.odin#L58) | 58 | `f64` | `1` | high | same formula at reference temperature; only ratio en/ennorm used |
+| [ ] | [`Voc_Jjv_Gamma_En_Res.ennorm_mono`](../src/monica/core/crop_voc_jjv.odin#L59) | 59 | `f64` | `1` | high | same formula at reference temperature; only ratio en/ennorm used |
 
 ## `Monica_Et` (src/monica/modules/evapotranspiration/monica_et/monica_et.odin)
 

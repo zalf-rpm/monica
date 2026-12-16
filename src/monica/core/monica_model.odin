@@ -163,7 +163,7 @@ make_monica_model :: proc(
 	// cutting return their residues (docs/component-interfaces.md A4, A5, E1).
 
 	// NOTE(deviation): evapotranspiration modules; nothing without sim.json
-	// "Modules" (evapotranspiration_impl.odin)
+	// "Modules" (soil_evapotranspiration_impl.odin)
 	make_evapotranspiration_modules(model, cpp, allocator)
 
 	return model

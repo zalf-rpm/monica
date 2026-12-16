@@ -30,7 +30,7 @@ behind a switch.
 | 1 | builds, unit tests | `pixi run build && pixi run test` |
 | 2 | same bytes as a baseline saved from the starting commit (the fixtures) | `bash tests/diff_outputs.sh` |
 | 3 | same bytes as the C++ MONICA 3 (a C++ checkout built next to this one; the C++ prints `Mois` with 3 digits, compared with `tests/compare_mois_digits.py`) | `bash tests/diff_vs_cpp.sh` |
-| 4 | Crop2ML modules unchanged (only for steps touching `soil_temperature_impl`, `evapotranspiration_impl`, `monica/modules`) | `bash tests/check_modules.sh` (Linux / CI) |
+| 4 | Crop2ML modules unchanged (only for steps touching `soil_temperature_impl`, `soil_evapotranspiration_impl`, `monica/modules`) | `bash tests/check_modules.sh` (Linux / CI) |
 | 5 | the C++ test suites, value by value | CI on push (`.github/workflows/odin.yml`) |
 | 6 | scenarios the fixtures don't cover, byte-identical to a reference binary: automatic irrigation (workstep and model-level), FAO-56 dual Kc, output sections keyed to every crop event, N-min fertilizing, hourly FvCB with O3 and VOC, a Transplant workstep, perennials with cuttings | `tests/extra_scenarios.py` (`--save --reference <binary>` once, from the starting commit) |
 | 7 | the Odin test drivers and `cmd/monica-module` still compile | `tests/compile_drivers.sh` |
@@ -156,7 +156,7 @@ The pattern for each component (`CONVENTIONS.md` §9b):
   emissions are NaN, also before the split.
 - **E3** `core/crop_et0.odin`: `crop_et0` is a pure function returning ET0 and its terms (incl.
   the stomata resistance); the ET modules call it instead of copying the whole crop.
-  `evapotranspiration_impl` reads the crop for the modules' inputs (transpiration, carboxylation
+  `soil_evapotranspiration_impl` reads the crop for the modules' inputs (transpiration, carboxylation
   pathway, ...) via the model's current crop, read-only.
 
 ## Phase F: medium components, management, parameters

@@ -12,7 +12,7 @@
 // Monica_AMEI_potential_Evapotranspiration, just its ET0 and potential ET
 // from intermediates (vapour pressures, net radiation, stomata resistance)
 // that are inputs here - from outside standalone, from MONICA's own ET0 as a
-// driver (core/evapotranspiration_impl.odin). It can't replace MONICA's own,
+// driver (core/soil_evapotranspiration_impl.odin). It can't replace MONICA's own,
 // which also has to give the evaporation, transpiration and soil water.
 // Monica_Reference_Evapotranspiration is the same with only the ET0.
 //

@@ -6,7 +6,7 @@
 // The vapour pressures, the net radiation and the stomata resistance are
 // inputs, not calculated: standalone from the input file, as a driver
 // MONICA's own - from the ET0 MONICA uses that day, the crop module's with a
-// crop, soil moisture's without (core/evapotranspiration_impl.odin). With a
+// crop, soil moisture's without (core/soil_evapotranspiration_impl.odin). With a
 // crop the potential ET is the crop's remaining ET, without one ET0 * Kc, as
 // in MONICA.
 //

@@ -255,7 +255,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 `vo_AOM_Pool` was renamed in the second pass (2026-10-28).
 
-## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/frost_component.odin)
+## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/soil_frost.odin)
 
 | C++ (`frost-component.h`) | Odin |
 | --- | --- |
@@ -270,7 +270,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_HydraulicConductivityRedux` was renamed later, see `monica::SoilMoistureModuleParameters` below.
 
-## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/snow_component.odin)
+## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/soil_snow.odin)
 
 | C++ (`snow-component.h`) | Odin |
 | --- | --- |
@@ -982,13 +982,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `residueHeq` | `residue_heq` |
 | `organicFertilizerHeq` | `organic_fertilizer_heq` |
 
-## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Fshape_stomatal` | `fshape_stomatal` |
 
-## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1002,7 +1002,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fO3s_d_prev` | `f_o3s_d_prev` |
 | `sum_O3_up` | `sum_o3_up` |
 
-## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/o3_impact.odin)
+## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1012,13 +1012,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fLS` | `f_ls` |
 | `WS_st_clos` | `ws_st_clos` |
 
-## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Vcmax_25` | `vcmax_25` |
 
-## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1026,7 +1026,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `VPD` | `vpd` |
 | `Ca` | `ca` |
 
-## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/photosynthesis_fvcb.odin)
+## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1034,20 +1034,20 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/photosynthesis_fvcb.odin)
+## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/crop_photosynthesis_fvcb.odin)
 
 | previous Odin name | Odin |
 | --- | --- |
 | `Q` | `q` |
 
-## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/voc_common.odin)
+## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/voc_common.odin)
+## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1079,7 +1079,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `SCALE_M` | `scale_m` |
 | `mFol` | `m_fol` |
 
-## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/voc_common.odin)
+## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1087,14 +1087,14 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `tFol24` | `t_fol24` |
 | `tFol240` | `t_fol240` |
 
-## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/voc_common.odin)
+## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `speciesId_2_isoprene_emission` | `species_id_to_isoprene_emission` |
 | `speciesId_2_monoterpene_emission` | `species_id_to_monoterpene_emission` |
 
-## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/voc_common.odin)
+## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
