@@ -96,7 +96,14 @@ Questions: which layer size fits measured data better (topsoil moisture,
 emergence dates)? Should the threshold rules become gradual (the emergence
 moisture window without the hard FC limit, a continuous `e_reducer_3`)?
 
-## 3. Mineral N as rates - a decision with the MONICA team
+## 3. Rates behind switches - decisions with the MONICA team
+
+Three switches, all off by default (= MONICA 3's results): mineral N as
+rates, soil water as rates and, for intercropping, shared water use. Each
+turns a sequence of in-place changes into rates applied by the owner of the
+pool, under an explicit rule.
+
+**Mineral N as rates.**
 
 The soil's mineral N processes as rates applied by the owner of the pools
 (`docs/component-interfaces.md`, phase I) are merged behind a switch, off by
@@ -208,26 +215,21 @@ the field's own unit.
 
 ## 5. Ours: before MONICA 4.0.0
 
-- **The water balance check doesn't book the groundwater.** With a shallow
-  groundwater table (`MaxGroundwaterDepth`/`MinGroundwaterDepth` in
-  general/environment.json, e.g. 1.2/1.6 m) `MONICA_BALANCE_CHECKS` fails on the
-  first day: the layers below the table are set to saturation and the
-  groundwater replenishment adds water, neither is an inflow of the balance
-  (`mass_balance.odin`). The suites have deep groundwater, so it never showed.
-
 - **Saving/loading the model state is not implemented.** `serialized_state`
   (`load.at_start`, `load.from_json`, `load.path`, `save.at_end`, ...) is parsed
   in `src/monica/params/site_sim_parameters.odin` and silently ignored.
   Decided: implement it before 4.0.0, as in `docs/plan-serde.md` (module state
   included, `docs/crop2ml-modules.md` §1.8). Until then a run that sets it
   should at least warn.
-- **Intercropping: done (2026-12-15, branch `odin-intercropping`).** Two runs in
+- **Intercropping: done (2026-12-15).** Two runs in
   two threads, linked at the exchange points (`docs/intercropping.md`); format
-  2's `intercrops`. `hohenfinow2/sim-min-ic` is close to the C++, not identical:
+  2's `intercrops`; shared water use behind a switch (section 3). `hohenfinow2/sim-min-ic` is close to the C++, not identical:
   out of the exact comparison (`cpp_reference.ignore`), compared with tolerances
   instead (`tests/check_intercropping.py`). The servers reply
   with both crops' outputs, `{"1": ..., "2": ...}` (as MONICA 3's zmq server).
-  Open: more than two crops (the light competition is between two).
+  Open: more than two crops (the light competition is between two); with
+  shared water use, water the second crop's worksteps add (irrigation) is
+  lost - irrigate in the first crop's run.
 
 ## 6. Ours: format 2 and monica-run
 
@@ -304,17 +306,9 @@ See `docs/crop2ml-modules.md`.
   - getters writing straight into the output columns (O4);
   - the C++ findings B4, B7-B12 and the quirks A4-A7 only together with the
     C++ MONICA 3.
-- **Code structure** (`docs/component-interfaces.md`; plan: `plan-code-structure.md`):
-  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column`: done
-    2026-12-16 (`crop_to_soil.odin`);
-  - the same split into components for `soil_moisture.odin` (water balance
-    vs. ET vs. snow and frost): done 2026-12-16 (`soil_evapotranspiration.odin`,
-    `Soil_Moisture_In`); `soil_organic.odin` (`docs/architecture.md` §7) next;
-  - mass-balance checks per component (water, N, C): done 2026-12-16,
-    `pixi run check-balances` in CI (`docs/mass-balances.md`);
-  - unit types at component boundaries: instead of `distinct f64`, the
-    `unit` check of `component_check.py` (done 2026-12-16, crop components
-    and the soil components split so far).
+- **Code structure** (`plan-code-structure.md`, E): `core/` as packages
+  (`core/soil`, `core/crop`, the model on top), so that the compiler keeps the
+  boundaries; after 4.0. The plan lists the import cycles to break first.
 
 ## 9. Ours: release, housekeeping
 
@@ -335,6 +329,16 @@ Branches on GitHub kept for reference:
 - `soil-n-rates` (point 3, merged behind the switch)
 
 ## Done since 2026-12-08 (for reference)
+
+- **Code structure** (2026-12-16, `plan-code-structure.md` A-D): `Soil_To_Crop`
+  as the crop's read view of the soil; soil moisture split into the water
+  balance and evapotranspiration (`Soil_Moisture_In`); soil organic's N
+  processes (urea, volatilisation, nitrification, denitrification, N2O) as
+  components with `_In` structs in `soil_nitrogen.odin`, organic matter
+  additions in `soil_organic_matter.odin`; `Soil_Layer`'s fields grouped by
+  owner; `crop_`/`soil_` file prefixes; mass-balance checks per component in
+  CI (`docs/mass-balances.md`, now also with a groundwater table within
+  10 m); the `unit` check of `component_check.py` instead of `distinct f64`.
 
 - **Servers:** they read format 2 natively, with content hashes,
   `zalfmas_common`'s `monica_format2`, and climate and soil from Cap'n Proto
