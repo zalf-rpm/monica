@@ -96,8 +96,8 @@ commit with `git mv` (history and blame survive the moves). Local worktree:
       `compare-versions.yml` (default B: main; any version 3.7.0+ built with
       `nix build`, C++ or MONICA 4)
 - [x] `versions.json` comments
-- [ ] monica_validation: the published runs need the `engine` field (step 3)
-      before main publishes, or MONICA 4 continues the C++ series
+- [x] monica_validation: the published runs have the `engine` field (step 3);
+      odin.yml passes `--engine odin`
 
 ### 1c. Releases - done (49fe90d7)
 
@@ -130,21 +130,23 @@ commit with `git mv` (history and blame survive the moves). Local worktree:
 
 - [ ] CI green on `main-next` (all jobs; the comparison with the C++)
 - [ ] `compare-versions` once: A = last C++ release, B = `main-next`; the
-      differences are the known ones (the depth changes, ...)
+      differences are the known ones (the depth changes, ...) - started
+      2026-12-16 (run 49871286740, A = 3.7.4.updated_soil_organic_params)
 
 ## Step 2 - prepare `master` (the future `monica_cpp_legacy`)
 
-- [ ] `.github/workflows/build.yml`:
-  - `PUBLISH`: `refs/heads/master` -> `refs/heads/monica_cpp_legacy`
-    (the C++ series goes on, marked `engine: cpp`, see step 3)
-  - baseline step: `gh run list ... -b master` -> `-b monica_cpp_legacy`
+- [x] `.github/workflows/build.yml` (master 2ace3e3f, works before and after
+      the rename, nothing to do on the day):
+  - `PUBLISH` on `master` or `monica_cpp_legacy` (the C++ series goes on,
+    `--engine cpp`, see step 3)
+  - baseline from the previous run on either branch name
   - comments mentioning "master build"
-- [ ] `.github/workflows/compare-versions.yml`: `default: master` -> `monica_cpp_legacy`
-- [ ] `windows_build_install_package.yml`:
-      `branches: [ "master" ]` -> `monica_cpp_legacy`
-- [ ] Docs: `README.md` (Testing, "previous master build"), `how-to-build.md`
+- [ ] `.github/workflows/compare-versions.yml`: `default: master` ->
+      `monica_cpp_legacy` - **on the day** (before, the default would not resolve)
+- [x] `windows_build_install_package.yml`: runs on `master` and `monica_cpp_legacy`
+- [x] Docs: `README.md` (Testing, "previous master build"), `how-to-build.md`
       (windows workflow on pushes to `master`), `tests/README.md`
-- [ ] README banner: *"Legacy C++ version of MONICA (3.7.x) - bug fixes
+- [ ] README banner (on the day, `main` has to exist first): *"Legacy C++ version of MONICA (3.7.x) - bug fixes
       only. Current development: branch `main` (MONICA 4, in Odin)."*
 - [ ] Nix: `git+https://github.com/zalf-rpm/monica?submodules=1` follows the
       default branch (Odin after the switch). For the C++:
@@ -154,10 +156,10 @@ commit with `git mv` (history and blame survive the moves). Local worktree:
 
 ## Step 3 - the other repositories
 
-- [ ] **monica_validation**: `history.json` is keyed by commit; runs of both
-      branches would mix in one series. Add an `engine` field (`cpp`/`odin`)
-      (`update.py`, from the build) and one line per engine in `index.html`
-      (or at least a marker at the switch).
+- [x] **monica_validation** (894fe4c): every run has an `engine` (`cpp`/`odin`);
+      `update.py --engine` (default: from the version, 3.x cpp, 4.x odin), the
+      18 runs so far backfilled as cpp; `index.html` draws one line per engine
+      (legend, tooltip and run list say which).
 - [ ] **monica-parameters**: `format2` for MONICA 4, `master` for the C++.
       Later maybe rename (`master` -> `cpp_legacy`, `format2` -> `main`) - the
       C++ submodule pins a commit, so that doesn't break it. A separate

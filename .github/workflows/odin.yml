@@ -397,7 +397,8 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --quiet origin main && git reset --quiet --hard origin/main
             python3 update.py --validation ../validation --commit "$GITHUB_SHA" \
-              --date "${DATE:-$(date -u +%FT%TZ)}" --message "$MESSAGE" ${TAG:+--tag "$TAG"}
+              --date "${DATE:-$(date -u +%FT%TZ)}" --message "$MESSAGE" ${TAG:+--tag "$TAG"} \
+              --engine odin
             git add -A
             git diff --cached --quiet && break  # e.g. a rerun: nothing new
             git commit --quiet -m "MONICA ${GITHUB_SHA::10}${TAG:+ ($TAG)}: ${MESSAGE%%$'\n'*}"
