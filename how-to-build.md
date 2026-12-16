@@ -153,7 +153,8 @@ In Zed (Windows):
 ### Visual Studio + vcpkg (the release zip)
 
 The Windows release zip is built by `.github/workflows/on-tag.yml` (and
-`windows_build_install_package.yml` on pushes to `master`) with Visual
+`windows_build_install_package.yml` on pushes to `master`, later
+`monica_cpp_legacy`) with Visual
 Studio's own generator and vcpkg in classic mode:
 
     vcpkg install zeromq:x64-windows-static capnproto:x64-windows-static libsodium:x64-windows-static

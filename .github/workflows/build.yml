@@ -145,18 +145,21 @@ jobs:
   # Simulated vs measured (tests/validate.py) for the suites with measurements,
   # from the Nix build's results (all builds give the same). Information only,
   # it doesn't fail the build: statistics on the run page, with the change of
-  # the RMSE since the previous master build; plots in the report artifact.
+  # the RMSE since the previous build of this branch; plots in the report
+  # artifact. The branch is master until MONICA 4 (Odin) becomes main, then
+  # monica_cpp_legacy: both are accepted, so nothing has to change at the switch.
   validate:
     needs: nix
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
-      actions: read  # the previous master build's validation.json
+      actions: read  # the previous build's validation.json
       contents: read
     env:
-      # master pushes and tags are published to zalf-rpm/monica_validation
-      # (GitHub Pages: statistics over time), if the deploy key is set up
-      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) && secrets.VALIDATION_DEPLOY_KEY != '' }}
+      # pushes to master (monica_cpp_legacy after the switch) and tags are
+      # published to zalf-rpm/monica_validation (GitHub Pages: statistics over
+      # time; engine cpp, MONICA 4 is the odin series), if the deploy key is set up
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/monica_cpp_legacy' || startsWith(github.ref, 'refs/tags/')) && secrets.VALIDATION_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -171,12 +174,15 @@ jobs:
           name: results-nix-linux
           path: results
 
-      - name: Baseline from the previous master build
+      - name: Baseline from the previous build of the C++ branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -b master -e push -L 20 \
-                   --json databaseId,headSha --jq ".[] | select(.headSha != \"$GITHUB_SHA\") | .databaseId")
+          # runs keep the branch name they ran on: master before the switch
+          runs=$(for b in monica_cpp_legacy master; do
+                   gh run list -R "$GITHUB_REPOSITORY" -w build.yml -b "$b" -e push -L 20 \
+                     --json databaseId,headSha --jq ".[] | select(.headSha != \"$GITHUB_SHA\") | .databaseId"
+                 done)
           for id in $runs; do
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n validation-json -D baseline 2>/dev/null \
               && { echo "baseline: run $id"; break; }
@@ -236,7 +242,8 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --quiet origin main && git reset --quiet --hard origin/main
             python3 update.py --validation ../validation --commit "$GITHUB_SHA" \
-              --date "${DATE:-$(date -u +%FT%TZ)}" --message "$MESSAGE" ${TAG:+--tag "$TAG"}
+              --date "${DATE:-$(date -u +%FT%TZ)}" --message "$MESSAGE" ${TAG:+--tag "$TAG"} \
+              --engine cpp
             git add -A
             git diff --cached --quiet && break  # e.g. a rerun: nothing new
             git commit --quiet -m "MONICA ${GITHUB_SHA::10}${TAG:+ ($TAG)}: ${MESSAGE%%$'\n'*}"

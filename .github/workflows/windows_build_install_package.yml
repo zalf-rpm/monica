@@ -2,7 +2,7 @@ name: Build Monica Package on Windows
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "master", "monica_cpp_legacy" ]
 
 jobs:
 

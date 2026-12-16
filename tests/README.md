@@ -94,8 +94,9 @@ results are kept as workflow artifacts for 14 days.
 
 The `validate` job runs `validate.py` on the Nix build's results. The run
 page shows the statistics, with the change of the RMSE since the previous
-master build (whose `validation-json` artifact it downloads), and links the
-plots: the `report.html` artifact, a single HTML file. For master pushes and
+build of the branch (master, or monica_cpp_legacy once MONICA 4 is main;
+whose `validation-json` artifact it downloads), and links the plots: the
+`report.html` artifact, a single HTML file. For pushes to that branch and
 tags it also publishes the run to
 [zalf-rpm/monica_validation](https://github.com/zalf-rpm/monica_validation),
 whose page https://zalf-rpm.github.io/monica_validation/ shows the statistics
