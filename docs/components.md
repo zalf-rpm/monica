@@ -724,6 +724,8 @@ State `Soil_Water_Balance`:
 | `capillary_water` | `[dynamic]f64` | mm |
 | `capillary_water70` | `[dynamic]f64` | mm |
 | `capillary_rise_added` | `f64` | mm |
+| `shared_transpiration` | `[dynamic]f64` | mm |
+| `shared_transpiration_sum` | `f64` | mm |
 | `minimum_moisture_added` | `f64` | mm |
 | `available_water` | `[dynamic]f64` | mm |
 | `soil_moisture_deficit` | `f64` | m3 m-3 |
@@ -749,6 +751,7 @@ Input `Soil_Moisture_In`:
 | `external_et0` | `f64` | mm | weather |  |  |
 | `irrigation` | `f64` | mm | irrigation |  |  |
 | `dual_kc_method` | `bool` |  | simulation parameters |  |  |
+| `other_transpiration` | `[]f64` | mm | intercropping |  |  |
 
 ## Evapotranspiration
 

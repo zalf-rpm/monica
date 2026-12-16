@@ -71,6 +71,10 @@ Soil_Water_Balance :: struct {
 	// NOTE(deviation): the water capillary rise added today, for the water
 	// balance (mass_balance.odin)
 	capillary_rise_added:    f64 `unit:"mm"`,
+	// intercropping with shared water use, the first crop's soil: the other
+	// crop's actual transpiration per layer and its sum (soil_water_apply)
+	shared_transpiration:     [dynamic]f64 `unit:"mm"`,
+	shared_transpiration_sum: f64 `unit:"mm"`,
 	// NOTE(deviation): the water added today to keep the minimum moisture
 	// after evapotranspiration (0.01), for the water balance (mass_balance.odin)
 	minimum_moisture_added:  f64 `unit:"mm"`,
@@ -164,6 +168,9 @@ Soil_Moisture_In :: struct {
 	irrigation:           f64 `unit:"mm" src:"irrigation"`,
 	// C++: monica.simPs.dualKcMethod
 	dual_kc_method:       bool `unit:"" src:"simulation parameters"`,
+	// intercropping with shared water use, the first crop's soil: the other
+	// crop's transpiration per layer (nil: none; non-nil takes the rates path)
+	other_transpiration:  []f64 `unit:"mm" src:"intercropping"`,
 }
 
 // C++: void monica::soilmoisture::step(SoilMoisture*, double, double, double,
@@ -284,7 +291,7 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 		latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
 	}
 	// NOTE(deviation): evapotranspiration modules (soil_evapotranspiration_impl.odin)
-	if sm.mod_params.use_water_as_rates {
+	if sm.mod_params.use_water_as_rates || input.other_transpiration != nil {
 		// the losses and the capillary rise from this state, then applied
 		// together (soil_water_apply)
 		if sm.modules == nil {
@@ -294,7 +301,7 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 			evapotranspiration_with_modules(sm, et_in)
 		}
 		cr_layer, cr_water := capillary_rise_rate(sm, crop)
-		soil_water_apply(sm, cr_layer, cr_water)
+		soil_water_apply(sm, cr_layer, cr_water, input.other_transpiration)
 		return
 	}
 	if sm.modules == nil {
@@ -317,13 +324,17 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 // - the evaporation gets what is left.
 // No water is added to keep the minimum moisture (minimum_moisture_added
 // stays 0); the reported evaporation and transpiration are the actual ones.
-soil_water_apply :: proc(sm: ^Soil_Moisture, cr_layer: int, cr_water: f64) {
+soil_water_apply :: proc(sm: ^Soil_Moisture, cr_layer: int, cr_water: f64, other_transpiration: []f64 = nil) {
 	sc := sm.soil_column
 	sm.minimum_moisture_added = 0.0
+	sm.shared_transpiration_sum = 0.0
+	if other_transpiration != nil {
+		resize(&sm.shared_transpiration, sm.no_of_soil_layers)
+	}
 	if cr_layer >= 0 {
 		capillary_rise_apply(sm, cr_layer, cr_water)
 	}
-	if !sm.took_from_layers {
+	if !sm.took_from_layers && other_transpiration == nil {
 		return
 	}
 	cut_evaporation, cut_transpiration := 0.0, 0.0
@@ -331,14 +342,37 @@ soil_water_apply :: proc(sm: ^Soil_Moisture, cr_layer: int, cr_water: f64) {
 		layer := &sc.layers[i]
 		// the capillary rise is in the layer's moisture already
 		available := max(0.0, moisture_to_mm(layer.moisture - MINIMUM_MOISTURE, sm.layer_thickness))
-		transpiration := min(sm.transpiration[i], available)
-		evaporation := min(sm.evaporation[i], available - transpiration)
-		cut_transpiration += sm.transpiration[i] - transpiration
-		cut_evaporation += sm.evaporation[i] - evaporation
+		// (without a potential ET today: no evaporation, no own transpiration)
+		own := sm.took_from_layers ? sm.transpiration[i] : 0.0
+		evaporation_demand := sm.took_from_layers ? sm.evaporation[i] : 0.0
+		transpiration: f64
+		taken: f64 // by the crops
+		if other_transpiration == nil {
+			transpiration = min(own, available)
+			taken = transpiration
+		} else {
+			// intercropping, shared water use: both crops' transpiration, cut
+			// by the same factor if together they exceed the water there
+			other := other_transpiration[i]
+			claim := own + other
+			if claim > available {
+				factor := available / claim
+				transpiration = own * factor
+				other *= factor
+			} else {
+				transpiration = own
+			}
+			sm.shared_transpiration[i] = other
+			sm.shared_transpiration_sum += other
+			taken = transpiration + other
+		}
+		evaporation := max(0.0, min(evaporation_demand, available - taken))
+		cut_transpiration += own - transpiration
+		cut_evaporation += evaporation_demand - evaporation
 		sm.transpiration[i] = transpiration
 		sm.evaporation[i] = evaporation
 		sm.evapotranspiration[i] = evaporation + transpiration
-		layer.moisture -= sm.evapotranspiration[i] / 1000.0 / sm.layer_thickness
+		layer.moisture -= (sm.evapotranspiration[i] + (taken - transpiration)) / 1000.0 / sm.layer_thickness
 	}
 	sm.actual_transpiration -= cut_transpiration
 	sm.actual_evaporation -= cut_evaporation

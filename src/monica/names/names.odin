@@ -402,6 +402,7 @@ NAMES_INTERCROPPING := [?]Name{
 	{"use_intercropping", "is_intercropping", .None},
 	{"use_sequential_water_use", "sequential_water_use", .None},
 	{"use_two_way_sync", "two_way_sync", .None},
+	{"use_shared_water_use", "use_shared_water_use", .None},
 	{"k_s", "k_s", .None},
 	{"k_t", "k_t", .None},
 	{"ph_reduction", "PHredux", .None},

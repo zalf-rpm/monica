@@ -24,6 +24,19 @@
 //    step does before the exchange (the oxygen deficiency stress) sees B's
 //    moisture of the morning, its water and N uptake and root growth see A's
 //    of today, as in the C++. One soil, as in the C++.
+// 3. NOTE(deviation): with shared water use (use_shared_water_use, Odin only,
+//    instead of 2) one water balance for both crops. Both runs' soils start
+//    the day with the same water, so both crops compute their transpiration
+//    from the same moisture. B sends its crop's transpiration per layer
+//    (ic_post_water_claims, at the start of its general step); A's soil
+//    moisture step takes both crops' as committed claims (soil_water_apply:
+//    cut by the same factor if together they exceed the water there) and
+//    sends the result (ic_post_shared_water): the moisture, the water fluxes
+//    and B's actual transpiration, which B takes over after its own soil
+//    moisture step (ic_take_shared_water), before its N processes. The
+//    canopy side stays A's: interception and soil evaporation with A's crop
+//    (B gets no rain, as with 2); B's own water step runs, but its result is
+//    replaced - so B's worksteps that add water (irrigation) are lost.
 package core
 
 import "base:intrinsics"
@@ -81,6 +94,15 @@ Ic_Link :: struct {
 	// soil step, and the day it is of (-1: none yet)
 	moisture:     [Ic_Side][dynamic]f64,
 	moisture_day: [Ic_Side]int,
+	// shared water use: B's transpiration claims per layer of the day
+	// (B -> A), and A's water after its soil moisture step (A -> B)
+	claims:              [dynamic]f64,
+	claims_day:          int,
+	shared_moisture:     [dynamic]f64,
+	shared_water_flux:   [dynamic]f64,
+	shared_b_transpiration: [dynamic]f64,
+	shared_flux_at_lower_boundary: f64,
+	shared_day:          int,
 	// a side that has finished (or stopped) doesn't come anymore: the other
 	// one doesn't wait for it
 	closed:       [Ic_Side]bool,
@@ -95,6 +117,12 @@ make_ic_link :: proc(allocator := context.allocator) -> ^Ic_Link {
 	for s in Ic_Side {
 		l.moisture[s] = make([dynamic]f64, allocator)
 	}
+	l.claims_day = -1
+	l.shared_day = -1
+	l.claims = make([dynamic]f64, allocator)
+	l.shared_moisture = make([dynamic]f64, allocator)
+	l.shared_water_flux = make([dynamic]f64, allocator)
+	l.shared_b_transpiration = make([dynamic]f64, allocator)
 	return l
 }
 
@@ -102,6 +130,10 @@ destroy_ic_link :: proc(l: ^Ic_Link) {
 	for s in Ic_Side {
 		delete(l.moisture[s])
 	}
+	delete(l.claims)
+	delete(l.shared_moisture)
+	delete(l.shared_water_flux)
+	delete(l.shared_b_transpiration)
 	free(l, l.allocator)
 }
 
@@ -112,6 +144,9 @@ Ic_Endpoint :: struct {
 	side:                 Ic_Side,
 	use_sequential_water_use: bool,
 	use_two_way_sync:     bool,
+	use_shared_water_use: bool,
+	// A: B's transpiration claims of today (ic_take_water_claims)
+	other_claims:         [dynamic]f64,
 	day:                  int, // today, set by ic_day_start
 	exchanged:            bool, // today's crop exchange done
 	// the model's crop module parameters (each model has its own copy): the
@@ -138,8 +173,12 @@ make_ic_endpoint :: proc(
 	ep.side = side
 	ep.crop_mod_params = &model.crop_mod_params
 	ep.soil_column = &model.soil_column
-	ep.use_sequential_water_use = model.crop_mod_params.use_sequential_water_use
+	ep.use_shared_water_use = model.crop_mod_params.use_shared_water_use
+	// shared water use replaces the sequential one
+	ep.use_sequential_water_use =
+		model.crop_mod_params.use_sequential_water_use && !ep.use_shared_water_use
 	ep.use_two_way_sync = model.crop_mod_params.use_two_way_sync
+	ep.other_claims = make([dynamic]f64, allocator)
 	return ep
 }
 
@@ -231,6 +270,103 @@ ic_take_moisture :: proc(ep: ^Ic_Endpoint, sc: ^Soil_Column, day: int) -> bool {
 	for &layer, i in sc.layers {
 		layer.moisture = m[i]
 	}
+	return true
+}
+
+// Waits (under l.mutex) until the other side has posted `day` at *posted_day
+// or has finished; true: posted.
+@(private = "file")
+ic_wait_for_day :: proc(l: ^Ic_Link, other_side: Ic_Side, posted_day: ^int, day: int) -> bool {
+	for _ in 0 ..< IC_SPIN {
+		if sync.atomic_load(posted_day) >= day || sync.atomic_load(&l.closed[other_side]) {
+			break
+		}
+		intrinsics.cpu_relax()
+	}
+	sync.mutex_lock(&l.mutex)
+	for posted_day^ < day && !l.closed[other_side] {
+		sync.cond_wait(&l.cond, &l.mutex)
+	}
+	return posted_day^ == day
+}
+
+// Shared water use, B: its crop's transpiration per layer today as A's soil
+// takes it (the crop's when it is there, not being cleared and emerged -
+// soil_moisture_step's condition - else none).
+ic_post_water_claims :: proc(ep: ^Ic_Endpoint, crop: Crop_To_Soil, number_of_layers: int) {
+	l := ep.link
+	sync.mutex_lock(&l.mutex)
+	defer sync.mutex_unlock(&l.mutex)
+	resize(&l.claims, number_of_layers)
+	takes := crop.has_crop && !crop.being_cleared && crop.developmental_stage > 0
+	for i in 0 ..< number_of_layers {
+		l.claims[i] = takes && i < len(crop.transpiration) ? crop.transpiration[i] : 0.0
+	}
+	sync.atomic_store(&l.claims_day, ep.day)
+	sync.cond_broadcast(&l.cond)
+}
+
+// Shared water use, A: B's transpiration claims of today (none if B has
+// finished), for its soil moisture step.
+ic_take_water_claims :: proc(ep: ^Ic_Endpoint, number_of_layers: int) -> []f64 {
+	l := ep.link
+	resize(&ep.other_claims, number_of_layers)
+	posted := ic_wait_for_day(l, .B, &l.claims_day, ep.day)
+	defer sync.mutex_unlock(&l.mutex)
+	for i in 0 ..< number_of_layers {
+		ep.other_claims[i] = posted && i < len(l.claims) ? l.claims[i] : 0.0
+	}
+	return ep.other_claims[:]
+}
+
+// Shared water use, A: the water after its soil moisture step, for B.
+ic_post_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^Soil_Moisture) {
+	l := ep.link
+	sc := sm.soil_column
+	sync.mutex_lock(&l.mutex)
+	defer sync.mutex_unlock(&l.mutex)
+	n := len(sc.layers)
+	resize(&l.shared_moisture, n)
+	resize(&l.shared_water_flux, n)
+	resize(&l.shared_b_transpiration, n)
+	for layer, i in sc.layers {
+		l.shared_moisture[i] = layer.moisture
+		l.shared_water_flux[i] = layer.water_flux
+		l.shared_b_transpiration[i] = i < len(sm.shared_transpiration) ? sm.shared_transpiration[i] : 0.0
+	}
+	l.shared_flux_at_lower_boundary = sc.flux_at_lower_boundary
+	sync.atomic_store(&l.shared_day, ep.day)
+	sync.cond_broadcast(&l.cond)
+}
+
+// Shared water use, B: takes over A's water of today after its own soil
+// moisture step (its own result is replaced), and its crop's actual
+// transpiration. false: A has finished, B keeps its own.
+ic_take_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^Soil_Moisture) -> bool {
+	l := ep.link
+	sc := sm.soil_column
+	posted := ic_wait_for_day(l, .A, &l.shared_day, ep.day)
+	defer sync.mutex_unlock(&l.mutex)
+	if !posted {
+		return false
+	}
+	assert(len(l.shared_moisture) == len(sc.layers), "intercropping: the two soil columns have different numbers of layers")
+	// B's soil reports its crop's actual transpiration; the evaporation is
+	// A's soil's
+	sm.actual_transpiration = 0.0
+	sm.actual_evaporation = 0.0
+	for &layer, i in sc.layers {
+		layer.moisture = l.shared_moisture[i]
+		layer.water_flux = l.shared_water_flux[i]
+		if i < len(sm.transpiration) {
+			sm.transpiration[i] = l.shared_b_transpiration[i]
+			sm.evaporation[i] = 0.0
+			sm.evapotranspiration[i] = sm.transpiration[i]
+			sm.actual_transpiration += sm.transpiration[i]
+		}
+	}
+	sm.actual_evapotranspiration = sm.actual_transpiration
+	sc.flux_at_lower_boundary = l.shared_flux_at_lower_boundary
 	return true
 }
 

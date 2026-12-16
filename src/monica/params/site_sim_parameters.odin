@@ -720,6 +720,11 @@ Crop_Module_Parameters :: struct {
 	use_intercropping:                                      bool,
 	use_sequential_water_use:                                  bool,
 	use_two_way_sync:                                          bool,
+	// Odin only, off by default: one water balance for both crops (instead of
+	// use_sequential_water_use, which it takes precedence over): both crops'
+	// transpiration from the same morning moisture, shared by the first crop's
+	// soil (core/intercropping.odin, soil_water_apply)
+	use_shared_water_use:                                      bool,
 	intercropping_k_s:                                     f64 `unit:"1" unit_guess:"low"`,
 	intercropping_k_t:                                     f64 `unit:"1" unit_guess:"low"`,
 	intercropping_ph_reduction:                            f64 `unit:"0-1" unit_guess:"low"`,
@@ -844,6 +849,7 @@ crop_module_parameters_merge :: proc(cmp: ^Crop_Module_Parameters, j: jx.Value) 
 	jx.set_bool_value(&cmp.use_intercropping, ic, "use_intercropping")
 	jx.set_bool_value(&cmp.use_sequential_water_use, ic, "use_sequential_water_use")
 	jx.set_bool_value(&cmp.use_two_way_sync, ic, "use_two_way_sync")
+	jx.set_bool_value(&cmp.use_shared_water_use, ic, "use_shared_water_use")
 	jx.set_double_value(&cmp.intercropping_k_s, ic, "k_s")
 	jx.set_double_value(&cmp.intercropping_k_t, ic, "k_t")
 	jx.set_double_value(&cmp.intercropping_ph_reduction, ic, "ph_reduction")

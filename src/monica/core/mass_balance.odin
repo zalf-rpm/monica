@@ -108,7 +108,13 @@ balance_check_water :: proc(model: ^Monica_Model, start: f64) {
 	}
 	delta := balance_water_storage(sm) - start
 	in_ := sm.snow_component.water_to_infiltrate + sm.capillary_rise_added + sm.minimum_moisture_added
-	out := sm.surface_runoff + sm.actual_evaporation + sm.evaporated_from_surface + sm.actual_transpiration + sm.water_flux_below
+	out :=
+		sm.surface_runoff +
+		sm.actual_evaporation +
+		sm.evaporated_from_surface +
+		sm.actual_transpiration +
+		sm.shared_transpiration_sum +
+		sm.water_flux_below
 	residual := delta - (in_ - out)
 	if balance_violated(residual) {
 		balance_report(

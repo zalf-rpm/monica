@@ -847,6 +847,7 @@ In: [Crop Module](#crop-module) `intercropping`
 | `use_auto_ph_reduction` | true/false |  | `auto_PHredux`, `auto_ph_redux`, `auto_ph_reduction` |
 | `use_intercropping` | true/false |  | `is_intercropping` |
 | `use_sequential_water_use` | true/false |  | `sequential_water_use` |
+| `use_shared_water_use` | true/false |  |  |
 | `use_two_way_sync` | true/false |  | `two_way_sync` |
 | `writer_sr` | text |  |  |
 

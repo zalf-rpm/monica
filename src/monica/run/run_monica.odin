@@ -954,7 +954,9 @@ run_monica :: proc(
 		day := clim.data_accessor_all_data_for_step(&env.climate_data, step_no, env.params.site_params.latitude)
 		// intercropping with sequential water use: the second crop gets no
 		// precipitation, the first one's soil has had it (C++ runMonicaIC)
-		if model.intercropping != nil && ic_side == .B && model.intercropping.use_sequential_water_use {
+		if model.intercropping != nil &&
+		   ic_side == .B &&
+		   (model.intercropping.use_sequential_water_use || model.intercropping.use_shared_water_use) {
 			day.values[.precip] = 0
 		}
 		append(&model.climate_data, day.values)

@@ -137,6 +137,21 @@ didn't act in either. To decide:
   suites.
 - **The minimum moisture** (0.01 m3 m-3) as the limit, or the PWP?
 
+**Intercropping: shared water use** (`use_shared_water_use`, off by default;
+`docs/intercropping.md`). One water balance for both crops: both
+crops' transpiration from the same morning moisture, cut by the same
+factor when together they exceed the water there. It shows that the
+sequential water use (MONICA 3's) evaporates and percolates the one soil
+twice a day - on `sim-min-ic` more evapotranspiration than rain and almost no
+recharge; with shared water use the yields are much higher (wheat +5 ...
++130 %, soybean no longer failing). To decide:
+
+- shared instead of sequential as the default?
+- the canopy side: interception and soil evaporation with the first crop
+  only (now), or with both crops' canopy (a combined soil coverage and Kc)?
+- the sharing rule: the same factor for both crops (now), or by root length
+  density per layer?
+
 ## 4. For the scientists: possible model bugs, unit guesses
 
 **Possible bugs found in the unit scan** (`docs/unit-proposals-structs.md`),

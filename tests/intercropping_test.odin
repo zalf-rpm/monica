@@ -139,6 +139,113 @@ test_ic_moisture_hand_over :: proc(t: ^testing.T) {
 	}
 }
 
+@(private = "file")
+Shared_Side :: struct {
+	ep:   mcore.Ic_Endpoint,
+	days: int,
+	got:  [dynamic][2]f64, // A: B's claim of layer 1; B: the moisture and its transpiration of layer 1
+}
+
+// Shared water use, one day as the runs do it: B posts its claims, A takes
+// them, "applies" them (moisture day + 0.5, B's actual transpiration half its
+// claim) and posts the water, B takes it over.
+@(private = "file")
+shared_days :: proc(t: ^thread.Thread) {
+	s := (^Shared_Side)(t.data)
+	N :: 3
+	layers := make([dynamic]mcore.Soil_Layer, N)
+	defer delete(layers)
+	sc := mcore.Soil_Column {
+		layers = layers,
+	}
+	sm := mcore.Soil_Moisture {
+		soil_column = &sc,
+	}
+	resize(&sm.transpiration, N)
+	resize(&sm.evaporation, N)
+	resize(&sm.evapotranspiration, N)
+	resize(&sm.shared_transpiration, N)
+	defer {
+		delete(sm.transpiration)
+		delete(sm.evaporation)
+		delete(sm.evapotranspiration)
+		delete(sm.shared_transpiration)
+		delete(s.ep.other_claims)
+	}
+	transpiration := make([]f64, N)
+	defer delete(transpiration)
+	for day in 0 ..< s.days {
+		s.ep.day = day
+		if s.ep.side == .B {
+			for &x, i in transpiration {
+				x = f64(day) + f64(i)
+			}
+			mcore.ic_post_water_claims(
+				&s.ep,
+				mcore.Crop_To_Soil{has_crop = true, developmental_stage = 1, transpiration = transpiration},
+				N,
+			)
+			if mcore.ic_take_shared_water(&s.ep, &sm) {
+				append(&s.got, [2]f64{sc.layers[1].moisture, sm.transpiration[1]})
+			} else {
+				append(&s.got, [2]f64{-1, -1})
+			}
+		} else {
+			claims := mcore.ic_take_water_claims(&s.ep, N)
+			append(&s.got, [2]f64{claims[1], 0})
+			for &l, i in sc.layers {
+				l.moisture = f64(day) + 0.5
+				sm.shared_transpiration[i] = claims[i] / 2
+			}
+			mcore.ic_post_shared_water(&s.ep, &sm)
+		}
+	}
+	mcore.ic_close(s.ep.link, s.ep.side)
+}
+
+// Shared water use: A gets B's claims of the same day, B A's water of the
+// same day; a side that has finished isn't waited for.
+@(test)
+test_ic_shared_water_hand_over :: proc(t: ^testing.T) {
+	for days_b in ([]int{400, 7}) {
+		DAYS :: 400
+		link := mcore.make_ic_link()
+		defer mcore.destroy_ic_link(link)
+		a := Shared_Side {
+			ep = {link = link, side = .A},
+			days = DAYS,
+		}
+		b := Shared_Side {
+			ep = {link = link, side = .B},
+			days = days_b,
+		}
+		defer delete(a.got)
+		defer delete(b.got)
+		ta := thread.create(shared_days)
+		ta.data = &a
+		tb := thread.create(shared_days)
+		tb.data = &b
+		thread.start(ta)
+		thread.start(tb)
+		thread.join(ta)
+		thread.join(tb)
+		thread.destroy(ta)
+		thread.destroy(tb)
+		testing.expect_value(t, len(a.got), DAYS)
+		testing.expect_value(t, len(b.got), days_b)
+		for day in 0 ..< days_b {
+			testing.expect_value(t, a.got[day][0], f64(day) + 1)
+			testing.expect_value(t, b.got[day], [2]f64{f64(day) + 0.5, (f64(day) + 1) / 2})
+		}
+		// B gone: no claims
+		for day in days_b ..< DAYS {
+			if !testing.expect_value(t, a.got[day][0], 0.0) {
+				break
+			}
+		}
+	}
+}
+
 // The light of two crops: what the taller crop's upper part (F_t1), its
 // lower part (F_t2) and the smaller crop (F_s) intercept is what one canopy of
 // all three would - nothing lost, nothing counted twice.

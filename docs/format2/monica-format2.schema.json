@@ -4372,6 +4372,7 @@
         "use_auto_ph_reduction": {"type": "boolean"},
         "use_intercropping": {"type": "boolean"},
         "use_sequential_water_use": {"type": "boolean"},
+        "use_shared_water_use": {"type": "boolean"},
         "use_two_way_sync": {"type": "boolean"},
         "writer_sr": {"type": "string"},
         "is_intercropping": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'use_intercropping'"},

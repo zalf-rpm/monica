@@ -759,6 +759,12 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	// after the crop step and the worksteps before it. Nothing below changes
 	// the crop.
 	model.crop_to_soil = crop_to_soil_of(model.current_crop_module, model.clear_crop_upon_next_day)
+	// intercropping with shared water use: B's transpiration for A's soil
+	ic := model.intercropping
+	shared_water := ic != nil && ic.use_shared_water_use
+	if shared_water && ic.side == .B {
+		ic_post_water_claims(ic, model.crop_to_soil, len(model.soil_column.layers))
+	}
 	tavg := daily_climate.values[.tavg]
 	tmax := daily_climate.values[.tmax]
 	precip := daily_climate.values[.precip]
@@ -858,6 +864,10 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	when MONICA_BALANCE_CHECKS {
 		water_start = balance_water_start(model)
 	}
+	other_transpiration: []f64
+	if shared_water && ic.side == .A {
+		other_transpiration = ic_take_water_claims(ic, len(model.soil_column.layers))
+	}
 	soil_moisture_step(
 		&model.soil_moisture,
 		Soil_Moisture_In {
@@ -876,10 +886,18 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 			external_et0 = et0,
 			irrigation = model.daily_sum_irrigation_water,
 			dual_kc_method = model.sim_params.dual_kc_method,
+			other_transpiration = other_transpiration,
 		},
 	)
 	when MONICA_BALANCE_CHECKS {
 		balance_check_water(model, water_start)
+	}
+	if shared_water {
+		if ic.side == .A {
+			ic_post_shared_water(ic, &model.soil_moisture)
+		} else {
+			ic_take_shared_water(ic, &model.soil_moisture)
+		}
 	}
 	n_start: Balance_Start
 	when MONICA_BALANCE_CHECKS {

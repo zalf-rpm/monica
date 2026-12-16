@@ -38,6 +38,7 @@ the same for both crops):
 | `use_intercropping` | the smaller crop's maximum height is reduced by `ph_reduction` while the other crop is taller |
 | `use_sequential_water_use` | one soil: the first crop's run gets the rain, the second one's takes over its soil moisture (below) |
 | `use_two_way_sync` | ... and the first one takes over the second one's moisture the next morning (default `true`) |
+| `use_shared_water_use` | Odin only, off by default: one water balance for both crops instead (below); takes precedence over `use_sequential_water_use` |
 | `k_t`, `k_s` | the light extinction coefficients of the taller and the smaller crop |
 | `ph_reduction` | the height reduction (0-1) |
 | `use_auto_ph_reduction`, `dvs_ph_reduction` | the height reduction computed from the first crop's development when the second one is sown (default `true`) |
@@ -78,6 +79,22 @@ they only meet at the exchange points:
    with `use_two_way_sync` the first run takes over the second one's moisture
    at the start of the next day. One soil, as in MONICA 3; the crop steps run
    in parallel, the soil steps one after the other.
+2b. **Shared water use** (`use_shared_water_use`, Odin only). Both runs'
+   soils start the day with the same water, so both crops compute their
+   transpiration from the same moisture. The second run sends its crop's
+   transpiration per layer at the start of its soil step; the first run's
+   soil moisture step takes both crops' as committed claims
+   (`soil_water_apply`, the rates path of `use_water_as_rates`): if together
+   they exceed the water above the minimum moisture in a layer, both are cut
+   by the same factor. The first run then sends the moisture, the water
+   fluxes, the recharge and the second crop's actual transpiration; the
+   second run takes them over after its own soil moisture step (whose result
+   is replaced), before its N processes, so its nitrate moves with the same
+   water. One water step a day instead of two. The canopy side stays the
+   first crop's: interception and soil evaporation are computed with its
+   crop (the second run gets no rain, as with sequential water use), and
+   water the second run's worksteps add (irrigation) is lost. Deterministic:
+   the same results however the threads are scheduled.
 3. **The automatic height reduction**: the first run sends its crop's
    temperature sums at the start of the day; on the second crop's first day
    its run computes the reduction (MONICA 3's formula) and sends it back with
@@ -126,10 +143,25 @@ Where they differ, and why:
   changes nothing: on the second crop's sowing day its height is 0, where no
   reduction applies.
 
+## Sequential and shared water use compared
+
+On `hohenfinow2/sim-min-ic` (7 years) the sequential water use takes water
+from the one soil twice a day: the second run's soil step runs the
+percolation and the soil evaporation again on the soil the first one has
+already stepped. Over the 7 years the soil evaporation adds up to 847 mm
+(first run) + 1359 mm (second run), the evapotranspiration to 3624 mm for
+3502 mm of rain, and the recharge to 8 mm. With shared water use: 3257 mm
+evapotranspiration, 344 mm recharge, and a topsoil about 0.04 m3 m-3
+wetter. The yields change accordingly: winter wheat +5 % ... +130 % per
+season, soybean, which almost fails in four of six seasons with the
+sequential water use, 0.5-3 t ha-1. The water balance check
+(`MONICA_BALANCE_CHECKS`) holds on both runs.
+
 ## Tests
 
 - `tests/intercropping_test.odin`: the link with two threads and no model (the
-  days paired, a side that stops, the moisture hand-over), the light
+  days paired, a side that stops, the moisture hand-over, the shared water
+  hand-overs), the light
   interception adding up, the height reduction formula;
 - `tests/check_intercropping.py`: `sim-min-ic` against the C++ per season, with
   tolerances (CI, `compare` job);
