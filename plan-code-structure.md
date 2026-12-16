@@ -89,7 +89,8 @@ Crop components now, the soil components after A and B.
    as drivers).
 3. Soil moisture is the water balance: `soil_moisture_step` keeps the order
    snow, frost, infiltration, percolation/groundwater, ET, capillary rise;
-   its 15 positional parameters become a `Soil_Moisture_In`.
+   its 15 positional parameters become a `Soil_Moisture_In`. - done; the
+   caller passed no irrigation (the C++ does), fixed after it.
 4. `Soil_To_Crop` (point 1).
 5. `component_check.py` learns the soil files.
 

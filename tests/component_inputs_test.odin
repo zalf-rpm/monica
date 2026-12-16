@@ -33,6 +33,7 @@ COMPONENT_INPUTS := []typeid {
 	mcore.Photosynthesis_In,
 	mcore.Carbon_In,
 	// soil
+	mcore.Soil_Moisture_In,
 	mcore.Evapotranspiration_In,
 }
 

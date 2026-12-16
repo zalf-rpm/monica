@@ -142,35 +142,45 @@ make_soil_moisture :: proc(
 	return sm
 }
 
+// What the soil moisture reads on a day (filled by monica_model_general_step)
+Soil_Moisture_In :: struct {
+	// C++: monica.currentCropModule, monica.clearCropUponNextDay() (crop_to_soil.odin)
+	crop:                 Crop_To_Soil `src:"crop"`,
+	groundwater_depth:    f64 `unit:"m" src:"site"`,
+	precipitation:        f64 `unit:"mm" src:"weather"`,
+	max_air_temperature:  f64 `unit:"°C" src:"weather"`,
+	min_air_temperature:  f64 `unit:"°C" src:"weather"`,
+	mean_air_temperature: f64 `unit:"°C" src:"weather"`,
+	relative_humidity:    f64 `unit:"0-1" src:"weather"`,
+	wind_speed:           f64 `unit:"m s-1" src:"weather"`,
+	wind_speed_height:    f64 `unit:"m" src:"site"`,
+	global_radiation:     f64 `unit:"MJ m-2" src:"weather"`,
+	// NOTE(deviation): for the ET0's global radiation when there is none
+	// (crop_radiation), as the crop's ET0 has it; < 0 without them in the climate data
+	sunshine_hours:       f64 `unit:"h" src:"weather"`,
+	julian_day:           int `unit:"" src:"weather"`,
+	// from the climate data; < 0: none, MONICA's own
+	external_et0:         f64 `unit:"mm" src:"weather"`,
+	// C++: monica.dailySumIrrigationWater
+	irrigation:           f64 `unit:"mm" src:"irrigation"`,
+	// C++: monica.simPs.dualKcMethod
+	dual_kc_method:       bool `unit:"" src:"simulation parameters"`,
+}
+
 // C++: void monica::soilmoisture::step(SoilMoisture*, double, double, double,
 //        double, double, double, double, double, int, double)
 //
 // Named soil_moisture_step, not step - see soil_temperature_step's comment on
 // why (this package mirrors the C++ src/core/, not individual C++ namespaces).
-// dual_kc_method stands in for `sm->monica.simPs.dualKcMethod`, daily_sum_irrigation_water
-// for `sm->monica.dailySumIrrigationWater` - see the package comment. `crop`
-// is what the C++ reads through `monica.currentCropModule` and
-// `monica.clearCropUponNextDay()` (crop_to_soil.odin).
-soil_moisture_step :: proc(
-	sm: ^Soil_Moisture,
-	crop: Crop_To_Soil,
-	groundwater_depth_m,
-	precipitation_mm,
-	max_air_temp_deg_c,
-	min_air_temp_deg_c,
-	relative_humidity_perc,
-	avg_air_temp_deg_c,
-	wind_speed_m_per_s,
-	wind_speed_height_m,
-	global_radiation_mj_per_m2: f64,
-	julian_day: int,
-	reference_evapotranspiration_mm: f64,
-	dual_kc_method: bool = false,
-	daily_sum_irrigation_water_mm: f64 = 0.0,
-	// NOTE(deviation): for the ET0's global radiation when there is none
-	// (crop_radiation), as the crop's ET0 has it; < 0 without them in the climate data
-	sunshine_hours: f64 = -1.0,
-) {
+// The C++'s parameters and what it reads through `monica` are `input`. The
+// order of the processes is the C++'s: snow, frost, infiltration,
+// percolation and groundwater, evapotranspiration, capillary rise.
+soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
+	crop := input.crop
+	groundwater_depth_m := input.groundwater_depth
+	precipitation_mm := input.precipitation
+	avg_air_temp_deg_c := input.mean_air_temperature
+
 	sc := sm.soil_column
 
 	for i in 0 ..< sm.no_of_soil_layers {
@@ -250,19 +260,19 @@ soil_moisture_step :: proc(
 	}
 
 	et_in := Evapotranspiration_In {
-		max_air_temperature         = max_air_temp_deg_c,
-		min_air_temperature         = min_air_temp_deg_c,
-		mean_air_temperature        = avg_air_temp_deg_c,
-		relative_humidity           = relative_humidity_perc,
-		wind_speed                  = wind_speed_m_per_s,
-		wind_speed_height           = wind_speed_height_m,
-		global_radiation            = global_radiation_mj_per_m2,
-		sunshine_hours              = sunshine_hours,
-		precipitation               = precipitation_mm,
-		julian_day                  = julian_day,
-		external_et0                = reference_evapotranspiration_mm,
-		irrigation                  = daily_sum_irrigation_water_mm,
-		dual_kc_method              = dual_kc_method,
+		max_air_temperature         = input.max_air_temperature,
+		min_air_temperature         = input.min_air_temperature,
+		mean_air_temperature        = input.mean_air_temperature,
+		relative_humidity           = input.relative_humidity,
+		wind_speed                  = input.wind_speed,
+		wind_speed_height           = input.wind_speed_height,
+		global_radiation            = input.global_radiation,
+		sunshine_hours              = input.sunshine_hours,
+		precipitation               = input.precipitation,
+		julian_day                  = input.julian_day,
+		external_et0                = input.external_et0,
+		irrigation                  = input.irrigation,
+		dual_kc_method              = input.dual_kc_method,
 		developmental_stage         = dev_stage,
 		crop                        = crop,
 		snow_depth                  = sm.snow_component.snow_depth,

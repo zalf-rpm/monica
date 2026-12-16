@@ -860,20 +860,25 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	}
 	soil_moisture_step(
 		&model.soil_moisture,
-		model.crop_to_soil,
-		model.groundwater_depth,
-		precip,
-		tmax,
-		tmin,
-		(relhumid / 100.0),
-		tavg,
-		wind,
-		model.env_params.wind_speed_height,
-		globrad,
-		int(julday),
-		et0,
-		model.sim_params.dual_kc_method,
-		sunshine_hours = sunhours,
+		Soil_Moisture_In {
+			crop = model.crop_to_soil,
+			groundwater_depth = model.groundwater_depth,
+			precipitation = precip,
+			max_air_temperature = tmax,
+			min_air_temperature = tmin,
+			mean_air_temperature = tavg,
+			relative_humidity = relhumid / 100.0,
+			wind_speed = wind,
+			wind_speed_height = model.env_params.wind_speed_height,
+			global_radiation = globrad,
+			sunshine_hours = sunhours,
+			julian_day = int(julday),
+			external_et0 = et0,
+			// NOTE(deviation): 0 - the C++ passes monica.dailySumIrrigationWater
+			// (open-issues.md)
+			irrigation = 0.0,
+			dual_kc_method = model.sim_params.dual_kc_method,
+		},
 	)
 	when MONICA_BALANCE_CHECKS {
 		balance_check_water(model, water_start)
