@@ -43,7 +43,8 @@ Crop_Module :: struct {
 	// C++: Intercropping *intercropping - here the model's end of the link to
 	// the other crop's run (intercropping.odin); nil without intercropping
 	intercropping:  ^Ic_Endpoint,
-	soil_column:    ^Soil_Column,
+	// the soil column, read only (crop_to_soil.odin); refreshed before each step
+	soil:           Soil_To_Crop,
 	site_params:    ^p.Site_Parameters,
 	sim_params:     ^p.Simulation_Parameters,
 	mod_params:     ^p.Crop_Module_Parameters,
@@ -249,7 +250,7 @@ make_crop_module :: proc(
 ) -> Crop_Module {
 	cm := make_crop_module_defaults()
 	cm.intercropping = intercropping
-	cm.soil_column = soil_column
+	cm.soil = soil_to_crop_of(soil_column)
 	cm.mod_params = crop_module_params
 	cm.crop_params = clone_crop_parameters(crop_params^, allocator)
 	cm.max_assimilation_rate = cm.crop_params.cultivar_params.max_assimilation_rate
@@ -264,18 +265,18 @@ make_crop_module :: proc(
 	cm.current_temperature_sum = make([dynamic]f64, cm.number_of_developmental_stages, allocator)
 	cm.sunlit_leaf_area_index = make([dynamic]f64, 24, allocator)
 	cm.shaded_leaf_area_index = make([dynamic]f64, 24, allocator)
-	cm.n_uptake_from_layer = make([dynamic]f64, len(cm.soil_column.layers), allocator)
+	cm.n_uptake_from_layer = make([dynamic]f64, len(cm.soil.layers), allocator)
 	cm.organ_biomass = make([dynamic]f64, cm.no_of_organs, allocator)
 	cm.organ_dead_biomass = make([dynamic]f64, cm.no_of_organs, allocator)
 	cm.organ_green_biomass = make([dynamic]f64, cm.no_of_organs, allocator)
 	cm.organ_growth_increment = make([dynamic]f64, cm.no_of_organs, allocator)
 	cm.organ_senescence_increment = make([dynamic]f64, cm.no_of_organs, allocator)
-	cm.root_density = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	cm.root_diameter = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	cm.root_effectivity = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	// cm.vs_soil_mineral_n_content = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	cm.transpiration = make([dynamic]f64, len(cm.soil_column.layers), allocator)
-	cm.transpiration_reduction = make([dynamic]f64, len(cm.soil_column.layers), allocator)
+	cm.root_density = make([dynamic]f64, len(cm.soil.layers), allocator)
+	cm.root_diameter = make([dynamic]f64, len(cm.soil.layers), allocator)
+	cm.root_effectivity = make([dynamic]f64, len(cm.soil.layers), allocator)
+	// cm.vs_soil_mineral_n_content = make([dynamic]f64, len(cm.soil.layers), allocator)
+	cm.transpiration = make([dynamic]f64, len(cm.soil.layers), allocator)
+	cm.transpiration_reduction = make([dynamic]f64, len(cm.soil.layers), allocator)
 	for &v in cm.transpiration_reduction {
 		v = 1.0
 	}
@@ -342,10 +343,10 @@ make_crop_module :: proc(
 	// Initialising the initial maximum rooting depth
 	if cm.mod_params.use_root_depth_adjusted_to_soil {
 		r_p_max := cm.crop_params.cultivar_params.crop_specific_max_rooting_depth
-		f_s := cm.soil_column.layers[0].sand // [kg kg-1]
+		f_s := cm.soil.layers[0].sand // [kg kg-1]
 		r_s := (f_s - 0.5) * -0.6
 
-		rho_b := soil_bulk_density(&cm.soil_column.layers[0]) // [kg m-3]
+		rho_b := soil_bulk_density(&cm.soil.layers[0]) // [kg m-3]
 		r_d := (rho_b / 1000.0 - 1) * -0.3
 
 		cm.max_rooting_depth =
@@ -559,7 +560,7 @@ calc_root_density_factor_and_sum :: proc(
 		cm.rooting_layers,
 		cm.rooting_zone,
 		cm.crop_params.species_params.root_form_factor,
-		cm.soil_column.layers[:],
+		cm.soil.layers[:],
 		allocator,
 	)
 }
@@ -579,7 +580,7 @@ add_and_distribute_root_biomass_in_soil :: proc(
 		root_density_factor_sum,
 		root_density_factor,
 		cm.rooting_zone,
-		cm.soil_column.number_of_organic_layers,
+		cm.soil.number_of_organic_layers,
 		allocator,
 	)
 }
@@ -594,9 +595,9 @@ add_and_distribute_root_biomass_in_soil :: proc(
 
 // C++: double monica::cropmodule::getEffectiveRootingDepth(const CropModule*)
 get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
-	nols := len(cm.soil_column.layers)
+	nols := len(cm.soil.layers)
 	// [dm] per layer: 1 for 10 cm layers (the C++)
-	layer_dm := cm.soil_column.layers[0].thickness * 10.0
+	layer_dm := cm.soil.layers[0].thickness * 10.0
 
 	for i_layer := 0; i_layer < nols; i_layer += 1 {
 		if cm.root_effectivity[i_layer] == 0.0 {
@@ -651,9 +652,9 @@ frost_kill_in :: proc(cm: ^Crop_Module, max_air_temperature, min_air_temperature
 		max_air_temperature = max_air_temperature,
 		min_air_temperature = min_air_temperature,
 		snow = snow,
-		snow_depth = cm.soil_column.snow_depth,
-		surface_temperature = cm.soil_column.surface_temperature,
-		top_soil_temperature = cm.soil_column.layers[0].temperature,
+		snow_depth = cm.soil.snow_depth,
+		surface_temperature = cm.soil.surface_temperature,
+		top_soil_temperature = cm.soil.layers[0].temperature,
 		developmental_stage = cm.developmental_stage,
 		vernalization_factor = cm.vernalization_factor,
 		current_temperature_sum = cm.current_temperature_sum[:],
@@ -690,7 +691,7 @@ crop_module_step :: proc(
 ) -> (
 	events: Crop_Events,
 ) {
-	soil_column := cm.soil_column
+	soil := cm.soil
 	// Crop parameters are read through pointers, never cached by value: like
 	// the C++'s `const auto&` references, they must see the perennial reset in
 	// fc_crop_developmental_stage, which reassigns cm.crop_params mid-step (a
@@ -727,7 +728,7 @@ crop_module_step :: proc(
 			rooting_layers = prev.rooting_layers,
 			time_under_anoxia_threshold = cm.mod_params.time_under_anoxia_threshold[:],
 			time_step = cm.time_step,
-			soil_layers = soil_column.layers[:],
+			soil_layers = soil.layers,
 		},
 	)
 
@@ -922,8 +923,8 @@ crop_module_step :: proc(
 				developmental_stage = cm.developmental_stage,
 				number_of_developmental_stages = cm.number_of_developmental_stages,
 				mean_air_temperature = mean_air_temperature,
-				soil_layers = soil_column.layers[:],
-				number_of_organic_layers = soil_column.number_of_organic_layers,
+				soil_layers = soil.layers,
+				number_of_organic_layers = soil.number_of_organic_layers,
 				impenetrable_layer_depth = cm.site_params.impenetrable_layer_depth,
 				max_effective_rooting_depth = cm.site_params.max_effective_rooting_depth,
 				use_pasw_root_penetration = cm.mod_params.use_pasw_root_penetration,

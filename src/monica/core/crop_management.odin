@@ -49,7 +49,7 @@ force_transplant_state :: proc(
 	// --- Step 3: Initialize organ biomass pools ---
 	growth_transplant(&cm.growth, root_mass, leaf_mass, shoot_mass)
 	// --- Step 4: Update carbon balance and rooting depth state variables ---
-	root_system_transplant(&cm.roots, &cm.crop_params, root_mass, cm.soil_column.layers[:])
+	root_system_transplant(&cm.roots, &cm.crop_params, root_mass, cm.soil.layers[:])
 	// nitrogen pools, from the new biomass
 	n_uptake_transplant(&cm.n_uptake, &cm.crop_params, cm.aboveground_biomass, cm.root_biomass)
 }

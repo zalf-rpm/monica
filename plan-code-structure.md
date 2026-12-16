@@ -91,7 +91,9 @@ Crop components now, the soil components after A and B.
    snow, frost, infiltration, percolation/groundwater, ET, capillary rise;
    its 15 positional parameters become a `Soil_Moisture_In`. - done; the
    caller passed no irrigation (the C++ does), fixed after it.
-4. `Soil_To_Crop` (point 1).
+4. `Soil_To_Crop` (point 1). - done: `Crop_Module.soil` replaces the
+   `^Soil_Column`, a view of the layers and copies of the column's values,
+   filled before each crop step (`soil_to_crop_of`, crop_to_soil.odin).
 5. `component_check.py` learns the soil files.
 
 ## B. `soil_organic.odin` (1797 lines)

@@ -158,7 +158,7 @@ photosynthesis_in :: proc(
 		transplant_efficiency = cm.transplant_efficiency,
 		no_of_organs = cm.no_of_organs,
 		use_water_deficit_response = cm.sim_params.use_water_deficit_response,
-		soil_layers = cm.soil_column.layers[:],
+		soil_layers = cm.soil.layers[:],
 		crop_height = cm.crop_height,
 		intercropping_other_crop_height = cm.intercropping_other_crop_height,
 		intercropping_other_lai = cm.intercropping_other_lait,

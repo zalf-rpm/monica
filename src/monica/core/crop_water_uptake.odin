@@ -57,8 +57,8 @@ Water_Uptake_In :: struct {
 water_uptake_in :: proc(cm: ^Crop_Module, gross_precipitation: f64) -> Water_Uptake_In {
 	return {
 		gross_precipitation = gross_precipitation,
-		groundwater_table_layer = cm.soil_column.groundwater_table_layer,
-		soil_layers = cm.soil_column.layers[:],
+		groundwater_table_layer = cm.soil.groundwater_table_layer,
+		soil_layers = cm.soil.layers[:],
 		current_total_temperature_sum = cm.current_total_temperature_sum,
 		total_temperature_sum = cm.total_temperature_sum,
 		developmental_stage = cm.developmental_stage,

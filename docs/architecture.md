@@ -820,7 +820,8 @@ Details to check when doing it, to stay bit-identical:
   legitimate; a `Soil_To_Crop` struct would mainly document *which* values the
   crop reads. I'd start with `Crop_To_Soil`, which removes the cycle, and
   replace the crop's `^Soil_Column` with a read view only once the crop's
-  components (section 5) have explicit inputs anyway.
+  components (section 5) have explicit inputs anyway. (Done:
+  `Crop_Module.soil`, a `Soil_To_Crop` filled before each crop step.)
 
 ## 10. What explicit interfaces cost
 

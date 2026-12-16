@@ -267,9 +267,10 @@ Whether to switch it on is a decision with the MONICA team: `docs/open-issues.md
 
 ## Later / optional
 
-Listed in `docs/open-issues.md`: a `Soil_To_Crop` read view, the same split for
-`soil_moisture.odin` and `soil_organic.odin`, mass-balance asserts per component, distinct unit
-types at component boundaries.
+Listed in `docs/open-issues.md` and `plan-code-structure.md`. Done: the `Soil_To_Crop` read
+view (`Crop_Module.soil`), the soil moisture split (`soil_evapotranspiration.odin`), mass-balance
+checks per component, the unit check instead of distinct unit types. Open: the same split for
+`soil_organic.odin`.
 
 ## Note: a canopy model
 

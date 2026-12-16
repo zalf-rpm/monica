@@ -975,6 +975,8 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 
 	wind_speed_height := model.env_params.wind_speed_height
 
+	// what the crop reads from the soil column today (crop_to_soil.odin)
+	model.current_crop_module.soil = soil_to_crop_of(&model.soil_column)
 	events := crop_module_step(
 		model.current_crop_module,
 		tavg,

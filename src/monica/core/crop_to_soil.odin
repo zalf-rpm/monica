@@ -142,3 +142,29 @@ Snow_For_Crop :: struct {
 snow_for_crop :: proc(sm: ^Soil_Moisture) -> Snow_For_Crop {
 	return {snow_depth = sm.snow_component.snow_depth, frost_depth = sm.frost_component.frost_depth}
 }
+
+// The soil -> crop interface: what the crop reads from the soil column,
+// instead of a ^Soil_Column (C++: the crop module's soilColumn reference).
+// The layers are a view of the column's (read them, never write through
+// them); the column's other values are copies, refreshed by soil_to_crop_of
+// right before the crop's step. The crop step doesn't change the column, so
+// they are what the crop read through the pointer during it.
+Soil_To_Crop :: struct {
+	layers:                   []Soil_Layer,
+	number_of_organic_layers: int `unit:"layer#"`,
+	groundwater_table_layer:  int `unit:"layer#"`,
+	surface_water_storage:    f64 `unit:"mm"`,
+	snow_depth:               f64 `unit:"mm"`, // the soil temperature's (yesterday's)
+	surface_temperature:      f64 `unit:"°C"`,
+}
+
+soil_to_crop_of :: proc(sc: ^Soil_Column) -> Soil_To_Crop {
+	return {
+		layers = sc.layers[:],
+		number_of_organic_layers = sc.number_of_organic_layers,
+		groundwater_table_layer = sc.groundwater_table_layer,
+		surface_water_storage = sc.surface_water_storage,
+		snow_depth = sc.snow_depth,
+		surface_temperature = sc.surface_temperature,
+	}
+}

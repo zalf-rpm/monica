@@ -260,12 +260,11 @@ See `docs/crop2ml-modules.md`.
   - the C++ findings B4, B7-B12 and the quirks A4-A7 only together with the
     C++ MONICA 3.
 - **Code structure** (`docs/component-interfaces.md`; plan: `plan-code-structure.md`):
-  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column` - in
-    substance done (declared `_In` structs, `src:"soil"`, writes only through
-    `Crop_To_Soil`); the struct itself comes with the soil moisture split;
+  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column`: done
+    2026-12-16 (`crop_to_soil.odin`);
   - the same split into components for `soil_moisture.odin` (water balance
-    vs. ET vs. snow and frost) and `soil_organic.odin` (`docs/architecture.md`
-    §7);
+    vs. ET vs. snow and frost): done 2026-12-16 (`soil_evapotranspiration.odin`,
+    `Soil_Moisture_In`); `soil_organic.odin` (`docs/architecture.md` §7) next;
   - mass-balance checks per component (water, N, C): done 2026-12-16,
     `pixi run check-balances` in CI (`docs/mass-balances.md`);
   - unit types at component boundaries: instead of `distinct f64`, the

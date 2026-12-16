@@ -63,7 +63,7 @@ phenology_in :: proc(
 	current_date: d.Date,
 	water_stress, n_stress, daylength_factor, vernalisation_factor: f64,
 ) -> Phenology_In {
-	top := &cm.soil_column.layers[0]
+	top := &cm.soil.layers[0]
 	return {
 		mean_air_temperature = mean_air_temperature,
 		current_date = current_date,
@@ -71,7 +71,7 @@ phenology_in :: proc(
 		soil_moisture_top = top.moisture,
 		field_capacity_top = top.field_capacity,
 		permanent_wilting_point_top = top.permanent_wilting_point,
-		surface_water_storage = cm.soil_column.surface_water_storage,
+		surface_water_storage = cm.soil.surface_water_storage,
 		water_stress = water_stress,
 		n_stress = n_stress,
 		day_length_factor = daylength_factor,
