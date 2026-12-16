@@ -39,7 +39,7 @@ the same for both crops):
 | `use_sequential_water_use` | one soil: the first crop's run gets the rain, the second one's takes over its soil moisture (below) |
 | `use_two_way_sync` | ... and the first one takes over the second one's moisture the next morning (default `true`) |
 | `use_shared_water_use` | Odin only, off by default: one water balance for both crops instead (below); takes precedence over `use_sequential_water_use` |
-| `k_t`, `k_s` | the light extinction coefficients of the taller and the smaller crop |
+| `k_t`, `k_s` | the light extinction coefficients of the taller and the smaller crop; required (> 0): their default 0 is an error, as they depend on the crop pair (Yu et al. 2024: 0.8 and 0.6 for winter wheat with soybean) |
 | `ph_reduction` | the height reduction (0-1) |
 | `use_auto_ph_reduction`, `dvs_ph_reduction` | the height reduction computed from the first crop's development when the second one is sown (default `true`) |
 

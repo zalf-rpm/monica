@@ -1101,6 +1101,24 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 		)
 		return
 	}
+	// The light competition needs both crops' extinction coefficients. Their
+	// default 0 would make every intercepted fraction 0/0 (NaN outputs), and
+	// there are no general values to default to: they belong to the crop pair
+	// (Yu et al. 2024 fitted 0.8/0.6 for winter wheat with soybean).
+	if cmp := &env.params.crop_params; !(cmp.intercropping_k_t > 0) || !(cmp.intercropping_k_s > 0) {
+		outs[0].custom_id = env.custom_id
+		outs[0].errors = make([dynamic]string, allocator)
+		append(
+			&outs[0].errors,
+			fmt.aprintf(
+				"Error: intercropping needs the light extinction coefficients of both crops, parameters.crop_module.intercropping.k_t (the taller crop) and k_s (the smaller one), both > 0 (now %v and %v) - they depend on the two crops, e.g. 0.8 and 0.6 for winter wheat with soybean (Yu et al. 2024)",
+				cmp.intercropping_k_t,
+				cmp.intercropping_k_s,
+				allocator = allocator,
+			),
+		)
+		return
+	}
 
 	// both runs allocate from the caller's allocator: made thread-safe
 	ma: mem.Mutex_Allocator
