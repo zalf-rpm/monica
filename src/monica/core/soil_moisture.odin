@@ -31,62 +31,81 @@ import "../../support/cr_math"
 STOMATA_RESISTANCE :: 100 // FAO default value [s m-1]
 
 // C++: struct monica::SoilMoisture
+//
+// The fields are grouped by the process that owns them into sub-structs
+// embedded with `using` (as Crop_Module's): `sm.actual_evaporation` still
+// works, output paths (`soil_moisture.<field>`) too (reflectpath looks
+// through `using`). Snow and frost are components of their own already.
 Soil_Moisture :: struct {
 	// NOTE(deviation): the evapotranspiration modules, nil without
 	// (evapotranspiration_impl.odin)
-	modules:                      ^Modules,
+	modules:                  ^Modules,
+	soil_column:              ^Soil_Column,
+	site_params:              ^p.Site_Parameters,
+	mod_params:               p.Soil_Moisture_Module_Parameters,
+	env_params:               ^p.Environment_Parameters,
+	crop_mod_params:          ^p.Crop_Module_Parameters,
+	no_of_soil_layers:        int `unit:"layer#" unit_guess:"high"`,
+	layer_thickness:          f64 `unit:"m" unit_guess:"high"`,
+	leaching_depth_layer_idx: int `unit:"layer#" unit_guess:"high"`,
+	// the processes: each a group of fields, snow and frost components
+	using water:              Soil_Water_Balance,
+	using et:                 Soil_Evapotranspiration,
+	snow_component:           Snow_Component,
+	frost_component:          Frost_Component,
+}
+
+// The water balance of the layers: infiltration, percolation, groundwater,
+// capillary rise (soil_moisture_step)
+Soil_Water_Balance :: struct {
+	net_precipitation:       f64 `unit:"mm" unit_guess:"high"`,
+	infiltration:            f64 `unit:"mm"`,
+	surface_runoff:          f64 `unit:"mm"`,
+	sum_surface_runoff:      f64 `unit:"mm" unit_guess:"high"`,
+	percolation_rate:        [dynamic]f64 `unit:"mm d-1"`,
+	gravitational_water:     [dynamic]f64 `unit:"mm" unit_guess:"high"`,
+	water_flux_below:        f64 `unit:"mm" unit_guess:"high"`,
+	moisture_below:          f64 `unit:"m3 m-3" unit_guess:"high"`,
+	field_capacity_below:    f64 `unit:"m3 m-3" unit_guess:"high"`,
+	pore_volume_below:       f64 `unit:"m3 m-3" unit_guess:"high"`,
+	lambda_below:            f64 `unit:"1" unit_guess:"high"`,
+	groundwater_table_layer: int `unit:"layer#" unit_guess:"high"`, // C++ size_t
+	groundwater_added:       f64 `unit:"mm" unit_guess:"high"`,
+	capillary_water:         [dynamic]f64 `unit:"mm"`,
+	capillary_water70:       [dynamic]f64 `unit:"mm"`,
+	// NOTE(deviation): the water capillary rise added today, for the water
+	// balance (mass_balance.odin)
+	capillary_rise_added:    f64 `unit:"mm"`,
+	available_water:         [dynamic]f64 `unit:"mm"`,
+	soil_moisture_deficit:   f64 `unit:"m3 m-3"`,
+	heat_conductivity:       [dynamic]f64 `unit:"J m-1 d-1"`,
+	total_water_removal:     f64 `unit:"m3" unit_guess:"low"`,
+}
+
+// The evapotranspiration: ET0, Kc, the evaporation and transpiration taken
+// from the layers (evapotranspiration, dual_kc_precomputation)
+Soil_Evapotranspiration :: struct {
 	evaporated_from_surface:      f64 `unit:"mm"`,
-	soil_column:                  ^Soil_Column,
-	site_params:                  ^p.Site_Parameters,
-	mod_params:                   p.Soil_Moisture_Module_Parameters,
-	env_params:                   ^p.Environment_Parameters,
-	crop_mod_params:              ^p.Crop_Module_Parameters,
-	no_of_soil_layers:            int `unit:"layer#" unit_guess:"high"`,
 	actual_evaporation:           f64 `unit:"mm"`,
 	actual_evapotranspiration:    f64 `unit:"mm"`,
 	actual_transpiration:         f64 `unit:"mm"`,
-	available_water:              [dynamic]f64 `unit:"mm"`,
-	capillary_water:              [dynamic]f64 `unit:"mm"`,
-	capillary_water70:            [dynamic]f64 `unit:"mm"`,
 	evaporation:                  [dynamic]f64 `unit:"mm"`,
 	evapotranspiration:           [dynamic]f64 `unit:"mm"`,
-	field_capacity_below:         f64 `unit:"m3 m-3" unit_guess:"high"`,
-	gravitational_water:          [dynamic]f64 `unit:"mm" unit_guess:"high"`,
-	groundwater_added:            f64 `unit:"mm" unit_guess:"high"`,
-	groundwater_table_layer:      int `unit:"layer#" unit_guess:"high"`, // C++ size_t
-	heat_conductivity:            [dynamic]f64 `unit:"J m-1 d-1"`,
-	infiltration:                 f64 `unit:"mm"`,
-	interception:                 f64 `unit:"mm" unit_guess:"low"`,
+	transpiration:                [dynamic]f64 `unit:"mm"`,
+	residual_evapotranspiration:  [dynamic]f64 `unit:"mm"`,
+	reference_evapotranspiration: f64 `unit:"mm"`,
+	net_radiation:                f64 `unit:"MJ m-2"`,
 	kc_factor:                    f64 `unit:"1"`,
-	lambda_below:                 f64 `unit:"1" unit_guess:"high"`,
-	layer_thickness:              f64 `unit:"m" unit_guess:"high"`,
-	leaching_depth_layer_idx:     int `unit:"layer#" unit_guess:"high"`,
-	net_precipitation:            f64 `unit:"mm" unit_guess:"high"`,
-	last_wetting_was_rain:        bool,
 	ke:                           f64 `unit:"1"`,
+	soil_coverage:                f64 `unit:"0-1"`,
+	interception:                 f64 `unit:"mm" unit_guess:"low"`,
+	xsa_critical_soil_moisture:   f64 `unit:"0-1" unit_guess:"medium"`,
+	last_wetting_was_rain:        bool,
 	irrigation_wetted_fraction:   f64 `unit:"0-1"`,
 	irrigation_is_drip:           bool,
-	net_radiation:                f64 `unit:"MJ m-2"`,
-	soil_coverage:                f64 `unit:"0-1"`,
-	percolation_rate:             [dynamic]f64 `unit:"mm d-1"`,
-	reference_evapotranspiration: f64 `unit:"mm"`,
-	residual_evapotranspiration:  [dynamic]f64 `unit:"mm"`,
-	moisture_below:               f64 `unit:"m3 m-3" unit_guess:"high"`,
-	soil_moisture_deficit:        f64 `unit:"m3 m-3"`,
-	pore_volume_below:            f64 `unit:"m3 m-3" unit_guess:"high"`,
-	surface_runoff:               f64 `unit:"mm"`,
-	sum_surface_runoff:           f64 `unit:"mm" unit_guess:"high"`,
-	total_water_removal:          f64 `unit:"m3" unit_guess:"low"`,
-	transpiration:                [dynamic]f64 `unit:"mm"`,
-	water_flux_below:             f64 `unit:"mm" unit_guess:"high"`,
-	xsa_critical_soil_moisture:   f64 `unit:"0-1" unit_guess:"medium"`,
-	// NOTE(deviation): the water capillary rise and the minimum moisture after
-	// evapotranspiration (0.01) added today, for the water balance
-	// (mass_balance.odin)
-	capillary_rise_added:         f64 `unit:"mm"`,
+	// NOTE(deviation): the water added today to keep the minimum moisture
+	// after evapotranspiration (0.01), for the water balance (mass_balance.odin)
 	minimum_moisture_added:       f64 `unit:"mm"`,
-	snow_component:               Snow_Component,
-	frost_component:              Frost_Component,
 }
 
 // C++: kj::Own<SoilMoisture> monica::makeSoilMoisture(MonicaModel&, const
