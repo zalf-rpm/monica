@@ -242,8 +242,10 @@ See `docs/crop2ml-modules.md`.
   - getters writing straight into the output columns (O4);
   - the C++ findings B4, B7-B12 and the quirks A4-A7 only together with the
     C++ MONICA 3.
-- **Code structure** (`docs/component-interfaces.md`):
-  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column`;
+- **Code structure** (`docs/component-interfaces.md`; plan: `plan-code-structure.md`):
+  - a `Soil_To_Crop` read view instead of the crop's `^Soil_Column` - in
+    substance done (declared `_In` structs, `src:"soil"`, writes only through
+    `Crop_To_Soil`); the struct itself comes with the soil moisture split;
   - the same split into components for `soil_moisture.odin` (water balance
     vs. ET vs. snow and frost) and `soil_organic.odin` (`docs/architecture.md`
     §7);
