@@ -721,6 +721,8 @@ State `Soil_Water_Balance`:
 | `lambda_below` | `f64` | 1 |
 | `groundwater_table_layer` | `int` | layer# |
 | `groundwater_added` | `f64` | mm |
+| `groundwater_inflow` | `f64` | mm |
+| `with_groundwater` | `bool` |  |
 | `capillary_water` | `[dynamic]f64` | mm |
 | `capillary_water70` | `[dynamic]f64` | mm |
 | `capillary_rise_added` | `f64` | mm |

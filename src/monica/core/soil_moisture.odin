@@ -66,6 +66,14 @@ Soil_Water_Balance :: struct {
 	lambda_below:            f64 `unit:"1" unit_guess:"high"`,
 	groundwater_table_layer: int `unit:"layer#" unit_guess:"high"`, // C++ size_t
 	groundwater_added:       f64 `unit:"mm" unit_guess:"high"`,
+	// NOTE(deviation): for the water balance (mass_balance.odin) with a
+	// groundwater table within 10 m (percolation_with_groundwater,
+	// groundwater_replenishment): the water the groundwater gives the profile
+	// today, net (< 0: takes) - the layers at the table set to saturation, the
+	// percolation into the table and below the profile, the excess the
+	// replenishment can't place. Replaces water_flux_below in the balance then.
+	groundwater_inflow:      f64 `unit:"mm"`,
+	with_groundwater:        bool,
 	capillary_water:         [dynamic]f64 `unit:"mm"`,
 	capillary_water70:       [dynamic]f64 `unit:"mm"`,
 	// NOTE(deviation): the water capillary rise added today, for the water
@@ -245,6 +253,7 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 	if sm.mod_params.use_infiltration_by_depth {
 		deep_fill = make([]f64, sm.no_of_soil_layers, context.temp_allocator)
 	}
+	sm.groundwater_inflow = 0.0 // the water balance, see the field
 	infiltration(sm, sm.snow_component.water_to_infiltrate, deep_fill)
 
 	if 0.0 < groundwater_depth_m && groundwater_depth_m <= 10.0 {
@@ -530,6 +539,8 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 			scl_0.field_capacity + (sm.gravitational_water[0] / 1000.0 / sm.layer_thickness)
 
 		if sm.groundwater_table_layer <= 1 {
+			// the water balance: the percolation went to the groundwater
+			sm.groundwater_inflow -= sm.percolation_rate[0]
 			sm.percolation_rate[0] = 0.0
 		}
 
@@ -649,11 +660,22 @@ capillary_rise_apply :: proc(sm: ^Soil_Moisture, layer: int, water: f64) {
 // C++: void monica::soilmoisture::percolationWithGroundwater(SoilMoisture*, size_t)
 percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_layer: int) {
 	sm.groundwater_added = 0.0
+	sm.with_groundwater = true
 	sc := sm.soil_column
 	groundwater_discharge := sm.mod_params.groundwater_discharge
+	// the water balance: the water on its way from layer i to ib that has
+	// really left layer i (infiltration took the top layer's from it; a
+	// percolation rate that wasn't taken from a layer is 0 here)
+	in_transit := sm.percolation_rate[0]
 
 	for i in 0 ..< sm.no_of_soil_layers {
 		ib := i + 1
+		// below the profile (ib == no_of_soil_layers) is outside the balance:
+		// what goes there leaves
+		below_profile := ib == sm.no_of_soil_layers
+		if below_profile {
+			sm.groundwater_inflow -= in_transit
+		}
 
 		soil_moisture_ib := &sm.moisture_below
 		water_flux_ib := &sm.water_flux_below
@@ -705,12 +727,14 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 				sm.percolation_rate[ib] = 0.0
 				sm.gravitational_water[ib] = 0.0
 			}
+			in_transit = sm.percolation_rate[ib] // taken from layer ib
 		} else if sm.groundwater_table_layer == ib {
 			// when the layer directly above groundwater table is reached
 			if sm.groundwater_table_layer >= oscill_groundwater_layer {
 				soil_moisture_ib^ += sm.percolation_rate[i] / 1000.0 / sm.layer_thickness
 				sm.percolation_rate[ib] = groundwater_discharge
 				water_flux_ib^ = sm.percolation_rate[i]
+				in_transit = 0.0 // the discharge isn't taken from layer ib
 			} else {
 				soil_moisture_ib^ +=
 					(sm.percolation_rate[i] - groundwater_discharge) /
@@ -718,6 +742,7 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 					sm.layer_thickness
 				sm.percolation_rate[ib] = groundwater_discharge
 				water_flux_ib^ = groundwater_discharge
+				in_transit = groundwater_discharge // kept back from layer ib
 			}
 
 			if soil_moisture_ib^ >= pore_volume_ib^ {
@@ -729,9 +754,19 @@ percolation_with_groundwater :: proc(sm: ^Soil_Moisture, oscill_groundwater_laye
 				if sm.groundwater_added <= 0.0 {
 					sm.groundwater_added = 0.0
 				}
+				// from below the profile: the replenishment brings it in
+				if below_profile {
+					sm.groundwater_inflow += sm.groundwater_added
+				}
 			}
 		} else if sm.groundwater_table_layer < ib {
-			// when the groundwater table is reached
+			// when the groundwater table is reached: saturated, what
+			// percolates into it goes to the groundwater
+			if !below_profile {
+				sm.groundwater_inflow +=
+					moisture_to_mm(pore_volume_ib^ - soil_moisture_ib^, sm.layer_thickness) - in_transit
+			}
+			in_transit = 0.0
 			soil_moisture_ib^ = pore_volume_ib^
 
 			if sm.groundwater_table_layer >= oscill_groundwater_layer {
@@ -796,6 +831,9 @@ groundwater_replenishment :: proc(sm: ^Soil_Moisture) {
 			sm.groundwater_added = 0.0
 		}
 	}
+	// the water balance: what the top layer couldn't take any more (the table
+	// not at the surface) goes back to the groundwater
+	sm.groundwater_inflow -= sm.groundwater_added
 
 	if sm.leaching_depth_layer_idx > sm.groundwater_table_layer - 1 {
 		if sm.groundwater_table_layer - 1 < 0 {
@@ -819,6 +857,7 @@ groundwater_replenishment :: proc(sm: ^Soil_Moisture) {
 
 // C++: void monica::soilmoisture::percolationWithoutGroundwater(SoilMoisture*)
 percolation_without_groundwater :: proc(sm: ^Soil_Moisture) {
+	sm.with_groundwater = false
 	max_percolation_rate := sm.mod_params.max_percolation_rate
 	sc := sm.soil_column
 

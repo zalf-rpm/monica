@@ -18,9 +18,9 @@ looking into one.
 
 | Balance | Bracket | Stored | In | Out |
 |---|---|---|---|---|
-| water [mm] | soil moisture | layers, surface water | what the snow component passes on, capillary rise, the 0.01 minimum moisture after ET | runoff, evaporation (soil, surface water), transpiration, drainage out of the bottom layer |
+| water [mm] | soil moisture | layers, surface water | what the snow component passes on, capillary rise, the 0.01 minimum moisture after ET, the groundwater (net, with a table within 10 m) | runoff, evaporation (soil, surface water), transpiration (with shared water use also the other crop's), drainage out of the bottom layer (without a groundwater table) |
 | N [kg N ha-1] | soil organic | mineral N (urea, NH4, NO2, NO3), organic N (SOM, SMB, AOM) | | NH3, denitrification |
-| N [kg N ha-1] | soil transport | mineral N | deposition | crop uptake, NO3 out of the bottom layer |
+| N [kg N ha-1] | soil transport | mineral N | deposition, NO3 added to keep it >= 0 | crop uptake, NO3 out of the bottom layer |
 | C [kg C ha-1] | soil organic | SOM, SMB, AOM | (see C below) | decomposer respiration |
 
 With `use_mineral_n_as_rates` soil organic and transport are one bracket.
@@ -29,9 +29,11 @@ MONICA), the crop, and what happens between the components (worksteps,
 harvest, incorporation, tillage).
 
 Diagnostic values added for this, no C++ counterpart:
-`Soil_Moisture.capillary_rise_added` and `.minimum_moisture_added` (water
-the model adds), `Soil_Transport.n_out_at_bottom` (the NO3 leaving the
-bottom layer) and `Soil_Organic.c_not_conserved` (below).
+`Soil_Moisture.capillary_rise_added`, `.minimum_moisture_added` and
+`.groundwater_inflow` (water the model adds or takes),
+`Soil_Transport.n_out_at_bottom` (the NO3 leaving the bottom layer),
+`.no3_clamp_added` (NO3 the model adds) and `Soil_Organic.c_not_conserved`
+(below).
 
 ## Findings
 
@@ -82,3 +84,23 @@ check uses the NO3 actually leaving the bottom layer (`n_out_at_bottom`).
 **Water the model adds.** Capillary rise (from groundwater) is a real
 inflow; the minimum moisture of 0.01 m3 m-3 after evapotranspiration adds
 water when evaporation would dry a layer further.
+
+**The groundwater.** With a groundwater table within 10 m
+(`MaxGroundwaterDepth`/`MinGroundwaterDepth`, general/environment.json; the
+suites' is deeper) the percolation is MONICA's groundwater variant, which
+isn't a flow model: the layers at and below the table are set to saturation,
+what percolates into the table goes to the groundwater (also the top layer's
+when the table is at layer 0 or 1, in the infiltration), the table layer
+loses the groundwater discharge, and what the replenishment can't place in
+the top layer goes back. `groundwater_inflow` is the net of these, counted
+where it happens (the water in transit between two layers only once, when it
+has really left a layer); `water_flux_below` isn't kept up to date in this
+variant and isn't used then. Checked with tables at 0.2-0.4, 0.5-1.0,
+1.2-1.6, 2.5-3.5 and 6-9.5 m on Hohenfinow2, with `use_water_as_rates` off and
+on.
+
+**NO3 the transport adds.** After the transport a layer's NO3 is
+`max(0, no3_aqueous * moisture)`: the explicit scheme can overshoot below 0
+with large water fluxes, and the clamp then adds NO3. In the suites this
+doesn't happen; with a groundwater table within 1 m it does (Hohenfinow2,
+0.2-0.4 m: 1.2 kg N ha-1 on one day). Counted as `no3_clamp_added`.

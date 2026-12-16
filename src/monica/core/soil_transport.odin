@@ -28,6 +28,10 @@ Soil_Transport :: struct {
 	// NOTE(deviation): the NO3 leaving the bottom layer today, for the N balance
 	// (mass_balance.odin) - leaching_at_boundary is at the leaching depth
 	n_out_at_bottom:      f64 `unit:"kgN ha-1"`,
+	// NOTE(deviation): the NO3 added today to keep a layer's NO3 from going
+	// negative after the transport (the explicit scheme overshoots with large
+	// fluxes, e.g. a groundwater table within 1 m), for the N balance
+	no3_clamp_added:      f64 `unit:"kgN ha-1"`,
 	n_uptake_from_layer:  [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
 	pore_water_velocity:  [dynamic]f64 `unit:"m d-1" unit_guess:"medium"`,
 	// vs_SoilMineralNContent: [dynamic]f64, // never resized - dead field in the C++ too (only touched by dropped (de)serialize)
@@ -138,11 +142,13 @@ soil_transport_transport :: proc(st: ^Soil_Transport, min_time_step_factor: f64)
 		n_transport(st, st.env_params.leaching_depth, min_time_step_factor)
 	}
 
+	st.no3_clamp_added = 0.0
 	for i in 0 ..< nols {
-		st.soil_column.layers[i].no3 = max(
-			0.0,
-			st.no3_aqueous[i] * st.soil_column.layers[i].moisture,
-		)
+		no3 := st.no3_aqueous[i] * st.soil_column.layers[i].moisture
+		if no3 < 0.0 {
+			st.no3_clamp_added -= no3 * st.soil_column.layers[i].thickness * 10000.0
+		}
+		st.soil_column.layers[i].no3 = max(0.0, no3)
 	}
 }
 
