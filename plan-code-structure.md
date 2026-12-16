@@ -100,7 +100,7 @@ Crop components now, the soil components after A and B.
 
 ## B. `soil_organic.odin` (1797 lines)
 
-1. Group `Soil_Organic`'s fields by process: urea, decomposition and the
+1. (done) Group `Soil_Organic`'s fields by process: urea, decomposition and the
    AOM/SOM/SMB pools, volatilisation, nitrification, denitrification, N2O,
    NEP/NEE.
 2. The N processes get `_In` structs instead of `^Soil_Organic`; MONICA's or

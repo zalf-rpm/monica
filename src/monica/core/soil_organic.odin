@@ -15,26 +15,58 @@ import "../soil"
 import libc "core:c/libc"
 
 // C++: struct monica::SoilOrganic
+//
+// The fields are grouped by the process that owns them into sub-structs
+// embedded with `using` (as Crop_Module's and Soil_Moisture's):
+// `so.decomposer_respiration` still works, output paths
+// (`soil_organic.<field>`) too (reflectpath looks through `using`).
 Soil_Organic :: struct {
 	// Per-layer work arrays of one step's procedures (urea, MIT,
 	// nitrification, denitrification), handed out zeroed by work_arrays - as
 	// the C++'s local vectors, without an allocation per day (docs/performance.md O3).
-	scratch:                                 [dynamic]f64,
-	soil_column:                             ^Soil_Column,
-	mod_params:                              p.Soil_Organic_Module_Parameters,
-	added_organic_matter:                    bool,
-	irrigation_amount:                       f64 `unit:"mm" unit_guess:"high"`,
-	actual_ammonia_oxidation_rate:           [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	actual_nitrification_rate:               [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	actual_denitrification_rate:             [dynamic]f64 `unit:"kgN m-3 d-1"`,
-	aom_fast_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	scratch:                 [dynamic]f64,
+	soil_column:             ^Soil_Column,
+	mod_params:              p.Soil_Organic_Module_Parameters,
+	added_organic_matter:    bool,
+	// True if organic fertilizer has been added with a following
+	// incorporation. Automatically set to false if carbamid amount falls
+	// below 0.001.
+	incorporation:           bool,
+	irrigation_amount:       f64 `unit:"mm" unit_guess:"high"`,
+	error_message:           string,
+	// use_mineral_n_as_rates (soil_mineral_n.odin): the processes' demands and
+	// the actual rates after limiting, per layer of the whole column, and the
+	// day's largest mass-balance error [kg N m-3].
+	mineral_n_demand:        Mineral_N_Rates,
+	mineral_n_actual:        Mineral_N_Rates,
+	mineral_n_balance_error: f64,
+	// the processes, each a group of fields
+	using decomposition:     Soil_Decomposition,
+	using volatilisation:    Soil_Volatilisation,
+	using nitrification:     Soil_Nitrification,
+	using denitrification:   Soil_Denitrification,
+	using n2o:               Soil_N2O,
+	using ecosystem:         Soil_Ecosystem,
+}
+
+// The decomposition (soil_organic_mit, soil_organic_pool_update): the
+// AOM/SOM/SMB pools' inputs and changes, the respiration, the net N
+// mineralisation
+Soil_Decomposition :: struct {
 	aom_fast_input:                          [dynamic]f64 `unit:"kgC m-3"`,
-	aom_fast_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	aom_slow_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	aom_slow_input:                          [dynamic]f64 `unit:"kgC m-3"`,
+	som_fast_input:                          [dynamic]f64 `unit:"kgC m-3"`,
+	aom_fast_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	aom_slow_sum:                            [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	c_balance:                               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	aom_fast_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	aom_slow_delta_sum:                      [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	som_fast_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	som_slow_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	smb_fast_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	smb_slow_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	smb_co2_evolution_rate:                  [dynamic]f64 `unit:"kgC m-3 d-1" unit_guess:"high"`,
 	decomposer_respiration:                  f64 `unit:"kgC m-2" unit_guess:"high"`,
+	c_balance:                               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	// NOTE(deviation): the C today's decomposition (soil_organic_mit) creates
 	// (< 0: loses) by inconsistencies the C++ has too, for the C balance
 	// (mass_balance.odin, docs/mass-balances.md): smb_fast_delta recycles the
@@ -42,44 +74,48 @@ Soil_Organic :: struct {
 	// the N-limited (set to 0) pool changes; AOM fractions to SMB not adding up
 	// to 1
 	c_not_conserved:                         f64 `unit:"kgC m-2"`,
-	error_message:                           string,
+	// vs_SoilMineralNContent:       [dynamic]f64,
+	organic_carbon_per_volume:               [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
+	organic_carbon_per_volume_high_cn:       [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	inert_organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
 	inert_organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	n2o_produced:                            f64 `unit:"kgN ha-1"`,
-	n2o_produced_nitrification:              f64 `unit:"kgN ha-1"`,
-	n2o_produced_denitrification:            f64 `unit:"kgN ha-1"`,
-	net_ecosystem_exchange:                  f64 `unit:"kgC ha-1"`,
-	net_ecosystem_production:                f64 `unit:"kgC ha-1"`,
-	net_n_mineralization:                    f64 `unit:"kgN m-2" unit_guess:"high"`,
 	net_n_mineralization_rate:               [dynamic]f64 `unit:"kgN m-2" unit_guess:"high"`,
-	total_nh3_volatilized:                   f64 `unit:"kgN m-2" unit_guess:"high"`,
-	nh3_volatilized:                         f64 `unit:"kgN m-2" unit_guess:"high"`,
-	smb_co2_evolution_rate:                  [dynamic]f64 `unit:"kgC m-3 d-1" unit_guess:"high"`,
-	smb_fast_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	smb_slow_delta:                          [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	// vs_SoilMineralNContent:       [dynamic]f64,
-	organic_carbon_per_volume:         [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	organic_carbon_per_volume_high_cn: [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	som_fast_delta:                    [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	som_fast_input:                    [dynamic]f64 `unit:"kgC m-3"`,
-	som_slow_delta:                    [dynamic]f64 `unit:"kgC m-3" unit_guess:"high"`,
-	sum_denitrification:               f64 `unit:"kgN m-2" unit_guess:"high"`, // kg-N/m2
-	sum_net_n_mineralization:          f64 `unit:"kgN m-2" unit_guess:"high"`,
-	sum_n2o_produced:                  f64 `unit:"kgN ha-1" unit_guess:"high"`,
-	sum_nh3_volatilized:               f64 `unit:"kgN m-2" unit_guess:"high"`,
-	total_denitrification:             f64 `unit:"kgN m-2" unit_guess:"high"`,
+	net_n_mineralization:                    f64 `unit:"kgN m-2" unit_guess:"high"`,
+	sum_net_n_mineralization:                f64 `unit:"kgN m-2" unit_guess:"high"`,
+}
 
-	// True if organic fertilizer has been added with a following
-	// incorporation. Automatically set to false if carbamid amount falls
-	// below 0.001.
-	incorporation: bool,
+// The NH3 volatilisation (soil_organic_urea, soil_organic_volatilisation)
+Soil_Volatilisation :: struct {
+	nh3_volatilized:       f64 `unit:"kgN m-2" unit_guess:"high"`,
+	total_nh3_volatilized: f64 `unit:"kgN m-2" unit_guess:"high"`,
+	sum_nh3_volatilized:   f64 `unit:"kgN m-2" unit_guess:"high"`,
+}
 
-	// use_mineral_n_as_rates (soil_mineral_n.odin): the processes' demands and
-	// the actual rates after limiting, per layer of the whole column, and the
-	// day's largest mass-balance error [kg N m-3].
-	mineral_n_demand:        Mineral_N_Rates,
-	mineral_n_actual:        Mineral_N_Rates,
-	mineral_n_balance_error: f64,
+// The nitrification, MONICA's or STICS'
+Soil_Nitrification :: struct {
+	actual_ammonia_oxidation_rate: [dynamic]f64 `unit:"kgN m-3 d-1"`,
+	actual_nitrification_rate:     [dynamic]f64 `unit:"kgN m-3 d-1"`,
+}
+
+// The denitrification, MONICA's or STICS'
+Soil_Denitrification :: struct {
+	actual_denitrification_rate: [dynamic]f64 `unit:"kgN m-3 d-1"`,
+	total_denitrification:       f64 `unit:"kgN m-2" unit_guess:"high"`,
+	sum_denitrification:         f64 `unit:"kgN m-2" unit_guess:"high"`, // kg-N/m2
+}
+
+// The N2O production, MONICA's or STICS' (soil_organic_finish)
+Soil_N2O :: struct {
+	n2o_produced:                 f64 `unit:"kgN ha-1"`,
+	n2o_produced_nitrification:   f64 `unit:"kgN ha-1"`,
+	n2o_produced_denitrification: f64 `unit:"kgN ha-1"`,
+	sum_n2o_produced:             f64 `unit:"kgN ha-1" unit_guess:"high"`,
+}
+
+// NEP and NEE (soil_organic_finish)
+Soil_Ecosystem :: struct {
+	net_ecosystem_production: f64 `unit:"kgC ha-1"`,
+	net_ecosystem_exchange:   f64 `unit:"kgC ha-1"`,
 }
 
 // C++: kj::Own<SoilOrganic> monica::makeSoilOrganic(SoilColumn&,
