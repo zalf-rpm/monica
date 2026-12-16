@@ -403,6 +403,7 @@ In: `parameters.soil_moisture`
 | `use_infiltration_by_depth` | true/false |  | `InfiltrationByDepth`, `infiltration_by_depth` |
 | `use_pond_evaporation_by_coverage` | true/false |  | `PondEvaporationByCoverage`, `pond_evaporation_by_coverage` |
 | `use_texture_kr` | true/false |  | `texture_kr` |
+| `use_water_as_rates` | true/false |  |  |
 | `xsa_critical_soil_moisture` | number | 1 *(guess)* | `XSACriticalSoilMoisture` |
 
 ## Soil Temperature

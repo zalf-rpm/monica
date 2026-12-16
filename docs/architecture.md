@@ -989,10 +989,12 @@ Where it would gain most:
    `core/soil_mineral_n.odin`; the limiting rule and the measured divergence
    are in docs/component-interfaces.md, phase I.*
 2. **Soil water within the day.** Infiltration, percolation, capillary rise,
-   evaporation and transpiration change the water content in sequence. Mostly
-   deliberate operator splitting, and the crop's transpiration is already a
-   hand-over; documenting the order and what each step sees would help more
-   than changing it.
+   evaporation and transpiration change the water content in sequence. The
+   transport part (infiltration, percolation) is deliberate operator
+   splitting; the losses and the capillary rise after it are *implemented
+   behind the switch `use_water_as_rates`* (off by default): computed from the
+   same state, limited and applied by `soil_water_apply`
+   (`core/soil_moisture.odin`; docs/open-issues.md section 3).
 3. **The crop's internals** are mostly rate → state within a unit, which is
    fine; their problems are the previous-day reads (section 8) and the
    cross-writes (section 4), questions of ownership rather than of rates.

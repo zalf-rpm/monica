@@ -465,6 +465,7 @@ NAMES_SOIL_MOISTURE := [?]Name{
 	{"use_pond_evaporation_by_coverage", "pond_evaporation_by_coverage", .None},
 	{"use_infiltration_by_depth", "InfiltrationByDepth", .None},
 	{"use_infiltration_by_depth", "infiltration_by_depth", .None},
+	{"use_water_as_rates", "use_water_as_rates", .None},
 	{"infiltration_depth", "InfiltrationDepth", .None},
 	{"use_dual_kc_without_crop", "dual_kc_without_crop", .None},
 	{"use_texture_kr", "texture_kr", .None},

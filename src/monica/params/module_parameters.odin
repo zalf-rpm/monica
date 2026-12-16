@@ -91,6 +91,12 @@ Soil_Moisture_Module_Parameters :: struct {
 	// depth, and fills those layers from the top; so it no longer depends on the
 	// layer thickness.
 	use_infiltration_by_depth: bool,
+	// Odin only, not in the C++, off by default: after infiltration and
+	// percolation, the evaporation, the crop's transpiration and the capillary
+	// rise are computed from the same state and soil_water_apply
+	// (core/soil_moisture.odin) limits and applies them, instead of taking them
+	// in sequence with the 0.01 minimum moisture that adds water.
+	use_water_as_rates: bool,
 	infiltration_depth:    f64 `unit:"m"`,
 	// NOTE(deviation): not in the C++; the three only act with the FAO-56 dual Kc
 	// (evapotranspiration_method "FAO-56-Dual"); their defaults are the C++.
@@ -199,6 +205,7 @@ soil_moisture_module_parameters_merge :: proc(
 	)
 	jx.set_bool_value(&smp.use_pond_evaporation_by_coverage, j, "use_pond_evaporation_by_coverage")
 	jx.set_bool_value(&smp.use_infiltration_by_depth, j, "use_infiltration_by_depth")
+	jx.set_bool_value(&smp.use_water_as_rates, j, "use_water_as_rates")
 	jx.set_double_value(&smp.infiltration_depth, j, "infiltration_depth")
 	jx.set_bool_value(&smp.use_dual_kc_without_crop, j, "use_dual_kc_without_crop")
 	jx.set_bool_value(&smp.use_texture_kr, j, "use_texture_kr")
@@ -242,6 +249,7 @@ soil_moisture_module_parameters_to_json :: proc(
 		{"PondEvaporationByCoverage", jx.b(smp.use_pond_evaporation_by_coverage)},
 		{"InfiltrationByDepth", jx.b(smp.use_infiltration_by_depth)},
 		{"InfiltrationDepth", jx.f(smp.infiltration_depth)},
+		{"use_water_as_rates", jx.b(smp.use_water_as_rates)},
 		{"use_dual_kc_without_crop", jx.b(smp.use_dual_kc_without_crop)},
 		{"use_texture_kr", jx.b(smp.use_texture_kr)},
 		{"use_hermes_reducer_with_dual_kc", jx.b(smp.use_hermes_reducer_with_dual_kc)},

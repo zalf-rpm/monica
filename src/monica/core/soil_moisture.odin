@@ -284,6 +284,19 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 		latent_heat_of_vaporization = sm.crop_mod_params.latent_heat_of_vaporization,
 	}
 	// NOTE(deviation): evapotranspiration modules (soil_evapotranspiration_impl.odin)
+	if sm.mod_params.use_water_as_rates {
+		// the losses and the capillary rise from this state, then applied
+		// together (soil_water_apply)
+		if sm.modules == nil {
+			evapotranspiration(&sm.et, &sm.mod_params, et_in)
+			sc.surface_water_storage -= sm.evaporated_from_surface
+		} else {
+			evapotranspiration_with_modules(sm, et_in)
+		}
+		cr_layer, cr_water := capillary_rise_rate(sm, crop)
+		soil_water_apply(sm, cr_layer, cr_water)
+		return
+	}
 	if sm.modules == nil {
 		evapotranspiration(&sm.et, &sm.mod_params, et_in)
 		soil_moisture_take_evapotranspiration(sm)
@@ -293,6 +306,47 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 
 	capillary_rise(sm, crop)
 }
+
+// use_water_as_rates: the layers' evaporation and transpiration (the crop's)
+// and the capillary rise, all computed from the state after infiltration and
+// percolation, limited and applied together. The rule, as mineral_n_apply's:
+// - a layer can give its water above the minimum moisture (0.01) plus what
+//   the capillary rise brings into it today;
+// - the transpiration is a committed claim (the crop has computed its water
+//   stress and growth with it), cut only if it alone exceeds that;
+// - the evaporation gets what is left.
+// No water is added to keep the minimum moisture (minimum_moisture_added
+// stays 0); the reported evaporation and transpiration are the actual ones.
+soil_water_apply :: proc(sm: ^Soil_Moisture, cr_layer: int, cr_water: f64) {
+	sc := sm.soil_column
+	sm.minimum_moisture_added = 0.0
+	if cr_layer >= 0 {
+		capillary_rise_apply(sm, cr_layer, cr_water)
+	}
+	if !sm.took_from_layers {
+		return
+	}
+	cut_evaporation, cut_transpiration := 0.0, 0.0
+	for i in 0 ..< sm.no_of_soil_layers {
+		layer := &sc.layers[i]
+		// the capillary rise is in the layer's moisture already
+		available := max(0.0, moisture_to_mm(layer.moisture - MINIMUM_MOISTURE, sm.layer_thickness))
+		transpiration := min(sm.transpiration[i], available)
+		evaporation := min(sm.evaporation[i], available - transpiration)
+		cut_transpiration += sm.transpiration[i] - transpiration
+		cut_evaporation += sm.evaporation[i] - evaporation
+		sm.transpiration[i] = transpiration
+		sm.evaporation[i] = evaporation
+		sm.evapotranspiration[i] = evaporation + transpiration
+		layer.moisture -= sm.evapotranspiration[i] / 1000.0 / sm.layer_thickness
+	}
+	sm.actual_transpiration -= cut_transpiration
+	sm.actual_evaporation -= cut_evaporation
+	sm.actual_evapotranspiration -= cut_transpiration + cut_evaporation
+}
+
+// the moisture evapotranspiration leaves a layer at least with [m3 m-3]
+MINIMUM_MOISTURE :: 0.01
 
 // The layers lose the water the evapotranspiration took, the surface water
 // what evaporated from it (evapotranspiration, soil_evapotranspiration.odin).
@@ -308,9 +362,9 @@ soil_moisture_take_evapotranspiration :: proc(sm: ^Soil_Moisture) {
 		scl_i.moisture -= (sm.evapotranspiration[i_layer] / 1000.0 / sm.layer_thickness)
 
 		// Generelle Begrenzung des Evaporationsentzuges
-		if scl_i.moisture < 0.01 {
-			sm.minimum_moisture_added += moisture_to_mm(0.01 - scl_i.moisture, sm.layer_thickness)
-			scl_i.moisture = 0.01
+		if scl_i.moisture < MINIMUM_MOISTURE {
+			sm.minimum_moisture_added += moisture_to_mm(MINIMUM_MOISTURE - scl_i.moisture, sm.layer_thickness)
+			scl_i.moisture = MINIMUM_MOISTURE
 		}
 	}
 }
@@ -477,6 +531,22 @@ infiltration :: proc(sm: ^Soil_Moisture, water_to_infiltrate: f64, deep_fill: []
 //
 // `crop.rooting_depth` is read for a crop being cleared too, as in the C++.
 capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := context.allocator) {
+	layer, water := capillary_rise_rate(sm, crop, allocator)
+	if layer >= 0 {
+		capillary_rise_apply(sm, layer, water)
+	}
+}
+
+// The layer the capillary rise fills today and the water [m3 m-2] (-1: none)
+capillary_rise_rate :: proc(
+	sm: ^Soil_Moisture,
+	crop: Crop_To_Soil,
+	allocator := context.allocator,
+) -> (
+	layer: int,
+	water: f64,
+) {
+	layer = -1
 	sc := sm.soil_column
 	sm.capillary_rise_added = 0.0
 
@@ -512,7 +582,7 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 		for i := start_layer_idx; i >= 0; i -= 1 {
 			scl_i := &sc.layers[i]
 			assert(len(scl_i.ka5_texture_class) > 0)
-			capillary_rise_rate := min(
+			rate := min(
 				0.01,
 				soil.capillary_rise_rates_get_rate(
 					cr,
@@ -523,15 +593,22 @@ capillary_rise :: proc(sm: ^Soil_Moisture, crop: Crop_To_Soil, allocator := cont
 				),
 			)
 			if sm.available_water[i] < sm.capillary_water70[i] {
-				water_added_from_capillary_rise := capillary_rise_rate
-				sm.capillary_rise_added += water_added_from_capillary_rise * 1000.0
-				scl_i.moisture += water_added_from_capillary_rise / sm.layer_thickness
-				for j := start_layer_idx; j >= i; j -= 1 {
-					sc.layers[j].water_flux -= water_added_from_capillary_rise * 1000.0
-				}
-				break
+				return i, rate
 			}
 		}
+	}
+	return
+}
+
+// The capillary rise's water into layer `layer`, through the layers below it
+// up from the groundwater
+capillary_rise_apply :: proc(sm: ^Soil_Moisture, layer: int, water: f64) {
+	sc := sm.soil_column
+	start_layer_idx := min(sm.groundwater_table_layer, sm.no_of_soil_layers - 1)
+	sm.capillary_rise_added += water * 1000.0
+	sc.layers[layer].moisture += water / sm.layer_thickness
+	for j := start_layer_idx; j >= layer; j -= 1 {
+		sc.layers[j].water_flux -= water * 1000.0
 	}
 }
 

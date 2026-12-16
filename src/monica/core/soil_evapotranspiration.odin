@@ -445,6 +445,11 @@ evapotranspiration :: proc(
 					)
 				}
 
+				// moisture_above comes from the layer above's demand, not from
+				// its applied state: the same with use_water_as_rates, where
+				// soil_water_apply takes the losses afterwards. (Reading the
+				// layer above's start-of-step moisture instead is a model
+				// change of its own: about -1.5 % actual ET in the suites.)
 				if i_layer > 0 {
 					if scl_i.moisture < moisture_above {
 						e_reducer_3 = 0.1

@@ -2611,6 +2611,7 @@
         "use_infiltration_by_depth": {"type": "boolean"},
         "use_pond_evaporation_by_coverage": {"type": "boolean"},
         "use_texture_kr": {"type": "boolean"},
+        "use_water_as_rates": {"type": "boolean"},
         "xsa_critical_soil_moisture": {"anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: 1 (a guess)"},
         "SaturatedHydraulicConductivity": {
           "anyOf": [{"type": "number"}, {"$ref": "#/definitions/value_with_unit"}],

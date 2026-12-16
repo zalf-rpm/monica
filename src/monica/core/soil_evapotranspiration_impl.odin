@@ -193,8 +193,14 @@ evapotranspiration_with_modules :: proc(sm: ^Soil_Moisture, input: Evapotranspir
 		evapotranspiration_module_step(ms, m)
 		// the module's results are MONICA's
 		o := &m.output
+		// use_water_as_rates: the module's evaporation and transpiration are
+		// the demands, soil_water_apply takes them (not the module's moisture)
+		rates := sm.mod_params.use_water_as_rates
+		sm.took_from_layers = rates
 		for &l, i in sc.layers {
-			l.moisture = o.soil_moisture[i]
+			if !rates {
+				l.moisture = o.soil_moisture[i]
+			}
 			sm.evaporation[i] = o.evaporation[i]
 			sm.transpiration[i] = o.transpiration[i]
 			sm.evapotranspiration[i] = o.evapotranspiration[i]
@@ -208,7 +214,11 @@ evapotranspiration_with_modules :: proc(sm: ^Soil_Moisture, input: Evapotranspir
 		sm.actual_evapotranspiration = o.actual_evapotranspiration
 	} else {
 		evapotranspiration(&sm.et, &sm.mod_params, input)
-		soil_moisture_take_evapotranspiration(sm)
+		if sm.mod_params.use_water_as_rates {
+			sc.surface_water_storage -= sm.evaporated_from_surface
+		} else {
+			soil_moisture_take_evapotranspiration(sm)
+		}
 	}
 
 	for d in ms.evapotranspiration_stepping {

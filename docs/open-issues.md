@@ -114,6 +114,29 @@ To decide before it can be switched on:
   recalculation, `|n_balance|` is *added* to NH4 even when it is still
   negative; the ALFAM volatilization cap compares kg m-3 with kg m-2.
 
+**Soil water as rates** (`use_water_as_rates` in the soil moisture
+parameters, off by default; `soil_water_apply`, `core/soil_moisture.odin`).
+Snow, frost, infiltration and percolation run as before; then the layers'
+evaporation, the crop's transpiration (or an ET module's) and the capillary
+rise are computed from that one state, and the owner limits and applies them:
+transpiration is a committed claim, the evaporation gets what is left above
+the minimum moisture (0.01) - no water is added any more to keep it. With the
+suites' deep groundwater the results are identical to off; with a shallow
+one (Hohenfinow2, groundwater 1.2-1.6 m) transpiration -1 %, yield -1.5 % over
+7 years. All of that is the capillary rise: it now decides from the state
+before the day's losses, where the soil is wetter, and so fills less often
+(computed after the losses, as off, it is identical again); the limiting
+didn't act in either. To decide:
+
+- **The capillary rise**: from the same state as the losses (the switch now)
+  or after them (as off)?
+- **The evaporation reducer `e_reducer_3`** compares a layer with the moisture
+  the layer above is left with after its demand - kept in both modes.
+  Comparing with the layer above's start-of-day moisture would be the "pure"
+  rate version: about -1.5 % actual ET, yields ±0.3 % on average in the
+  suites.
+- **The minimum moisture** (0.01 m3 m-3) as the limit, or the PWP?
+
 ## 4. For the scientists: possible model bugs, unit guesses
 
 **Possible bugs found in the unit scan** (`docs/unit-proposals-structs.md`),
@@ -169,6 +192,13 @@ Confirming one means correcting `unit` if needed and deleting `unit_guess`
 the field's own unit.
 
 ## 5. Ours: before MONICA 4.0.0
+
+- **The water balance check doesn't book the groundwater.** With a shallow
+  groundwater table (`MaxGroundwaterDepth`/`MinGroundwaterDepth` in
+  general/environment.json, e.g. 1.2/1.6 m) `MONICA_BALANCE_CHECKS` fails on the
+  first day: the layers below the table are set to saturation and the
+  groundwater replenishment adds water, neither is an inflow of the balance
+  (`mass_balance.odin`). The suites have deep groundwater, so it never showed.
 
 - **Saving/loading the model state is not implemented.** `serialized_state`
   (`load.at_start`, `load.from_json`, `load.path`, `save.at_end`, ...) is parsed
