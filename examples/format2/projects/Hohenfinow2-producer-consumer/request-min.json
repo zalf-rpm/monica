@@ -78,11 +78,11 @@
   "output": {
     "rows_as_objects": true,
     "events": [
-      {"event": "crop", "columns": ["CM-count", "Crop", ["Yield", "LAST"], ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"]]},
-      {"event": "yearly", "columns": ["Year", ["N", [1, 3, "AVG"], "SUM"], ["RunOff", "SUM"], ["NLeach", "SUM"], ["Recharge", "SUM"]]},
+      {"event": "crop", "columns": ["management.cultivation_method", "crop.name", ["crop.yield", "LAST"], ["date|sowing", "FIRST"], ["date|harvest", "LAST"]]},
+      {"event": "yearly", "columns": ["date.year", ["soil.mineral_n", [1, 3, "AVG"], "SUM"], ["water.runoff", "SUM"], ["nitrogen.leaching", "SUM"], ["water.recharge", "SUM"]]},
       {"event": "daily", "columns": [
-        "Date", "Crop", "Stage", "Kc", "Irrig", "ETa/ETc", "AbBiom", ["OrgBiom", "Leaf"], ["OrgBiom", "Fruit"],
-        "Yield", "LAI", "Precip", ["Mois", [1, 3]], ["Mois", [1, 3, "AVG"]], ["SOC", [1, 3]], "Tavg", "Globrad"
+        "date", "crop.name", "crop.stage", "water.kc", "water.irrigation", "water.et_ratio", "crop.aboveground_biomass", ["crop.organ_biomass", "Leaf"], ["crop.organ_biomass", "Fruit"],
+        "crop.yield", "crop.lai", "weather.precipitation", ["soil.moisture", [1, 3]], ["soil.moisture", [1, 3, "AVG"]], ["soil.soc", [1, 3]], "weather.tavg", "weather.radiation"
       ]}
     ]
   }

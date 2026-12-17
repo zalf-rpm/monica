@@ -30,7 +30,7 @@
   "rotation": [
     {"worksteps": [{"date": "1991-03-01", "type": "Sowing", "crop": "WW"}, {"date": "1991-08-01", "type": "Harvest"}]}
   ],
-  "output": {"rows_as_objects": true, "events": [{"event": "crop", "columns": [["Yield", "LAST"]]}]}
+  "output": {"rows_as_objects": true, "events": [{"event": "crop", "columns": [["crop.yield", "LAST"]]}]}
 }
 // A hash the server doesn't have (any more): the reply has an error and lists them,
 //   {"type": "Output", "customId": ..., "errors": ["..."], "unknown_hashes": ["5ae2..."], ...}

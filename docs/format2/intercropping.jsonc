@@ -51,8 +51,8 @@
   "output": {
     "file": "./wheat.csv",
     "events": [
-      {"event": "daily", "columns": ["Date", "Crop", "Stage", "AbBiom", "LAI", ["Mois", [1, 3]]]},
-      {"event": "crop", "file": "./wheat-yields.csv", "columns": ["Crop", ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+      {"event": "daily", "columns": ["date", "crop.name", "crop.stage", "crop.aboveground_biomass", "crop.lai", ["soil.moisture", [1, 3]]]},
+      {"event": "crop", "file": "./wheat-yields.csv", "columns": ["crop.name", ["date|harvest", "LAST"], ["crop.yield", "LAST"]]}
     ]
   },
 
@@ -72,8 +72,8 @@
       "output": {
         "file": "./soybean.csv",
         "events": [
-          {"event": "daily", "columns": ["Date", "Crop", "Stage", "AbBiom", "LAI", ["Mois", [1, 3]]]},
-          {"event": "crop", "file": "./soybean-yields.csv", "columns": ["Crop", ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+          {"event": "daily", "columns": ["date", "crop.name", "crop.stage", "crop.aboveground_biomass", "crop.lai", ["soil.moisture", [1, 3]]]},
+          {"event": "crop", "file": "./soybean-yields.csv", "columns": ["crop.name", ["date|harvest", "LAST"], ["crop.yield", "LAST"]]}
         ]
       }
     }

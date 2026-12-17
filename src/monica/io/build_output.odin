@@ -361,13 +361,20 @@ tl_definitions_in_progress: [32]string
 @(thread_local, private)
 tl_definitions_depth: int
 
-set_output_definitions :: proc(definitions: jx.Value) {
+// MONICA 3's names (outputs.jsonc) off: a format 2 document that doesn't
+// include "monica:monica3". On by default (format 1, the tests, ...).
+@(thread_local, private)
+tl_without_monica3_names: bool
+
+set_output_definitions :: proc(definitions: jx.Value, monica3_names := true) {
 	tl_output_definitions = jx.is_object(definitions) ? definitions : nil
 	tl_definitions_depth = 0
+	tl_without_monica3_names = !monica3_names
 }
 
 // A name's definition: the document's (if it isn't being resolved already),
-// else the built-in one (not "computed"). from_document: whose.
+// else the built-in one: MONICA 3's (if they're on), the readable ones.
+// from_document: whose.
 @(private)
 output_definition :: proc(name: string) -> (def: jx.Value, from_document, found: bool) {
 	if d := jx.get(tl_output_definitions, name); jx.is_object(d) {
@@ -379,7 +386,7 @@ output_definition :: proc(name: string) -> (def: jx.Value, from_document, found:
 			return d, true, true
 		}
 	}
-	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) {
+	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) && !tl_without_monica3_names {
 		return d, false, true
 	}
 	if d := jx.get(builtin_named_output_definitions(), name); jx.is_object(d) {
@@ -470,6 +477,17 @@ resolve_oid_name :: proc(
 		return oid, true
 	}
 
+	// MONICA 3's name in a document that doesn't include them
+	if tl_without_monica3_names && jx.is_object(jx.get(builtin_output_definitions(), n0)) {
+		include :: `"library": {"outputs": {"include": "monica:monica3"}}`
+		if readable := readable_name_of(n0); readable != "" {
+			log.warnf("ignoring output %q - a MONICA 3 name: use %q, or include MONICA 3's names: %s", n0, readable, include)
+		} else {
+			log.warnf("ignoring output %q - a MONICA 3 name: include MONICA 3's names: %s", n0, include)
+		}
+		return oid, false
+	}
+
 	// a definition that (through others) comes back to its own name
 	for n, i in tl_definitions_in_progress[:tl_definitions_depth] {
 		if n == n0 {
@@ -483,6 +501,35 @@ resolve_oid_name :: proc(
 	// column and no message.
 	warn_bad_path(n0, err)
 	return oid, false
+}
+
+// The readable name of MONICA 3's `name` ("" if none): outputs-named.jsonc's
+// descriptions end with "(MONICA 3: X)", a stress's with "(1 - X)".
+readable_name_of :: proc(name: string) -> string {
+	for m in jx.object_items(builtin_named_output_definitions()) {
+		desc := jx.string_value_of(jx.get(m.value, "description"))
+		for marker in ([]string{"(MONICA 3: ", "(1 - "}) {
+			rest := desc
+			for {
+				i := strings.index(rest, marker)
+				if i < 0 {
+					break
+				}
+				rest = rest[i + len(marker):]
+				end := strings.index_byte(rest, ')')
+				if end < 0 {
+					break
+				}
+				names := rest[:end]
+				for part in strings.split_iterator(&names, ", ") {
+					if strings.trim_space(part) == name {
+						return m.key
+					}
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // C++: the `getAggregationOp` lambda inside parseOutputIds. Lifted to file

@@ -248,10 +248,11 @@ env_merge_resolved :: proc(
 	env.events = output_events_as_list(output, a)
 	// library.outputs: the run's own output names - for the SetValue
 	// worksteps read below, and the run's columns (run_monica)
-	definitions := jx.get_path(doc, "library", "outputs")
-	mio.set_output_definitions(definitions)
+	definitions, monica3 := resolved_library_outputs(jx.get_path(doc, "library", "outputs"))
+	mio.set_output_definitions(definitions, monica3)
 	env.outputs = jx.Value(jx.obj(a,
 		{"definitions", definitions},
+		{"monica3-names?", jx.b(monica3)},
 		{"obj-outputs?", jx.b(jx.bool_value_of(jx.get(output, "rows_as_objects")))},
 	))
 

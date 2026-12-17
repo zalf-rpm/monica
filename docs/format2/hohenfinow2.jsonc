@@ -123,6 +123,9 @@
   // the things referred to by id (worksteps, n_min_fertilizer). Only
   // what's referred to is read when MONICA runs on its own.
   "library": {
+    // the output events below use MONICA 3's output names (Mois, LAI, ...);
+    // the readable ones (soil.moisture, crop.lai, ...) need no include
+    "outputs": {"include": "monica:monica3"},
     "crops": {
       "CGL": {
         "is_winter_crop": false,

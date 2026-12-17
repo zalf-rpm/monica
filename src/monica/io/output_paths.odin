@@ -129,9 +129,13 @@ builtin_named_output_definitions :: proc() -> jx.Value {
 }
 
 // Name sets built in but not on by default: a document takes one with
-// "library": {"outputs": {"include": "monica:<name>"}}.
+// "library": {"outputs": {"include": "monica:<name>"}}. "monica3" is
+// MONICA 3's names (outputs.jsonc): not definitions copied into the document
+// but the switch that makes output_definition look them up
+// (set_output_definitions); MONICA 3's files converted take it.
 BUILTIN_OUTPUT_SET_PREFIX :: "monica:"
-BUILTIN_OUTPUT_SET_NAMES :: "monica:icasa"
+BUILTIN_OUTPUT_SET_NAMES :: "monica:monica3, monica:icasa"
+BUILTIN_MONICA3_SET :: "monica3"
 BUILTIN_ICASA_OUTPUTS_JSONC :: #load("outputs-icasa.jsonc", string)
 
 // The set's definitions (name -> definition), parsed on each call (a

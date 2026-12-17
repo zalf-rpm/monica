@@ -917,7 +917,11 @@ run_monica :: proc(
 
 	return_obj_outputs := env_return_obj_outputs(env)
 	// the document's output names (library.outputs) for the columns
-	mio.set_output_definitions(jx.get(env.outputs, "definitions"))
+	// and whether MONICA 3's names are on (an env without the key: they are)
+	mio.set_output_definitions(
+		jx.get(env.outputs, "definitions"),
+		jx.bool_value_key_d(env.outputs, "monica3-names?", true),
+	)
 	store := setup_storage(
 		env.events,
 		clim.data_accessor_start_date(&env.climate_data),

@@ -52,7 +52,7 @@ directory:
 
 - **snake_case everywhere** (`latitude`, `use_secondary_yields`, `is_winter_crop`,
   `organic_carbon`), the structure's keys as well. Values stay as they are: workstep types
-  (`"Sowing"`), output ids (`"Yield"`), units, climate elements (`globrad`).
+  (`"Sowing"`), output names (`"crop.yield"`, MONICA 3's `"Yield"`), units, climate elements (`globrad`).
 - `fertilizer`, not `fertiliser`; `-ization`, not `-isation`. Switches are booleans named
   `use_...` (`docs/CONVENTIONS.md`).
 - **Old names are aliases**: `Latitude`, `csv-separator`, `fertiliser`, ... are read, each
@@ -213,8 +213,11 @@ rows - the converter writes the old values out. `file` is relative to the docume
 3's `path-to-output` was relative to the current directory - the same where MONICA is run in
 the sim.json's directory).
 
-Output names (`"Yield"`, ...) are definitions, built in (`src/monica/io/outputs.jsonc`) or
-added in `library.outputs`: `docs/how-to-use.md`, "Output names".
+Output names (`"crop.yield"`, ...) are definitions, built in (the readable names,
+`src/monica/io/outputs-named.jsonc`), included (MONICA 3's names: `{"include":
+"monica:monica3"}`, which the converter writes; the ICASA codes: `{"include":
+"monica:icasa"}`; files of one's own) or added in `library.outputs`:
+`docs/how-to-use.md`, "Output names".
 
 ## Checking values, the JSON Schema and the reference (step 4)
 

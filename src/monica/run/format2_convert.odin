@@ -236,6 +236,9 @@ old_to_format2 :: proc(
 	if len(c.org_ferts) > 0 {
 		jx.obj_put(&library, "organic_fertilizers", jx.Value(c.org_ferts))
 	}
+	// the output events and SetValue worksteps name MONICA 3's outputs: on
+	// in a format 2 document only when it includes them
+	jx.obj_put(&library, "outputs", monica3_include(a))
 	if len(library) > 0 {
 		jx.obj_put(&out, "library", jx.Value(library))
 	}

@@ -69,8 +69,8 @@
     "file": "./climate-scenario-out.csv",
     "events": [
       {"event": "crop", "columns": [
-        "Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"],
-        ["AbBiom", "LAST"], ["Tavg", "AVG"], ["Precip", "SUM"], ["AtmCO2", "LAST"]
+        "crop.name", ["date|sowing", "FIRST"], ["date|harvest", "LAST"], ["crop.yield", "LAST"],
+        ["crop.aboveground_biomass", "LAST"], ["weather.tavg", "AVG"], ["weather.precipitation", "SUM"], ["weather.co2", "LAST"]
       ]}
     ]
   }

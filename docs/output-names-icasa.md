@@ -34,6 +34,26 @@ are the same definition (`crop.aboveground_biomass`); put `CWAA` into the
 `anthesis` event and `CWAM` into the `maturity` one. The season codes carry
 their aggregation (`"agg": "MAX"`, `"SUM"`) and belong into a from/to event.
 
+**Which event a code belongs in.** MONICA doesn't check it: `CWAA` in a
+`daily` event is simply the daily tops weight, and in a from/to event
+without `"LAST"` it is averaged over the period. So:
+
+| Codes | Event | Example |
+|---|---|---|
+| `...D` (`LAID`, `CWAD`, `ETAD`, `SWLD`, ...), `ETO`, `ETP`, `RND`, `TSAV`, ... | `daily` (or a date, `["at", ...]`) | `{"event": "daily", "columns": ["LAID", "CWAD"]}` |
+| `PDATE` | `Sowing` | `{"event": "Sowing", "columns": ["PDATE"]}` |
+| `PLDAE` | `emergence` | |
+| `ADAT`, `CWAA`, `CNAA` | `anthesis` | `{"event": "anthesis", "columns": ["ADAT", "CWAA", "CNAA"]}` |
+| `MDAT`, `CWAM`, `GWAM`, `CNAM`, `GNAM` | `maturity` | `{"event": "maturity", "columns": ["MDAT", "CWAM", "GWAM"]}` |
+| `HWAM` | `Harvest` (or `maturity`) | |
+| `LAIX`, `RDPM` (MAX), `...CM` (SUM) | a period: `{"from": "Sowing", "to": "maturity"}` (or `crop`) | `{"event": {"from": "Sowing", "to": "maturity"}, "columns": ["LAIX", "ETCM"]}` |
+
+The season codes carry their aggregation; in an event without a period
+(`daily`, `maturity`) they are the day's value. The `A`/`M` codes could have
+been bound to their event (an output name that is a whole event), but a
+user wants them in an event of their own, next to other columns; so the
+event stays the document's choice.
+
 ## The codes
 
 The MONICA column is the readable name ([plan-output-names.md](plan-output-names.md));

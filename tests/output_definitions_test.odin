@@ -264,3 +264,45 @@ test_organs_by_name :: proc(t: ^testing.T) {
 	// not an organ's name
 	testing.expect(t, len(oids_of(t, `{}`, `["current_crop_module.organ_biomass.stem"]`)) == 0)
 }
+
+// MONICA 3's names (outputs.jsonc) in format 2: only with
+// {"include": "monica:monica3"}, kept as that include in the resolved
+// document (which resolves again the same); MONICA 3's files converted take it.
+@(test)
+test_monica3_names_opt_in :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	lock_output_tables()
+	defer unlock_output_tables()
+
+	doc := json_of(t, `{"format": "monica/2", "library": {"outputs": [
+		{"include": "monica:monica3"}, {"Yield_t": {"path": "Yield", "calc": ["/", 1000]}}]}}`)
+	env, errs := run.format2_resolve(doc, "tests/")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	defs, monica3 := run.resolved_library_outputs(jx.get_path(env, "library", "outputs"))
+	testing.expect(t, monica3 && jx.is_object(jx.get(defs, "Yield_t")))
+	again, errs2 := run.format2_resolve(env, "tests/")
+	testing.expectf(t, tl.success(errs2), "%v", errs2.errors)
+	defs2, monica3_2 := run.resolved_library_outputs(jx.get_path(again, "library", "outputs"))
+	testing.expect(t, monica3_2 && jx.is_object(jx.get(defs2, "Yield_t")))
+
+	// without it: an object, the switch off
+	plain := json_of(t, `{"format": "monica/2", "library": {"outputs": {"include": "monica:icasa"}}}`)
+	env3, errs3 := run.format2_resolve(plain, "tests/")
+	testing.expectf(t, tl.success(errs3), "%v", errs3.errors)
+	defs3, monica3_3 := run.resolved_library_outputs(jx.get_path(env3, "library", "outputs"))
+	testing.expect(t, !monica3_3 && jx.is_object(jx.get(defs3, "LAID")))
+
+	columns := json_of(t, `["Mois", "soil.moisture", "LAI"]`)
+	mio.set_output_definitions(nil, false)
+	off := mio.parse_output_ids(jx.array_items(columns), allocator = context.temp_allocator)
+	mio.set_output_definitions(nil)
+	on := mio.parse_output_ids(jx.array_items(columns), allocator = context.temp_allocator)
+	testing.expectf(t, len(off) == 1 && len(on) == 3, "%d %d", len(off), len(on))
+	testing.expect(t, mio.readable_name_of("Mois") == "soil.moisture")
+	testing.expect(t, mio.readable_name_of("TraDef") == "crop.water_stress")
+
+	// a converted MONICA 3 file
+	f2, _ := run.old_to_format2(json_of(t, `{}`), json_of(t, `{}`), json_of(t, `{}`))
+	inc := jx.get_path(f2, "library", "outputs", "include")
+	testing.expectf(t, jx.string_value_of(inc) == "monica:monica3", "%s", jx.dump(f2, context.temp_allocator))
+}

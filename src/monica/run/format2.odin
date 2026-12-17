@@ -132,8 +132,13 @@ format2_resolve :: proc(
 	f.lib_min = section(&f, library, "mineral_fertilizers", "library.")
 	f.lib_org = section(&f, library, "organic_fertilizers", "library.")
 	// the output definitions: kept (as one object), the run reads them
-	if outs := library_outputs(&f, library); outs != nil {
-		jx.obj_put(&out, "library", jx.obj(a, {"outputs", outs}))
+	// (MONICA 3's names stay an include: [{"include": "monica:monica3"}, defs])
+	if outs, monica3 := library_outputs(&f, library); outs != nil || monica3 {
+		v := outs != nil ? outs : jx.Value(make(jx.Object, 0, a))
+		if monica3 {
+			v = jx.arr(a, monica3_include(a), v)
+		}
+		jx.obj_put(&out, "library", jx.obj(a, {"outputs", v}))
 	}
 
 	// run
@@ -316,15 +321,16 @@ rotations_into :: proc(f: ^F2, out: ^jx.Object, from: jx.Value, prefix: string) 
 // "path", "calc", "unit", "round", ...). An object, a file
 // ({"include": "my-outputs.jsonc"}, relative to the document), a set built
 // into MONICA ({"include": "monica:icasa"}) or a list of them; a later
-// definition of a name replaces an earlier one. nil: none.
+// definition of a name replaces an earlier one. nil: none. monica3: MONICA 3's
+// names are on ({"include": "monica:monica3"}: not copied, a switch).
 @(private = "file")
-library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
+library_outputs :: proc(f: ^F2, library: jx.Value) -> (defs_: jx.Value, monica3: bool) {
 	v := jx.get(library, "outputs")
 	if inc, is_inc := include_only(v); !is_inc || !strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
 		v = section(f, library, "outputs", "library.") // a file
 	}
 	if jx.is_null(v) {
-		return nil
+		return nil, false
 	}
 	parts := []jx.Value{v}
 	if jx.is_array(v) {
@@ -334,7 +340,10 @@ library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
 	for part, i in parts {
 		where_ := jx.is_array(v) ? fmt.aprintf("library.outputs[%d]", i, allocator = f.a) : "library.outputs"
 		d := part
-		if inc, is_inc := include_only(part); is_inc && strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
+		if inc, is_inc := include_only(part); is_inc && inc == MONICA3_OUTPUTS {
+			monica3 = true
+			continue
+		} else if is_inc && strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
 			set, found := mio.builtin_output_set(inc[len(mio.BUILTIN_OUTPUT_SET_PREFIX):])
 			if !found {
 				tl.append_errorf(f.errs, "format 2: %s: no built-in output names '%s' (known: %s)", where_, inc, mio.BUILTIN_OUTPUT_SET_NAMES)
@@ -366,7 +375,29 @@ library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
 			jx.obj_set(&defs, m.key, m.value, f.a)
 		}
 	}
-	return jx.Value(defs)
+	return len(defs) > 0 || !monica3 ? jx.Value(defs) : nil, monica3
+}
+
+MONICA3_OUTPUTS :: mio.BUILTIN_OUTPUT_SET_PREFIX + mio.BUILTIN_MONICA3_SET
+
+monica3_include :: proc(a: Allocator) -> jx.Value {
+	return jx.obj(a, {"include", jx.s(MONICA3_OUTPUTS, a)})
+}
+
+// A resolved library.outputs (format2_resolve): the definitions (an object)
+// and whether MONICA 3's names are on ([{"include": "monica:monica3"}, defs]).
+resolved_library_outputs :: proc(v: jx.Value) -> (defs: jx.Value, monica3: bool) {
+	if !jx.is_array(v) {
+		return v, false
+	}
+	for part in jx.array_items(v) {
+		if inc, is_inc := include_only(part); is_inc && inc == MONICA3_OUTPUTS {
+			monica3 = true
+		} else if jx.is_object(part) {
+			defs = part
+		}
+	}
+	return
 }
 
 // ---------------------------------------------------------------------------

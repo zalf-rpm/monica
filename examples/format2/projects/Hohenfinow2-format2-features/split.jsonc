@@ -49,10 +49,10 @@
   "output": {
     "file": "./split-out.csv",
     "events": [
-      {"event": "yearly", "columns": ["Year", ["NLeach", "SUM"], ["Recharge", "SUM"]]},
+      {"event": "yearly", "columns": ["date.year", ["nitrogen.leaching", "SUM"], ["water.recharge", "SUM"]]},
       // in a file of its own
       {"event": "crop", "file": "./split-crops-out.csv",
-       "columns": ["Crop", ["Date|sowing", "FIRST"], ["Date|harvest", "LAST"], ["Yield", "LAST"]]}
+       "columns": ["crop.name", ["date|sowing", "FIRST"], ["date|harvest", "LAST"], ["crop.yield", "LAST"]]}
     ]
   }
 }

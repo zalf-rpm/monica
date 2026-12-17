@@ -521,28 +521,46 @@ its unit from the field ([`CONVENTIONS.md`](CONVENTIONS.md) §9a) and optionally
 
 ### Output names
 
-An output name (`"Mois"`, `"Yield"`, `"crop.lai"`) stands for such a column object. MONICA
-3's 182 names are built in, as definitions in `src/monica/io/outputs.jsonc`: a
-path plus rounding (`"Act_ET": {"path":
-"soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), a
-derived value (`"Yield": {"path": "derived.crop.primary_yield", "round": 1}`)
-or a calc (`Pot_ET`, `ETa/ETc`). No output has code of its own. A document
-defines more in `library.outputs`, name -> definition, with the keys of a
-column object (`path`, `name`, `unit`, `round`, `cast`, `layers`, `organ`,
-`agg`, `calc`, `missing`, `description`):
+An output name (`"soil.moisture"`, `"crop.yield"`, `"Mois"`) stands for such
+a column object, a definition: a path plus perhaps rounding, a unit, layers,
+a calc. There are three built-in sets, and a document's own:
+
+| Set | Names | On |
+|---|---|---|
+| `src/monica/io/outputs-named.jsonc` | the readable names, `crop.lai`, `water.et_actual`, ... | always |
+| `monica:monica3` (`src/monica/io/outputs.jsonc`) | MONICA 3's 182 names, `LAI`, `Act_ET`, `Mois`, ... | `{"include": "monica:monica3"}`; a MONICA 3 file run or converted takes it |
+| `monica:icasa` (`src/monica/io/outputs-icasa.jsonc`) | ICASA codes, `LAID`, `CWAD`, `CWAM`, ... | `{"include": "monica:icasa"}` |
+| the document's | anything | `library.outputs`: definitions, files, the sets above |
 
 ```jsonc
 "library": {
-  "outputs": {
-    "Yield_t": {"path": "Yield", "calc": ["/", 1000], "unit": "t ha-1", "round": 2},
-    "Water_0_30": {"path": "Mois", "layers": {"depth": [0, 0.3, "INT"]}, "round": 4},
-    "Mois": {"path": "Mois", "round": 2}  // the built-in Mois, rounded differently
-  }
+  "outputs": [
+    {"include": "monica:monica3"},          // Mois, Yield, ... (MONICA 3's)
+    {"include": "../common/outputs.jsonc"}, // a file of your own: name -> definition
+    {
+      "yield_t": {"path": "crop.yield", "calc": ["/", 1000], "unit": "t ha-1", "round": 2},
+      "water_0_30": {"path": "soil.moisture", "layers": {"depth": [0, 0.3, "INT"]}, "round": 4},
+      "Mois": {"path": "Mois", "round": 2}  // MONICA 3's Mois, rounded differently
+    }
+  ]
 }
 ```
 
-**Readable names.** Next to MONICA 3's names there is a second built-in
-set, `src/monica/io/outputs-named.jsonc`: `domain.quantity` names such as
+**MONICA 3's names** are definitions in `outputs.jsonc`: a path plus rounding
+(`"Act_ET": {"path": "soil_moisture.actual_evapotranspiration", "round": 1,
+"unit": "mm"}`), a derived value (`"Yield": {"path":
+"derived.crop.primary_yield", "round": 1}`) or a calc (`Pot_ET`, `ETa/ETc`).
+In a format 2 document they are names only with `{"include":
+"monica:monica3"}`; without it a MONICA 3 name is left out with a warning that
+gives its readable name (`ignoring output "Mois" - a MONICA 3 name: use
+"soil.moisture", or include MONICA 3's names: ...`). A MONICA 3 file (sim.json
++ crop.json + site.json, a server's old env) is converted to format 2 with the
+include, so it runs as before; `monica-run convert` writes it, `resolve` keeps
+it (`[{"include": "monica:monica3"}, {...the definitions}]`). Unlike the other
+sets the include is not a copy of the definitions but a switch: MONICA 3's
+names keep their own rounding rules (below).
+
+**Readable names** (`outputs-named.jsonc`): `domain.quantity` names such as
 `crop.lai`, `crop.yield`, `water.et_actual`, `water.transpiration`,
 `soil.moisture`, `soil.no3`, `nitrogen.leaching` (the domains: `date`,
 `weather`, `crop`, `water`, `soil`, `nitrogen`, `carbon`, `management`). Each
@@ -553,33 +571,38 @@ have a name for the first time (`water.drainage`,
 `soil.water_storage`, `crop.harvest_index`, ...). One difference in meaning:
 the stresses (`crop.water_stress`, `crop.n_stress`, `crop.heat_stress`, ...)
 are 0 = no stress, 1 = the process stops - 1 minus MONICA 3's factors
-(`TraDef`, `NDef`, `HeatRed`: 1 = no stress). MONICA 3's names stay as they
-are ([plan-output-names.md](plan-output-names.md)).
+(`TraDef`, `NDef`, `HeatRed`: 1 = no stress)
+([plan-output-names.md](plan-output-names.md)).
 
-**ICASA codes.** For AgMIP and AMEI exercises, `"library": {"outputs":
-{"include": "monica:icasa"}}` makes the ICASA codes output names (`LAID`,
-`CWAD`, `ETAD`, `ADAT`, `CWAM`, `ETCM`, ...): [output-names-icasa.md](output-names-icasa.md).
+**ICASA codes.** For AgMIP and AMEI exercises, `{"include": "monica:icasa"}`
+makes the ICASA codes output names (`LAID`, `CWAD`, `ETAD`, `ADAT`, `CWAM`,
+`ETCM`, ...). Some are meant for one event (`CWAA` in `anthesis`, `CWAM` in
+`maturity`) or a season (`ETCM` in a from/to event):
+[output-names-icasa.md](output-names-icasa.md).
+
+**Your own sets.** A file of definitions (name -> definition) is included the
+same way, `{"include": "my-outputs.jsonc"}`, relative to the document; a list
+combines sets, files and definitions, a later definition of a name replacing
+an earlier one.
 
 - `"path"` is a path into the model or an output's name (with its definition:
   rounding, unit, layers, calc).
-- Use them like any name: `"Yield_t"`, `["Yield_t", "MAX"]`, `["Water_0_30",
+- Use them like any name: `"yield_t"`, `["yield_t", "MAX"]`, `["water_0_30",
   "AVG"]`, in a `calc` operand, in a SetValue workstep, as a column object's
   `"path"`.
-- A name is looked up in the document's definitions, then the built-in ones,
-  then the computed ones, then as a path. A definition may use its own name
+- A name is looked up in the document's definitions (with the included
+  files and `monica:icasa`), then MONICA 3's (if included), then the
+  readable ones, then as a path. A definition may use its own name
   for the built-in one (`"Mois"` above); a definition that comes back to
   itself (`A` -> `B` -> `A`) is left out with a warning.
-- `library.outputs` may also be a file, `{"include": "my-outputs.jsonc"}`
-  (relative to the document; it holds name -> definition), or a list of
-  objects and files - so a set of readable names can be shared. A later
-  definition of a name replaces an earlier one.
 - With a `calc` the value and its operands are read unrounded and the result rounded as the
   definition says (not as its `path`'s name does), and it has no unit unless
   `"unit"` gives one. A name's own `calc` comes first, then the one of the
   column object that uses it.
 - An explicit `"round"` also rounds a value aggregated over layers or a depth
   range; MONICA 3's names don't round those (as before).
-- `resolve` writes the definitions as one object in `library.outputs`.
+- `resolve` writes the definitions as one object in `library.outputs` (with
+  MONICA 3's names: `[{"include": "monica:monica3"}, {...}]`).
 
 **Derived values** (`src/monica/io/derived.odin`, listed with units in
 [`format2/reference.md`](format2/reference.md)): what a path can't reach because MONICA computes it -

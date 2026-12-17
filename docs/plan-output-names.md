@@ -4,7 +4,8 @@
 `src/monica/io/outputs-named.jsonc` (181 names; that file is the list, the
 tables below were the proposal), the wrong units of the old names are fixed
 (here and in the C++), and the ICASA codes of AgMIP/AMEI are an optional set
-(`docs/output-names-icasa.md`). Shortcuts are still a proposal.
+(`docs/output-names-icasa.md`). MONICA 3's names are an optional set too
+since then (decision 6). Shortcuts are still a proposal.
 
 `src/monica/io/outputs.jsonc` has MONICA 3's ~190 output names (`AbBiom`, `Act_ET`, `Mois`, ...). They stay
 as they are: changing one changes results for everyone who uses it. This plan
@@ -320,9 +321,16 @@ redo the balance from a CSV.
   `description`; no `round`). Generated once from `outputs.jsonc` so each
   new name has the old one's path; each description ends with the old name
   (`(MONICA 3: Mois)`).
-- A name is looked up in the document's definitions, then MONICA 3's, then
-  the readable ones (`build_output.odin`, `output_definition`). No name is
-  in both sets (`tests/output_paths_test.odin`).
+- A name is looked up in the document's definitions, then MONICA 3's (in
+  format 2 only with `{"include": "monica:monica3"}`), then the readable ones
+  (`build_output.odin`, `output_definition`). No name is in both sets
+  (`tests/output_paths_test.odin`). MONICA 3's set is a switch
+  (`set_output_definitions(defs, monica3_names)`, from `library.outputs` via
+  `resolved_library_outputs`), not definitions copied into the document:
+  MONICA 3's names keep their rounding rules (an aggregated value isn't
+  rounded). The converter (`old_to_format2`, also for a server's old env)
+  writes the include; a MONICA 3 name without it is left out with a warning
+  that names the readable one (`readable_name_of`, from the descriptions).
 - `tests/check_output_names.py` (CI) runs Hohenfinow2 with every old name and
   with its new one (rounded as the old one) and compares every day: 175 pairs,
   2557 days, identical.
@@ -364,6 +372,34 @@ implemented:
 Good first shortcuts: `weather`, `water-balance`, `nitrogen-balance`,
 `crop-daily`, `crop-at-harvest`, `soil-profile`.
 
+**A shortcut as a whole event** (Michael's idea, 2026-12-17). A balance
+needs not only its columns but the right event: the water balance is a
+`from`/`to` sum (or daily rows), a crop summary belongs to `crop`. So a
+shortcut is better a complete entry of `output.events`, event and columns,
+named by a string in the events list:
+
+```jsonc
+"events": [
+  "monica:water-balance",                       // = {"event": "yearly", "columns": [...]}
+  {"include": "monica:water-balance", "event": "crop"},  // the same columns, another event
+  {"include": "events/my-n-check.jsonc"},       // an event of one's own, from a file
+  {"event": "daily", "columns": ["date", "crop.lai"]}
+]
+```
+
+- The string form is short for `{"include": "monica:..."}`; next to the
+  include, `event`, `file` (and nothing else) override the shortcut's own, as
+  `override` does for a parameter set. The ICASA codes don't get this: a
+  user mixes `CWAA` with other columns in an event of their own.
+- The same `{"include": ...}` takes a file, so a user's own shortcuts are
+  files like the shared output names (`library.outputs`), relative to the
+  document.
+- The `monica:` prefix keeps built-in names apart from files, as in
+  `library.outputs`.
+- `resolve` writes the event out as it ran (the columns, not the shortcut's
+  name), the CSV section is named after the shortcut
+  (`file_per_event`: `sim-out_water-balance.csv`).
+
 ## Decisions
 
 1. Dots: `crop.lai`.
@@ -391,3 +427,11 @@ Good first shortcuts: `weather`, `water-balance`, `nitrogen-balance`,
 Also found on the way: `CapillaryRise` is per layer (the capillary rise into
 each layer), so `water.capillary_rise` is too; `water.drainage` equals the
 last layer's `PercolationRate`.
+
+6. **MONICA 3's names are not on by default in format 2** (2026-12-17): a
+   document takes them with `"library": {"outputs": {"include":
+   "monica:monica3"}}`, like the ICASA codes. A MONICA 3 file (and a
+   server's old env) is converted with that include, so it runs unchanged;
+   `monica-run convert` writes it. The readable names are always on. A user's
+   own set is a file included the same way (`{"include":
+   "my-outputs.jsonc"}`, already possible before).
