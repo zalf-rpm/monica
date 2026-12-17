@@ -733,7 +733,9 @@ outputs: the day complete, as a run continuing it starts. `{date}` in the
 path is replaced by the day; with several days (or a pattern, an event, or
 `at_end` too) the path must have it, else the states would overwrite each
 other (an error). Saving changes nothing in the run. A state is about
-100-250 KB: daily snapshots over 30 years are some GB. MONICA 3's
+100-250 KB; a path ending in `.gz` writes it as gzip, about 7 times smaller
+(25-40 KB; any gzip reads it, e.g. `zcat`), and loading recognises gzip by
+itself. Daily snapshots over 30 years: some GB, gzipped a few hundred MB. MONICA 3's
 `SaveMonicaState` workstep is read too (format 2: `"type": "SaveState"`,
 `path`, `no_of_previous_days_serialized_climate_data`): it saves at the end
 of the day it is applied on - also when MONICA 3 would have saved earlier

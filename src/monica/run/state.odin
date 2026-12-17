@@ -21,6 +21,8 @@
 // Saved at the run's end (save.at_end), at the end of the days save.at names
 // (dates, patterns, events; "{date}" in the path) and of the days a SaveState
 // workstep (MONICA 3's SaveMonicaState) is applied on: save_states_of_the_day.
+// A path ending in ".gz" is written as gzip (support/deflate); a gzip file is
+// recognised on loading by its first bytes.
 // load.model_only takes only the model, as the C++: the run starts at its
 // env's first climate day and its crop rotation anew (a spin-up for other
 // scenarios).
@@ -39,6 +41,7 @@ import "base:runtime"
 import clim "../../support/climate"
 import d "../../support/date"
 import jx "../../support/jsonx"
+import "../../support/deflate"
 import "../../support/serde"
 import etm "../modules/evapotranspiration"
 import pl "../modules/plugin"
@@ -48,6 +51,8 @@ import core "../core"
 import mio "../io"
 import p "../params"
 import version "../version"
+import "core:bytes"
+import "core:compress/gzip"
 import "core:fmt"
 import vmem "core:mem/virtual"
 import "core:os"
@@ -155,7 +160,12 @@ state_save :: proc(
 	if dir, _ := tl.split_path_to_file(file, context.temp_allocator); dir != "" {
 		tl.ensure_dir_exists(dir, context.temp_allocator)
 	}
-	if werr := os.write_entire_file(file, transmute([]byte)text); werr != nil {
+	// a path ending in ".gz": gzip (support/deflate)
+	content := transmute([]byte)text
+	if strings.has_suffix(file, ".gz") {
+		content = deflate.gzip_compress(content, context.temp_allocator)
+	}
+	if werr := os.write_entire_file(file, content); werr != nil {
 		append(errors, fmt.aprintf("Error: couldn't write the state to %q: %v", file, werr, allocator = allocator))
 	}
 }
@@ -173,6 +183,15 @@ state_load :: proc(
 	if rerr != nil {
 		append(errors, fmt.aprintf("Error: couldn't read the state %q: %v", file, rerr, allocator = allocator))
 		return false
+	}
+	// gzip, whatever the name (its first two bytes)
+	if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {
+		buf: bytes.Buffer
+		if gerr := gzip.load(data, &buf, len(data), -1, context.temp_allocator); gerr != nil {
+			append(errors, fmt.aprintf("Error: couldn't unpack the state %q (gzip): %v", file, gerr, allocator = allocator))
+			return false
+		}
+		data = bytes.buffer_to_bytes(&buf)
 	}
 	if e, failed := state_from_json(model, string(data), allocator, run).?; failed {
 		append(errors, fmt.aprintf("Error: loading the state %q: %s", file, e, allocator = allocator))

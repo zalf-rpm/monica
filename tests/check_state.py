@@ -24,12 +24,13 @@ day after the state's), a crop rotation the state doesn't fit (an error) and
 the same with load.model_only (only the model: the rotation starts anew). And
 a format 2 document with two rotations of their own periods, saved around
 the boundary between them. And snapshots: one run saving on dates, every year's end, every
-harvest (save.at) and with the SaveMonicaState workstep, unchanged by it, and
-runs continued from the snapshots.
+harvest (save.at, gzip: ".json.gz") and with the SaveMonicaState workstep,
+unchanged by it, and runs continued from the snapshots.
 Needs MONICA_PARAMETERS. Exits with 1 on a difference.
 """
 import argparse
 import csv
+import gzip
 import json
 import subprocess
 import sys
@@ -183,7 +184,7 @@ SNAPSHOT_AT = ["1993-03-20", "1995-06-15", "xxxx-12-31", "Harvest"]
 
 def check_snapshots(monica: str, work: Path, sim_name: str, full: dict) -> bool:
     ok = True
-    snap = run(monica, work, sim_name, "snapshots", save_at=SNAPSHOT_AT, save_path=str(work / "snap-{date}.json"),
+    snap = run(monica, work, sim_name, "snapshots", save_at=SNAPSHOT_AT, save_path=str(work / "snap-{date}.json.gz"),
                ws_save=True)
     if snap is None:
         return False
@@ -191,15 +192,25 @@ def check_snapshots(monica: str, work: Path, sim_name: str, full: dict) -> bool:
         print("  FAIL  saving snapshots changes the run")
         ok = False
     harvests = [r[0] for r in body(full["crop"]) if r[0] < "1997-12-31"]
-    expected = {f"snap-{d}.json" for d in ["1993-03-20", "1995-06-15"] + harvests} | \
-               {f"snap-{y}-12-31.json" for y in range(1991, 1998)} | \
+    expected = {f"snap-{d}.json.gz" for d in ["1993-03-20", "1995-06-15"] + harvests} | \
+               {f"snap-{y}-12-31.json.gz" for y in range(1991, 1998)} | \
                {f"ws-{y}-04-15.json" for y in range(1992, 1998)}
-    have = {p.name for p in work.glob("snap-*.json")} | {p.name for p in work.glob("ws-*.json")}
+    have = {p.name for p in work.glob("snap-*.json.gz")} | {p.name for p in work.glob("ws-*.json")}
     if expected - have:
         print(f"  FAIL  snapshots missing: {sorted(expected - have)[:5]}")
         ok = False
-    for file in ["snap-1995-06-15.json", f"snap-{harvests[1]}.json", "snap-1993-12-31.json", "ws-1994-04-15.json"]:
-        day = file.split("-", 1)[1].removesuffix(".json")
+    # ".gz": gzip (src/support/deflate) that any gzip reads, and much smaller
+    packed = (work / "snap-1995-06-15.json.gz").read_bytes()
+    try:
+        state = json.loads(gzip.decompress(packed))
+        assert state["format"] == "monica-state/1" and state["date"] == "1995-06-15"
+        print(f"  ok    snap-1995-06-15.json.gz: {len(packed) // 1000} KB, as JSON "
+              f"{len(gzip.decompress(packed)) // 1000} KB (Python's gzip reads it)")
+    except Exception as e:
+        print(f"  FAIL  snap-1995-06-15.json.gz: not a gzip state: {e}")
+        ok = False
+    for file in ["snap-1995-06-15.json.gz", f"snap-{harvests[1]}.json.gz", "snap-1993-12-31.json.gz", "ws-1994-04-15.json"]:
+        day = file.split("-", 1)[1].removesuffix(".gz").removesuffix(".json")
         cont = run(monica, work, sim_name, "from-snapshot", load=True, load_path=str(work / file), ws_save=True)
         if cont is None or any(body(cont[ev]) != body(full[ev], next_day(day)) for ev in full) \
                 or body(cont["daily"])[0][0] != next_day(day):

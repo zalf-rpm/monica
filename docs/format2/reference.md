@@ -774,7 +774,7 @@ With the keys of every [Workstep](#workstep).
 | name | value | unit | old names |
 |---|---|---|---|
 | `no_of_previous_days_serialized_climate_data` | whole number | d | `noOfPreviousDaysSerializedClimateData` |
-| `path` | text: the file; `{date}` is replaced by the day |  |  |
+| `path` | text: the file; `{date}` is replaced by the day; ending in `.gz`: gzip |  |  |
 | `to_json` | true/false |  | `toJson` |
 
 ## Csv Options

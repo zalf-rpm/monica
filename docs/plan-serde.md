@@ -66,6 +66,14 @@ C++ workstep, which saved when applied, in the middle of the day. Gate: one run 
 dates, every year's end, every harvest and from the workstep gives the same rows as without, and
 runs continued from four of them give the straight run's rows.
 
+**gzip (2026-12-17).** A path ending in `.gz` writes the state as gzip, about 7 times smaller
+(sim-min 170 -> 24 KB, with the AMEI modules 261 -> 37 KB, as `gzip -6`), with a deflate
+compressor of our own (`src/support/deflate`: LZ77 with hash chains and lazy matching, dynamic
+Huffman blocks, stored blocks when shorter): `core:compress` only reads gzip, and `vendor:zlib`
+would make the release binaries need a zlib. Loading recognises gzip by its first bytes and reads
+it with `core:compress/gzip`. About 5 ms a state. Tests: `tests/deflate_test.odin` (round trips),
+`tests/check_state.py` (Python's gzip reads it; runs continue from `.json.gz` snapshots).
+
 **Cap'n Proto, the C++'s format - not done, and not recommended now:**
 
 - A C++ state file can't continue a MONICA 4 run without a name table for ~600 fields (§1.4) and
