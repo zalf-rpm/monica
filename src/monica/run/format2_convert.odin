@@ -913,7 +913,7 @@ convert_parameter_set :: proc(
 
 // The kind of a monica-parameters file by its path (relative to the
 // directory, '/'-separated); .None: not a parameter set (soil/'s tables,
-// projects/, ...).
+// projects/ - it mixes the kinds, parameter_set_kind tells by the content).
 parameter_file_kind :: proc(rel: string) -> nm.Names_Kind {
 	parts := strings.split(rel, "/", context.temp_allocator)
 	if len(parts) < 2 || !strings.has_suffix(rel, ".json") {
@@ -946,6 +946,33 @@ parameter_file_kind :: proc(rel: string) -> nm.Names_Kind {
 		case "soil-transport.json":
 			return .Soil_Transport
 		}
+	}
+	return .None
+}
+
+// The kind of a parameter set by its content: a species or cultivar names
+// itself, MONICA 3's general sets carry their "type" (projects/fnr-eva/,
+// ...); .None: none of these.
+parameter_set_kind :: proc(v: jx.Value) -> nm.Names_Kind {
+	if !jx.is_null(jx.get(v, "SpeciesName")) {
+		return .Species
+	}
+	if !jx.is_null(jx.get(v, "CultivarName")) {
+		return .Cultivar
+	}
+	switch jx.string_value(v, "type") {
+	case "UserCropParameters":
+		return .Crop_Module
+	case "UserEnvironmentParameters":
+		return .Environment
+	case "UserSoilMoistureParameters":
+		return .Soil_Moisture
+	case "UserSoilOrganicParameters":
+		return .Soil_Organic
+	case "UserSoilTemperatureParameters":
+		return .Soil_Temperature
+	case "UserSoilTransportParameters":
+		return .Soil_Transport
 	}
 	return .None
 }

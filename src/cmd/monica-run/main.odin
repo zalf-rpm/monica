@@ -600,8 +600,9 @@ rebase_converted_paths :: proc(doc: jx.Value, path_of_sim_json, out_path: string
 // --convert-parameters: every parameter set file of a monica-parameters
 // directory (run.parameter_file_kind: crops/, crop-residues/,
 // mineral-fertilizers/, organic-fertilizers/, general/) rewritten in format
-// 2's names, in place - same paths, strict JSON; the soil tables and
-// projects/ are left as they are. A warning per value whose meaning needed a
+// 2's names, in place - same paths, strict JSON; projects/' sets too, their
+// kind by their content (run.parameter_set_kind); the soil tables are left
+// as they are. A warning per value whose meaning needed a
 // guess, a file that can't be converted is left alone (an error, at the end).
 @(private)
 convert_parameters :: proc(dir: string) -> bool {
@@ -627,7 +628,8 @@ convert_parameters :: proc(dir: string) -> bool {
 				continue
 			}
 			kind := run.parameter_file_kind(r)
-			if kind == .None {
+			in_projects := strings.has_prefix(r, "projects/") && strings.has_suffix(r, ".json")
+			if kind == .None && !in_projects {
 				continue
 			}
 			full := strings.concatenate({w.root, "/", r}, context.temp_allocator)
@@ -638,11 +640,15 @@ convert_parameters :: proc(dir: string) -> bool {
 				continue
 			}
 			// a species or cultivar file says so, wherever it is
-			// (crop-residues/maizeP3.json is a species)
-			if !jx.is_null(jx.get(jr.result, "SpeciesName")) {
-				kind = .Species
-			} else if !jx.is_null(jx.get(jr.result, "CultivarName")) {
-				kind = .Cultivar
+			// (crop-residues/maizeP3.json is a species), projects/' files
+			// only say so
+			if k := run.parameter_set_kind(jr.result); k == .Species || k == .Cultivar || in_projects {
+				kind = k
+			}
+			if kind == .None {
+				fmt.eprintfln("Error: '%s' is no parameter set MONICA knows", r)
+				append(&w.failed, strings.clone(r))
+				continue
 			}
 			set, errs := run.convert_parameter_set(jr.result, kind, r, context.temp_allocator)
 			tl.print_possible_errors(errs, true)
