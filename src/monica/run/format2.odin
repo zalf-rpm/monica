@@ -1281,6 +1281,7 @@ output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string)
 		}
 		files[path] = strings.concatenate({at, ".file"}, f.a)
 	}
+	names := make(map[string]string, allocator = f.a) // section name -> where
 	for e, i in events {
 		if jx.is_null(e) {
 			continue // a shortcut that failed (reported)
@@ -1295,6 +1296,11 @@ output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string)
 			if !jx.is_string(name) || jx.string_value_of(name) == "" {
 				tl.append_errorf(f.errs, "format 2: %s.name: the section's name, a text, not %s", where_, jx.dump(name, context.temp_allocator))
 			} else {
+				n := jx.string_value_of(name)
+				if other, dup := names[n]; dup {
+					tl.append_errorf(f.errs, "format 2: %s: named '%s' like %s - give one another \"name\"", where_, n, other)
+				}
+				names[n] = where_
 				jx.obj_put(&eo, "name", name)
 			}
 		}

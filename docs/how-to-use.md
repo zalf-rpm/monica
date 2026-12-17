@@ -623,7 +623,7 @@ A shortcut is a whole output event - its event and its columns - by name, in
   the include, `event`, `file` and `name` replace the shortcut's own (not
   `columns`: then it is an event of your own).
 - The section, and with `file_per_event` the file (`sim-out_water-balance.csv`),
-  is named after the shortcut (or the included file: `my-n-check`). Any event
+  is named after the shortcut (or the included file: `my-n-check`). Two entries with the same name are an error: give one a `"name"`. Any event
   can have a `"name"`.
 - A file of your own holds one event (`{"event": ..., "columns": [...]}`),
   relative to the document.

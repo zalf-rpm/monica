@@ -332,7 +332,8 @@ test_output_shortcuts :: proc(t: ^testing.T) {
 	testing.expect(t, jx.string_value(evs[3], "name") == "mine")
 
 	bad := json_of(t, `{"format": "monica/2", "output": {"events": [
-		"monica:no-such", "water-balance", {"include": "monica:weather", "columns": ["date"]}]}}`)
+		"monica:no-such", "water-balance", {"include": "monica:weather", "columns": ["date"]},
+		"monica:weather", {"include": "monica:water-balance", "name": "weather"}]}}`)
 	_, errs2 := run.format2_resolve(bad, "tests/")
-	testing.expectf(t, len(errs2.errors) == 3, "%v", errs2.errors)
+	testing.expectf(t, len(errs2.errors) == 5, "%v", errs2.errors) // the last two: a second and third "weather"
 }
