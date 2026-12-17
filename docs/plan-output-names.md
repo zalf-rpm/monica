@@ -5,7 +5,9 @@
 tables below were the proposal), the wrong units of the old names are fixed
 (here and in the C++), and the ICASA codes of AgMIP/AMEI are an optional set
 (`docs/output-names-icasa.md`). MONICA 3's names are an optional set too
-since then (decision 6). Shortcuts are still a proposal.
+since then (decision 6). Shortcuts are implemented as whole events
+(2026-12-17, "Shortcuts" below; the user side: `docs/how-to-use.md`, "Output
+shortcuts").
 
 `src/monica/io/outputs.jsonc` has MONICA 3's ~190 output names (`AbBiom`, `Act_ET`, `Mois`, ...). They stay
 as they are: changing one changes results for everyone who uses it. This plan
@@ -340,7 +342,24 @@ redo the balance from a CSV.
 - Not done: `monica-run reference` does not list the output names yet;
   `monica-run convert` keeps the old names.
 
-## Shortcuts, later
+## Shortcuts
+
+**Implemented (2026-12-17)** as whole events (the last part of this
+section): `src/monica/io/output-events.jsonc` (`monica:weather`,
+`monica:crop-daily`, `monica:crop-summary`, `monica:water-balance`),
+resolved in `format2.odin` (`output_event`); an event's `"name"` names its
+section and file (`monica-run`); `monica-run reference` lists each
+shortcut's columns; `tests/check_shortcuts.py` closes the water balance from
+the CSV on every suite simulation, with a groundwater table and with shared
+water use. New for it: `water.storage`, `water.surface_input`,
+`water.capillary_rise_added`, `water.minimum_moisture_added`,
+`water.transpiration_soil`, and `water.drainage` is 0 with a groundwater
+table (the exchange is in `water.groundwater_inflow`; `water_flux_below`
+isn't kept up to date then). Not done: an N balance shortcut (the soil's N
+balance has terms between the components - fertilizers, residues, harvest,
+incorporation - the check doesn't cover yet).
+
+The proposal as it was:
 
 With the new names, a shortcut is a named list of columns:
 

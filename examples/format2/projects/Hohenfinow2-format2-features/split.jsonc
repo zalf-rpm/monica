@@ -50,6 +50,9 @@
     "file": "./split-out.csv",
     "events": [
       {"event": "yearly", "columns": ["date.year", ["nitrogen.leaching", "SUM"], ["water.recharge", "SUM"]]},
+      // a shortcut: a whole event by name, here the soil's water balance
+      // (documentation/reference.md, "Output shortcuts")
+      "monica:water-balance",
       // in a file of its own
       {"event": "crop", "file": "./split-crops-out.csv",
        "columns": ["crop.name", ["date|sowing", "FIRST"], ["date|harvest", "LAST"], ["crop.yield", "LAST"]]}

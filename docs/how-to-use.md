@@ -604,6 +604,48 @@ an earlier one.
 - `resolve` writes the definitions as one object in `library.outputs` (with
   MONICA 3's names: `[{"include": "monica:monica3"}, {...}]`).
 
+### Output shortcuts
+
+A shortcut is a whole output event - its event and its columns - by name, in
+`output.events` (`src/monica/io/output-events.jsonc`; each one's columns:
+[`format2/reference.md`](format2/reference.md), "Output shortcuts"):
+
+```jsonc
+"events": [
+  "monica:water-balance",                                        // yearly
+  {"include": "monica:water-balance", "event": "daily", "name": "wb-daily"},
+  {"include": "events/my-n-check.jsonc"},                        // one of your own
+  "monica:crop-summary", "monica:weather", "monica:crop-daily"
+]
+```
+
+- `"monica:<name>"` is short for `{"include": "monica:<name>"}`. Next to
+  the include, `event`, `file` and `name` replace the shortcut's own (not
+  `columns`: then it is an event of your own).
+- The section, and with `file_per_event` the file (`sim-out_water-balance.csv`),
+  is named after the shortcut (or the included file: `my-n-check`). Any event
+  can have a `"name"`.
+- A file of your own holds one event (`{"event": ..., "columns": [...]}`),
+  relative to the document.
+- `resolve` writes the events out as they run (the columns, with the name).
+- **`monica:water-balance`** has exactly the terms of MONICA's water balance
+  check (`docs/mass-balances.md`) plus the irrigation (which goes onto the
+  surface before the soil moisture step): `water.storage` (this row) -
+  `water.storage` (the row before) = `water.irrigation` + `water.surface_input`
+  + `water.capillary_rise_added` + `water.minimum_moisture_added` +
+  `water.groundwater_inflow` - `water.runoff` - `water.evaporation` -
+  `water.evaporation_surface` - `water.transpiration_soil` -
+  `water.shared_transpiration` - `water.drainage`, the fluxes summed over the
+  row. `tests/check_shortcuts.py` (CI) checks that every row closes, daily and
+  yearly, on all suite simulations, with a groundwater table and with
+  intercropping's shared water use. Not with an evapotranspiration module;
+  with intercropping in the first crop's output (the second crop's run has a
+  copy of the soil). The first row has no row before it.
+- The others: `monica:weather`, `monica:crop-daily`, `monica:crop-summary`
+  (one row per crop). There is no N balance shortcut yet: the soil's N
+  balance has terms between the components (fertilizers, residues, harvest)
+  the check doesn't cover.
+
 **Derived values** (`src/monica/io/derived.odin`, listed with units in
 [`format2/reference.md`](format2/reference.md)): what a path can't reach because MONICA computes it -
 `derived.date.year`, `derived.crop.name`, `derived.crop.primary_yield`,

@@ -109,6 +109,15 @@ DERIVED_VALUES := [?]Derived_Value {
 		 return ab_biom_nc < crit_n ? tl.round(ab_biom_nc / crit_n, 5) : 1, true
 	 }},
 
+	// the water balance (mass_balance.odin): its storage and drainage term
+	{name = "water.storage", unit = "mm", description = "water in the profile and on its surface (the water balance's storage)",
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.balance_water_storage(&m.soil_moisture), true}},
+	{name = "water.drainage", unit = "mm", description = "water leaving the profile at its bottom (the day's; with a groundwater table 0: the exchange is in soil_moisture.groundwater_inflow)",
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {
+		 sm := &m.soil_moisture
+		 return sm.with_groundwater ? 0.0 : sm.water_flux_below, true
+	 }},
+
 	// the soil
 	{name = "soil.denitrification", unit = "kgN ha-1", description = "denitrification (the day's)",
 	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.soil_organic_get_denitrification(&m.soil_organic), true}},

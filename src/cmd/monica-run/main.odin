@@ -299,6 +299,16 @@ write_run_output :: proc(
 	write_file := jx.bool_value_of(jx.get(output, "write_file"))
 	events := jx.array_items(jx.get(output, "events"))
 	targets := make([]string, len(out.data), a)
+	// a section's name: the event's "name" (a shortcut's), else the event
+	names := make([]string, len(out.data), a)
+	for section, i in out.data {
+		names[i] = section.orig_spec
+		if i < len(events) {
+			if n := jx.string_value(events[i], "name"); n != "" {
+				names[i] = n
+			}
+		}
+	}
 	for section, i in out.data {
 		ev_file := ""
 		if write_file && i < len(events) {
@@ -322,7 +332,7 @@ write_run_output :: proc(
 				stem = "sim-out"
 			}
 			targets[i] = tl.fix_system_separator(
-				strings.concatenate({dir, "/", stem, "_", event_file_suffix(section.orig_spec, i, a), ".csv"}, a),
+				strings.concatenate({dir, "/", stem, "_", event_file_suffix(names[i], i, a), ".csv"}, a),
 				a,
 			)
 		case:
@@ -367,7 +377,7 @@ write_run_output :: proc(
 			}
 			if !own_file || !to_file {
 				io.write_string(w, "\"")
-				io.write_string(w, sanitize_section_filename(section.orig_spec, a))
+				io.write_string(w, sanitize_section_filename(names[i + j], a))
 				io.write_string(w, "\"\r\n")
 			}
 			mio.write_output_header_rows(w, section.output_ids[:], csv_sep, include_header_row, include_units_row, include_agg_rows)

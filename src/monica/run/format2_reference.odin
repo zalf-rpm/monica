@@ -11,6 +11,7 @@ import "core:slice"
 import "core:strings"
 import mio "../io"
 import nm "../names"
+import jx "../../support/jsonx"
 
 // the document's sections, in the order of F2_TOP_KEYS
 @(private = "file")
@@ -85,7 +86,24 @@ format2_reference :: proc(allocator := context.allocator) -> string {
 		write_kind(&b, kind, where_[kind][:])
 	}
 	write_derived_values(&b)
+	write_output_shortcuts(&b)
 	return strings.to_string(b)
+}
+
+// the output shortcuts (monica/io/output-events.jsonc): what each writes
+@(private = "file")
+write_output_shortcuts :: proc(b: ^strings.Builder) {
+	strings.write_string(b, "\n## Output shortcuts (output.events)\n\n")
+	strings.write_string(b, "A whole output event by name: `\"monica:<name>\"` in `output.events`, or `{\"include\": \"monica:<name>\", \"event\": ..., \"file\": ..., \"name\": ...}` to replace its event, file or section name. ")
+	strings.write_string(b, "The section (with `file_per_event` the file) is named after the shortcut. The columns are output names (`library.outputs`); a file of one's own holding an event is included the same way, `{\"include\": \"my-event.jsonc\"}`.\n")
+	r := jx.parse(mio.BUILTIN_OUTPUT_EVENTS_JSONC, "output-events.jsonc", context.temp_allocator)
+	for m in jx.object_items(r.result) {
+		fmt.sbprintf(b, "\n### `monica:%s`\n\n%s\n\n", m.key, jx.string_value_of(jx.get(m.value, "description")))
+		fmt.sbprintf(b, "Event: `%s`. Columns:\n\n", jx.dump(jx.get(m.value, "event"), context.temp_allocator))
+		for c in jx.array_items(jx.get(m.value, "columns")) {
+			fmt.sbprintf(b, "- `%s`\n", jx.dump(c, context.temp_allocator))
+		}
+	}
 }
 
 // the output paths `derived.*` (monica/io/derived.odin)

@@ -47,7 +47,10 @@ F2_INTERCROP_KEYS :: []string{"rotation", "rotations", "output"}
 F2_CROP_KEYS :: []string{"is_winter_crop", "is_perennial_crop", "species", "cultivar", "residue", "perennial_phase"}
 F2_COLUMN_KEYS :: []string{"from", "unit", "calc", "pattern", "value"}
 F2_OUTPUT_KEYS :: []string{"write_file", "file", "file_per_event", "rows_as_objects", "csv", "events"}
-F2_EVENT_KEYS :: []string{"event", "columns", "file"}
+F2_EVENT_KEYS :: []string{"event", "columns", "file", "name"}
+// an entry of output.events that is a shortcut: {"include": ...} and what
+// replaces the shortcut's own
+F2_EVENT_INCLUDE_KEYS :: []string{"include", "event", "file", "name"}
 // A set a document leaves out is the struct's defaults, which are MONICA's
 // general parameters (monica-parameters/general/*.json,
 // tests/general_defaults_test.odin) - nothing is read for it.
@@ -361,7 +364,7 @@ library_outputs :: proc(f: ^F2, library: jx.Value) -> (defs_: jx.Value, monica3:
 			d = r.result
 		}
 		if !jx.is_object(d) {
-			tl.append_errorf(f.errs, "format 2: %s: an object of output definitions (name -> {\"path\": ..., ...}), a file ({\"include\": \"file\"}) or a list of them", where_)
+			tl.append_errorf(f.errs, "format 2: %s: an object of output definitions (name -> {{\"path\": ..., ...}}), a file ({{\"include\": \"file\"}}) or a list of them", where_)
 			continue
 		}
 		for m in jx.object_items(d) {
@@ -1015,7 +1018,7 @@ workstep :: proc(f: ^F2, ws: jx.Value, where_: string) -> jx.Value {
 			continue
 		}
 		if kind == .Cutting && m.key == "export" && !jx.is_bool(m.value) {
-			tl.append_errorf(f.errs, "format 2: %s: a Cutting's \"export\" is true or false - the shares per organ are \"export_shares\" ({\"leaf\": 0.8})", where_)
+			tl.append_errorf(f.errs, "format 2: %s: a Cutting's \"export\" is true or false - the shares per organ are \"export_shares\" ({{\"leaf\": 0.8}})", where_)
 			continue
 		}
 		if workstep_is_crop(kind, m.key) {
@@ -1228,7 +1231,12 @@ output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string)
 	write_file := jx.get(out, "write_file")
 	// written when there is a file: output's or an event's
 	has_file := jx.is_string(file)
-	for e in jx.array_items(jx.get(out, "events")) {
+	// the shortcuts ("monica:water-balance", {"include": ...}) as events
+	events := make([dynamic]jx.Value, 0, f.a)
+	for e, i in jx.array_items(jx.get(out, "events")) {
+		append(&events, output_event(f, e, fmt.aprintf("%s.events[%d]", at, i, allocator = f.a)))
+	}
+	for e in events {
 		has_file ||= jx.is_string(jx.get(e, "file"))
 	}
 	jx.obj_put(&o, "write_file", jx.is_null(write_file) ? jx.b(has_file) : write_file)
@@ -1273,14 +1281,23 @@ output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string)
 		}
 		files[path] = strings.concatenate({at, ".file"}, f.a)
 	}
-	for e, i in jx.array_items(jx.get(out, "events")) {
+	for e, i in events {
+		if jx.is_null(e) {
+			continue // a shortcut that failed (reported)
+		}
 		where_ := fmt.aprintf("%s.events[%d]", at, i, allocator = f.a)
-		check_keys(f, e, F2_EVENT_KEYS, where_)
 		ev := jx.get(e, "event")
 		if !jx.is_string(ev) && !jx.is_array(ev) && !jx.is_object(ev) {
 			tl.append_errorf(f.errs, "format 2: %s.event: an event (a name, a date pattern, [\"while\" ...], an object), not %s", where_, jx.dump(ev, context.temp_allocator))
 		}
 		eo := jx.obj(f.a, {"event", ev}, {"columns", jx.get(e, "columns")}).(jx.Object)
+		if name := jx.get(e, "name"); !jx.is_null(name) {
+			if !jx.is_string(name) || jx.string_value_of(name) == "" {
+				tl.append_errorf(f.errs, "format 2: %s.name: the section's name, a text, not %s", where_, jx.dump(name, context.temp_allocator))
+			} else {
+				jx.obj_put(&eo, "name", name)
+			}
+		}
 		if ef := jx.get(e, "file"); !jx.is_null(ef) {
 			if !jx.is_string(ef) || jx.string_value_of(ef) == "" {
 				tl.append_errorf(f.errs, "format 2: %s.file: a path, not %s", where_, jx.dump(ef, context.temp_allocator))
@@ -1297,6 +1314,79 @@ output :: proc(f: ^F2, out: jx.Value, where_: string, files: ^map[string]string)
 	}
 	jx.obj_put(&o, "events", jx.Value(evs))
 	return jx.Value(o)
+}
+
+// An entry of output.events as an event: {"event", "columns", ...} as it is;
+// a shortcut - "monica:<name>" (output-events.jsonc) or {"include":
+// "monica:<name>" or "file.jsonc", "event"/"file"/"name": replacing the
+// shortcut's} - as the event it stands for, named after the shortcut.
+@(private = "file")
+output_event :: proc(f: ^F2, e: jx.Value, where_: string) -> jx.Value {
+	inc: string
+	if jx.is_string(e) {
+		inc = jx.string_value_of(e)
+		if !strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
+			tl.append_errorf(f.errs, "format 2: %s: an event object, a shortcut (%s) or %s, not '%s'", where_, mio.builtin_output_event_names(context.temp_allocator), `{"include": "file"}`, inc)
+			return nil
+		}
+	} else if v := jx.get(e, "include"); !jx.is_null(v) {
+		check_keys(f, e, F2_EVENT_INCLUDE_KEYS, where_)
+		if !jx.is_string(v) {
+			tl.append_errorf(f.errs, "format 2: %s.include: a shortcut (monica:...) or a file, not %s", where_, jx.dump(v, context.temp_allocator))
+			return nil
+		}
+		inc = jx.string_value_of(v)
+	} else {
+		check_keys(f, e, F2_EVENT_KEYS, where_)
+		return e
+	}
+
+	base: jx.Value
+	name: string
+	if strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
+		name = inc[len(mio.BUILTIN_OUTPUT_SET_PREFIX):]
+		found: bool
+		base, found = mio.builtin_output_event(name, f.a)
+		if !found {
+			tl.append_errorf(f.errs, "format 2: %s: no shortcut '%s' (known: %s)", where_, inc, mio.builtin_output_event_names(context.temp_allocator))
+			return nil
+		}
+	} else {
+		path := relative_to(f, inc)
+		r := jx.read_and_parse_json_file(path, f.a)
+		if tl.failure(r.errs) {
+			tl.append_errors(f.errs, r.errs)
+			tl.append_errorf(f.errs, "format 2: %s: couldn't read the include '%s'", where_, path)
+			return nil
+		}
+		base = r.result
+		// the file's name without its directory and extension
+		name = inc
+		if slash := strings.last_index_any(name, "/\\"); slash >= 0 {
+			name = name[slash + 1:]
+		}
+		if dot := strings.index_byte(name, '.'); dot > 0 {
+			name = name[:dot]
+		}
+		if !jx.is_object(base) {
+			tl.append_errorf(f.errs, "format 2: %s: '%s' holds an event: %s", where_, path, `{"event": ..., "columns": [...]}`)
+			return nil
+		}
+		check_keys(f, base, {"event", "columns", "file", "name", "description"}, fmt.tprintf("%s (%s)", where_, path))
+	}
+	out := make(jx.Object, 0, f.a)
+	jx.obj_put(&out, "name", jx.s(name, f.a))
+	for k in ([]string{"event", "columns", "file", "name"}) {
+		if v := jx.get(base, k); !jx.is_null(v) {
+			jx.obj_set(&out, k, v, f.a)
+		}
+		if jx.is_object(e) {
+			if v := jx.get(e, k); !jx.is_null(v) {
+				jx.obj_set(&out, k, v, f.a)
+			}
+		}
+	}
+	return jx.Value(out)
 }
 
 // x-* keys: for scripts; "//": a comment the converter keeps (in memory)

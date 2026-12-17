@@ -488,10 +488,36 @@
             "events": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {"event": {}, "columns": {"type": "array"}, "file": {"type": "string"}},
-                "additionalProperties": false,
-                "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                "anyOf": [
+                  {"type": "string", "pattern": "^monica:"},
+                  {
+                    "type": "object",
+                    "properties": {
+                      "event": {},
+                      "columns": {"type": "array"},
+                      "file": {"type": "string"},
+                      "name": {"type": "string", "description": "the section's name (and with file_per_event the file's)"}
+                    },
+                    "additionalProperties": false,
+                    "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}},
+                    "required": ["event", "columns"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "include": {
+                        "type": "string",
+                        "description": "a shortcut (monica:weather, monica:crop-daily, monica:crop-summary, monica:water-balance) or a file holding an event"
+                      },
+                      "event": {},
+                      "file": {"type": "string"},
+                      "name": {"type": "string"}
+                    },
+                    "additionalProperties": false,
+                    "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}},
+                    "required": ["include"]
+                  }
+                ]
               }
             },
             "obj_outputs": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'rows_as_objects'"}
@@ -546,10 +572,36 @@
                   "events": {
                     "type": "array",
                     "items": {
-                      "type": "object",
-                      "properties": {"event": {}, "columns": {"type": "array"}, "file": {"type": "string"}},
-                      "additionalProperties": false,
-                      "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+                      "anyOf": [
+                        {"type": "string", "pattern": "^monica:"},
+                        {
+                          "type": "object",
+                          "properties": {
+                            "event": {},
+                            "columns": {"type": "array"},
+                            "file": {"type": "string"},
+                            "name": {"type": "string", "description": "the section's name (and with file_per_event the file's)"}
+                          },
+                          "additionalProperties": false,
+                          "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}},
+                          "required": ["event", "columns"]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "include": {
+                              "type": "string",
+                              "description": "a shortcut (monica:weather, monica:crop-daily, monica:crop-summary, monica:water-balance) or a file holding an event"
+                            },
+                            "event": {},
+                            "file": {"type": "string"},
+                            "name": {"type": "string"}
+                          },
+                          "additionalProperties": false,
+                          "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}},
+                          "required": ["include"]
+                        }
+                      ]
                     }
                   },
                   "obj_outputs": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'rows_as_objects'"}

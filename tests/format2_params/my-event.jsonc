@@ -1,0 +1,2 @@
+// an output event of one's own, included in output.events (test_output_shortcuts)
+{"event": "yearly", "columns": ["date.year", ["weather.precipitation", "SUM"]]}

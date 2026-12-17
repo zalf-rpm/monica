@@ -138,6 +138,29 @@ BUILTIN_OUTPUT_SET_NAMES :: "monica:monica3, monica:icasa"
 BUILTIN_MONICA3_SET :: "monica3"
 BUILTIN_ICASA_OUTPUTS_JSONC :: #load("outputs-icasa.jsonc", string)
 
+// The output shortcuts (output-events.jsonc): name -> an event
+// ({"description", "event", "columns"}), for output.events'
+// "monica:<name>" (format2.odin).
+BUILTIN_OUTPUT_EVENTS_JSONC :: #load("output-events.jsonc", string)
+
+// The shortcut `name`'s event, parsed on each call (into `allocator`).
+builtin_output_event :: proc(name: string, allocator := context.allocator) -> (jx.Value, bool) {
+	r := jx.parse(BUILTIN_OUTPUT_EVENTS_JSONC, "output-events.jsonc", allocator)
+	fmt.assertf(tl.success(r.errs) && jx.is_object(r.result), "output-events.jsonc: %v", r.errs.errors)
+	e := jx.get(r.result, name)
+	return e, jx.is_object(e)
+}
+
+// The shortcuts' names, for messages ("monica:weather, monica:...")
+builtin_output_event_names :: proc(allocator := context.allocator) -> string {
+	r := jx.parse(BUILTIN_OUTPUT_EVENTS_JSONC, "output-events.jsonc", context.temp_allocator)
+	names := make([dynamic]string, context.temp_allocator)
+	for m in jx.object_items(r.result) {
+		append(&names, strings.concatenate({BUILTIN_OUTPUT_SET_PREFIX, m.key}, context.temp_allocator))
+	}
+	return strings.join(names[:], ", ", allocator)
+}
+
 // The set's definitions (name -> definition), parsed on each call (a
 // document's library, in its allocator).
 builtin_output_set :: proc(name: string, allocator := context.allocator) -> (jx.Value, bool) {

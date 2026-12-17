@@ -470,8 +470,25 @@ top_key_schema :: proc(s: ^Sch, key: string) -> jx.Value {
 		jx.obj_put(&ev, "event", obj(s))
 		jx.obj_put(&ev, "columns", obj(s, {"type", str(s, "array")}))
 		jx.obj_put(&ev, "file", obj(s, {"type", str(s, "string")}))
+		jx.obj_put(&ev, "name", obj(s, {"type", str(s, "string")}, {"description", str(s, "the section's name (and with file_per_event the file's)")}))
 		assert(len(ev) == len(F2_EVENT_KEYS))
-		jx.obj_put(&p, "events", obj(s, {"type", str(s, "array")}, {"items", closed(s, ev)}))
+		// a shortcut: "monica:water-balance", {"include": ..., "event"/"file"/"name": ...}
+		inc := make(jx.Object, 0, s.a)
+		jx.obj_put(&inc, "include", obj(s, {"type", str(s, "string")}, {"description", str(s, "a shortcut (monica:weather, monica:crop-daily, monica:crop-summary, monica:water-balance) or a file holding an event")}))
+		jx.obj_put(&inc, "event", obj(s))
+		jx.obj_put(&inc, "file", obj(s, {"type", str(s, "string")}))
+		jx.obj_put(&inc, "name", obj(s, {"type", str(s, "string")}))
+		assert(len(inc) == len(F2_EVENT_INCLUDE_KEYS))
+		with_columns := closed(s, ev).(jx.Object)
+		jx.obj_put(&with_columns, "required", jx.arr(s.a, str(s, "event"), str(s, "columns")))
+		with_include := closed(s, inc).(jx.Object)
+		jx.obj_put(&with_include, "required", jx.arr(s.a, str(s, "include")))
+		item := obj(s, {"anyOf", jx.arr(s.a,
+			obj(s, {"type", str(s, "string")}, {"pattern", str(s, "^monica:")}),
+			jx.Value(with_columns),
+			jx.Value(with_include),
+		)})
+		jx.obj_put(&p, "events", obj(s, {"type", str(s, "array")}, {"items", item}))
 		assert(len(p) == len(F2_OUTPUT_KEYS))
 		jx.obj_put(&p, "obj_outputs", obj(s, {"type", str(s, "boolean")}, {"deprecated", jx.b(true)}, {"deprecationMessage", str(s, "the old name of 'rows_as_objects'")}))
 		return closed(s, p)

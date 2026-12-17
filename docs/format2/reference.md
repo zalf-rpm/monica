@@ -886,6 +886,8 @@ Values computed by MONICA's code, for outputs: a path `derived.<name>` (in a col
 | `derived.crop.raw_protein_concentration` | number | kg kg-1 | raw protein concentration of the primary yield |
 | `derived.crop.autotrophic_respiration` | number | kgC ha-1 | autotrophic respiration |
 | `derived.crop.n_stress` | number | 0-1 | N stress index: the aboveground biomass' N concentration / the critical one, at most 1 (both rounded to 5 digits first, as in MONICA 3) |
+| `derived.water.storage` | number | mm | water in the profile and on its surface (the water balance's storage) |
+| `derived.water.drainage` | number | mm | water leaving the profile at its bottom (the day's; with a groundwater table 0: the exchange is in soil_moisture.groundwater_inflow) |
 | `derived.soil.denitrification` | number | kgN ha-1 | denitrification (the day's) |
 | `derived.soil.net_n_mineralization` | number | kgN ha-1 | net N mineralization (the day's) |
 | `derived.soil.nh3_volatilization` | number | kgN ha-1 | NH3 volatilization (the day's) |
@@ -918,3 +920,78 @@ Values computed by MONICA's code, for outputs: a path `derived.<name>` (in a col
 | `derived.soil.nitrification_rate` | number per soil layer | kgN m-3 d-1 | actual nitrification rate; organic layers only |
 | `derived.soil.denitrification_rate` | number per soil layer | kgN m-3 d-1 | actual denitrification rate; organic layers only |
 | `derived.crop.n_uptake_from_layer` | number per soil layer | kgN ha-1 | the crop's N uptake from the layer |
+
+## Output shortcuts (output.events)
+
+A whole output event by name: `"monica:<name>"` in `output.events`, or `{"include": "monica:<name>", "event": ..., "file": ..., "name": ...}` to replace its event, file or section name. The section (with `file_per_event` the file) is named after the shortcut. The columns are output names (`library.outputs`); a file of one's own holding an event is included the same way, `{"include": "my-event.jsonc"}`.
+
+### `monica:weather`
+
+the day's weather
+
+Event: `"daily"`. Columns:
+
+- `"date"`
+- `"weather.tmin"`
+- `"weather.tavg"`
+- `"weather.tmax"`
+- `"weather.precipitation"`
+- `"weather.radiation"`
+- `"weather.wind"`
+- `"weather.relative_humidity"`
+- `"weather.co2"`
+
+### `monica:crop-daily`
+
+the crop's state each day
+
+Event: `"daily"`. Columns:
+
+- `"date"`
+- `"crop.name"`
+- `"crop.stage"`
+- `"crop.lai"`
+- `"crop.aboveground_biomass"`
+- `"crop.yield"`
+- `"crop.rooting_depth"`
+- `"crop.n_aboveground"`
+- `"crop.water_stress"`
+- `"crop.n_stress"`
+
+### `monica:crop-summary`
+
+one row per crop, from sowing to harvest
+
+Event: `"crop"`. Columns:
+
+- `"crop.name"`
+- `["date|sowing", "FIRST"]`
+- `["date|harvest", "LAST"]`
+- `["crop.yield", "LAST"]`
+- `["crop.aboveground_biomass", "MAX"]`
+- `["crop.lai", "MAX"]`
+- `["crop.n_uptake_sum", "LAST"]`
+- `["water.transpiration", "SUM"]`
+- `["water.et_actual", "SUM"]`
+- `["crop.water_stress", "AVG"]`
+- `["crop.n_stress", "AVG"]`
+
+### `monica:water-balance`
+
+the soil's water balance [mm], MONICA's own balance check: water.storage (this row) - water.storage (the row before) = water.irrigation + water.surface_input + water.capillary_rise_added + water.minimum_moisture_added + water.groundwater_inflow - water.runoff - water.evaporation - water.evaporation_surface - water.transpiration_soil - water.shared_transpiration - water.drainage, each flux summed over the row's days. Not with an evapotranspiration module; with intercropping and shared water use in the first crop's output (the soil is its run's).
+
+Event: `"yearly"`. Columns:
+
+- `["date", "LAST"]`
+- `["water.storage", "LAST"]`
+- `["water.irrigation", "SUM"]`
+- `["water.surface_input", "SUM"]`
+- `["water.capillary_rise_added", "SUM"]`
+- `["water.minimum_moisture_added", "SUM"]`
+- `["water.groundwater_inflow", "SUM"]`
+- `["water.runoff", "SUM"]`
+- `["water.evaporation", "SUM"]`
+- `["water.evaporation_surface", "SUM"]`
+- `["water.transpiration_soil", "SUM"]`
+- `["water.shared_transpiration", "SUM"]`
+- `["water.drainage", "SUM"]`

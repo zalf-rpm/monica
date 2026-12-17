@@ -1,0 +1,56 @@
+// MONICA's output shortcuts: whole output events (an event and its columns)
+// by name (docs/plan-output-names.md, "Shortcuts"). In output.events,
+//
+//   "monica:water-balance"
+//   {"include": "monica:water-balance", "event": "crop", "file": "wb.csv"}
+//
+// put the event in; "event", "file" and "name" next to the include replace
+// the shortcut's own. The section (and with file_per_event the file) is named
+// after the shortcut. `monica-run resolve` writes the event out as it runs.
+//
+// The columns are readable output names (outputs-named.jsonc). A shortcut
+// that is a balance has exactly the terms of MONICA's balance check
+// (src/monica/core/mass_balance.odin), so its rows close: tests/check_shortcuts.py
+// checks that on the test suites. The documentation's column lists are
+// written from this file (monica-run reference).
+{
+  "weather": {
+    "description": "the day's weather",
+    "event": "daily",
+    "columns": ["date", "weather.tmin", "weather.tavg", "weather.tmax", "weather.precipitation",
+                "weather.radiation", "weather.wind", "weather.relative_humidity", "weather.co2"]
+  },
+
+  "crop-daily": {
+    "description": "the crop's state each day",
+    "event": "daily",
+    "columns": ["date", "crop.name", "crop.stage", "crop.lai", "crop.aboveground_biomass",
+                "crop.yield", "crop.rooting_depth", "crop.n_aboveground",
+                "crop.water_stress", "crop.n_stress"]
+  },
+
+  "crop-summary": {
+    "description": "one row per crop, from sowing to harvest",
+    "event": "crop",
+    "columns": ["crop.name", ["date|sowing", "FIRST"], ["date|harvest", "LAST"],
+                ["crop.yield", "LAST"], ["crop.aboveground_biomass", "MAX"], ["crop.lai", "MAX"],
+                ["crop.n_uptake_sum", "LAST"], ["water.transpiration", "SUM"], ["water.et_actual", "SUM"],
+                ["crop.water_stress", "AVG"], ["crop.n_stress", "AVG"]]
+  },
+
+  // storage(end of this row) - storage(end of the row before) =
+  //     irrigation + surface_input + capillary_rise_added + minimum_moisture_added + groundwater_inflow
+  //   - runoff - evaporation - evaporation_surface - transpiration_soil - shared_transpiration - drainage
+  // (each flux summed over the row's days; not with an evapotranspiration
+  // module). The irrigation is put on the surface (or into a layer) before
+  // the soil moisture step, the rest is that step's balance check.
+  "water-balance": {
+    "description": "the soil's water balance [mm], MONICA's own balance check: water.storage (this row) - water.storage (the row before) = water.irrigation + water.surface_input + water.capillary_rise_added + water.minimum_moisture_added + water.groundwater_inflow - water.runoff - water.evaporation - water.evaporation_surface - water.transpiration_soil - water.shared_transpiration - water.drainage, each flux summed over the row's days. Not with an evapotranspiration module; with intercropping and shared water use in the first crop's output (the soil is its run's).",
+    "event": "yearly",
+    "columns": [["date", "LAST"], ["water.storage", "LAST"],
+                ["water.irrigation", "SUM"], ["water.surface_input", "SUM"], ["water.capillary_rise_added", "SUM"],
+                ["water.minimum_moisture_added", "SUM"], ["water.groundwater_inflow", "SUM"],
+                ["water.runoff", "SUM"], ["water.evaporation", "SUM"], ["water.evaporation_surface", "SUM"],
+                ["water.transpiration_soil", "SUM"], ["water.shared_transpiration", "SUM"], ["water.drainage", "SUM"]]
+  }
+}

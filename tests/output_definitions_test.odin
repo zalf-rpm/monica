@@ -306,3 +306,33 @@ test_monica3_names_opt_in :: proc(t: ^testing.T) {
 	inc := jx.get_path(f2, "library", "outputs", "include")
 	testing.expectf(t, jx.string_value_of(inc) == "monica:monica3", "%s", jx.dump(f2, context.temp_allocator))
 }
+
+// output.events: shortcuts ("monica:water-balance", {"include": ...} with
+// event/file/name replaced, a file of one's own) resolve to events named
+// after them; an unknown one, a string that isn't one, are errors.
+@(test)
+test_output_shortcuts :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	doc := json_of(t, `{"format": "monica/2", "output": {"events": [
+		"monica:water-balance",
+		{"include": "monica:water-balance", "event": "daily", "name": "wb"},
+		{"include": "format2_params/my-event.jsonc"},
+		{"event": "daily", "columns": ["date"], "name": "mine"}
+	]}}`)
+	env, errs := run.format2_resolve(doc, "tests/")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	evs := jx.array_items(jx.get_path(env, "output", "events"))
+	if !testing.expectf(t, len(evs) == 4, "%s", jx.dump(jx.get(env, "output"), context.temp_allocator)) {
+		return
+	}
+	testing.expect(t, jx.string_value(evs[0], "name") == "water-balance" && jx.string_value(evs[0], "event") == "yearly")
+	testing.expect(t, len(jx.array_items(jx.get(evs[0], "columns"))) > 10)
+	testing.expect(t, jx.string_value(evs[1], "name") == "wb" && jx.string_value(evs[1], "event") == "daily")
+	testing.expect(t, jx.string_value(evs[2], "name") == "my-event" && jx.string_value(evs[2], "event") == "yearly")
+	testing.expect(t, jx.string_value(evs[3], "name") == "mine")
+
+	bad := json_of(t, `{"format": "monica/2", "output": {"events": [
+		"monica:no-such", "water-balance", {"include": "monica:weather", "columns": ["date"]}]}}`)
+	_, errs2 := run.format2_resolve(bad, "tests/")
+	testing.expectf(t, len(errs2.errors) == 3, "%v", errs2.errors)
+}
