@@ -1,16 +1,26 @@
-// Port of src/core/stics-nit-denit-n2o.{h,cpp}: nitrification, denitrification
-// and N2O production per the STICS model (used by soilorganic.cpp when
-// SticsParameters.use_nit/use_denit/use_n2o are enabled - false by default and
-// in every fixture in this repo, so soil_organic.odin's own oracle never
-// exercises this branch, but it must still compile and be correct).
+// Package stics: nitrification, denitrification and N2O production after the
+// STICS model, a research extension of MONICA - not part of the calibrated
+// model.
 //
-// Fully self-contained: only depends on p.Stics_Parameters. The C++ file-local `nit::`/`denit::`/`n2o::` namespaces and the two
+// What it is: the C++ MONICA 3's port of STICS' formulas (this file, from
+// src/core/stics-nit-denit-n2o.{h,cpp}) and the procedures soil organic calls
+// instead of MONICA's own (stics_processes.odin). Switched on, each on its
+// own, by the soil organic parameters' SticsParameters use_nit, use_denit,
+// use_n2o (all false by default); the model then puts these procedures into
+// soil organic's slots (monica_model_choose_n_processes).
+//
+// How far it is tested: the port is faithful to the C++ MONICA 3 (the same
+// results in every value, tests/extra_scenarios.py stics_n, compared
+// 2026-12-17). Whether the processes give correct results in MONICA has not
+// been tested; no test suite runs them.
+//
+// The C++ file-local `nit::`/`denit::`/`n2o::` namespaces and the two
 // stepwiseLinearFunction helpers become @(private) procs prefixed with their
 // namespace, since Odin has no nested namespaces.
-package soil
+package stics
 
-import "../../../support/cr_math"
-import p "../../params"
+import "../../../../support/cr_math"
+import p "../../../params"
 
 @(private)
 stepwise_linear_function3 :: proc(x, xmin, xmax: f64, ymin: f64 = 0.0, ymax: f64 = 1.0) -> f64 {
@@ -73,7 +83,7 @@ nit_f_wfps :: proc(wfps, hminn, hoptn, fc, sat: f64) -> f64 {
 // water-filled pore space [] = soil-water-content/saturation, soilWaterContent
 // = gravimetric soil water content [kg-water/kg-soil], fc = fieldcapacity
 // [m3-water/m3-soil], sat = saturation [m3-water/m3-soil].
-stics_vnit :: proc(
+vnit :: proc(
 	ps: ^p.Stics_Parameters,
 	nh4, ph, soil_t, wfps, soil_water_content, fc, sat: f64,
 ) -> f64 {
@@ -120,7 +130,7 @@ denit_f_wfps :: proc(wfps, wfpsc: f64) -> f64 {
 //        double, double)
 //
 // denitrification [mg-N/kg-soil/day].
-stics_vdenit :: proc(ps: ^p.Stics_Parameters, corg, no3, soil_t, wfps, soil_water_content: f64) -> f64 {
+vdenit :: proc(ps: ^p.Stics_Parameters, corg, no3, soil_t, wfps, soil_water_content: f64) -> f64 {
 	vdenitpot := 0.0
 	switch ps.code_pdenit {
 	case 1:
@@ -158,7 +168,7 @@ n2o_f_no3 :: proc(no3: f64) -> f64 {
 //
 // N2O emissions [mg-N2O-N/kg-soil/day]. vnit [mg-n/kg-soil/day], vdenit
 // [mg-N/kg-soil/day]. Returns (N2Onit, N2Odenit).
-stics_n2o :: proc(ps: ^p.Stics_Parameters, no3, wfps, ph, vnit, vdenit: f64) -> (f64, f64) {
+n2o :: proc(ps: ^p.Stics_Parameters, no3, wfps, ph, vnit, vdenit: f64) -> (f64, f64) {
 	z := 0.0
 	switch ps.code_rationit {
 	case 1:

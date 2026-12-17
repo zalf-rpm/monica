@@ -155,3 +155,12 @@ component inputs, drivers), then the suites, `check_state.py`,
   hourly files are read, the hourly In is a sub-model's (like O3 impact),
   its lag tags count. Gate (the hourly scenario identical), suites,
   `check_state.py`, `check_plugins.py` passed.
+- **Step 5 (2026-12-17).** `core/soil/stics` (package `stics`): the STICS
+  formulas (`stics.odin`, was `soil_stics.odin`; `vnit`, `vdenit`, `n2o` as
+  in the C++) and the three procedures for soil organic's slots
+  (`stics_processes.odin`: `nitrification`, `denitrification`,
+  `n2o_production`, were `*_stics` in `soil_nitrogen.odin`). `soil` doesn't
+  know STICS any more: `make_soil_organic` sets MONICA's procedures, the
+  model puts STICS' into the slots (`monica_model_choose_n_processes`).
+  `component_check.py` reads the slot files (`SLOT_FILES`). Gate (the STICS
+  scenario identical), suites, `check_state.py`, `check_plugins.py` passed.

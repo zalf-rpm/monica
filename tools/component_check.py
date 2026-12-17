@@ -64,6 +64,10 @@ FILL_FILES = ["monica_model", "soil_evapotranspiration_impl", "soil_organic"]
 # component inputs): read for their procedures only, like FILL_FILES
 HELPER_FILES = ["crop_o3_impact", "crop_photosynthesis_fvcb", "crop_photosynthesis_hourly", "crop_voc_common",
                 "crop_voc_guenther", "crop_voc_jjv"]
+# the alternative procedures of a component's slot, in a package of their own
+# (soil/stics: STICS' nitrification, denitrification, N2O): read for their
+# procedures, which read the component's input like MONICA's
+SLOT_FILES = ["stics_processes"]
 FIELD = re.compile(r"^\t(\w+):\s+(.+?)\s*(?:`([^`]*)`)?,\s*(?://\s*(.*))?$")
 TAG = re.compile(r'(\w+):"([^"]*)"')
 
@@ -132,12 +136,12 @@ class Model:
         self.helper_inputs = {}  # In name -> fields, of the sub-models (HELPER_FILES)
         paths = sorted(glob.glob(os.path.join(CORE, "crop", "crop_*.odin")) + glob.glob(os.path.join(CORE, "crop", "hourly", "crop_*.odin")))
         paths += [core_file("radiation")]
-        paths += [core_file(b) for b in list(SOIL_FILE_COMPONENT) + FILL_FILES]
+        paths += [core_file(b) for b in list(SOIL_FILE_COMPONENT) + FILL_FILES + SLOT_FILES]
         for path in paths:
             base = os.path.splitext(os.path.basename(path))[0]
             src = read(path)
             soil = base in SOIL_FILE_COMPONENT
-            if base in FILL_FILES or base in HELPER_FILES:
+            if base in FILL_FILES or base in HELPER_FILES or base in SLOT_FILES:
                 for name, (sig, body) in procs(src).items():
                     self.procs[name] = (sig, strip_comments(body), base)
                 if base in HELPER_FILES:
@@ -351,7 +355,7 @@ def cmd_check(model):
     units_compared = 0
     # unused
     for in_name, fields in model.inputs.items():
-        bodies = [b for (sig, b, _) in model.procs.values() if re.search(rf"\binput:\s*{in_name}\b", sig)]
+        bodies = [b for (sig, b, _) in model.procs.values() if re.search(rf"\binput:\s*(?:\w+\.)?{in_name}\b", sig)]
         if not bodies:
             findings.append(f"unused: {in_name} is no procedure's `input`")
             continue

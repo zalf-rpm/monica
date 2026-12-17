@@ -35,8 +35,8 @@ Soil_Organic :: struct {
 	mineral_n_demand:        Mineral_N_Rates,
 	mineral_n_actual:        Mineral_N_Rates,
 	mineral_n_balance_error: f64,
-	// MONICA's or STICS' (mod_params.stics_params), chosen by make_soil_organic
-	// (soil_nitrogen.odin)
+	// the slots: MONICA's (make_soil_organic) or STICS' (mod_params.
+	// stics_params, chosen by the model; soil_nitrogen.odin)
 	nitrify:                 Nitrification_Proc,
 	denitrify:               Denitrification_Proc,
 	produce_n2o:             N2O_Proc,
@@ -107,9 +107,10 @@ make_soil_organic :: proc(
 	so: Soil_Organic
 	so.soil_column = soil_column
 	so.mod_params = params
-	so.nitrify = params.stics_params.use_nit ? nitrification_stics : nitrification_monica
-	so.denitrify = params.stics_params.use_denit ? denitrification_stics : denitrification_monica
-	so.produce_n2o = params.stics_params.use_n2o ? n2o_stics : n2o_monica
+	// MONICA's; the model may choose STICS' instead (research package stics/)
+	so.nitrify = nitrification_monica
+	so.denitrify = denitrification_monica
+	so.produce_n2o = n2o_monica
 
 	sc := so.soil_column
 	nools := sc.number_of_organic_layers

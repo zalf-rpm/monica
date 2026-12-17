@@ -40,6 +40,7 @@ import "core:slice"
 import "crop"
 import "shared"
 import "soil"
+import "soil/stics"
 
 // C++: struct monica::MonicaModel
 Monica_Model :: struct {
@@ -144,6 +145,7 @@ make_monica_model :: proc(
 		allocator,
 	)
 	model.soil_organic = soil.make_soil_organic(&model.soil_column, cpp.soil_organic_mod_params)
+	monica_model_choose_n_processes(model)
 	model.soil_transport = soil.make_soil_transport(
 		cpp.soil_transport_mod_params,
 		&model.soil_column,
@@ -1023,4 +1025,21 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 	model.accumulated_water_stress += model.current_crop_module.transpiration_deficit
 	model.accumulated_heat_stress += model.current_crop_module.crop_heat_reduction
 	model.accumulated_oxygen_stress += model.current_crop_module.oxygen_deficit
+}
+
+// Soil organic's nitrification, denitrification and N2O production: MONICA's
+// (make_soil_organic) or, each on its own, STICS' (the research package
+// soil/stics) per Soil_Organic_Module_Parameters.stics_params.
+monica_model_choose_n_processes :: proc(model: ^Monica_Model) {
+	so := &model.soil_organic
+	sp := &so.mod_params.stics_params
+	if sp.use_nit {
+		so.nitrify = stics.nitrification
+	}
+	if sp.use_denit {
+		so.denitrify = stics.denitrification
+	}
+	if sp.use_n2o {
+		so.produce_n2o = stics.n2o_production
+	}
 }
