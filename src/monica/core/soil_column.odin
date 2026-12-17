@@ -42,17 +42,6 @@ Aom_Properties :: struct {
 	no_volatilization:                       bool,
 }
 
-// C++ in-class initialisers
-make_aom_properties :: proc() -> Aom_Properties {
-	return Aom_Properties {
-		aom_slow_decomposition_coeff_standard = 1.0,
-		aom_fast_decomposition_coeff_standard = 1.0,
-		cn_ratio_aom_slow = 1.0,
-		cn_ratio_aom_fast = 1.0,
-		no_volatilization = true,
-	}
-}
-
 // C++: struct monica::SoilLayer (formerly composed via `Soil::SoilParameters
 // sps;`, flattened directly - see the C++ comment at soilcolumn.h:139)
 // The fields are grouped by the component that writes them during the day
@@ -342,20 +331,6 @@ number_of_organic_layers :: proc(sc: ^Soil_Column) -> int {
 	return sc.number_of_organic_layers
 }
 
-// C++: inline double monica::soilcolumn::layerThickness(const SoilColumn*)
-//
-// By definition all layers have the same size, so only the first layer's
-// thickness is returned.
-soil_column_layer_thickness :: proc(sc: ^Soil_Column) -> f64 {
-	return sc.layers[0].thickness
-}
-
-// C++: inline double monica::soilcolumn::dailyCropNUptake(const SoilColumn*)
-// [kg N ha-1 d-1]
-daily_crop_n_uptake :: proc(sc: ^Soil_Column) -> f64 {
-	return sc.crop_n_uptake * 10000.0
-}
-
 // C++: size_t monica::soilcolumn::getLayerNumberForDepth(const SoilColumn*, double)
 //
 // Index of the layer that lies at the given depth [m].
@@ -371,17 +346,6 @@ get_layer_number_for_depth :: proc(sc: ^Soil_Column, depth: f64) -> int {
 		layer += 1
 	}
 	return layer
-}
-
-// C++: double monica::soilcolumn::sumSoilTemperature(const SoilColumn*, int)
-//
-// Sum of soil temperature over the first `layers` layers.
-sum_soil_temperature :: proc(sc: ^Soil_Column, layers: int) -> f64 {
-	accu := 0.0
-	for i := 0; i < layers; i += 1 {
-		accu += sc.layers[i].temperature
-	}
-	return accu
 }
 
 // ---------------------------------------------------------------------------

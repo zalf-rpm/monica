@@ -306,19 +306,6 @@ fvcb_j_bernacchi_f :: proc(q, leaf_t, jmax: f64) -> f64 {
 	return numerator / denominator
 }
 
-// unused by FvCB_canopy_hourly_C3 (the C++ leaves the alternative J_c_sun/
-// J_c_sh call commented out) but a real, exported-from-the-.cpp function -
-// ported for completeness.
-@(private)
-fvcb_j_grote_f :: proc(q, jmax: f64) -> f64 {
-	species_theta := 0.85 // curvature parameter
-	tmp_var := ((q + jmax) * (q + jmax)) - (4.0 * species_theta * q * jmax)
-	// NOTE(c++-quirk): the C++ comment claims tmp_var should be the inverse
-	// sqrt, but the code only takes the plain sqrt - reproduced as-is.
-	jj := tmp_var > 0.0 ? (q + jmax - libc.sqrt(tmp_var)) / (2.0 * species_theta) : 0.0
-	return jj
-}
-
 @(private)
 fvcb_rd_bernacchi_f :: proc(leaf_t: f64) -> f64 {
 	return fvcb_tresp_bernacchi_f(fvcb_c_bernacchi(.RD), fvcb_delta_h_bernacchi(.RD), leaf_t)
@@ -375,19 +362,11 @@ fvcb_canopy_ps_capacity_sunlit_f :: proc(lai, solar_elev, vcmax, kn: f64) -> f64
 	return lai * vcmax * (1 - cr_math.exp(-kn-kb*lai)) / (kn + kb*lai)
 }
 
-@(private)
-fvcb_canopy_ps_capacity_shaded_f :: proc(lai, solar_elev, vcmax, kn: f64) -> f64 {
-	return(
-		fvcb_canopy_ps_capacity_f(lai, vcmax, kn) -
-		fvcb_canopy_ps_capacity_sunlit_f(lai, solar_elev, vcmax, kn) \
-	)
-}
-
 // unused by FvCB_canopy_hourly_C3 (gm_t is hardcoded to 0.4 there, the real
-// call is commented out as "TODO: check correctness") but a real function -
-// ported for completeness.
+// call is commented out as "TODO: check correctness") - kept as the
+// alternative that TODO refers to.
 @(private)
-fvcb_gm_bernacchi_f :: proc(leaf_t, gm_25: f64) -> f64 {
+fvcb_gm_bernacchi_f ::proc(leaf_t, gm_25: f64) -> f64 {
 	c := 20.0
 	delta_ha := 49.6
 	delta_hd := 437.4
@@ -485,20 +464,6 @@ fvcb_calculate_lumped_coeffs :: proc(
 @(private)
 fvcb_a1_f :: proc(lc: Fvcb_Lumped_Coeffs) -> f64 {
 	return -2*libc.sqrt(lc.q)*cr_math.cos(lc.psi/3) - lc.p/3
-}
-
-// unused by FvCB_canopy_hourly_C3 (only A1_f is called) but real functions -
-// ported for completeness.
-@(private)
-fvcb_a2_f :: proc(lc: Fvcb_Lumped_Coeffs) -> f64 {
-	PI :: 3.14159265358979323846
-	return -2*libc.sqrt(lc.q)*cr_math.cos((lc.psi+2*PI)/3) - lc.p/3
-}
-
-@(private)
-fvcb_a3_f :: proc(lc: Fvcb_Lumped_Coeffs) -> f64 {
-	PI :: 3.14159265358979323846
-	return -2*libc.sqrt(lc.q)*cr_math.cos((lc.psi+4*PI)/3) - lc.p/3
 }
 
 @(private)

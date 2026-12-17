@@ -846,39 +846,14 @@ soil_organic_get_soil_organic_c :: proc(so: ^Soil_Organic, i_layer: int) -> f64 
 	return so.organic_carbon_per_volume[i_layer] / soil_bulk_density(&so.soil_column.layers[i_layer])
 }
 
-// C++: double monica::soilorganic::getNetNMineralisationRate(const SoilOrganic*, int)
-soil_organic_get_net_n_mineralisation_rate :: proc(so: ^Soil_Organic, i_layer: int) -> f64 {
-	return so.net_n_mineralization_rate[i_layer] * 10000.0
-}
-
 // C++: double monica::soilorganic::getNH3_Volatilised(const SoilOrganic*)
 soil_organic_get_nh3_volatilised :: proc(so: ^Soil_Organic) -> f64 {
 	return so.total_nh3_volatilized * 10000.0
 }
 
-// C++: double monica::soilorganic::getSumNH3_Volatilised(const SoilOrganic*)
-soil_organic_get_sum_nh3_volatilised :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_nh3_volatilized * 10000.0
-}
-
-// C++: double monica::soilorganic::getSumN2O_Produced(const SoilOrganic*)
-soil_organic_get_sum_n2o_produced :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_n2o_produced
-}
-
 // C++: double monica::soilorganic::getNetNMineralisation(const SoilOrganic*)
 soil_organic_get_net_n_mineralisation :: proc(so: ^Soil_Organic) -> f64 {
 	return so.net_n_mineralization * 10000.0
-}
-
-// C++: double monica::soilorganic::getSumNetNMineralisation(const SoilOrganic*)
-soil_organic_get_sum_net_n_mineralisation :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_net_n_mineralization * 10000.0
-}
-
-// C++: double monica::soilorganic::getSumDenitrification(const SoilOrganic*)
-soil_organic_get_sum_denitrification :: proc(so: ^Soil_Organic) -> f64 {
-	return so.sum_denitrification * 10000.0
 }
 
 // C++: double monica::soilorganic::getDenitrification(const SoilOrganic*)

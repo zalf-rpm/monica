@@ -388,12 +388,6 @@ make_crop_module :: proc(
 // Phenology + canopy geometry
 // ---------------------------------------------------------------------------
 
-// C++: std::pair<const vector<double>&, const vector<double>&>
-// monica::cropmodule::sunlitAndShadedLAI(const CropModule*)
-sunlit_and_shaded_lai :: proc(cm: ^Crop_Module) -> ([dynamic]f64, [dynamic]f64) {
-	return cm.sunlit_leaf_area_index, cm.shaded_leaf_area_index
-}
-
 // C++: void monica::cropmodule::setOtherCropHeightAndLAIt(CropModule*, double
 // cropHeight, double lait)
 set_other_crop_height_and_lait :: proc(cm: ^Crop_Module, crop_height, lait: f64) {
@@ -409,24 +403,6 @@ get_fraction_of_intercepted_radiation1 :: proc(cm: ^Crop_Module) -> f64 {
 // C++: double monica::cropmodule::getFractionOfInterceptedRadiation2(const CropModule*)
 get_fraction_of_intercepted_radiation2 :: proc(cm: ^Crop_Module) -> f64 {
 	return cm.fraction_of_intercepted_radiation2
-}
-
-// C++: double monica::cropmodule::getCurrentTotalTemperatureSum(const CropModule*)
-get_current_total_temperature_sum :: proc(cm: ^Crop_Module) -> f64 {
-	return cm.current_total_temperature_sum
-}
-
-// C++: double monica::cropmodule::getCurrentStageTemperatureSum(const CropModule*)
-get_current_stage_temperature_sum :: proc(cm: ^Crop_Module) -> f64 {
-	if cm.developmental_stage < len(cm.current_temperature_sum) {
-		return cm.current_temperature_sum[cm.developmental_stage]
-	}
-	return 0.0
-}
-
-// C++: double monica::cropmodule::getTotalTemperatureSum(const CropModule*)
-get_total_temperature_sum :: proc(cm: ^Crop_Module) -> f64 {
-	return cm.total_temperature_sum
 }
 
 // C++: double monica::cropmodule::sumStageTemperatureSums(const CropModule*,
@@ -454,14 +430,6 @@ fc_update_crop_parameters_for_perennial :: proc(cm: ^Crop_Module, allocator := c
 	)
 }
 
-// C++: bool monica::cropmodule::isAnthesisDay(const CropModule*, size_t
-// old_dev_stage, size_t new_dev_stage)
-//
-// Method is called after calculation of the developmental stage.
-is_anthesis_day :: proc(cm: ^Crop_Module, old_dev_stage, new_dev_stage: int) -> bool {
-	return is_anthesis_stage_change(cm.number_of_developmental_stages, old_dev_stage, new_dev_stage)
-}
-
 // C++: kj::Tuple<int,int> monica::cropmodule::anthesisBetweenStages(const CropModule*)
 anthesis_between_stages :: proc(cm: ^Crop_Module) -> (int, int) {
 	if cm.number_of_developmental_stages == 6 {
@@ -470,24 +438,6 @@ anthesis_between_stages :: proc(cm: ^Crop_Module) -> (int, int) {
 		return 4, 5
 	}
 	return -1, -1
-}
-
-// C++: bool monica::cropmodule::isMaturityDay(const CropModule*, size_t
-// old_dev_stage, size_t new_dev_stage)
-//
-// Method is called after calculation of the developmental stage.
-is_maturity_day :: proc(cm: ^Crop_Module, old_dev_stage, new_dev_stage: int) -> bool {
-	return is_maturity_stage_change(cm.number_of_developmental_stages, old_dev_stage, new_dev_stage)
-}
-
-// C++: int monica::cropmodule::getAnthesisDay(const CropModule*)
-get_anthesis_day :: proc(cm: ^Crop_Module) -> int {
-	return cm.anthesis_day
-}
-
-// C++: int monica::cropmodule::getMaturityDay(const CropModule*)
-get_maturity_day :: proc(cm: ^Crop_Module) -> int {
-	return cm.maturity_day
 }
 
 // C++: bool monica::cropmodule::maturityReached(const CropModule*)
@@ -503,39 +453,6 @@ set_stage :: proc(cm: ^Crop_Module, new_stage: int) {
 // ---------------------------------------------------------------------------
 // Photosynthesis + assimilation
 // ---------------------------------------------------------------------------
-
-// C++: void monica::cropmodule::calculateVOCEmissions(CropModule*, const Voc::MicroClimateData&)
-calculate_voc_emissions :: proc(
-	cm: ^Crop_Module,
-	mcd: ^Voc_Micro_Climate_Data,
-	allocator := context.allocator,
-) {
-	species_ps := &cm.crop_params.species_params
-
-	species: Voc_Species_Data
-	species.lai = cm.leaf_area_index
-	species.m_fol = cm.organ_biomass[Organ_Leaf] / (100.0 * 100.0) // kg/ha -> kg/m2
-	species.sla = cm.crop_params.cultivar_params.specific_leaf_area[cm.developmental_stage] * 100.0 * 100.0 // ha/kg -> m2/kg
-
-	species.ef_mono = species_ps.ef_mono
-	species.ef_monos = species_ps.ef_monos
-	species.ef_iso = species_ps.ef_iso
-	species.vcmax25 = species_ps.vcmax25
-	species.aekc = species_ps.aekc
-	species.aeko = species_ps.aeko
-	species.aevc = species_ps.aevc
-	species.kc25 = species_ps.kc25
-
-	cm.guenther_emissions = voc_guenther_emissions(species, mcd, 1.0, allocator)
-	cm.jjv_emissions = voc_jjv_emissions(
-		species,
-		mcd,
-		cm.crop_photosynthesis_results,
-		1.0,
-		false,
-		allocator,
-	)
-}
 
 // ---------------------------------------------------------------------------
 // Biomass/dry matter + stress
@@ -618,22 +535,6 @@ get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
 // forceTransplantState, setPerennialCropParameters. applyCutting is further
 // below, with the Cutting workstep's payload types.
 // ---------------------------------------------------------------------------
-
-// C++: void monica::cropmodule::setPerennialCropParameters(CropModule*, const CropParameters&)
-//
-// kj::heap<CropParameters>(cps) copy-constructs onto the heap - deep-copies
-// via CropParameters' implicit copy constructor, same as makeCropModule's
-// constructor and fcUpdateCropParametersForPerennial. Reuses
-// clone_crop_parameters for the same reason those do.
-set_perennial_crop_parameters :: proc(
-	cm: ^Crop_Module,
-	cps: p.Crop_Parameters,
-	allocator := context.allocator,
-) {
-	ptr := new(p.Crop_Parameters, allocator)
-	ptr^ = clone_crop_parameters(cps, allocator)
-	cm.perennial_crop_params = ptr
-}
 
 // C++: the icSendRcv lambda inside step() (the Cap'n Proto variant's height
 // exchange): the day's crop exchange with the other crop's run
@@ -1106,17 +1007,6 @@ get_primary_yield_n_content :: proc(
 	primary_crop_yield :=
 		alternative_primary_crop_yield >= 0 ? alternative_primary_crop_yield : get_primary_crop_yield(cm)
 	return primary_crop_yield * get_primary_yield_n_concentration(cm, alternative_primary_crop_yield)
-}
-
-// C++: double monica::cropmodule::getSecondaryYieldNContent(const CropModule*, double, double)
-get_secondary_yield_n_content :: proc(
-	cm: ^Crop_Module,
-	alternative_primary_crop_yield: f64 = -1,
-	alternative_secondary_crop_yield: f64 = -1,
-) -> f64 {
-	secondary_crop_yield :=
-		alternative_secondary_crop_yield >= 0 ? alternative_secondary_crop_yield : get_secondary_crop_yield(cm)
-	return secondary_crop_yield * get_residues_n_concentration(cm, alternative_primary_crop_yield)
 }
 
 // C++: double monica::cropmodule::getAbovegroundBiomassNContent(const CropModule*)

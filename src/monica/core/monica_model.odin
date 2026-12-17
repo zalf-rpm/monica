@@ -446,14 +446,6 @@ monica_model_today :: proc(model: ^Monica_Model) -> clim.Day {
 	return {model.climate_data[len(model.climate_data) - 1], model.climate_present}
 }
 
-// C++: void monica::monicamodel::setOtherCropHeightAndLAIt(MonicaModel*,
-//        double, double)
-monica_model_set_other_crop_height_and_lait :: proc(model: ^Monica_Model, crop_height, lait: f64) {
-	if model.current_crop_module != nil {
-		set_other_crop_height_and_lait(model.current_crop_module, crop_height, lait)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // harvestCurrentCrop / incorporateCurrentCrop, and the HarvestData::Spec /
 // OptCarbonManagementData payload types they need, hoisted from the Harvest
@@ -487,14 +479,6 @@ Harvest_Opt_Carbon_Management_Data :: struct {
 	crop_usage:                   Harvest_Crop_Usage, // C++ in-class default: biomassProduction
 	residue_heq:                  f64 `unit:"Heq tDM-1" unit_guess:"medium"`,
 	organic_fertilizer_heq:       f64 `unit:"Heq tDM-1" unit_guess:"medium"`,
-}
-
-// C++ in-class defaults for OptCarbonManagementData
-make_harvest_opt_carbon_management_data :: proc() -> Harvest_Opt_Carbon_Management_Data {
-	return Harvest_Opt_Carbon_Management_Data {
-		max_residue_recover_fraction = 1,
-		crop_usage = .Biomass_Production,
-	}
 }
 
 // C++: void monica::monicamodel::harvestCurrentCrop(MonicaModel*, bool,

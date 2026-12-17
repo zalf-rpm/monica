@@ -135,33 +135,6 @@ Voc_Species_Data :: struct {
 	sla:      f64 `unit:"m2 kg-1" unit_guess:"high"`,
 }
 
-// C++ in-class initialisers: THETA{0.9}, FAGE{1.0}, HD_IS{284600.0},
-// HD_MT{284600.0}, HDJ{220000.0}, SDJ{703.0}, KC25{260.0}, KO25{179.0},
-// VCMAX25{80.0}, QJVC{2.0}, AEKC{59356}, AEKO{35948}, AEJM{37000},
-// AEVC{58520}, SLAMIN{20}, SCALE_I{1.0}, SCALE_M{1.0}. Everything else is
-// 0, matching Odin's zero value.
-make_voc_species_data :: proc() -> Voc_Species_Data {
-	return Voc_Species_Data {
-		theta   = 0.9,
-		fage    = 1.0,
-		hd_is   = 284600.0,
-		hd_mt   = 284600.0,
-		hdj     = 220000.0,
-		sdj     = 703.0,
-		kc25    = 260.0,
-		ko25    = 179.0,
-		vcmax25 = 80.0,
-		qjvc    = 2.0,
-		aekc    = 59356,
-		aeko    = 35948,
-		aejm    = 37000,
-		aevc    = 58520,
-		slamin  = 20,
-		scale_i = 1.0,
-		scale_m = 1.0,
-	}
-}
-
 // C++: struct Voc::MicroClimateData
 Voc_Micro_Climate_Data :: struct {
 	// common

@@ -104,3 +104,13 @@ component inputs, drivers), then the suites, `check_state.py`,
   document, named as the C++'s); `diff_vs_cpp.sh` runs the C++'s
   `sim-min.json` on both and ignores the C++'s CRLF; the gate's
   `components.md` path.
+- **Step 1 (2026-12-17).** 32 procedures nothing called removed (309
+  lines): crop getters ported from the C++ (temperature sums, anthesis and
+  maturity days, `sunlit_and_shaded_lai`, `get_secondary_yield_n_content`,
+  `set_perennial_crop_parameters`, the old `calculate_voc_emissions`), the
+  FvCB variants (`J_Grote`, the shaded capacity, cubic roots A2/A3), the
+  Grote 2014 VOC variant, the soil column, moisture and organic getters,
+  the 9-argument STICS `N2O` overload, and constructors for C++ in-class
+  defaults that nothing used. Kept: `fvcb_gm_bernacchi_f` (the TODO in
+  the hourly FvCB names it as the alternative), the organ index constants
+  (a complete set). Gate passed.

@@ -40,16 +40,6 @@ voc_jjv_gamma_ph :: proc(par, species_theta: f64, cpd: Voc_Cp_Data) -> f64 {
 	return cpd.comp > 0.0 ? (VOC_C1 + VOC_C2*max(-VOC_GAMMA_MAX, jj-jv)) * jj * min(1.0, cpd.ci/cpd.comp) : 0.0
 }
 
-// C++: double gamma_PH_Grote2014(double, double, double, double)
-//
-// Unused in the C++ (the one call site is commented out in favour of
-// gamma_PH) but a real top-level function in the .cpp - ported for
-// completeness.
-@(private)
-voc_jjv_gamma_ph_grote2014 :: proc(comp, ci, jj, jv: f64) -> f64 {
-	return comp > 0.0 ? (VOC_C1 + VOC_C2*max(-VOC_GAMMA_MAX, jj-jv)) * jj * min(1.0, ci/comp) : 0.0
-}
-
 // C++: struct GammaEnRes (file-local)
 @(private)
 Voc_Jjv_Gamma_En_Res :: struct {

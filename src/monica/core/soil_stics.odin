@@ -180,18 +180,3 @@ stics_n2o :: proc(ps: ^p.Stics_Parameters, no3, wfps, ph, vnit, vdenit: f64) -> 
 
 	return n2o_nit, n2o_denit
 }
-
-// C++: stics::NitDenitN2O stics::N2O(const SticsParameters&, double, double,
-//        double, double, double, double, double, double, double) (9-arg
-//        convenience overload that computes vnit/vdenit itself)
-stics_n2o_full :: proc(
-	ps: ^p.Stics_Parameters,
-	corg, no3, soil_t, wfps, soil_water_content, nh4, ph, fc, sat: f64,
-) -> (
-	f64,
-	f64,
-) {
-	nit := stics_vnit(ps, nh4, ph, soil_t, wfps, soil_water_content, fc, sat)
-	denit := stics_vdenit(ps, corg, no3, soil_t, wfps, soil_water_content)
-	return stics_n2o(ps, no3, wfps, ph, nit, denit)
-}
