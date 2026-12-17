@@ -609,17 +609,17 @@ BOTRes& monica::buildOutputTable() {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_BiologicalNFixation(), 2) : 0.0;
             });
 
-      build({id++, "Target", "kgN ha-1", "TargetNConcentration"},
+      build({id++, "Target", "kgN kgDM-1", "TargetNConcentration"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_TargetNConcentration(), 3) : 0.0;
             });
 
-      build({id++, "CritN", "kgN ha-1", "CriticalNConcentration"},
+      build({id++, "CritN", "kgN kgDM-1", "CriticalNConcentration"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_CriticalNConcentration(), 5) : 0.0;
             });
 
-      build({id++, "AbBiomNc", "kgN ha-1", "AbovegroundBiomassNConcentration"},
+      build({id++, "AbBiomNc", "kgN kgDM-1", "AbovegroundBiomassNConcentration"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_AbovegroundBiomassNConcentration(), 5) : 0.0;
             });
@@ -639,7 +639,7 @@ BOTRes& monica::buildOutputTable() {
               return Nstress;
             });
 
-      build({id++, "YieldNc", "kgN ha-1", "PrimaryYieldNConcentration"},
+      build({id++, "YieldNc", "kgN kgDM-1", "PrimaryYieldNConcentration"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_PrimaryYieldNConcentration(), 3) : 0.0;
             });
@@ -1207,7 +1207,7 @@ BOTRes& monica::buildOutputTable() {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_ActualTranspiration(), 1) : 0.0;
             });
 
-      build({id++, "GrainN", "kg ha-1", "get_FruitBiomassNContent"},
+      build({id++, "GrainN", "kgN ha-1", "get_FruitBiomassNContent"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_FruitBiomassNContent(), 5) : 0.0;
             });
@@ -1305,22 +1305,22 @@ BOTRes& monica::buildOutputTable() {
               }, 2);
             });
 
-      build({id++, "pH", "kg kg-1", "Soil pH content"},
+      build({id++, "pH", "", "Soil pH content"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) { return monica.soilColumn().at(i).vs_SoilpH(); }, 2);
             });
 
-      build({id++, "O3-short-damage", "unitless", "short term ozone induced reduction of Ac"},
+      build({id++, "O3-short-damage", "0;1", "short term ozone induced reduction of Ac"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_O3_shortTermDamage(), 2) : 0.0;
             });
 
-      build({id++, "O3-long-damage", "unitless", "long term ozone induced senescence"},
+      build({id++, "O3-long-damage", "0;1", "long term ozone induced senescence"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_O3_longTermDamage(), 2) : 0.0;
             });
 
-      build({id++, "O3-WS-gs-reduction", "unitless", "water stress impact on stomatal conductance"},
+      build({id++, "O3-WS-gs-reduction", "0;1", "water stress impact on stomatal conductance"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_O3_WStomatalClosure(), 2) : 0.0;
             });
@@ -1330,13 +1330,13 @@ BOTRes& monica::buildOutputTable() {
               return monica.cropGrowth() ? round(monica.cropGrowth()->get_O3_sumUptake(), 2) : 0.0;
             });
 
-      build({id++, "NO3conv", "", "get_vq_Convection"},
+      build({id++, "NO3conv", "kgN m-3 d-1", "get_vq_Convection"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) { return monica.soilTransport().get_vq_Convection(i); },
                                               8);
             });
 
-      build({id++, "NO3disp", "", "get_vq_Dispersion"},
+      build({id++, "NO3disp", "kgN m-3 d-1", "get_vq_Dispersion"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) { return monica.soilTransport().get_vq_Dispersion(i); },
                                               8);
@@ -1355,7 +1355,7 @@ BOTRes& monica::buildOutputTable() {
               }, 5);
             });
 
-      build({id++, "AOM_Fast", "", "AOM_Fast"},
+      build({id++, "AOM_Fast", "kgC m-3", "AOM_Fast"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) {
                 const auto& layer = monica.soilColumn().at(i);
@@ -1363,7 +1363,7 @@ BOTRes& monica::buildOutputTable() {
               }, 5);
             });
 
-      build({id++, "AOM_Slow", "", "AOM_Slow"},
+      build({id++, "AOM_Slow", "kgC m-3", "AOM_Slow"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) {
                 const auto& layer = monica.soilColumn().at(i);
@@ -1371,7 +1371,7 @@ BOTRes& monica::buildOutputTable() {
               }, 5);
             });
 
-      build({id++, "rootNConcentration", "", "rootNConcentration"},
+      build({id++, "rootNConcentration", "kgN kgDM-1", "rootNConcentration"},
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? round(monica.cropGrowth()->rootNConcentration(), 4) : 0.0;
             });
@@ -1413,7 +1413,7 @@ BOTRes& monica::buildOutputTable() {
             [](const MonicaModel& monica, OId oid) {
               return monica.cropGrowth() ? monica.cropGrowth()->rootingZone() : 0.0;
             });
-      build({id++, "WaterFlux", "mm/d", "waterflux in layer"},
+      build({id++, "WaterFlux", "mm d-1", "waterflux in layer"},
             [](const MonicaModel& monica, OId oid) {
               return getComplexValues<double>(oid, [&](int i) {
                 return monica.soilMoisture().waterFlux(i);
