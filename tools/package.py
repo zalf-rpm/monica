@@ -119,22 +119,24 @@ def run(cmd: list[str], cwd: Path, env: dict | None = None) -> None:
 
 
 def yields(csv_path: Path) -> list[float]:
-    """The "Yield" column of the "crop" event's rows (MONICA's CSV: the
-    event's name if the file has several, the header, the units, the rows)."""
+    """The yield column ("crop.yield", MONICA 3's "Yield") of the "crop"
+    event's rows (MONICA's CSV: the event's name if the file has several, the
+    header, the units, the rows)."""
     lines = csv_path.read_text().splitlines()
     if '"crop"' in lines:
         lines = lines[lines.index('"crop"') + 1 :]
     for i, line in enumerate(lines):
         cols = line.split(",")
-        if "Yield" in cols:
-            k = cols.index("Yield")
+        name = next((n for n in ("crop.yield", "Yield") if n in cols), None)
+        if name:
+            k = cols.index(name)
             out = []
             for row in lines[i + 2 :]:
                 if not row.strip() or row.startswith('"'):
                     break
                 out.append(float(row.split(",")[k]))
             return out
-    die(f"no Yield column in {csv_path}")
+    die(f"no yield column (crop.yield or Yield) in {csv_path}")
     return []
 
 
