@@ -215,9 +215,15 @@ C++ reads `x.orDefault(fallback)`, the Odin must read
 ```
 src/
   monica/             <- the model (the port of the C++ src/)
-    core/             <- MonicaModel, the soil column and soil processes, the crop module and its components
+    core/             <- the model: Monica_Model, the day's order, the crop <-> soil exchange, the module glue
+      crop/           <- the crop module and its components
+        hourly/       <- research: hourly FvCB photosynthesis, O3, VOC
+      soil/           <- the soil processes (water, ET, snow, frost, temperature, organic matter, N)
+        stics/        <- research: STICS nitrification, denitrification, N2O
+      shared/         <- what crop and soil both use: the soil column, the crop <-> soil interface, ET0
+      intercropping/  <- research: the link between two crops' runs
     params/           <- the parameter structs
-    soil/             <- soil parameters, pedotransfer functions, soil tables
+    soil_params/      <- soil parameters, pedotransfer functions, soil tables
     run/              <- the run loop, worksteps, format 2, env creation, the ZeroMQ server
     io/               <- outputs: definitions (outputs.jsonc), derived values, CSV/JSON writing
     names/            <- format 2's names and the old names they replace
@@ -248,6 +254,15 @@ monica-parameters     <- submodule (branch format2)
 
 `support/tools` deliberately does **not** import `support/date` (and vice versa) except where the
 C++ does, to keep the dependency graph acyclic.
+
+The packages of `core/` keep the model's boundaries ([`architecture.md`](architecture.md) §1): `crop`
+and `soil` import only `shared` (and their research packages), never each other; what one needs
+from the other goes through the model. A name from another package is written with its prefix
+(`shared.Soil_Column`, `soil.Soil_Moisture`). Code that isn't part of the calibrated model - a
+port nobody has validated, an alternative algorithm - goes into a **research package** of its
+own below the component it belongs to, reached through one call or a process slot
+([`process-slots.md`](process-slots.md)); its header says what it is, how it is switched on and
+how far it is tested.
 
 ## 7. Testing
 
@@ -371,7 +386,7 @@ An object-form output column may override the unit (`"unit"`) and transform the 
 
 The crop module is split into components ([`component-interfaces.md`](component-interfaces.md),
 [`architecture.md`](architecture.md) §5 and §12). A component looks like this
-(`src/monica/core/crop_canopy.odin`, `crop_stress.odin`, `crop_n_status.odin`):
+(`src/monica/core/crop/crop_canopy.odin`, `crop_stress.odin`, `crop_n_status.odin`):
 
 ```odin
 Crop_Canopy :: struct {...}            // its state, embedded in Crop_Module with `using canopy: Crop_Canopy`

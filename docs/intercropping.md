@@ -61,7 +61,7 @@ one output, as before. `tests/zmq_intercropping_client.py` and
 
 `run_monica_ic` (`src/monica/run/run_monica.odin`) runs the two crops as two
 ordinary single-crop runs (`run_monica`), each in its own thread, and links
-them (`src/monica/core/intercropping.odin`). The runs don't know each other;
+them (`src/monica/core/intercropping/intercropping.odin`). The runs don't know each other;
 they only meet at the exchange points:
 
 1. **The crops, once a day.** Right after the crop's canopy growth (height and

@@ -9,7 +9,7 @@
 // MONICA uses that day, the crop module's with a crop, soil moisture's
 // without (core/soil_evapotranspiration_impl.odin). The package takes the
 // saturation deficit, calculated here from the two vapour pressures as
-// MONICA does (core/et0.odin).
+// MONICA does (core/shared/et0.odin).
 //
 // Only a driver: it doesn't give the evaporation, transpiration and soil
 // water MONICA needs from its evapotranspiration (`integrated = false`).

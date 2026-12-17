@@ -2,7 +2,7 @@
 
 The structure of MONICA 4's code: which package depends on which (section 1),
 the files of `core` and how a day runs (sections 2-3), and how the crop
-module (`src/monica/core/crop_module.odin`) is split into components, each
+module (`src/monica/core/crop/crop_module.odin`) is split into components, each
 with its own state and declared inputs, wired in `crop_module_step`. The
 conventions a component follows are in [`CONVENTIONS.md`](CONVENTIONS.md) §9b;
 the components as they are now - graph, state, inputs - are generated from
@@ -32,10 +32,10 @@ writes); the conclusions were checked by hand. The scans can be repeated with
 `tools/field_deps.py` (from the repository root):
 
     pixi run python tools/field_deps.py files src/monica/core
-    pixi run python tools/field_deps.py fields src/monica/core/crop_module.odin Crop_Module cm
-    pixi run python tools/field_deps.py lag src/monica/core/crop_module.odin Crop_Module cm crop_module_step
-    pixi run python tools/field_deps.py fields src/monica/core/soil_moisture.odin Soil_Moisture sm --soil sm.soil_column
-    pixi run python tools/field_deps.py writers src/monica/core/soil_column.odin Soil_Layer src/monica
+    pixi run python tools/field_deps.py fields src/monica/core/crop/crop_module.odin Crop_Module cm
+    pixi run python tools/field_deps.py lag src/monica/core/crop/crop_module.odin Crop_Module cm crop_module_step
+    pixi run python tools/field_deps.py fields src/monica/core/soil/soil_moisture.odin Soil_Moisture sm --soil sm.soil_column
+    pixi run python tools/field_deps.py writers src/monica/core/shared/soil_column.odin Soil_Layer src/monica
 
 `files`: which file uses which other file's declarations; `fields`: per
 procedure the struct's fields written and read (including those of the
@@ -63,7 +63,7 @@ flowchart TB
         core[core<br/>the model]
         modules[modules<br/>soil_temperature, evapotranspiration]
         params[params]
-        soil[soil<br/>soil parameters, PTFs]
+        soilp[soil_params<br/>soil parameters, PTFs]
     end
     amei[amei/<br/>generated Crop2ML packages]
     subgraph support["support/"]
@@ -87,11 +87,11 @@ flowchart TB
     MOD --> core & modules & mrun & params
 
     mcapnp --> mrun & io & params & capnpdyn
-    mrun --> core & io & params & soil & zeromq & serde
+    mrun --> core & io & params & soilp & zeromq & serde
     io --> core & params & reflectpath
-    core --> modules & params & soil
+    core --> modules & params & soilp
     modules --> amei & params
-    params --> soil
+    params --> soilp
 
     core & io & mrun --> climate
     climate --> jsonx & date & tools
@@ -103,14 +103,52 @@ flowchart TB
 (Edges to `support/date`, `tools`, `jsonx` and `cr_math` from most packages
 left out.) The package level is clean: no cycles, and the layers are clear -
 programs → `run`/`capnp` → `io` → `core` → `modules` → `amei`, with `params`
-and `soil` below `core`.
+and `soil_params` below `core`.
 
-The model's structure is inside `core`, one package: package boundaries don't
-say anything about it. When this analysis began, `core` had 17 files, among
-them `crop_module.odin` (4116 lines, 72 procedures, 172 fields in
-`Crop_Module`); since the split the crop components are files of their own
-(`crop_phenology.odin`, `crop_canopy.odin`, ...) and `crop_module.odin` is
-about 1200 lines.
+### `core` and its packages
+
+Since 2026-12-17 (`plan-packages.md`) the model is split into packages, so
+the compiler keeps its boundaries: a package can't use another one it doesn't
+import, and imports can't form a cycle.
+
+```mermaid
+flowchart TB
+    core["core<br/>the model: Monica_Model, the day's order,<br/>mass balances, the module glue,<br/>the crop ↔ soil exchange"]
+    crop["core/crop<br/>the crop components"]
+    hourly["core/crop/hourly<br/>hourly FvCB photosynthesis, O3, VOC<br/>(research)"]
+    soil["core/soil<br/>water, ET, snow, frost, temperature,<br/>organic matter, N, transport"]
+    stics["core/soil/stics<br/>STICS nitrification, denitrification, N2O<br/>(research)"]
+    ic["core/intercropping<br/>the link between two crops' runs<br/>(research)"]
+    shared["core/shared<br/>Soil_Column, Soil_Layer, Crop_To_Soil,<br/>Soil_To_Crop, ET0, radiation"]
+
+    core --> crop & soil & stics & ic & shared
+    crop --> hourly & shared
+    hourly --> shared
+    soil --> shared
+    stics --> soil & shared
+    ic --> crop & soil & shared
+```
+
+- The crop and the soil don't know each other: what both use is in
+  `shared`, and what one needs from the other goes through the model
+  (`Crop_To_Soil`/`Soil_To_Crop` filled in `crop_soil_exchange.odin`), or
+  through a procedure the model gives (the dead roots: `Dead_Roots_Sink`).
+- The research packages (marked above) are not part of the calibrated
+  model: each one's header says what it is, how it is switched on and how far
+  it is tested. MONICA's daily code reaches them only through one call or
+  slot: `hourly_photosynthesis` from `photosynthesis_step`; soil organic's
+  nitrification/denitrification/N2O slots, which the model fills with STICS'
+  procedures (`monica_model_choose_n_processes`); the crop's
+  `Crop_Ic_Hooks` and the model's `ic_*` calls for intercropping. The slots
+  are described in [`process-slots.md`](process-slots.md).
+- Outside `core`, `run`, `io` and `cmd/monica-module` import the packages
+  they use (`crop.Crop_Module`, `soil.Soil_Moisture`, ...). Output paths and
+  state files name fields, not packages: they didn't change.
+
+When this analysis began, `core` had 17 files, among them `crop_module.odin`
+(4116 lines, 72 procedures, 172 fields in `Crop_Module`); since the split the
+crop components are files of their own (`crop/crop_phenology.odin`,
+`crop/crop_canopy.odin`, ...) and `crop_module.odin` is about 1100 lines.
 
 ## 2. Inside `core`
 
@@ -185,7 +223,7 @@ not *declared*: it consists of whatever fields the other side happens to read.
 `component-interfaces`): the soil components no longer hold a
 `^Crop_Module`, and the crop module no longer calls back into the model
 (the callbacks and `g_current_model` are gone; the dead roots go to soil
-organic through an explicit parameter of the crop step). They get a `Crop_To_Soil` value (`core/crop_to_soil.odin`)
+organic through a `Dead_Roots_Sink` the model gives the crop step). They get a `Crop_To_Soil` value (`core/shared/crop_to_soil.odin`)
 that the model fills at the start of the general step; the automatic
 irrigation trigger gets an `Irrigation_Crop_Window`; the crop step returns
 its events (`Crop_Events`) and gets the snow state as an input
@@ -312,7 +350,7 @@ Things a split has to deal with, because one part changes another part's data:
    moisture's `reference_evapotranspiration` repeats the crop's formulas with
    a fixed stomata resistance (FAO's 100 s m-1) instead of the one from the
    crop's photosynthesis. *(Resolved in phase G2: both call `fao56_et0`,
-   `core/et0.odin`, with their own stomata resistance - the split the AMEI
+   `core/shared/et0.odin`, with their own stomata resistance - the split the AMEI
    module `Monica_Evapotranspiration` has, `StomataResistance` /
    `CalcStomataResistance` before one `ReferenceEvapotranspiration`.)*
 8. **Callbacks through a global** (`g_current_model`), see section 2.
@@ -553,7 +591,7 @@ fertilising, delayed fertiliser, top dressing. Two steps:
 design: the soil processes and the crop act on the same physical soil, and
 handing the soil state around as copies would gain nothing. What is missing is
 a rule for who may change which value. Today (`field_deps.py writers
-monica/core/soil_column.odin Soil_Layer monica`, the daily processes; plus
+monica/core/shared/soil_column.odin Soil_Layer monica`, the daily processes; plus
 the management actions and the initialisation):
 
 | Value | Written during the day by | Written by management / outputs |
@@ -678,7 +716,7 @@ crop_module_step :: proc(cm: ^Crop_Module, ...) {
 ```
 
 *Implemented in phase B of `docs/component-interfaces.md`:*
-`core/crop_carry_over.odin`, with 15 values (the scan also found oxygen
+`core/crop/crop_carry_over.odin`, with 15 values (the scan also found oxygen
 deficiency reading yesterday's stage, and crop N status yesterday's biomass
 and N concentrations). One difference to the sketch below: the clamp of the
 water stress keeps a write into `transpiration_deficit` (now in the step),
@@ -713,7 +751,7 @@ instead would allocate every day.
 
 ## 9. The crop-soil exchange structs
 
-*Implemented as `Crop_To_Soil` (`src/monica/core/crop_to_soil.odin`); the
+*Implemented as `Crop_To_Soil` (`src/monica/core/shared/crop_to_soil.odin`); the
 text is the proposal, with the findings of the implementation as notes.*
 
 Before, the soil components held a `^Crop_Module` and read what they needed
@@ -987,7 +1025,7 @@ Where it would gain most:
    applying them, would turn that priority into a decision - and it is where
    MONICA and STICS variants are already swapped. It changes the results.
    *Implemented behind the switch `use_mineral_n_as_rates` (off by default) in
-   `core/soil_mineral_n.odin`; the limiting rule and the measured divergence
+   `core/soil/soil_mineral_n.odin`; the limiting rule and the measured divergence
    are in docs/component-interfaces.md, phase I.*
 2. **Soil water within the day.** Infiltration, percolation, capillary rise,
    evaporation and transpiration change the water content in sequence. The
@@ -995,7 +1033,7 @@ Where it would gain most:
    splitting; the losses and the capillary rise after it are *implemented
    behind the switch `use_water_as_rates`* (off by default): computed from the
    same state, limited and applied by `soil_water_apply`
-   (`core/soil_moisture.odin`; docs/open-issues.md section 3).
+   (`core/soil/soil_moisture.odin`; docs/open-issues.md section 3).
 3. **The crop's internals** are mostly rate → state within a unit, which is
    fine; their problems are the previous-day reads (section 8) and the
    cross-writes (section 4), questions of ownership rather than of rates.
@@ -1071,7 +1109,7 @@ phenology_step(&cm.phenology, &cm.crop_params, Phenology_In{
 *As implemented (phase D):* the conventions are in `CONVENTIONS.md` §9b -
 state `Crop_<Component>`, inputs `<Process>_In`, procedures
 `<component>_<process>(state, params, input)`; `input`, not `in`, which is an
-Odin keyword. Examples: `core/crop_canopy.odin`, `crop_stress.odin`,
+Odin keyword. Examples: `core/crop/crop_canopy.odin`, `crop_stress.odin`,
 `crop_n_status.odin`, and `crop_radiation` for a function without state.
 
 - **The declaration is the signature.** A component sees its `In`, its own
@@ -1108,7 +1146,7 @@ step 2: leaves first (radiation, Kc, the stresses, crop N), then the medium
 components as they get cut out (root system, growth, photosynthesis).
 
 **New components.** *(Written before the split; the canopy is now the
-component `Crop_Canopy`, `src/monica/core/crop_canopy.odin`.)* The "Canopy" of
+component `Crop_Canopy`, `src/monica/core/crop/crop_canopy.odin`.)* The "Canopy" of
 section 5 was only a grouping of the procedures (`fc_crop_size`,
 `fc_crop_green_area`, `fc_soil_coverage`, `fc_kc_factor`). A new one would be the
 natural first component written in this form from the start: its `In` says

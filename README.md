@@ -67,7 +67,8 @@ older format). How to use MONICA, its modules and outputs:
 The developer documentation is in [docs/](docs/): building
 ([how-to-build.md](docs/how-to-build.md)), using
 ([how-to-use.md](docs/how-to-use.md)), the code's structure
-([architecture.md](docs/architecture.md), [components.md](docs/components.md)),
+([architecture.md](docs/architecture.md), [components.md](docs/components.md);
+alternatives to MONICA's processes: [process-slots.md](docs/process-slots.md)),
 the conventions for writing code ([CONVENTIONS.md](docs/CONVENTIONS.md)) and
 updating pinned versions ([UPDATING_VERSIONS.md](docs/UPDATING_VERSIONS.md)).
 The tests and test suites: [tests/README.md](tests/README.md).

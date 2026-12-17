@@ -169,11 +169,11 @@ union variant included; first draft's numbers in brackets):
 | unions | 3 + `json.Value` — `Monica_Model.soil_temperature` (`Soil_Temperature_Impl`), the modules' `module` (soil temperature, evapotranspiration), `Site_Parameters.init_soil_profile_spec` |
 | `Maybe(T)` fields | 2 |
 | proc-typed fields | 3 in `Crop_Module` (`fire_event`, `add_organic_matter`, `get_snow_depth_and_calc_temp_under_snow`), 8 in the modules' `Module_Entry`, plus `runtime.Allocator`'s |
-| `rawptr` | the allocator/arena internals (`Crop_Module.intercropping` and `Monica_Model.intercropping` are `^Ic_Endpoint`: the link to the other crop's run, not state) |
+| `rawptr` | the allocator/arena internals (`Monica_Model.intercropping` is `^Ic_Endpoint`, `Crop_Module.intercropping` the crop's hooks to it: the link to the other crop's run, not state) |
 
 The pointers: back-pointers into the model (skip + rewire, §2.4) — `soil_column`, `site_params`,
 `sim_params`, `env_params`, `mod_params`, `crop_mod_params`, `crop_module` in the submodules,
-`Modules.model`, `Soil_Moisture.modules`; owning pointers — `Monica_Model.current_crop_module`,
+`Modules.model`, `Soil_Moisture.et_module` (a hook, `serde:"-"`); owning pointers — `Monica_Model.current_crop_module`,
 `Crop_Module.perennial_crop_params`, and the module pointers of §1.5.
 
 Of the 105 new struct types, about 95 are the generated Crop2ML packages (`src/amei/`) and their
@@ -238,8 +238,8 @@ not MONICA's own and has no counterpart in the C++ `monica_state.capnp`:
   plus the integrated ET module. Serialize the ordered lists and the integrated module, rebuild the
   maps from the names. `model` (back-pointer), `allocator` and `scratch` (a `mem.Dynamic_Arena`)
   are not state: recreate them with `modules_init`.
-- `Soil_Moisture.modules` is `&model.modules` if an ET module is configured, `nil` otherwise — a
-  back-pointer whose rewire depends on the configuration.
+- `Soil_Moisture.et_module` has `&model.modules` as its data if an ET module is configured, is unset
+  otherwise — set up again by making the model, like the other hooks (`serde:"-"`).
 - The generated structs (`src/amei/`) are plain data — `f64`, `int`, `bool`, `string`,
   `[dynamic]f64`/`[dynamic]int`, nested structs, no pointers — so they are walked structurally with
   no annotation. They can't be annotated by hand anyway (generated, never edited); should they ever
@@ -337,7 +337,7 @@ state_rewire :: proc(m: ^Monica_Model, allocator: runtime.Allocator) {
         ...
     }
     // the modules (§1.5): proc tables by name, the maps from the ordered lists,
-    // the model's allocator and a fresh scratch arena; Soil_Moisture.modules
+    // the model's allocator and a fresh scratch arena; Soil_Moisture.et_module
     // only if an evapotranspiration module is configured
     ...
 }
@@ -345,7 +345,7 @@ state_rewire :: proc(m: ^Monica_Model, allocator: runtime.Allocator) {
 
 A test asserts every `serde:"-"` pointer field in the reachable set is non-nil after a rewire, or
 is on a documented "legitimately nil" list with its condition (`current_crop_module` without a
-crop, `Soil_Moisture.modules` without an ET module), so a field added later cannot be forgotten.
+crop, `Soil_Moisture.et_module` without an ET module), so a field added later cannot be forgotten.
 
 ### 2.5 The hand-written hooks
 
@@ -529,7 +529,7 @@ tag), `.compat` (the tag, for reading C++-written JSON). Costs one branch at pla
 | --- | --- |
 | Crop-rotation / cultivation-method iterator position | the C++ has it commented out and warns the env is not checked; restoring into a *different* env is out of scope here too |
 | `Env`, worksteps, `DataAccessor` climate | not in `MonicaModelState`; the restarted run re-reads them from `sim.json` exactly as the C++ does |
-| Intercropping (`ICData`) | the link to the other crop's run (`core/intercropping.odin`), not state: `Crop_Module.intercropping` and `Monica_Model.intercropping` are `serde:"-"`, rewired on load; the other crop's height and LAI (`Crop_Intercropping`) are state |
+| Intercropping (`ICData`) | the link to the other crop's run (`core/intercropping/intercropping.odin`), not state: `Crop_Module.intercropping` and `Monica_Model.intercropping` are `serde:"-"`, rewired on load; the other crop's height and LAI (`Crop_Intercropping`) are state |
 | `Output` / `OId` / `Path_Plan` | run artifacts, not state; `OId.plan` is a pointer into a compile-time table |
 | Modules' `entry`, `allocator`, `scratch` arena | rebuilt on load (§1.5) |
 | `Site_Parameters.init_soil_profile_spec` | parse-time input, already in `soil_parameters` (§1.2) |

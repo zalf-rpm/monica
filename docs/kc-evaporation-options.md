@@ -13,7 +13,7 @@ coefficient method. Agricultural Water Management 250, 106827,
 ## What MONICA does today
 
 Soil evaporation per layer is `E_i = E_pot x e_reducer_1 x e_reducer_2 x e_reducer_3`
-(`src/monica/core/soil_evapotranspiration.odin`, the per-layer loop in `evapotranspiration`):
+(`src/monica/core/soil/soil_evapotranspiration.odin`, the per-layer loop in `evapotranspiration`):
 
 - `e_reducer_1` (HERMES): dryness of the layer, from its relative evaporable water
   `(θ - 0.33 pwp) / (fc - 0.33 pwp)`.

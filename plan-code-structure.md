@@ -137,7 +137,10 @@ Crop components now, the soil components after A and B.
    `crop_photosynthesis_fvcb`, `crop_voc_common/_guenther/_jjv`. Without a
    prefix: the model level (`monica_model`, `mass_balance`, `intercropping`,
    `builtin_modules`, `module_paths`) and `et0` (crop and soil).
-2. (after 4.0) `core/` as packages `core/soil`, `core/crop` and the model on
+2. (done 2026-12-17, before 4.0 after all: `plan-packages.md`, which also
+   put the research code - hourly FvCB/O3/VOC, STICS, intercropping - into
+   packages of its own; the layout in `docs/architecture.md` section 1)
+   `core/` as packages `core/soil`, `core/crop` and the model on
    top. In Odin a folder is a package and packages can't import each other in
    a cycle, so this is the compiler enforcing the boundaries, not only
    tidying. Needed first (`field_deps.py files src/monica/core`):

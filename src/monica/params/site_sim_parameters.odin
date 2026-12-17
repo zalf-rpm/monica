@@ -708,7 +708,7 @@ Crop_Module_Parameters :: struct {
 	minimum_n_concentration_root:       f64 `unit:"kgN kgDM-1" unit_guess:"high"`,
 	minimum_available_n:                f64 `unit:"kg m-2"`,
 	reference_albedo:                   f64 `unit:"0-1" unit_guess:"high"`,
-	// The FAO-56 ET0's latent heat of vaporization λ (core/et0.odin); 0 (the
+	// The FAO-56 ET0's latent heat of vaporization λ (core/shared/et0.odin); 0 (the
 	// default): MONICA's constants (0.408 = 1/2.45, 0.000665 * pressure)
 	latent_heat_of_vaporization:                           f64 `unit:"MJ kg-1"`,
 	stomata_conductance_alpha:                             f64 `unit:"1" unit_guess:"medium"`,
@@ -733,7 +733,7 @@ Crop_Module_Parameters :: struct {
 	// Odin only, off by default: one water balance for both crops (instead of
 	// use_sequential_water_use, which it takes precedence over): both crops'
 	// transpiration from the same morning moisture, shared by the first crop's
-	// soil (core/intercropping.odin, soil_water_apply)
+	// soil (core/intercropping/intercropping.odin, soil_water_apply)
 	use_shared_water_use:                                      bool,
 	intercropping_k_s:                                     f64 `unit:"1" unit_guess:"low"`,
 	intercropping_k_t:                                     f64 `unit:"1" unit_guess:"low"`,

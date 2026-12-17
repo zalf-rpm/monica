@@ -5,7 +5,7 @@
 // runMonica rather than isIC-branch-pruning of the dual-model C++ function.
 // Intercropping (the C++ isSyncIC branches, a second MonicaModel stepped in
 // the same loop) is run_monica_ic instead: two single-model runs in two
-// threads, linked at the exchange points (core/intercropping.odin,
+// threads, linked at the exchange points (core/intercropping/intercropping.odin,
 // docs/intercropping.md). The state's load-at-start/save-at-end
 // (loadSerializedMonicaStateAtStart, serializeMonicaStateAtEnd) are JSON
 // of MONICA 4's own (state.odin), not Cap'n Proto. Not ported: env_to_json/
@@ -1161,7 +1161,7 @@ run_monica :: proc(
 
 // Intercropping (docs/intercropping.md): the env's crop and its intercrop,
 // each a run_monica of its own in its own thread, linked at the exchange
-// points (core/intercropping.odin) - instead of the C++ runMonicaIC's second
+// points (core/intercropping/intercropping.odin) - instead of the C++ runMonicaIC's second
 // MonicaModel stepped in the same loop. The outputs: the env's crop's, then
 // the intercrop's. Exactly one intercrop: the light competition is between
 // two crops.

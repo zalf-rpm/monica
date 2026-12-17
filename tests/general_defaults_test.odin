@@ -100,7 +100,7 @@ test_general_parameters_are_the_defaults :: proc(t: ^testing.T) {
 	}
 }
 
-// The soil tables built in (monica/soil/tables) are monica-parameters/soil's.
+// The soil tables built in (monica/soil_params/tables) are monica-parameters/soil's.
 @(test)
 test_built_in_soil_tables :: proc(t: ^testing.T) {
 	dir, found := os.lookup_env("MONICA_PARAMETERS", context.temp_allocator)
@@ -110,6 +110,6 @@ test_built_in_soil_tables :: proc(t: ^testing.T) {
 	for name in ([]string{"CapillaryRiseRates.json", "SoilCharacteristicData.json", "SoilCharacteristicModifier.json"}) {
 		data, err := os.read_entire_file(strings.concatenate({dir, "/soil/", name}, context.temp_allocator), context.temp_allocator)
 		testing.expectf(t, err == nil, "%s: %v", name, err)
-		testing.expectf(t, string(data) == soil_params.built_in_table(name), "monica/soil/tables/%s isn't monica-parameters/soil/%s", name, name)
+		testing.expectf(t, string(data) == soil_params.built_in_table(name), "monica/soil_params/tables/%s isn't monica-parameters/soil/%s", name, name)
 	}
 }

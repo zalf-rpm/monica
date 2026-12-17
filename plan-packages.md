@@ -1,4 +1,4 @@
-# Plan: core/ as packages, research code apart
+# Plan: core/ as packages, research code apart (done 2026-12-17)
 
 Before MONICA 4 replaces MONICA 3 (from then on scientists read this code,
 and a restructuring would confuse them more than help). Written 2026-12-17 on
@@ -173,3 +173,16 @@ component inputs, drivers), then the suites, `check_state.py`,
   shared; stics -> soil, shared; intercropping -> crop, soil, shared; core
   -> all. Gate (the intercropping scenario identical), suites (incl.
   `sim-min-ic`), `check_state.py`, `check_plugins.py` passed.
+- **Step 7 (2026-12-17).** Paths of the moved files updated in the docs,
+  comments and scripts (from git's renames). `docs/architecture.md` §1: the
+  packages of `core` as a diagram, with what crosses between them;
+  `docs/process-slots.md` (new): what a slot is, the four there are (soil
+  temperature, ET, the N processes, photosynthesis), how to add an
+  alternative or a slot; `CONVENTIONS.md` §6: the layout, the import rules
+  and research packages; the README links it; `plan-code-structure.md` E.2
+  and `open-issues.md` say it is done. The docs site (monica-4): STICS and
+  the hourly FvCB photosynthesis labelled "Research extension" (ported, not
+  validated). `field_deps.py` takes paths as arguments: nothing to change.
+
+**Done.** Not a single result changed in any step (the gate against the
+reference binary and the C++, the suites).

@@ -1,14 +1,14 @@
 // Binding of the Crop2ML package Monica_SoilTemp (amei/Monica_SoilTemp/), the
-// Crop2ML version of MONICA's own soil temperature (core/soil_temperature.odin).
+// Crop2ML version of MONICA's own soil temperature (core/soil/soil_temperature.odin).
 //
 // After the C++ AMEI adapter (monica_amei, src/modules/soil_temperature/
 // Monica_SoilTemp_monica_interface.cpp), with these differences:
 //   - the Component's init, not the ModelUnit's (docs/crop2ml-modules.md §1.3);
 //     it calls only that ModelUnit's init, so the result is the same
 //   - the constant soil moisture is MONICA's own, params.soil_moisture (0.25
-//     m3 m-3) in every layer, as in core/soil_temperature.odin. The adapter
+//     m3 m-3) in every layer, as in core/soil/soil_temperature.odin. The adapter
 //     used pwp + 0.25 * (fc - pwp) instead.
-//   - the damping factor is MONICA's 0.8 (core/soil_temperature.odin); the
+//   - the damping factor is MONICA's 0.8 (core/soil/soil_temperature.odin); the
 //     AMEI branch read it from its own parameter, which MONICA doesn't have
 package st_monica_soiltemp
 

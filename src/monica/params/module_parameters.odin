@@ -94,7 +94,7 @@ Soil_Moisture_Module_Parameters :: struct {
 	// Odin only, not in the C++, off by default: after infiltration and
 	// percolation, the evaporation, the crop's transpiration and the capillary
 	// rise are computed from the same state and soil_water_apply
-	// (core/soil_moisture.odin) limits and applies them, instead of taking them
+	// (core/soil/soil_moisture.odin) limits and applies them, instead of taking them
 	// in sequence with the 0.01 minimum moisture that adds water.
 	use_water_as_rates: bool,
 	infiltration_depth:    f64 `unit:"m"`,
@@ -631,7 +631,7 @@ Soil_Organic_Module_Parameters :: struct {
 	use_kaiteew_clay_on_decomposition:        bool,
 	stics_params:                                Stics_Parameters,
 	// Odin only, not in the C++ (docs/component-interfaces.md phase I): soil
-	// mineral N as rate/state with explicit limiting (core/soil_mineral_n.odin)
+	// mineral N as rate/state with explicit limiting (core/soil/soil_mineral_n.odin)
 	// instead of the in-place sequence. MONICA 3 name "MineralNAsRates".
 	// Off by default.
 	use_mineral_n_as_rates: bool,

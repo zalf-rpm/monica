@@ -11,7 +11,7 @@
 // stdout without out.csv): date, soil surface temperature, then one column
 // per layer, all with 17 significant digits so that the numbers round-trip.
 // <impl> is a module name (monica/modules/soil_temperature's table) or
-// "internal", MONICA's own soil temperature (core/soil_temperature.odin) on
+// "internal", MONICA's own soil temperature (core/soil/soil_temperature.odin) on
 // the same input.
 //
 // `from-sim` writes an input file from a MONICA sim.json (with its crop.json,

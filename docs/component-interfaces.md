@@ -55,7 +55,7 @@ before.
 
 The soil components hold no `^Crop_Module`; this removed the dependency cycle crop <-> soil.
 
-- **A1 `Crop_To_Soil`** (`core/crop_to_soil.odin`), owned by `Monica_Model`, reset each day
+- **A1 `Crop_To_Soil`** (`core/shared/crop_to_soil.odin`), owned by `Monica_Model`, reset each day
   (bare soil = zero values). Filled at the **start of the general step**, not at the end of the
   crop step: worksteps run before the step, and on a harvest day the crop step is skipped while
   the soil components still read the harvested crop's last values (soil transport its N uptake,
@@ -85,7 +85,7 @@ The soil components hold no `^Crop_Module`; this removed the dependency cycle cr
 
 ## Phase B: previous-day values (architecture.md §8)
 
-- **B1 `Crop_Carry_Over`** (`core/crop_carry_over.odin`): all values read before that day's
+- **B1 `Crop_Carry_Over`** (`core/crop/crop_carry_over.odin`): all values read before that day's
   writer runs, snapshot at the **start** of `crop_module_step` (management between steps stays
   visible). Scalars only: single elements of organ arrays are copied, not the arrays. 15 values:
   stage, water/N/frost stress, the daylength and vernalisation factors, rooting depth, the leaf
@@ -128,33 +128,33 @@ The pattern for each component (`CONVENTIONS.md` §9b):
 - a `x_step(params, ^X_State, X_In[, other components' state by value])`;
 - one wiring block in `crop_module_step`.
 
-- **D1** `crop_radiation(Radiation_In) -> Crop_Radiation` (`core/crop_radiation.odin`), pure.
-- **D2** `crop_daylength_factor`, `crop_vernalisation_factor` (`core/crop_phenology.odin`),
+- **D1** `crop_radiation(Radiation_In) -> Crop_Radiation` (`core/shared/radiation.odin`), pure.
+- **D2** `crop_daylength_factor`, `crop_vernalisation_factor` (`core/crop/crop_phenology.odin`),
   pure; the vernalisation-fix lookup is an input.
-- **D3** `core/crop_canopy.odin`: `canopy_kc_factor`, `canopy_kcb_factor` (the dual-Kc block),
+- **D3** `core/crop/crop_canopy.odin`: `canopy_kc_factor`, `canopy_kcb_factor` (the dual-Kc block),
   `canopy_growth` (size, green area, coverage). The intercropping exchange between size and
   green area is an empty stub, so the three could become one call. This is the slot a future
   canopy model plugs into (see the note at the end).
-- **D4** `core/crop_stress.odin`: oxygen, heat, frost, drought impact. Made visible: frost kill
+- **D4** `core/crop/crop_stress.odin`: oxygen, heat, frost, drought impact. Made visible: frost kill
   reads the snow depth twice (soil moisture's snow component and the soil column's
   `snow_depth_mm`); drought impact reads growth's storage organ.
-- **D5** `core/crop_n_status.odin`: `n_status_step`.
+- **D5** `core/crop/crop_n_status.odin`: `n_status_step`.
 - **D6** The conventions: `CONVENTIONS.md` §9b (names, inputs as values, tags and their
   vocabulary, verbatim moves); `tests/component_inputs_test.odin` checks the tags.
 
 ## Phase E: the big procedures cut (architecture.md §4, §6 step 4)
 
-- **E1** `core/crop_root_system.odin`: `root_system_step` (rooting depth and zone, root density,
+- **E1** `core/crop/crop_root_system.odin`: `root_system_step` (rooting depth and zone, root density,
   diameter and length, the dead roots). The C++ `fcCropDryMatter` is three calls in the step:
   growth (`fc_crop_dry_matter`, returns the day's dead root biomass), the root system, and
   `fc_crop_n_demand_by_root_length` (the N demand capped by the root length the root system just
   computed). Then the dead roots go to soil organic (A4b).
-- **E2** `core/crop_o3.odin`, `core/crop_voc.odin`. O3 stays an hourly step inside
+- **E2** `core/crop/hourly/crop_o3.odin`, `core/crop/hourly/crop_voc.odin`. O3 stays an hourly step inside
   photosynthesis' FvCB loop (its damage lowers the next hour's vcmax - a real hourly coupling);
   VOC runs after the loop on the 24 stored hours and is output-only (a driver candidate). The
   extra scenario with hourly FvCB and O3 checks it (no fixture enables that path); its JJV VOC
   emissions are NaN, also before the split.
-- **E3** `core/crop_et0.odin`: `crop_et0` is a pure function returning ET0 and its terms (incl.
+- **E3** `core/crop/crop_et0.odin`: `crop_et0` is a pure function returning ET0 and its terms (incl.
   the stomata resistance); the ET modules call it instead of copying the whole crop.
   `soil_evapotranspiration_impl` reads the crop for the modules' inputs (transpiration, carboxylation
   pathway, ...) via the model's current crop, read-only.
@@ -165,18 +165,18 @@ No step procedure takes `^Crop_Module`; `crop_module_step` fills inputs, calls t
 and does the documented hand-overs: the carry-over, the water-stress clamp, the ET0 choice
 (climate file or `crop_et0`), the dead roots to soil organic, the perennial parameter swap.
 
-- **F1** `core/crop_phenology.odin`: `phenology_start_dormancy`, `phenology_development`,
+- **F1** `core/crop/crop_phenology.odin`: `phenology_start_dormancy`, `phenology_development`,
   `phenology_reset_perennial`, `phenology_events`, `phenology_relative_development`, plus the
   factor functions. The perennial reset is split where it replaces the crop parameters:
   development returns that a new cycle starts, the step swaps the parameters and calls
   `phenology_reset_perennial` with the new ones.
-- **F2** `core/crop_growth.odin`: `growth_step` (returns the dead root biomass, the updated N
+- **F2** `core/crop/crop_growth.odin`: `growth_step` (returns the dead root biomass, the updated N
   content - N uptake's - and the end of a perennial's growth cycle - phenology's) and
   `growth_limit_n_demand`.
-- **F3** `core/crop_water_uptake.odin`, **F4** `core/crop_n_uptake.odin`, **F5**
-  `core/crop_photosynthesis.odin` (it steps the O3 and VOC states), and `core/crop_carbon.odin`.
+- **F3** `core/crop/crop_water_uptake.odin`, **F4** `core/crop/crop_n_uptake.odin`, **F5**
+  `core/crop/crop_photosynthesis.odin` (it steps the O3 and VOC states), and `core/crop/crop_carbon.odin`.
 - **F6 Management as commands applied by each owner.** `force_transplant_state` and
-  `apply_cutting` (`core/crop_management.odin`) dispatch to commands each owner applies
+  `apply_cutting` (`core/crop/crop_management.odin`) dispatch to commands each owner applies
   (`phenology_set_stage`, `phenology_transplant`, `canopy_transplant`, `growth_cut`,
   `canopy_after_cut`, `management_cut`, `n_uptake_after_cut`, ...). Immutable parameters: the
   max assimilation rate a cutting reduces is photosynthesis state (the same multiplications in
@@ -199,7 +199,7 @@ and does the documented hand-overs: the carry-over, the water-stress clamp, the 
   the estimate from the sunshine hours), as the crop's ET0 does; the C++ uses the measured one,
   also when it is 0. No difference in practice: MONICA's climate input already estimates a
   missing global radiation from the sunshine hours.
-- **G2 One Penman-Monteith ET0**: `core/et0.odin` has `fao56_et0(Et0_In, stomata_resistance)` and
+- **G2 One Penman-Monteith ET0**: `core/shared/et0.odin` has `fao56_et0(Et0_In, stomata_resistance)` and
   `et0_vapour_pressures`; `crop_et0` computes `crop_stomata_resistance` and calls it, soil
   moisture's procedure calls it with the FAO default (`STOMATA_RESISTANCE`, 100 s m-1) - as in
   the AMEI module `Monica_Evapotranspiration`. `Crop_Et0_In.carboxylation_pathway` was dropped:
@@ -237,7 +237,7 @@ Not bit-compatible: it is validated, not diffed.
   applies them or records them; one implementation of each process serves both paths. Deposition and crop uptake come from soil transport
   (`soil_transport_deposition_rate`, the crop's `n_uptake_from_layer`). `soil_organic_step` and
   `soil_transport_step` are split into halves both paths use.
-- **I2** `core/soil_mineral_n.odin`: `mineral_n_apply` limits along urea -> NH4 -> NO2 -> NO3.
+- **I2** `core/soil/soil_mineral_n.odin`: `mineral_n_apply` limits along urea -> NH4 -> NO2 -> NO3.
   Available = start content + the same day's inflows; committed claims first (immobilization -
   its N is booked in the microbial biomass by the C deltas; crop uptake - the crop has already
   added it); the soil's own transformations and losses share the rest proportionally. Pools stay

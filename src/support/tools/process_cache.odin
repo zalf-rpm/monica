@@ -3,7 +3,7 @@ package tools
 import "base:runtime"
 
 // Allocator for module-level caches that stand in for the C++'s function-local
-// `static` variables - the parameter tables in monica/soil/soil_tables.odin,
+// `static` variables - the parameter tables in monica/soil_params/soil_tables.odin,
 // monica/io/build_output.odin and monica/io/output_paths.odin.
 //
 // Those caches are built once and then read for the rest of the process, so

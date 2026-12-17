@@ -1,4 +1,4 @@
-// The soil mineral N owner's limiting rule (core/soil_mineral_n.odin, plan
+// The soil mineral N owner's limiting rule (core/soil/soil_mineral_n.odin, plan
 // phase I): demands within the pools are applied as they are, the soil's own
 // transformations share what is left after the committed claims, the pools
 // stay non-negative and the mass balance closes.

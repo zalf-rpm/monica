@@ -18,7 +18,7 @@ C++ struct; their left column is the port's previous name. Locals and parameters
 This file is for humans reading the two implementations side by side, not for any running
 code.
 
-## `monica::CropModule` -> `core.Crop_Module` (src/monica/core/crop_module.odin)
+## `monica::CropModule` -> `core.Crop_Module` (src/monica/core/crop/crop_module.odin)
 
 | C++ (`crop-module.h`) | Odin |
 | --- | --- |
@@ -191,7 +191,7 @@ code.
 Fields not listed here (e.g. `intercropping`, `rad24`, `full240`) were
 already lowercase/snake-shaped and needed no change.
 
-## `monica::AOM_Properties` -> `core.Aom_Properties` (src/monica/core/soil_column.odin)
+## `monica::AOM_Properties` -> `core.Aom_Properties` (src/monica/core/shared/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
@@ -217,7 +217,7 @@ already lowercase/snake-shaped and needed no change.
 
 Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no `vo_` prefix).
 
-## `monica::SoilLayer` -> `core.Soil_Layer` (src/monica/core/soil_column.odin)
+## `monica::SoilLayer` -> `core.Soil_Layer` (src/monica/core/shared/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
@@ -255,7 +255,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 `vo_AOM_Pool` was renamed in the second pass (2026-10-28).
 
-## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/soil_frost.odin)
+## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/soil/soil_frost.odin)
 
 | C++ (`frost-component.h`) | Odin |
 | --- | --- |
@@ -270,7 +270,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 
 Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_HydraulicConductivityRedux` was renamed later, see `monica::SoilMoistureModuleParameters` below.
 
-## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/soil_snow.odin)
+## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/soil/soil_snow.odin)
 
 | C++ (`snow-component.h`) | Odin |
 | --- | --- |
@@ -433,7 +433,7 @@ where the literal name doubles as the JSON key, not an unconverted CamelCase lef
 `using base: Organic_Matter_Parameters` and inherit the renamed fields; neither adds fields of its
 own with a `vo_` prefix.
 
-## `monica::SoilTransport` -> `core.Soil_Transport` (src/monica/core/soil_transport.odin)
+## `monica::SoilTransport` -> `core.Soil_Transport` (src/monica/core/soil/soil_transport.odin)
 
 | C++ (`soiltransport.h`) | Odin |
 | --- | --- |
@@ -451,7 +451,7 @@ own with a `vo_` prefix.
 
 Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `cropModParams`, `cropModule` (camelCase, no `vq_` prefix); `vc_NUptakeFromLayer` (mirrors Crop_Module, already renamed there) and `vs_SoilMineralNContent` (dead field) are also out of scope this round.
 
-## `monica::SoilTemperature` -> `core.Soil_Temperature` (src/monica/core/soil_temperature.odin)
+## `monica::SoilTemperature` -> `core.Soil_Temperature` (src/monica/core/soil/soil_temperature.odin)
 
 | C++ (`soiltemperature.h`) | Odin |
 | --- | --- |
@@ -690,8 +690,8 @@ embedded `Irrigation_Parameters`) is untouched.
 | `pwpFcSatFunction` | `pwp_fc_sat_function` |
 
 `vs_Soil_CN_Ratio` has zero genuine outside uses - every apparent external match (`monica/core/
-soil_column.odin`, `monica/soil/soil_parameters.odin`) actually belongs to the unrelated
-`soil.Soil_Parameters` struct, which coincidentally has its own field of the identical C++ name.
+soil_column.odin`, `monica/soil_params/soil_parameters.odin`) actually belongs to the unrelated
+`soil_params.Soil_Parameters` struct, which coincidentally has its own field of the identical C++ name.
 Confirmed by reading both call sites' receiver types before touching anything outside this file.
 
 ## `monica::SimulationParameters` -> `params.Simulation_Parameters` (src/monica/params/site_sim_parameters.odin)
@@ -920,7 +920,7 @@ under the struct that declares them. JSON keys (`"initialKcb"`, `"runAtStartOfDa
 `__enable_vernalisation_factor_fix__` keeps its dunder spelling, like the other `__enable_*__` flags.
 `Species_Parameters` and `Cultivar_Parameters` were already snake_cased (tables above).
 
-## `monica::SoilColumn` -> `core.Soil_Column` (src/monica/core/soil_column.odin)
+## `monica::SoilColumn` -> `core.Soil_Column` (src/monica/core/shared/soil_column.odin)
 
 Only the fields that did not already match their snake_cased C++ name are listed.
 
@@ -930,7 +930,7 @@ Only the fields that did not already match their snake_cased C++ name are listed
 | `vq_CropNUptake` | `crop_n_uptake` |
 | `_delayedNMinApplications` | `delayed_n_min_applications` |
 
-## `monica::SoilMoisture` -> `core.Soil_Moisture` (src/monica/core/soil_moisture.odin)
+## `monica::SoilMoisture` -> `core.Soil_Moisture` (src/monica/core/soil/soil_moisture.odin)
 
 Ported in snake_case from the start: every other field is its C++ name with
 the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
@@ -982,13 +982,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `residueHeq` | `residue_heq` |
 | `organicFertilizerHeq` | `organic_fertilizer_heq` |
 
-## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/crop_o3_impact.odin)
+## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Fshape_stomatal` | `fshape_stomatal` |
 
-## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/crop_o3_impact.odin)
+## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1002,7 +1002,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fO3s_d_prev` | `f_o3s_d_prev` |
 | `sum_O3_up` | `sum_o3_up` |
 
-## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/crop_o3_impact.odin)
+## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1012,13 +1012,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fLS` | `f_ls` |
 | `WS_st_clos` | `ws_st_clos` |
 
-## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Vcmax_25` | `vcmax_25` |
 
-## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1026,7 +1026,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `VPD` | `vpd` |
 | `Ca` | `ca` |
 
-## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1034,20 +1034,20 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/crop_photosynthesis_fvcb.odin)
+## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | previous Odin name | Odin |
 | --- | --- |
 | `Q` | `q` |
 
-## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/crop_voc_common.odin)
+## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/crop_voc_common.odin)
+## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1079,7 +1079,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `SCALE_M` | `scale_m` |
 | `mFol` | `m_fol` |
 
-## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/crop_voc_common.odin)
+## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1087,14 +1087,14 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `tFol24` | `t_fol24` |
 | `tFol240` | `t_fol240` |
 
-## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/crop_voc_common.odin)
+## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `speciesId_2_isoprene_emission` | `species_id_to_isoprene_emission` |
 | `speciesId_2_monoterpene_emission` | `species_id_to_monoterpene_emission` |
 
-## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/crop_voc_common.odin)
+## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1216,7 +1216,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `intermediateResults` | `intermediate_results` |
 | `resultsObj` | `results_obj` |
 
-## `Soil::SoilParameters` -> `soil.Soil_Parameters` (src/monica/soil/soil_parameters.odin)
+## `Soil::SoilParameters` -> `soil_params.Soil_Parameters` (src/monica/soil_params/soil_parameters.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1238,7 +1238,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `_vs_SoilOrganicCarbon` | `soil_organic_carbon` |
 | `_vs_SoilOrganicMatter` | `soil_organic_matter` |
 
-## `Soil::VanGenuchtenParams` -> `soil.Van_Genuchten_Params` (src/monica/soil/soil_pwp_fc_sat.odin)
+## `Soil::VanGenuchtenParams` -> `soil_params.Van_Genuchten_Params` (src/monica/soil_params/soil_pwp_fc_sat.odin)
 
 | C++ | Odin |
 | --- | --- |

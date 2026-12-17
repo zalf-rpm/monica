@@ -112,8 +112,8 @@ Why this meets R1 and R2:
   processes reading soil temperature results) go through the same `switch`, or through the
   shared output of §1.2.
 
-Evapotranspiration has no union: its modules hook into the soil moisture step, and a nil
-`Soil_Moisture.modules` means MONICA's own `evapotranspiration`, called unchanged
+Evapotranspiration has no union: its modules hook into the soil moisture step, and an unset
+`Soil_Moisture.et_module` (the evapotranspiration slot, [`process-slots.md`](process-slots.md)) means MONICA's own `evapotranspiration`, called unchanged
 (`src/monica/core/soil_evapotranspiration_impl.odin`).
 
 ### 1.2 Shared output, and shared input only where needed
@@ -427,7 +427,7 @@ Evapotranspiration. In the C++ AMEI branch the module replaces exactly one call:
 percolation, before the capillary rise. Unlike soil temperature, it changes MONICA's state (soil
 moisture, surface water) and needs crop values (transpiration, remaining ET, intercepted
 evaporation, gross photosynthesis). Here the same place: `soil_moisture_step` calls MONICA's own
-`evapotranspiration` unchanged while `Soil_Moisture.modules` is nil (R1); otherwise
+`evapotranspiration` unchanged while `Soil_Moisture.et_module` is unset (R1); otherwise
 `evapotranspiration_with_modules` gathers the input there (a snapshot of soil moisture and
 surface water), runs the integrated module and scatters its output (soil moisture, surface
 water, ET0, net radiation, E/T/ET with their layers) or runs MONICA's own; then the drivers run

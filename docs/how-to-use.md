@@ -189,7 +189,7 @@ next to the directory its binary is in, then in it (the release zips:
 MONICA itself needs nothing of `monica-parameters`: the general parameters
 are its defaults, and the three soil tables (`soil/CapillaryRiseRates.json`,
 `SoilCharacteristicData.json`, `SoilCharacteristicModifier.json`) are built
-in (`src/monica/soil/tables/`; a file of that name in `${MONICA_PARAMETERS}/soil/`
+in (`src/monica/soil_params/tables/`; a file of that name in `${MONICA_PARAMETERS}/soil/`
 is read instead). Only what a document includes is read from it (crops,
 fertilizers, ...).
 

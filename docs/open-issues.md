@@ -16,7 +16,7 @@ are ours.
   and analysis: `kc-evaporation-options.md`.
 
   - Would evaporation be reduced twice, together with the HERMES factor?
-    (`src/monica/core/soil_evapotranspiration.odin`: Kr in `dual_kc_precomputation`,
+    (`src/monica/core/soil/soil_evapotranspiration.odin`: Kr in `dual_kc_precomputation`,
     and `get_e_reducer_1` in the per-layer evaporation loop)
 
     Only with the dual Kc (`dual_kc_method` on and a crop emerged, `:1119`) is
@@ -117,12 +117,12 @@ To decide before it can be switched on:
   the rest shared proportionally - or a fixed priority?
 - **Same-day inflows** counted as available (pure explicit Euler would not).
 - **Two C++ quirks**, kept on both paths (also questions on their own, in
-  `src/monica/core/soil_organic.odin`): after the immobilization-limited
+  `src/monica/core/soil/soil_organic.odin`): after the immobilization-limited
   recalculation, `|n_balance|` is *added* to NH4 even when it is still
   negative; the ALFAM volatilization cap compares kg m-3 with kg m-2.
 
 **Soil water as rates** (`use_water_as_rates` in the soil moisture
-parameters, off by default; `soil_water_apply`, `core/soil_moisture.odin`).
+parameters, off by default; `soil_water_apply`, `core/soil/soil_moisture.odin`).
 Snow, frost, infiltration and percolation run as before; then the layers'
 evaporation, the crop's transpiration (or an ET module's) and the capillary
 rise are computed from that one state, and the owner limits and applies them:
@@ -165,23 +165,23 @@ recharge; with shared water use the yields are much higher (wheat +5 ...
 the same in the C++ MONICA 3; not changed, results would change:
 
 - **VOC Guenther PAR factor:** `lemi.pho.par = mcd.rad * VOC_FPAR * VOC_W_IN_UMOL`
-  (`src/monica/core/crop_voc_guenther.odin:83`) multiplies by 1/4.57
+  (`src/monica/core/crop/hourly/crop_voc_guenther.odin:83`) multiplies by 1/4.57
   (`VOC_W_IN_UMOL`, `crop_voc_common.odin:16`), where its own comment and the JJV
   path multiply by 4.57 (`VOC_UMOL_IN_W`).
 - **`LightInterception2`** (`src/monica/io/outputs.jsonc`, via
   `derived.crop.intercepted_radiation_2`) reads
   `Crop_Photosynthesis.fraction_of_intercepted_radiation2`
-  (`src/monica/core/crop_photosynthesis.odin:34`), which nothing sets: always 0.
-- **`sum_nh3_volatilized`** (`src/monica/core/soil_organic.odin:1785`) sums
+  (`src/monica/core/crop/crop_photosynthesis.odin:34`), which nothing sets: always 0.
+- **`sum_nh3_volatilized`** (`src/monica/core/soil/soil_organic.odin:1785`) sums
   `nh3_volatilized`, the urea part only, not `total_nh3_volatilized` (urea +
   manure, `:1755`).
 - **`total_root_length`** is `root_biomass * specific_root_length` daily
-  (`src/monica/core/crop_root_system.odin:167`) but
+  (`src/monica/core/crop/crop_root_system.odin:167`) but
   `(root_biomass * 100000 * 100 / 7) / (0.015² π)` when the crop is made
   (`crop_module.odin:334`, with the C++'s todo) and at a transplant
   (`crop_root_system.odin:298`).
 - **The unit of `gross_photosynthesis_reference_mol`:** "mol m-2 s-1" in
-  `Crop_Photosynthesis` and `Crop_Et0_In` (`src/monica/core/crop_et0.odin:26`),
+  `Crop_Photosynthesis` and `Crop_Et0_In` (`src/monica/core/crop/crop_et0.odin:26`),
   "umol m-2 s-1" in the ET module's input
   (`src/monica/modules/evapotranspiration/evapotranspiration.odin:73`), and its
   `22414 / (10 * 3600 * 24 * 44)` factor (`crop_photosynthesis.odin:614`) fits
@@ -306,8 +306,8 @@ See `docs/crop2ml-modules.md`.
   Monica_Reference_Evapotranspiration compute); they run as drivers only. The
   current design has no such mode.
 - **Probably outdated: "MONICA's own ET behind a union"** like soil
-  temperature's. Evapotranspiration has no union (a nil
-  `Soil_Moisture.modules` is MONICA's own), but Monica_Evapotranspiration -
+  temperature's. Evapotranspiration has no union (an unset
+  `Soil_Moisture.et_module` is MONICA's own), but Monica_Evapotranspiration -
   MONICA's own ET as a Crop2ML package, byte-identical when integrated - is a
   built-in module now. Decide whether anything is still missing, else drop it.
 - **Soil properties gathered once** for the soil temperature modules
@@ -335,9 +335,13 @@ See `docs/crop2ml-modules.md`.
   - getters writing straight into the output columns (O4);
   - the C++ findings B4, B7-B12 and the quirks A4-A7 only together with the
     C++ MONICA 3.
-- **Code structure** (`plan-code-structure.md`, E): `core/` as packages
-  (`core/soil`, `core/crop`, the model on top), so that the compiler keeps the
-  boundaries; after 4.0. The plan lists the import cycles to break first.
+- **Code structure** (`plan-code-structure.md`, E): done 2026-12-17
+  (`plan-packages.md`): `core/crop`, `core/soil`, `core/shared` and the model
+  on top, the research code in packages of its own (`core/crop/hourly`,
+  `core/soil/stics`, `core/intercropping`), the process slots described in
+  `docs/process-slots.md`. Left: more slots when an alternative asks for one;
+  offering the procedure slots (N processes, photosynthesis) through the
+  plugin interface like soil temperature and ET.
 
 ## 9. Ours: release, housekeeping
 
