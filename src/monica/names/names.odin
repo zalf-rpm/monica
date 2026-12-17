@@ -46,6 +46,7 @@ Names_Kind :: enum u8 {
 	Irrigation_Workstep,
 	Automatic_Irrigation,
 	Set_Value,
+	Save_State,
 	Csv_Options,
 	Serialized_State,
 	Serialized_Load,
@@ -795,6 +796,13 @@ NAMES_SET_VALUE := [?]Name{
 }
 
 @(rodata)
+NAMES_SAVE_STATE := [?]Name{
+	{"path", "path", .None},
+	{"to_json", "toJson", .None},
+	{"no_of_previous_days_serialized_climate_data", "noOfPreviousDaysSerializedClimateData", .None},
+}
+
+@(rodata)
 NAMES_CSV_OPTIONS := [?]Name{
 	{"separator", "csv-separator", .None},
 	{"column_names", "header", .None},
@@ -829,6 +837,7 @@ NAMES_SERIALIZED_LOAD := [?]Name{
 @(rodata)
 NAMES_SERIALIZED_SAVE := [?]Name{
 	{"at_end", "atEnd", .None},
+	{"at", "at", .None},
 	{"to_json", "toJson", .None},
 	{"path", "path", .None},
 	{"no_of_previous_days_serialized_climate_data", "noOfPreviousDaysSerializedClimateData", .None},
@@ -907,6 +916,7 @@ WORKSTEP_TYPES := [?]struct {
 	{"Irrigation", .Irrigation_Workstep},
 	{"AutomaticIrrigation", .Automatic_Irrigation},
 	{"SetValue", .Set_Value},
+	{"SaveState", .Save_State},
 }
 
 @(rodata)
@@ -918,6 +928,7 @@ OLD_WORKSTEP_TYPES := [?]struct {
 	{"OrganicFertiliserApplication", "OrganicFertilization"},
 	{"TillageApplication", "Tillage"},
 	{"IrrigationApplication", "Irrigation"},
+	{"SaveMonicaState", "SaveState"},
 }
 
 // A workstep type -> its new name and the kind of its object (.None: unknown);
@@ -1010,6 +1021,8 @@ names_of :: proc(kind: Names_Kind) -> []Name {
 		return NAMES_AUTOMATIC_IRRIGATION[:]
 	case .Set_Value:
 		return NAMES_SET_VALUE[:]
+	case .Save_State:
+		return NAMES_SAVE_STATE[:]
 	case .Csv_Options:
 		return NAMES_CSV_OPTIONS[:]
 	case .Serialized_State:

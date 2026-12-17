@@ -972,6 +972,12 @@ run_monica :: proc(
 	} else {
 		model.current_events["run-started"] = true
 	}
+	// save.at: the days to save the state at the end of (state.odin)
+	save_at := make([dynamic]Spec_Expr, 0, len(env.params.sim_params.serialize_monica_state_at), allocator)
+	if e := state_save_days(&env.params.sim_params, &save_at, allocator); e != "" {
+		append(&out.errors, fmt.aprintf("Error: %s", e, allocator = allocator))
+		return out
+	}
 
 	// The day loop's temp allocations (the model's work arrays, formatting)
 	// go to an arena reset after every day (docs/performance.md O2) - not the
@@ -1074,6 +1080,17 @@ run_monica :: proc(
 			store_data_store_results_if_spec_applies(&s, model, return_obj_outputs)
 		}
 
+		// the SaveState worksteps applied today (saved below, at the end of the day)
+		ws_saves := make([dynamic]Save_State_Data, 0, context.temp_allocator)
+		if current_cm != nil {
+			for ws in current_cm.all_worksteps {
+				if s, ok := &ws.data.(Save_State_Data); ok && s.pending {
+					s.pending = false
+					append(&ws_saves, s^)
+				}
+			}
+		}
+
 		// if the next application date is not valid, we're at the end of the
 		// application list of this cultivation method and go to the next one in
 		// the crop rotation
@@ -1090,6 +1107,17 @@ run_monica :: proc(
 			)
 		}
 
+		// the states to save at the end of this day (save.at, SaveState
+		// worksteps): the day complete, as a run continuing them starts
+		// (state.odin)
+		save_today := false
+		for e in save_at {
+			save_today ||= spec_expr_eval(e, model)
+		}
+		if save_today || len(ws_saves) > 0 {
+			save_states_of_the_day(model, run_position, save_today, ws_saves[:], &out, allocator)
+		}
+
 		current_date = d.add(current_date, 1)
 		reset_scratch(&day_temp)
 	}
@@ -1100,19 +1128,7 @@ run_monica :: proc(
 		if !sp.serialize_monica_state_at_end_to_json {
 			append(&out.warnings, "Warning: the state is saved as JSON - MONICA 4 has no Cap'n Proto state (serialized_state.save.to_json)")
 		}
-		run, rerr := run_state_encode(run_position, context.temp_allocator)
-		if e, failed := rerr.?; failed {
-			append(&out.errors, fmt.aprintf("Error: saving the state: %s", e, allocator = allocator))
-		} else {
-			state_save(
-				model,
-				sp.path_to_serialization_at_end_file,
-				int(sp.no_of_previous_days_serialized_climate_data),
-				&out.errors,
-				allocator,
-				run,
-			)
-		}
+		save_states_of_the_day(model, run_position, true, nil, &out, allocator)
 	}
 
 	for &sd in store {

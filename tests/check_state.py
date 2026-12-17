@@ -23,7 +23,9 @@ climate period. Then the continued run with the whole climate (it skips to the
 day after the state's), a crop rotation the state doesn't fit (an error) and
 the same with load.model_only (only the model: the rotation starts anew). And
 a format 2 document with two rotations of their own periods, saved around
-the boundary between them.
+the boundary between them. And snapshots: one run saving on dates, every year's end, every
+harvest (save.at) and with the SaveMonicaState workstep, unchanged by it, and
+runs continued from the snapshots.
 Needs MONICA_PARAMETERS. Exits with 1 on a difference.
 """
 import argparse
@@ -72,6 +74,9 @@ def run(monica: str, work: Path, sim_name: str, name: str, **opts) -> dict[str, 
             cm["worksteps"] = [AUTOSOW if w.get("type") == "Sowing" else w for w in cm["worksteps"]]
     if opts.get("other_rotation"):
         crop["cropRotation"][0]["worksteps"].append({"type": "Tillage", "date": "0001-04-01"})
+    if opts.get("ws_save"):  # MONICA 3's workstep, every year of the rotation
+        crop["cropRotation"][0]["worksteps"].append(
+            {"type": "SaveMonicaState", "date": "0001-04-15", "path": str(work / "ws-{date}.json"), "toJson": True})
     (work / f"{name}.crop.json").write_text(json.dumps(crop))
     sim["crop.json"] = str(work / f"{name}.crop.json")
     cols = list(COLS)
@@ -93,10 +98,11 @@ def run(monica: str, work: Path, sim_name: str, name: str, **opts) -> dict[str, 
     if "start" in opts:
         co["start-date"] = opts["start"]
     state = str(work / "state.json")
+    save_path = opts.get("save_path", state)
     sim["serializedMonicaState"] = {
-        "load": {"atStart": bool(opts.get("load")), "fromJson": True, "path": state,
+        "load": {"atStart": bool(opts.get("load")), "fromJson": True, "path": opts.get("load_path", state),
                  "modelOnly": bool(opts.get("model_only"))},
-        "save": {"atEnd": bool(opts.get("save")), "toJson": True, "path": state,
+        "save": {"atEnd": bool(opts.get("save")), "toJson": True, "path": save_path, "at": opts.get("save_at", []),
                  "noOfPreviousDaysSerializedClimateData": 10},
     }
     path = work / f"{name}.sim.json"
@@ -169,6 +175,49 @@ def next_day(day: str) -> str:
     return (datetime.date.fromisoformat(day) + datetime.timedelta(days=1)).isoformat()
 
 
+# Snapshots: one run straight through saves on several days (save.at: dates, a
+# pattern, an event; the path with {date}) and with MONICA 3's SaveMonicaState
+# workstep - saving changes nothing, and each snapshot continues the run exactly.
+SNAPSHOT_AT = ["1993-03-20", "1995-06-15", "xxxx-12-31", "Harvest"]
+
+
+def check_snapshots(monica: str, work: Path, sim_name: str, full: dict) -> bool:
+    ok = True
+    snap = run(monica, work, sim_name, "snapshots", save_at=SNAPSHOT_AT, save_path=str(work / "snap-{date}.json"),
+               ws_save=True)
+    if snap is None:
+        return False
+    if any(body(snap[ev]) != body(full[ev]) for ev in full):
+        print("  FAIL  saving snapshots changes the run")
+        ok = False
+    harvests = [r[0] for r in body(full["crop"]) if r[0] < "1997-12-31"]
+    expected = {f"snap-{d}.json" for d in ["1993-03-20", "1995-06-15"] + harvests} | \
+               {f"snap-{y}-12-31.json" for y in range(1991, 1998)} | \
+               {f"ws-{y}-04-15.json" for y in range(1992, 1998)}
+    have = {p.name for p in work.glob("snap-*.json")} | {p.name for p in work.glob("ws-*.json")}
+    if expected - have:
+        print(f"  FAIL  snapshots missing: {sorted(expected - have)[:5]}")
+        ok = False
+    for file in ["snap-1995-06-15.json", f"snap-{harvests[1]}.json", "snap-1993-12-31.json", "ws-1994-04-15.json"]:
+        day = file.split("-", 1)[1].removesuffix(".json")
+        cont = run(monica, work, sim_name, "from-snapshot", load=True, load_path=str(work / file), ws_save=True)
+        if cont is None or any(body(cont[ev]) != body(full[ev], next_day(day)) for ev in full) \
+                or body(cont["daily"])[0][0] != next_day(day):
+            print(f"  FAIL  continued from {file}: not as straight through")
+            ok = False
+        else:
+            print(f"  ok    continued from the snapshot {file}: as straight through from {next_day(day)}")
+    if ok:
+        print(f"  ok    {len(have)} snapshots in one run (save.at {SNAPSHOT_AT}, SaveMonicaState), the run unchanged")
+    # several days into one file: an error
+    if run(monica, work, sim_name, "overwrite", save_at=["xxxx-12-31"], expect_error=True) is None:
+        print("  FAIL  save.at with several days and a path without {date}: no error")
+        ok = False
+    else:
+        print("  ok    save.at with several days and a path without {date}: an error")
+    return ok
+
+
 def check(monica: str, work: Path, sim_name: str) -> bool:
     work.mkdir(parents=True, exist_ok=True)
     full = run(monica, work, sim_name, "full")
@@ -177,6 +226,7 @@ def check(monica: str, work: Path, sim_name: str) -> bool:
     ok = all([check_day(monica, work, sim_name, full, day) for day in SAVE_DAYS[sim_name]])
     if sim_name != "sim-min.json":
         return ok
+    ok = check_snapshots(monica, work, sim_name, full) and ok
     # the whole climate: the continued run skips to the day after the state's
     day = SAVE_DAYS[sim_name][0]
     run(monica, work, sim_name, "first", end=day, save=True)

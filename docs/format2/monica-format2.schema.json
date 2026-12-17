@@ -4228,6 +4228,23 @@
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
     },
+    "Save_State": {
+      "type": "object",
+      "properties": {
+        "no_of_previous_days_serialized_climate_data": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
+        "path": {"type": "string"},
+        "to_json": {"type": "boolean"},
+        "toJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'to_json'"},
+        "noOfPreviousDaysSerializedClimateData": {
+          "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+          "description": "unit: d",
+          "deprecated": true,
+          "deprecationMessage": "the old name of 'no_of_previous_days_serialized_climate_data'"
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+    },
     "Csv_Options": {
       "type": "object",
       "properties": {
@@ -4333,6 +4350,7 @@
     "Serialized_Save": {
       "type": "object",
       "properties": {
+        "at": {"type": "array", "items": {"type": "string"}},
         "at_end": {"type": "boolean"},
         "no_of_previous_days_serialized_climate_data": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
         "path": {"type": "string"},
@@ -4526,8 +4544,8 @@
           "enum": [
             "Sowing", "Transplant", "AutomaticSowing", "Harvest", "AutomaticHarvest", "Cutting", "MineralFertilization",
             "NDemandFertilization", "OrganicFertilization", "Tillage", "Irrigation", "AutomaticIrrigation", "SetValue",
-            "Seed", "MineralFertiliserApplication", "OrganicFertiliserApplication", "TillageApplication",
-            "IrrigationApplication"
+            "SaveState", "Seed", "MineralFertiliserApplication", "OrganicFertiliserApplication", "TillageApplication",
+            "IrrigationApplication", "SaveMonicaState"
           ]
         }
       },
@@ -5386,6 +5404,33 @@
               "output_id": {},
               "value": {},
               "var": {"deprecated": true, "deprecationMessage": "the old name of 'output_id'"}
+            },
+            "additionalProperties": false,
+            "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "SaveState"}}},
+          "then": {
+            "type": "object",
+            "properties": {
+              "after": {"type": "string"},
+              "at": {},
+              "date": {"$ref": "#/definitions/date"},
+              "days": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
+              "run_at_start_of_day": {"type": "boolean"},
+              "runAtStartOfDay": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'run_at_start_of_day'"},
+              "type": {"const": "SaveState"},
+              "no_of_previous_days_serialized_climate_data": {"anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}], "description": "unit: d"},
+              "path": {"type": "string"},
+              "to_json": {"type": "boolean"},
+              "toJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'to_json'"},
+              "noOfPreviousDaysSerializedClimateData": {
+                "anyOf": [{"type": "integer"}, {"$ref": "#/definitions/value_with_unit"}],
+                "description": "unit: d",
+                "deprecated": true,
+                "deprecationMessage": "the old name of 'no_of_previous_days_serialized_climate_data'"
+              }
             },
             "additionalProperties": false,
             "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}

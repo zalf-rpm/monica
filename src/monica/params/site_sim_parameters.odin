@@ -526,6 +526,7 @@ Simulation_Parameters :: struct {
 	serialize_monica_state_at_end:               bool,
 	serialize_monica_state_at_end_to_json:       bool,
 	path_to_serialization_at_end_file:           string,
+	serialize_monica_state_at:                   [dynamic]string, // the days to save the state at the end of: dates, patterns ("xxxx-12-31"), events ("Harvest")
 	load_serialized_monica_state_at_start:       bool,
 	deserialized_monica_state_from_json:         bool,
 	path_to_load_serialization_file:             string,
@@ -604,6 +605,7 @@ simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> 
 			jx.set_bool_value(&sp.serialize_monica_state_at_end, save_state, "at_end")
 			jx.set_bool_value(&sp.serialize_monica_state_at_end_to_json, save_state, "to_json")
 			jx.set_string_value(&sp.path_to_serialization_at_end_file, save_state, "path")
+			jx.set_string_vector(&sp.serialize_monica_state_at, save_state, "at")
 			sp.no_of_previous_days_serialized_climate_data = u64(
 				max(0, jx.int_value(save_state, "no_of_previous_days_serialized_climate_data")),
 			)
@@ -633,11 +635,16 @@ simulation_parameters_to_json :: proc(sp: ^Simulation_Parameters, a: Allocator) 
 		{"path", jx.s(sp.path_to_load_serialization_file, a)},
 		{"modelOnly", jx.b(sp.load_serialized_model_only)},
 	)
+	at_days := make(jx.Array, 0, len(sp.serialize_monica_state_at), a)
+	for s in sp.serialize_monica_state_at {
+		append(&at_days, jx.s(s, a))
+	}
 	save_o := jx.obj(
 		a,
 		{"atEnd", jx.b(sp.serialize_monica_state_at_end)},
 		{"toJson", jx.b(sp.serialize_monica_state_at_end_to_json)},
 		{"path", jx.s(sp.path_to_serialization_at_end_file, a)},
+		{"at", jx.Value(at_days)},
 		{
 			"noOfPreviousDaysSerializedClimateData",
 			jx.i(int(sp.no_of_previous_days_serialized_climate_data)),

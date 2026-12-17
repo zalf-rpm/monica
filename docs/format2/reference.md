@@ -765,6 +765,18 @@ With the keys of every [Workstep](#workstep).
 | `output_id` | an output id (as in `output.events`) |  | `var` |
 | `value` | a value; a list (per layer); an output id (its value); `["=", a, op, b]` |  |  |
 
+## Save State
+
+In: a workstep `"type": "SaveState"`
+
+With the keys of every [Workstep](#workstep).
+
+| name | value | unit | old names |
+|---|---|---|---|
+| `no_of_previous_days_serialized_climate_data` | whole number | d | `noOfPreviousDaysSerializedClimateData` |
+| `path` | text: the file; `{date}` is replaced by the day |  |  |
+| `to_json` | true/false |  | `toJson` |
+
 ## Csv Options
 
 In: `climate.csv`, `output.csv`
@@ -807,6 +819,7 @@ In: [Serialized State](#serialized-state) `save`
 
 | name | value | unit | old names |
 |---|---|---|---|
+| `at` | list of texts: dates (`"1995-06-15"`), patterns (`"xxxx-12-31"`), events (`"Harvest"`) - saved at the end of each such day |  |  |
 | `at_end` | true/false |  | `atEnd` |
 | `no_of_previous_days_serialized_climate_data` | whole number | d | `noOfPreviousDaysSerializedClimateData` |
 | `path` | text |  |  |

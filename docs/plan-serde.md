@@ -58,6 +58,14 @@ automatic sowing's window (temperature and soil temperature), before an automati
 year's end, with automatic irrigation, with modules - every daily, monthly, yearly and crop row
 from the day after on as straight through.
 
+**Saves during a run (2026-12-17).** `save.at`: days as an output event's `at` (dates, patterns as
+`xxxx-12-31`, events as `Harvest`), `{date}` in the path; and MONICA 3's `SaveMonicaState`
+workstep (format 2 `SaveState`). Both save at the end of the day (after the worksteps, the outputs
+and the step to the next cultivation method), the point a continuing run starts from - unlike the
+C++ workstep, which saved when applied, in the middle of the day. Gate: one run with snapshots on
+dates, every year's end, every harvest and from the workstep gives the same rows as without, and
+runs continued from four of them give the straight run's rows.
+
 **Cap'n Proto, the C++'s format - not done, and not recommended now:**
 
 - A C++ state file can't continue a MONICA 4 run without a name table for ~600 fields (§1.4) and

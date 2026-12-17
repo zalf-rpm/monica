@@ -7,7 +7,8 @@
 // union itself is declared, unlike C++ where each payload struct/its
 // functions can live in separate translation units compiled independently.
 //
-// Not ported: SaveMonicaState (a run saves its state at its end: state.odin).
+// SaveMonicaState (format 2: SaveState): Save_State_Data below, saved at the
+// end of its day (state.odin, run_monica).
 //
 // SetValue: see Set_Value_Data below and set_value_merge/set_value_apply/
 // make_set_value_workstep in worksteps.odin.
@@ -51,6 +52,7 @@ Workstep_Type :: enum {
 	Irrigation,
 	Automatic_Irrigation,
 	Set_Value,
+	Save_State,
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +248,17 @@ Set_Value_Data :: struct {
 	get_value: Set_Value_Get_Value,
 }
 
+// C++: class SaveMonicaState (cultivation-method.cpp): saves the state. Unlike
+// the C++ (which saves when applied, in the middle of the day), the run saves
+// at the end of the day the workstep is applied on (run_monica:
+// save_states_of_the_day), so that a run can continue the state exactly.
+Save_State_Data :: struct {
+	path:         string, // "{date}" is replaced by the day
+	to_json:      bool, // MONICA 4 always writes JSON
+	climate_days: int `unit:"d" unit_guess:"high"`, // the climate days to keep; -1: the simulation's
+	pending:      bool, // applied today, saved at the end of the day
+}
+
 // C++: using WorkstepData = std::variant<...>
 Workstep_Data :: union {
 	Sowing_Data,
@@ -261,6 +274,7 @@ Workstep_Data :: union {
 	Irrigation_Data,
 	Automatic_Irrigation_Data,
 	Set_Value_Data,
+	Save_State_Data,
 }
 
 // C++: struct Workstep
@@ -492,6 +506,8 @@ workstep_type :: proc(ws: ^Workstep) -> Workstep_Type {
 		return .Automatic_Irrigation
 	case Set_Value_Data:
 		return .Set_Value
+	case Save_State_Data:
+		return .Save_State
 	}
 	unreachable()
 }
@@ -588,6 +604,8 @@ workstep_merge :: proc(ws: ^Workstep, j: jx.Value) -> tl.Errors {
 		tl.append_errors(&res, automatic_irrigation_merge(&ws.data.(Automatic_Irrigation_Data), j))
 	case Set_Value_Data:
 		tl.append_errors(&res, set_value_merge(&ws.data.(Set_Value_Data), j))
+	case Save_State_Data:
+		tl.append_errors(&res, save_state_merge(&ws.data.(Save_State_Data), j))
 	}
 
 	return res
@@ -650,6 +668,8 @@ workstep_apply_by_type :: proc(ws: ^Workstep, model: ^core.Monica_Model) -> bool
 		return automatic_irrigation_apply(&ws.data.(Automatic_Irrigation_Data), model)
 	case Set_Value_Data:
 		return set_value_apply(&ws.data.(Set_Value_Data), ws, model)
+	case Save_State_Data:
+		return save_state_apply(&ws.data.(Save_State_Data), ws, model)
 	}
 	return false // unreachable, all WorkstepType values handled above
 }
@@ -694,6 +714,8 @@ workstep_description :: proc(ws: ^Workstep, allocator := context.allocator) -> s
 		return "automatic irrigation ends"
 	case Set_Value_Data:
 		return fmt.aprintf("setting %s", w.oid.json_input, allocator = allocator)
+	case Save_State_Data:
+		return fmt.aprintf("saving the state to %s", w.path, allocator = allocator)
 	}
 	return ""
 }
@@ -818,6 +840,8 @@ make_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep 
 		return make_automatic_irrigation_workstep(j, allocator)
 	case .Set_Value:
 		return make_set_value_workstep(j, allocator)
+	case .Save_State:
+		return make_save_state_workstep(j, allocator)
 	}
 
 	return nil

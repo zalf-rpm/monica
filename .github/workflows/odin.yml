@@ -223,7 +223,8 @@ jobs:
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" \
             pixi run python tests/check_shortcuts.py --monica build/monica-run --work build/check-shortcuts
 
-      # A state saved on any day (between crops, mid-season, in a sowing window)
+      # A state saved on any day (between crops, mid-season, in a sowing window;
+      # at the end of a run or as snapshots during it: save.at, SaveMonicaState)
       # continues the run exactly: the model, the crop rotation's position, the
       # worksteps' records, the outputs in progress; with and without modules
       # (tests/check_state.py; needs the amei plugin built above)

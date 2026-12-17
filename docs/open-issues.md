@@ -240,9 +240,9 @@ the field's own unit.
 - **Saving/loading the model state: the rest.** JSON is done (see "Done
   since"), with the run around the model (2026-12-17: the crop rotation's
   position, the worksteps' records, the outputs in progress), so a state
-  saved on any day continues exactly. Open: the `SaveMonicaState` workstep
-  (a save at a date during the run; today a run saves at its end, so a
-  second run with the climate's `end-date` does the same); intercropping
+  saved on any day continues exactly; saves during a run (2026-12-17:
+  `save.at` days, the `SaveMonicaState` workstep as `SaveState`). Open:
+  intercropping
   (both crops' runs would save to the same file); Cap'n Proto (binary, or
   the C++'s state files) - not planned, see `docs/plan-serde.md` "Status".
 - **Intercropping: done (2026-12-15).** Two runs in

@@ -1488,3 +1488,43 @@ make_set_value_workstep :: proc(j: jx.Value, allocator := context.allocator) -> 
 	ws.errors = res
 	return ws
 }
+
+// ---------------------------------------------------------------------------
+// SaveState (C++: SaveMonicaState, cultivation-method.cpp)
+// ---------------------------------------------------------------------------
+
+// C++: Errors SaveMonicaState::merge(json11::Json)
+save_state_merge :: proc(s: ^Save_State_Data, j: jx.Value) -> tl.Errors {
+	j := names.to_new(.Save_State, j)
+	res: tl.Errors
+	jx.set_string_value(&s.path, j, "path")
+	jx.set_bool_value(&s.to_json, j, "to_json")
+	jx.set_int_value(&s.climate_days, j, "no_of_previous_days_serialized_climate_data")
+	if s.path == "" {
+		tl.append_error(&res, "SaveState: no \"path\" to save the state to")
+	}
+	return res
+}
+
+// C++: bool SaveMonicaState::apply(MonicaModel*) - but the run saves at the
+// end of the day (run_monica), when the day is complete: here only marked.
+save_state_apply :: proc(s: ^Save_State_Data, ws: ^Workstep, model: ^core.Monica_Model) -> bool {
+	workstep_apply_common(ws, model)
+	s.pending = true
+	model.current_events["SaveMonicaState"] = true
+	return true
+}
+
+// C++: SaveMonicaState::SaveMonicaState(json11::Json) - run at the end of the
+// day by default
+make_save_state_workstep :: proc(j: jx.Value, allocator := context.allocator) -> ^Workstep {
+	ws := new_workstep(allocator)
+	ws.run_at_start_of_day = false
+	ws.data = Save_State_Data {
+		climate_days = -1,
+	}
+	res := workstep_merge_common(ws, j)
+	tl.append_errors(&res, save_state_merge(&ws.data.(Save_State_Data), j))
+	ws.errors = res
+	return ws
+}

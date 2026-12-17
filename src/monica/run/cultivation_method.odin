@@ -83,7 +83,8 @@ cultivation_method_merge :: proc(
 		     Tillage_Data,
 		     Irrigation_Data,
 		     Automatic_Irrigation_Data,
-		     Set_Value_Data:
+		     Set_Value_Data,
+		     Save_State_Data:
 		// no-op, matches C++'s `default: break;`
 		}
 	}

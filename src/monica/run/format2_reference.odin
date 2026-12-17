@@ -52,6 +52,8 @@ VALUE_TEXTS := [?]struct {
 	{.Cutting, "organs", "`{\"organ\": [value, \"unit\", \"cut\"/\"left\"], ...}`: unit `%`, `kg ha-1`, `m2 m-2` (leaf)"},
 	{.Set_Value, "output_id", "an output id (as in `output.events`)"},
 	{.Set_Value, "value", "a value; a list (per layer); an output id (its value); `[\"=\", a, op, b]`"},
+	{.Save_State, "path", "text: the file; `{date}` is replaced by the day"},
+	{.Serialized_Save, "at", "list of texts: dates (`\"1995-06-15\"`), patterns (`\"xxxx-12-31\"`), events (`\"Harvest\"`) - saved at the end of each such day"},
 	{.Csv_Options, "decimal_separator", "text: `\".\"` or `\",\"`"},
 	{.Csv_Options, "missing_values", "list of texts and numbers: such a field is no value"},
 }

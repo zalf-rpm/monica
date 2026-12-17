@@ -109,6 +109,8 @@ kind_structs :: proc(kind: nm.Names_Kind) -> [2]typeid {
 		return {Automatic_Irrigation_Data, nil}
 	case .Set_Value:
 		return {Set_Value_Data, nil}
+	case .Save_State:
+		return {Save_State_Data, nil}
 	case .Csv_Options:
 		return {clim.Csv_Via_Header_Options, nil}
 	case .Intercropping:
@@ -148,6 +150,8 @@ FIELD_ALIASES := [?]struct {
 	{.Serialized_Save, "at_end", "serialize_monica_state_at_end"},
 	{.Serialized_Save, "to_json", "serialize_monica_state_at_end_to_json"},
 	{.Serialized_Save, "path", "path_to_serialization_at_end_file"},
+	{.Serialized_Save, "at", "serialize_monica_state_at"},
+	{.Save_State, "no_of_previous_days_serialized_climate_data", "climate_days"},
 	{.Avg_Soil_Temp, "depth", "soil_depth_for_averaging"},
 	{.Avg_Soil_Temp, "days", "days_in_soil_temp_window"},
 	{.Avg_Soil_Temp, "min_temperature", "sowing_if_above_avg_soil_temp"},

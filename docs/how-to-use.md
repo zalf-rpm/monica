@@ -689,7 +689,8 @@ row's later columns shifted).
 
 ## Saving and loading the model state
 
-A run can save the whole model at its end and another run can continue it
+A run can save the whole model - at its end, or on any days during it - and
+another run can continue it
 (e.g. day by day with a weather forecast) or start from it (a spin-up of the
 soil carbon once, then many scenarios from there)
 (`src/monica/run/state.odin`, `docs/plan-serde.md`). In format 2:
@@ -698,6 +699,8 @@ soil carbon once, then many scenarios from there)
 "parameters": {"simulation": {"serialized_state": {
   "save": {"at_end": true, "path": "spin-up.state.json",
            "no_of_previous_days_serialized_climate_data": 10},
+  // or snapshots during the run: "at": ["1995-06-15", "xxxx-12-31", "Harvest"],
+  // "path": "states/state-{date}.json"
   "load": {"at_start": false, "path": "spin-up.state.json", "model_only": false}
 }}}
 ```
@@ -720,8 +723,21 @@ whole. The loading run must be the saved run's simulation (the same crop
 rotation and worksteps, otherwise an error); its climate may start earlier
 (the days up to the saved one are skipped), e.g. the whole file again with a
 later `end-date`, and its outputs may differ (an event the saved run didn't
-have starts on the day after). To save on a given day, end the saving run
-there (`climate.csv-options` `end-date`).
+have starts on the day after).
+
+Saving during a run: `save.at` lists the days to save at the end of - dates
+(`"1995-06-15"`), patterns as for output events (`"xxxx-12-31"`: every year's
+end, `"xxxx-xx-01"`: every month's first day) and events (`"Harvest"`,
+`"Sowing"`, ...). Always at the end of the day, after the worksteps and the
+outputs: the day complete, as a run continuing it starts. `{date}` in the
+path is replaced by the day; with several days (or a pattern, an event, or
+`at_end` too) the path must have it, else the states would overwrite each
+other (an error). Saving changes nothing in the run. A state is about
+100-250 KB: daily snapshots over 30 years are some GB. MONICA 3's
+`SaveMonicaState` workstep is read too (format 2: `"type": "SaveState"`,
+`path`, `no_of_previous_days_serialized_climate_data`): it saves at the end
+of the day it is applied on - also when MONICA 3 would have saved earlier
+that day (`run_at_start_of_day`), so that the state can be continued.
 
 `"load": {"model_only": true, ...}` takes only the model: the run starts at
 its own first climate day (give it the climate from the day after the saved

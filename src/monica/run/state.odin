@@ -18,6 +18,9 @@
 // through would (tests/check_state.py) - its env must be the saved run's
 // (the same crop rotation and worksteps; an error otherwise), its climate
 // may start earlier (skipped to the day after) and end anywhere.
+// Saved at the run's end (save.at_end), at the end of the days save.at names
+// (dates, patterns, events; "{date}" in the path) and of the days a SaveState
+// workstep (MONICA 3's SaveMonicaState) is applied on: save_states_of_the_day.
 // load.model_only takes only the model, as the C++: the run starts at its
 // env's first climate day and its crop rotation anew (a spin-up for other
 // scenarios).
@@ -42,15 +45,20 @@ import pl "../modules/plugin"
 import stm "../modules/soil_temperature"
 import tl "../../support/tools"
 import core "../core"
+import mio "../io"
 import p "../params"
 import version "../version"
 import "core:fmt"
+import vmem "core:mem/virtual"
 import "core:os"
 import "core:reflect"
 import "core:slice"
 import "core:strings"
 
 STATE_FORMAT :: "monica-state/1"
+
+// in a state's path: replaced by the saved day
+STATE_PATH_DATE :: "{date}"
 
 // the climate days a state keeps at least: the worksteps look 3 days back
 // (is_precipitation_ok)
@@ -140,6 +148,9 @@ state_save :: proc(
 		append(errors, fmt.aprintf("Error: saving the state: %s", e, allocator = allocator))
 		return
 	}
+	// "{date}": the saved day (several saves in a run)
+	day := d.to_iso_date_string(model.current_step_date, "", context.temp_allocator)
+	path, _ := strings.replace_all(path, STATE_PATH_DATE, day, context.temp_allocator)
 	file := tl.fix_system_separator(tl.replace_env_vars(path, context.temp_allocator), context.temp_allocator)
 	if dir, _ := tl.split_path_to_file(file, context.temp_allocator); dir != "" {
 		tl.ensure_dir_exists(dir, context.temp_allocator)
@@ -176,6 +187,7 @@ state_settings_from :: proc(model_sp, env_sp: ^p.Simulation_Parameters) {
 	model_sp.serialize_monica_state_at_end = env_sp.serialize_monica_state_at_end
 	model_sp.serialize_monica_state_at_end_to_json = env_sp.serialize_monica_state_at_end_to_json
 	model_sp.path_to_serialization_at_end_file = env_sp.path_to_serialization_at_end_file
+	model_sp.serialize_monica_state_at = env_sp.serialize_monica_state_at
 	model_sp.load_serialized_monica_state_at_start = env_sp.load_serialized_monica_state_at_start
 	model_sp.deserialized_monica_state_from_json = env_sp.deserialized_monica_state_from_json
 	model_sp.path_to_load_serialization_file = env_sp.path_to_load_serialization_file
@@ -582,4 +594,79 @@ json_value_encode :: proc(data: rawptr, a: runtime.Allocator) -> (jx.Value, Mayb
 json_value_decode :: proc(v: jx.Value, data: rawptr, a: runtime.Allocator) -> Maybe(string) {
 	(^jx.Value)(data)^ = jx.clone(v, a)
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Saving during a run
+// ---------------------------------------------------------------------------
+
+// save.at (serialize_monica_state_at) as the days' expressions: dates,
+// patterns ("xxxx-12-31") and events ("Harvest"), as an output event's "at".
+// An error (a text) when several states would go to one file: the path needs
+// "{date}" then.
+state_save_days :: proc(
+	sp: ^p.Simulation_Parameters,
+	days: ^[dynamic]Spec_Expr,
+	allocator := context.allocator,
+) -> string {
+	for s in sp.serialize_monica_state_at {
+		e := spec_create_expression_func(jx.sl(s))
+		if e.kind == .NONE {
+			return fmt.aprintf("serialized_state.save.at: %q is no day (a date, a pattern as \"xxxx-12-31\", an event)", s, allocator = allocator)
+		}
+		append(days, e)
+	}
+	if len(days) == 0 {
+		return ""
+	}
+	path := sp.path_to_serialization_at_end_file
+	if path == "" {
+		return strings.clone("serialized_state.save.at: no \"path\" to save the states to", allocator)
+	}
+	one_day := len(days) == 1 && days[0].kind == .DATE && days[0].year != nil && days[0].month != nil && days[0].day != nil
+	if !strings.contains(path, STATE_PATH_DATE) && (!one_day || sp.serialize_monica_state_at_end) {
+		return fmt.aprintf(
+			"serialized_state.save.at: several states would overwrite each other in %q - put %s into the path (replaced by the day)",
+			path,
+			STATE_PATH_DATE,
+			allocator = allocator,
+		)
+	}
+	return ""
+}
+
+// The saves at the end of a day (run_monica): the simulation's (save.at, or
+// at_end after the last day) and those of the SaveState worksteps applied
+// that day - all with the same run state, the day complete.
+save_states_of_the_day :: proc(
+	model: ^core.Monica_Model,
+	r: Run_Position,
+	simulation_save: bool,
+	ws_saves: []Save_State_Data,
+	out: ^mio.Output,
+	allocator := context.allocator,
+) {
+	// the encoding's own memory, freed after the saves (in the day loop the temp
+	// allocator is the day's arena, whose alignment the maps can't have)
+	scratch: vmem.Arena
+	if aerr := vmem.arena_init_growing(&scratch); aerr != nil {
+		append(&out.errors, fmt.aprintf("Error: saving the state: no memory (%v)", aerr, allocator = allocator))
+		return
+	}
+	defer vmem.arena_destroy(&scratch)
+	context.temp_allocator = vmem.arena_allocator(&scratch)
+
+	run, err := run_state_encode(r, context.temp_allocator)
+	if e, failed := err.?; failed {
+		append(&out.errors, fmt.aprintf("Error: saving the state: %s", e, allocator = allocator))
+		return
+	}
+	sp := &model.sim_params
+	days := int(sp.no_of_previous_days_serialized_climate_data)
+	if simulation_save {
+		state_save(model, sp.path_to_serialization_at_end_file, days, &out.errors, allocator, run)
+	}
+	for s in ws_saves {
+		state_save(model, s.path, s.climate_days > -1 ? s.climate_days : days, &out.errors, allocator, run)
+	}
 }
