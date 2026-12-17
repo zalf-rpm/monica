@@ -689,15 +689,16 @@ row's later columns shifted).
 
 ## Saving and loading the model state
 
-A run can save the whole model at its end and another run can start from it,
-e.g. a spin-up of the soil carbon once, then many scenarios from there
+A run can save the whole model at its end and another run can continue it
+(e.g. day by day with a weather forecast) or start from it (a spin-up of the
+soil carbon once, then many scenarios from there)
 (`src/monica/run/state.odin`, `docs/plan-serde.md`). In format 2:
 
 ```jsonc
 "parameters": {"simulation": {"serialized_state": {
   "save": {"at_end": true, "path": "spin-up.state.json",
            "no_of_previous_days_serialized_climate_data": 10},
-  "load": {"at_start": false, "path": "spin-up.state.json"}
+  "load": {"at_start": false, "path": "spin-up.state.json", "model_only": false}
 }}}
 ```
 
@@ -708,13 +709,25 @@ state, the last days of the climate (at least 3). Not MONICA 3's Cap'n Proto
 state: `to_json`/`from_json` are always JSON, and MONICA 3's files can't be
 loaded.
 
-A run that loads a state continues that model from its own first climate day:
-give it the climate from the day after the saved one (`climate.csv-options`
-`start-date`). The state has the model, not the run around it: the crop
-rotation starts anew from the run's start, and the worksteps' own records
-(`AutomaticIrrigation` remembers that it is done) start empty. So restart
-between two crops, where the rotation can begin again. The modules
-(`Modules`) must be the same as in the saved run. With soil temperature
+The state has the run around the model too: where the crop rotation is,
+what the worksteps have recorded (an automatic sowing's window, an
+`AutomaticIrrigation` that is done) and the outputs not finished yet (this
+year's row, the current crop's). So a run can be saved on any day - between
+crops, mid-season, in a sowing window - and a run that loads the state
+continues the day after the saved one exactly as one run straight through:
+the same daily values, and the yearly and crop rows over the restart are
+whole. The loading run must be the saved run's simulation (the same crop
+rotation and worksteps, otherwise an error); its climate may start earlier
+(the days up to the saved one are skipped), e.g. the whole file again with a
+later `end-date`, and its outputs may differ (an event the saved run didn't
+have starts on the day after). To save on a given day, end the saving run
+there (`climate.csv-options` `end-date`).
+
+`"load": {"model_only": true, ...}` takes only the model: the run starts at
+its own first climate day (give it the climate from the day after the saved
+one) and its crop rotation anew - for a spin-up continued by other
+scenarios with other crop rotations. The modules (`Modules`) must be the
+same as in the saved run. With soil temperature
 modules, give `tav` and `tamp` in `climate.csv-options`: otherwise they are
 calculated from each run's climate period, and two shorter runs differ from
 one long one.

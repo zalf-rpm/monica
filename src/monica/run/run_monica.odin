@@ -261,6 +261,7 @@ Store_Data :: struct {
 	within_event_start_end_range: Maybe(bool),
 	within_event_from_to_range:   Maybe(bool),
 	spec:                         Spec,
+	orig_columns:                 jx.Value, // the event's columns as given (a state matches its outputs by them)
 	output_ids:                   [dynamic]mio.OId,
 	intermediate_results:         [dynamic]mio.Column,
 	results:                      [dynamic]mio.Column,
@@ -621,6 +622,7 @@ setup_storage :: proc(
 		}
 
 		spec_merge(&sd.spec, spec)
+		sd.orig_columns = e2os[i + 1]
 		sd.output_ids = mio.parse_output_ids(
 			jx.array_items(e2os[i + 1]),
 			allocator = allocator,
@@ -855,6 +857,8 @@ run_monica :: proc(
 		return out
 	}
 
+	// (the rotation made here spans the climate: a continued run doesn't start it anew)
+	implicit_rotation := len(env.crop_rotations) == 0 && len(env.crop_rotation) > 0
 	// prefer multiple crop rotations, but use a single rotation if there
 	if len(env.crop_rotations) == 0 && len(env.crop_rotation) > 0 {
 		append(
@@ -880,9 +884,13 @@ run_monica :: proc(
 	// a saved state instead of the env's start (state.odin): the model is the
 	// state's, the end date and the state settings are this run's (C++
 	// runMonicaIC)
+	// With the run's state too (the state's "run"), the run continues the saved
+	// one the day after it: its crop rotation, worksteps and outputs in
+	// progress (state.odin run_state_decode, below).
+	saved_run: jx.Value
 	if env.params.sim_params.load_serialized_monica_state_at_start {
 		errs := make([dynamic]string, allocator)
-		if !state_load(model, env.params.sim_params.path_to_load_serialization_file, &errs, allocator) {
+		if !state_load(model, env.params.sim_params.path_to_load_serialization_file, &errs, allocator, &saved_run) {
 			out.errors = errs
 			return out
 		}
@@ -893,6 +901,27 @@ run_monica :: proc(
 	model.sim_params.end_date = clim.data_accessor_end_date(&env.climate_data)
 
 	current_date := clim.data_accessor_start_date(&env.climate_data)
+	// a continued run starts the day after the state's, skipping the climate
+	// before (a climate starting later leaves days out: a warning)
+	continue_run := jx.is_object(saved_run) && !env.params.sim_params.load_serialized_model_only
+	first_step := 0
+	if continue_run {
+		from := d.add(model.current_step_date, 1)
+		if d.gt(current_date, from) {
+			append(
+				&out.warnings,
+				fmt.aprintf(
+					"Warning: the state continues on %s, the climate starts on %s - the days between are left out",
+					d.to_iso_date_string(from, "", context.temp_allocator),
+					d.to_iso_date_string(current_date, "", context.temp_allocator),
+					allocator = allocator,
+				),
+			)
+		} else {
+			first_step = d.number_of_days_to(current_date, from)
+			current_date = from
+		}
+	}
 	log.debugf(
 		"run: %s to %s%s",
 		d.to_iso_date_string(model.sim_params.start_date, "", context.temp_allocator),
@@ -922,13 +951,27 @@ run_monica :: proc(
 		jx.get(env.outputs, "definitions"),
 		jx.bool_value_key_d(env.outputs, "monica3-names?", true),
 	)
-	store := setup_storage(
-		env.events,
-		clim.data_accessor_start_date(&env.climate_data),
-		clim.data_accessor_end_date(&env.climate_data),
-		allocator,
-	)
-	model.current_events["run-started"] = true
+	store := setup_storage(env.events, current_date, clim.data_accessor_end_date(&env.climate_data), allocator)
+	run_position := Run_Position {
+		crop_rotations = env.crop_rotations[:],
+		crit           = &crit,
+		cmit           = &cmit,
+		shadow         = &crop_rotation,
+		current_cm     = &current_cm,
+		next_abs_date  = &next_absolute_cm_application_date,
+		store          = store[:],
+	}
+	if continue_run {
+		if e, failed := run_state_decode(saved_run, run_position, allocator).?; failed {
+			append(
+				&out.errors,
+				fmt.aprintf("Error: loading the state %q: %s", env.params.sim_params.path_to_load_serialization_file, e, allocator = allocator),
+			)
+			return out
+		}
+	} else {
+		model.current_events["run-started"] = true
+	}
 
 	// The day loop's temp allocations (the model's work arrays, formatting)
 	// go to an arena reset after every day (docs/performance.md O2) - not the
@@ -941,8 +984,10 @@ run_monica :: proc(
 	context.temp_allocator = mem.dynamic_arena_allocator(&day_temp)
 
 	nods := clim.data_accessor_no_of_steps_possible(&env.climate_data)
-	for step_no in 0 ..< nods {
-		if check_and_init_shadow_of_next_crop_rotation(
+	for step_no in first_step ..< nods {
+		// (a continued run's rotation spanning the climate is the saved one)
+		if !(continue_run && implicit_rotation && step_no == first_step) &&
+		   check_and_init_shadow_of_next_crop_rotation(
 			env.crop_rotations[:],
 			&crit,
 			&crop_rotation,
@@ -1055,7 +1100,19 @@ run_monica :: proc(
 		if !sp.serialize_monica_state_at_end_to_json {
 			append(&out.warnings, "Warning: the state is saved as JSON - MONICA 4 has no Cap'n Proto state (serialized_state.save.to_json)")
 		}
-		state_save(model, sp.path_to_serialization_at_end_file, int(sp.no_of_previous_days_serialized_climate_data), &out.errors, allocator)
+		run, rerr := run_state_encode(run_position, context.temp_allocator)
+		if e, failed := rerr.?; failed {
+			append(&out.errors, fmt.aprintf("Error: saving the state: %s", e, allocator = allocator))
+		} else {
+			state_save(
+				model,
+				sp.path_to_serialization_at_end_file,
+				int(sp.no_of_previous_days_serialized_climate_data),
+				&out.errors,
+				allocator,
+				run,
+			)
+		}
 	}
 
 	for &sd in store {

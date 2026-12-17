@@ -823,6 +823,7 @@ NAMES_SERIALIZED_LOAD := [?]Name{
 	{"at_start", "atStart", .None},
 	{"from_json", "fromJson", .None},
 	{"path", "path", .None},
+	{"model_only", "modelOnly", .None},
 }
 
 @(rodata)

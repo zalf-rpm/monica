@@ -529,6 +529,7 @@ Simulation_Parameters :: struct {
 	load_serialized_monica_state_at_start:       bool,
 	deserialized_monica_state_from_json:         bool,
 	path_to_load_serialization_file:             string,
+	load_serialized_model_only:                  bool, // only the model, not the saved run (its crop rotation, worksteps, outputs)
 	no_of_previous_days_serialized_climate_data: u64 `unit:"d" unit_guess:"high"`,
 	dual_kc_method:                              bool, // FAO-56 Dual Kc evaporation partitioning
 	modules:                                     Modules_Config, // NOTE(deviation): sim.json "Modules", see modules_config.odin
@@ -596,6 +597,7 @@ simulation_parameters_merge :: proc(sp: ^Simulation_Parameters, j: jx.Value) -> 
 			jx.set_bool_value(&sp.load_serialized_monica_state_at_start, load_state, "at_start")
 			jx.set_bool_value(&sp.deserialized_monica_state_from_json, load_state, "from_json")
 			jx.set_string_value(&sp.path_to_load_serialization_file, load_state, "path")
+			jx.set_bool_value(&sp.load_serialized_model_only, load_state, "model_only")
 		}
 		save_state := names.to_new(.Serialized_Save, jx.get(ser_state, "save"))
 		if jx.is_object(save_state) {
@@ -629,6 +631,7 @@ simulation_parameters_to_json :: proc(sp: ^Simulation_Parameters, a: Allocator) 
 		{"atStart", jx.b(sp.load_serialized_monica_state_at_start)},
 		{"fromJson", jx.b(sp.deserialized_monica_state_from_json)},
 		{"path", jx.s(sp.path_to_load_serialization_file, a)},
+		{"modelOnly", jx.b(sp.load_serialized_model_only)},
 	)
 	save_o := jx.obj(
 		a,

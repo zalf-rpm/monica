@@ -144,6 +144,7 @@ FIELD_ALIASES := [?]struct {
 	{.Serialized_Load, "at_start", "load_serialized_monica_state_at_start"},
 	{.Serialized_Load, "from_json", "deserialized_monica_state_from_json"},
 	{.Serialized_Load, "path", "path_to_load_serialization_file"},
+	{.Serialized_Load, "model_only", "load_serialized_model_only"},
 	{.Serialized_Save, "at_end", "serialize_monica_state_at_end"},
 	{.Serialized_Save, "to_json", "serialize_monica_state_at_end_to_json"},
 	{.Serialized_Save, "path", "path_to_serialization_at_end_file"},

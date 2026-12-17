@@ -40,9 +40,23 @@ back 3 days).
 The gate (step 4 below): a run to 1994-09-10 with a save, a second run from 1994-09-11 with the
 load: the daily values from 1994-09-11 on are exactly those of the run straight through - 171
 columns over 1208 days (all layers of moisture, N, NO3, NH4, temperature, SOC, the pools, the
-crop), with the modules 240 (the drivers' outputs). Not in the state, as in the C++: the crop
-rotation's position and the worksteps' own records (`AutomaticIrrigation`'s `done`), so a restart
-belongs between two crops. `tests/serde_test.odin` covers serde's kinds.
+crop), with the modules 240 (the drivers' outputs). `tests/serde_test.odin` covers serde's kinds.
+
+**The run too (2026-12-17), so a state can be saved on any day.** The state's `"run"`
+(`Run_Position` in `state.odin`; the C++ has nothing like it): the crop rotation's position
+(which rotation, the shadow rotation as indices, the current cultivation method, the next
+absolute date), per workstep what a run changes (its dates after a reinit, the days-after-event
+count, `is_active`; an `AutomaticSowing`'s window dates, soil temperatures and flags, an
+`AutomaticHarvest`'s, `NDemandFertilization`'s and `AutomaticIrrigation`'s records; the lists of
+unfinished worksteps as indices), and the outputs in progress (the events' open ranges and
+the rows gathered for a yearly or crop row not written yet, matched by the event and its columns).
+Written into the env the loading run has made, as the model: an env whose crop rotation differs
+is an error. The loading run skips its climate to the day after the state's. `load.model_only`
+keeps the old way (only the model, the crop rotation anew: a spin-up for other scenarios).
+The gate (`tests/check_state.py`): saves between crops, in an N demand window, mid-season, in an
+automatic sowing's window (temperature and soil temperature), before an automatic harvest, at a
+year's end, with automatic irrigation, with modules - every daily, monthly, yearly and crop row
+from the day after on as straight through.
 
 **Cap'n Proto, the C++'s format - not done, and not recommended now:**
 

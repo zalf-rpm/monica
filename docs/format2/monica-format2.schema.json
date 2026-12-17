@@ -4321,9 +4321,11 @@
       "properties": {
         "at_start": {"type": "boolean"},
         "from_json": {"type": "boolean"},
+        "model_only": {"type": "boolean"},
         "path": {"type": "string"},
         "atStart": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'at_start'"},
-        "fromJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'from_json'"}
+        "fromJson": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'from_json'"},
+        "modelOnly": {"type": "boolean", "deprecated": true, "deprecationMessage": "the old name of 'model_only'"}
       },
       "additionalProperties": false,
       "patternProperties": {"^x-": {"description": "for scripts: MONICA doesn't read it"}}

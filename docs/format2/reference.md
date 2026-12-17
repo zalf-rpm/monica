@@ -798,6 +798,7 @@ In: [Serialized State](#serialized-state) `load`
 |---|---|---|---|
 | `at_start` | true/false |  | `atStart` |
 | `from_json` | true/false |  | `fromJson` |
+| `model_only` | true/false |  | `modelOnly` |
 | `path` | text |  |  |
 
 ## Serialized Save
