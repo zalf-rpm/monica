@@ -1,6 +1,6 @@
-package crop
+package hourly
 
-import "../shared"
+import "../../shared"
 
 // O3 uptake and damage as a component (docs/component-interfaces.md E2): cut
 // out of fc_crop_photosynthesis. State: Crop_O3 (embedded in Crop_Module).

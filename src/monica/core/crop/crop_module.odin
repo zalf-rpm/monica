@@ -17,6 +17,7 @@ import "core:fmt"
 import "core:slice"
 import "../../../support/cr_math"
 import "../shared"
+import "hourly"
 
 // C++: monica::OId::ORGAN (src/io/output.h) - a plain (unscoped) C++ enum
 // nested in struct OId, so OId::LEAF etc. are usable directly as organ
@@ -65,8 +66,8 @@ Crop_Module :: struct {
 	using phenology:       Crop_Phenology,
 	using canopy:          Crop_Canopy,
 	using photosynthesis:  Crop_Photosynthesis,
-	using o3:              Crop_O3,
-	using voc:             Crop_Voc,
+	using o3:              hourly.Crop_O3,
+	using voc:             hourly.Crop_Voc,
 	using stress:          Crop_Stress,
 	using n_status:        Crop_N_Status,
 	using growth:          Crop_Growth,

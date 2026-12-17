@@ -1,4 +1,4 @@
-package crop
+package hourly
 
 // VOC emissions as a component (docs/component-interfaces.md E2): cut out of
 // fc_crop_photosynthesis's hourly loop. Nothing in the crop reads the
@@ -6,7 +6,7 @@ package crop
 // from the day's 24 hours. State: Crop_Voc (embedded in Crop_Module): the
 // 24/240-step radiation and leaf temperature buffers, the emissions.
 
-import p "../../params"
+import p "../../../params"
 
 // VOC emissions: the 24/240-step buffers and the emissions (only reported).
 Crop_Voc :: struct {

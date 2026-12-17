@@ -1,11 +1,11 @@
 package crop
 
 // Photosynthesis and respiration (docs/component-interfaces.md F5;
-// architecture.md section 5): daily (classic) or hourly FvCB assimilation,
-// growth and maintenance respiration. State: Crop_Photosynthesis (embedded
-// in Crop_Module). It also steps the O3 component hourly (the O3 damage
-// lowers the next hour's vcmax) and the VOC emissions after the hourly loop,
-// so it gets their states too.
+// architecture.md section 5): the daily (classic) assimilation, growth and
+// maintenance respiration. State: Crop_Photosynthesis (embedded in
+// Crop_Module). With use_hourly_fvcb_photosynthesis the assimilation is the
+// hourly FvCB one of the research package hourly/ (with O3 damage and VOC
+// emissions), so it gets the O3 and VOC states too.
 
 import d "../../../support/date"
 import tl "../../../support/tools"
@@ -13,6 +13,7 @@ import p "../../params"
 import libc "core:c/libc"
 import "../../../support/cr_math"
 import "../shared"
+import "hourly"
 
 // Photosynthesis and respiration (fc_crop_photosynthesis, classic or FvCB).
 Crop_Photosynthesis :: struct {
@@ -172,23 +173,17 @@ photosynthesis_in :: proc(
 // vw_MinAirTemperature, double vw_AtmosphericCO2Concentration, double
 // vw_AtmosphericO3Concentration, Tools::Date currentDate)
 //
-// The largest function in the port (~1100 lines in C++). Two departures from
-// a literal transliteration:
-//   - the C++'s `code` lambda, called with a std::function for the fraction of
-//     intercepted radiation (F_t1, F_s, F_t2 of the intercropping), is a loop
-//     over one or two `Interception`s here (Odin's `proc` type has no
-//     capture): once for one crop or the smaller of two, twice (summed) for
-//     the taller one.
-//   - the hourly sunrise-detection check reads C++'s `hourlyGlobrads.back()`
-//     on a still-empty, freshly-constructed `std::vector` at hour 0 -
-//     undefined behaviour (likely a null-pointer dereference), not a
-//     reproducible quirk. Reimplemented as an explicit "previous hour"
-//     tracker seeded at 0.0, which is what the logic clearly intends: "is
-//     this the first hour with positive radiation".
+// The largest function in the port (~1100 lines in C++). One departure from
+// a literal transliteration: the C++'s `code` lambda, called with a
+// std::function for the fraction of intercepted radiation (F_t1, F_s, F_t2 of
+// the intercropping), is a loop over one or two `Interception`s here (Odin's
+// `proc` type has no capture): once for one crop or the smaller of two, twice
+// (summed) for the taller one. The hourly FvCB variant is
+// hourly_photosynthesis (crop_photosynthesis_hourly.odin).
 photosynthesis_step :: proc(
 	ph: ^Crop_Photosynthesis,
-	o3: ^Crop_O3,
-	voc: ^Crop_Voc,
+	o3: ^hourly.Crop_O3,
+	voc: ^hourly.Crop_Voc,
 	ps: ^p.Crop_Parameters,
 	mps: ^p.Crop_Module_Parameters,
 	input: Photosynthesis_In,
@@ -223,9 +218,9 @@ photosynthesis_step :: proc(
 	radiation_use_efficiency := species_ps.default_radiation_use_efficiency
 	radiation_use_efficiency_reference := species_ps.default_radiation_use_efficiency
 
-	D_IN_K :: VOC_D_IN_K
-	RGAS :: VOC_RGAS
-	TK25 :: VOC_TK25
+	D_IN_K: f64 : 273.15 // kelvin at zero degree celsius
+	RGAS: f64 : 8.3143 // general gas constant [J mol-1 K-1]
+	TK25: f64 : 298.16 // 25 degree celsius in kelvin
 
 	if species_ps.carboxylation_pathway == 1 {
 		// Calculation of CO2 impact on crop growth
@@ -632,98 +627,37 @@ photosynthesis_step :: proc(
 		julian_day := int(d.julian_day(current_date))
 		daily_gp := 0.0
 		if crop_ps.use_hourly_fvcb_photosynthesis && species_ps.carboxylation_pathway == 1 {
-			hourly_globrads := make([dynamic]f64, 0, 24, context.temp_allocator)
-			hourly_extrarad := make([dynamic]f64, 0, 24, context.temp_allocator)
-			sunrise_h := 0
-			// see the function comment above re: this vs. C++'s hourlyGlobrads.back()
-			prev_hgr := 0.0
-
-			for h := 0; h < 24; h += 1 {
-				hgr := tl.hourly_rad(input.radiation.global_radiation, latitude, julian_day, f64(h))
-				if hgr > 0 && prev_hgr == 0.0 {
-					sunrise_h = h
-				}
-				append(&hourly_globrads, hgr)
-				prev_hgr = hgr
-
-				append(
-					&hourly_extrarad,
-					tl.hourly_rad(input.radiation.extraterrestrial_radiation, latitude, julian_day, f64(h)),
-				)
-			}
-
-			voc_hours: [24]Voc_Hour
-			for h := 0; h < 24; h += 1 {
-				// hourly photosynthesis
-				fvcb_in: Fvcb_Canopy_Hourly_In
-
-				hourly_temp := tl.hourly_t(min_air_temperature, max_air_temperature, f64(h), f64(sunrise_h))
-				fvcb_in.leaf_temp = hourly_temp
-				fvcb_in.global_rad = hourly_globrads[h]
-				fvcb_in.extra_terr_rad = hourly_extrarad[h]
-				fvcb_in.lai = lai
-				fvcb_in.solar_el = tl.solar_elevation(f64(h), latitude, julian_day)
-				fvcb_in.vpd = tl.hourly_vapor_pressure_deficit(
-					hourly_temp,
-					min_air_temperature,
-					mean_air_temperature,
-					max_air_temperature,
-				)
-				fvcb_in.ca = atmospheric_co2_concentration
-
-				hps := make_fvcb_canopy_hourly_params()
-				hps.vcmax_25 = species_ps.vcmax25 * o3.o3_short_term_damage * o3.o3_senescence
-
-				fvcb_res := fvcb_canopy_hourly_c3(fvcb_in, hps)
-
-				ph.sunlit_leaf_area_index[h] = fvcb_res.sunlit.lai
-				ph.shaded_leaf_area_index[h] = fvcb_res.shaded.lai
-
-				// [umol CO2 m-2 (h-1)] -> [kg CO2 ha-1 (d-1)]
-				daily_gp += fvcb_res.canopy_gross_photos * 44.0 / 100.0 / 1000.0
-
-				// hourly O3 uptake and damage: its damage lowers the next hour's vcmax
-				// (above), so the O3 component is stepped inside the hourly loop
-				o3_hourly_step(
-					o3,
-					O3_Hourly_In {
-						hour = h,
-						sunlit = fvcb_res.sunlit,
-						shaded = fvcb_res.shaded,
-						rooting_layers = rooting_depth,
-						soil_layers = input.soil_layers[:],
-						reference_et0 = reference_et0,
-						atmospheric_o3_concentration = atmospheric_o3_concentration,
-						relative_total_development = input.relative_total_development,
-						temperature_sum_to_flowering = input.temperature_sum_to_flowering,
-						total_temperature_sum = input.total_temperature_sum,
-						use_water_deficit_response = use_water_deficit_response,
-					},
-				)
-
-				// for the VOC emissions after the loop
-				voc_hours[h] = Voc_Hour {
-					global_rad = fvcb_in.global_rad,
-					leaf_temp  = fvcb_in.leaf_temp,
-					sunlit     = fvcb_res.sunlit,
-					shaded     = fvcb_res.shaded,
-				}
-			}
-
-			// VOC emissions: only reported, nothing in the crop reads them, so they
-			// are computed from the day's 24 hours after the loop
-			voc_step(
+			// the research variant (crop_photosynthesis_hourly.odin): hourly
+			// FvCB photosynthesis, O3 damage, VOC emissions
+			daily_gp = hourly.hourly_photosynthesis(
+				o3,
 				voc,
 				ps,
-				Voc_In {
-					hours = voc_hours,
-					lai = lai,
+				hourly.Hourly_Photosynthesis_In {
+					global_radiation = input.radiation.global_radiation,
+					extraterrestrial_radiation = input.radiation.extraterrestrial_radiation,
+					latitude = latitude,
+					julian_day = julian_day,
+					min_air_temperature = min_air_temperature,
+					mean_air_temperature = mean_air_temperature,
+					max_air_temperature = max_air_temperature,
+					atmospheric_co2_concentration = atmospheric_co2_concentration,
+					atmospheric_o3_concentration = atmospheric_o3_concentration,
+					leaf_area_index = lai,
+					rooting_layers = rooting_depth,
+					soil_layers = input.soil_layers,
+					reference_et0 = reference_et0,
+					relative_total_development = input.relative_total_development,
+					temperature_sum_to_flowering = input.temperature_sum_to_flowering,
+					total_temperature_sum = input.total_temperature_sum,
+					use_water_deficit_response = use_water_deficit_response,
 					leaf_green_biomass = input.organ_green_biomass[Organ_Leaf],
 					specific_leaf_area = specific_leaf_area[input.developmental_stage],
-					atmospheric_co2_concentration = atmospheric_co2_concentration,
 					n_stress = n_stress,
 					water_stress = water_stress,
 				},
+				ph.sunlit_leaf_area_index[:],
+				ph.shaded_leaf_area_index[:],
 				allocator,
 			)
 		}

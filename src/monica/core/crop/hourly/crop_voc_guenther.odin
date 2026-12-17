@@ -4,11 +4,11 @@
 // Fully self-contained - confirmed by reading the header: takes SpeciesData/
 // MicroClimateData (plain data, crop_voc_common.odin), nothing here touches
 // CropModule or MonicaModel.
-package crop
+package hourly
 
 import libc "core:c/libc"
-import tl "../../../support/tools"
-import "../../../support/cr_math"
+import tl "../../../../support/tools"
+import "../../../../support/cr_math"
 
 // C++: LeafEmissions calcLeafEmission(const leaf_emission_t&, double)
 //

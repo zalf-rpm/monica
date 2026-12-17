@@ -7,6 +7,7 @@ import "core:reflect"
 import "core:slice"
 import "core:testing"
 import mcrop "../src/monica/core/crop"
+import mhourly "../src/monica/core/crop/hourly"
 import mshared "../src/monica/core/shared"
 import msoil "../src/monica/core/soil"
 
@@ -23,8 +24,8 @@ COMPONENT_INPUTS := []typeid {
 	mcrop.Drought_Impact_In,
 	mcrop.N_Status_In,
 	mcrop.Root_System_In,
-	mcrop.O3_Hourly_In,
-	mcrop.Voc_In,
+	mhourly.O3_Hourly_In,
+	mhourly.Voc_In,
 	mcrop.Crop_Et0_In,
 	mcrop.Phenology_In,
 	mcrop.Phenology_Events_In,

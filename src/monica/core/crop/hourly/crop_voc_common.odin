@@ -2,7 +2,7 @@
 // voc-guenther/voc-jjv biogenic VOC emission modules. Header-only in C++ (no
 // voc-common.cpp) - pure data, serialize/deserialize dropped per the capnp
 // convention.
-package crop
+package hourly
 
 // conv constants
 VOC_NMOL_IN_UMOL: f64 : 1.0e+03 // nmol to umol

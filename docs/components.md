@@ -295,7 +295,7 @@ Input `Photosynthesis_In`:
 
 ## O3
 
-`src/monica/core/crop/crop_o3.odin`
+`src/monica/core/crop/hourly/crop_o3.odin`
 
 State `Crop_O3`:
 
@@ -325,7 +325,7 @@ Input `O3_Hourly_In`:
 
 ## Voc
 
-`src/monica/core/crop/crop_voc.odin`
+`src/monica/core/crop/hourly/crop_voc.odin`
 
 State `Crop_Voc`:
 

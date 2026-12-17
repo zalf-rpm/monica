@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The crop and soil components' declared inputs (docs/CONVENTIONS.md 9b, docs/component-interfaces.md H).
 
-A text scan of src/monica/core/crop/crop_*.odin, shared/radiation.odin and the soil components' files
+A text scan of src/monica/core/crop/crop_*.odin, crop/hourly/, shared/radiation.odin and the soil components' files
 (SOIL_FILE_COMPONENT), not a parser - like field_deps.py. The fills are also
 looked for in monica_model.odin and soil_evapotranspiration_impl.odin (FILL_FILES).
 
@@ -62,8 +62,8 @@ SOIL_COMPONENTS = [c for cs in SOIL_FILE_COMPONENT.values() for c in cs]
 FILL_FILES = ["monica_model", "soil_evapotranspiration_impl", "soil_organic"]
 # the sub-models the crop components call (their _In structs are theirs, not
 # component inputs): read for their procedures only, like FILL_FILES
-HELPER_FILES = ["crop_o3_impact", "crop_photosynthesis_fvcb", "crop_voc_common", "crop_voc_guenther",
-                "crop_voc_jjv"]
+HELPER_FILES = ["crop_o3_impact", "crop_photosynthesis_fvcb", "crop_photosynthesis_hourly", "crop_voc_common",
+                "crop_voc_guenther", "crop_voc_jjv"]
 FIELD = re.compile(r"^\t(\w+):\s+(.+?)\s*(?:`([^`]*)`)?,\s*(?://\s*(.*))?$")
 TAG = re.compile(r'(\w+):"([^"]*)"')
 
@@ -129,7 +129,9 @@ class Model:
         self.embed = {}        # component -> embedded field name in Crop_Module
         self.soil_states = {}  # soil component -> fields (not in states: the crop step's checks)
         self.soil_inputs = set()  # the soil components' inputs
-        paths = sorted(glob.glob(os.path.join(CORE, "crop", "crop_*.odin"))) + [core_file("radiation")]
+        self.helper_inputs = {}  # In name -> fields, of the sub-models (HELPER_FILES)
+        paths = sorted(glob.glob(os.path.join(CORE, "crop", "crop_*.odin")) + glob.glob(os.path.join(CORE, "crop", "hourly", "crop_*.odin")))
+        paths += [core_file("radiation")]
         paths += [core_file(b) for b in list(SOIL_FILE_COMPONENT) + FILL_FILES]
         for path in paths:
             base = os.path.splitext(os.path.basename(path))[0]
@@ -138,6 +140,12 @@ class Model:
             if base in FILL_FILES or base in HELPER_FILES:
                 for name, (sig, body) in procs(src).items():
                     self.procs[name] = (sig, strip_comments(body), base)
+                if base in HELPER_FILES:
+                    # a sub-model's input: not a component's, but its lag tags
+                    # count where a component input is filled from it
+                    for name, fields in structs(src).items():
+                        if name.endswith("_In"):
+                            self.helper_inputs[name] = fields
                 continue
             for name, fields in structs(src).items():
                 if name.endswith("_In"):
@@ -177,7 +185,8 @@ class Model:
                 self.helpers[name] = (m.group(1), names, dict(re.findall(r"^\t+(\w+)\s*=\s*(.+?),?$", body, re.M)))
 
     def lag_fields(self, in_name):
-        return {f[0] for f in self.inputs.get(in_name, []) if f[2].get("lag")}
+        fields = self.inputs.get(in_name) or self.helper_inputs.get(in_name, [])
+        return {f[0] for f in fields if f[2].get("lag")}
 
 
 PARAMS = os.path.join(CORE, "..", "params")

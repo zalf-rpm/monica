@@ -145,3 +145,13 @@ component inputs, drivers), then the suites, `check_state.py`,
   `component_check.py` finds the files in the packages and reads prefixed
   types. Gate, suites (67 identical), `check_state.py`, `check_plugins.py`
   passed.
+- **Step 4 (2026-12-17).** `core/crop/hourly` (package `hourly`): the hourly
+  loop out of `photosynthesis_step` into `hourly_photosynthesis` with a
+  declared `Hourly_Photosynthesis_In` (one call in the daily code), and the
+  FvCB, O3 and VOC files with it. The daily code has its own constants for
+  0 °C in K, R and 25 °C in K (it borrowed the VOC's). The package header
+  says what it is and how far it is tested. `Crop_O3`/`Crop_Voc` stay
+  embedded in `Crop_Module` (outputs unchanged). `component_check.py`: the
+  hourly files are read, the hourly In is a sub-model's (like O3 impact),
+  its lag tags count. Gate (the hourly scenario identical), suites,
+  `check_state.py`, `check_plugins.py` passed.

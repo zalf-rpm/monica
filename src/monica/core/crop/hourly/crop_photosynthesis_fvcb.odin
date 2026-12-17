@@ -18,11 +18,11 @@
 // index 1 (Cc), unlike the sunlit branch three lines above which correctly
 // uses `get<1>` for `.cc`. So `out.shaded.cc` always duplicates
 // `out.shaded.ci` in the real C++. Reproduced exactly, not fixed.
-package crop
+package hourly
 
 import libc "core:c/libc"
-import tl "../../../support/tools"
-import "../../../support/cr_math"
+import tl "../../../../support/tools"
+import "../../../../support/cr_math"
 
 @(private)
 Fvcb_Model_Const :: enum {
@@ -366,7 +366,7 @@ fvcb_canopy_ps_capacity_sunlit_f :: proc(lai, solar_elev, vcmax, kn: f64) -> f64
 // call is commented out as "TODO: check correctness") - kept as the
 // alternative that TODO refers to.
 @(private)
-fvcb_gm_bernacchi_f ::proc(leaf_t, gm_25: f64) -> f64 {
+fvcb_gm_bernacchi_f :: proc(leaf_t, gm_25: f64) -> f64 {
 	c := 20.0
 	delta_ha := 49.6
 	delta_hd := 437.4

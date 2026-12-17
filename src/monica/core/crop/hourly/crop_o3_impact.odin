@@ -6,9 +6,9 @@
 // takes plain struct/scalar parameters, nothing here touches CropModule or
 // MonicaModel. Part of the same satellite-module checkpoint as
 // photosynthesis-FvCB/voc-guenther/voc-jjv.
-package crop
+package hourly
 
-import "../../../support/cr_math"
+import "../../../../support/cr_math"
 
 // C++: struct O3impact::O3_impact_params
 O3_Impact_Params :: struct {
