@@ -6,6 +6,7 @@ package tests
 
 import "../src/support/cr_math"
 import mcore "../src/monica/core"
+import mintercropping "../src/monica/core/intercropping"
 import mcrop "../src/monica/core/crop"
 import mshared "../src/monica/core/shared"
 import msoil "../src/monica/core/soil"
@@ -17,7 +18,7 @@ import "core:thread"
 
 @(private = "file")
 Side_Test :: struct {
-	ep:           mcore.Ic_Endpoint,
+	ep:           mintercropping.Ic_Endpoint,
 	days:         int, // how many days this side runs before it closes
 	// what it got: the other side's crop_height per day, -1: no crop / gone
 	got:          [dynamic]f64,
@@ -37,21 +38,21 @@ side_days :: proc(t: ^thread.Thread) {
 	}
 	for day in 0 ..< s.days {
 		s.ep.day = day
-		own := mcore.Ic_Crop_Info {
+		own := mintercropping.Ic_Crop_Info {
 			day         = day,
 			has_crop    = true,
 			crop_height = f64(int(s.ep.side) * 1000 + day),
 		}
-		other, ok := mcore.ic_exchange(&s.ep, own)
+		other, ok := mintercropping.ic_exchange(&s.ep, own)
 		append(&s.got, ok && other.has_crop ? other.crop_height : -1)
 		if s.use_moisture {
 			if s.ep.side == .A {
 				for &l, i in sc.layers {
 					l.moisture = f64(day) + 0.1 * f64(i)
 				}
-				mcore.ic_post_moisture(&s.ep, &sc)
+				mintercropping.ic_post_moisture(&s.ep, &sc)
 			} else {
-				if mcore.ic_take_moisture(&s.ep, &sc, day) {
+				if mintercropping.ic_take_moisture(&s.ep, &sc, day) {
 					append(&s.moisture_got, sc.layers[0].moisture)
 				} else {
 					append(&s.moisture_got, -1)
@@ -59,13 +60,13 @@ side_days :: proc(t: ^thread.Thread) {
 			}
 		}
 	}
-	mcore.ic_close(s.ep.link, s.ep.side)
+	mintercropping.ic_close(s.ep.link, s.ep.side)
 }
 
 @(private = "file")
 run_sides :: proc(days_a, days_b: int, use_moisture := false) -> (a, b: Side_Test) {
-	link := mcore.make_ic_link()
-	defer mcore.destroy_ic_link(link)
+	link := mintercropping.make_ic_link()
+	defer mintercropping.destroy_ic_link(link)
 	a = Side_Test {
 		ep = {link = link, side = .A},
 		days = days_a,
@@ -144,7 +145,7 @@ test_ic_moisture_hand_over :: proc(t: ^testing.T) {
 
 @(private = "file")
 Shared_Side :: struct {
-	ep:   mcore.Ic_Endpoint,
+	ep:   mintercropping.Ic_Endpoint,
 	days: int,
 	got:  [dynamic][2]f64, // A: B's claim of layer 1; B: the moisture and its transpiration of layer 1
 }
@@ -183,27 +184,27 @@ shared_days :: proc(t: ^thread.Thread) {
 			for &x, i in transpiration {
 				x = f64(day) + f64(i)
 			}
-			mcore.ic_post_water_claims(
+			mintercropping.ic_post_water_claims(
 				&s.ep,
 				mshared.Crop_To_Soil{has_crop = true, developmental_stage = 1, transpiration = transpiration},
 				N,
 			)
-			if mcore.ic_take_shared_water(&s.ep, &sm) {
+			if mintercropping.ic_take_shared_water(&s.ep, &sm) {
 				append(&s.got, [2]f64{sc.layers[1].moisture, sm.transpiration[1]})
 			} else {
 				append(&s.got, [2]f64{-1, -1})
 			}
 		} else {
-			claims := mcore.ic_take_water_claims(&s.ep, N)
+			claims := mintercropping.ic_take_water_claims(&s.ep, N)
 			append(&s.got, [2]f64{claims[1], 0})
 			for &l, i in sc.layers {
 				l.moisture = f64(day) + 0.5
 				sm.shared_transpiration[i] = claims[i] / 2
 			}
-			mcore.ic_post_shared_water(&s.ep, &sm)
+			mintercropping.ic_post_shared_water(&s.ep, &sm)
 		}
 	}
-	mcore.ic_close(s.ep.link, s.ep.side)
+	mintercropping.ic_close(s.ep.link, s.ep.side)
 }
 
 // Shared water use: A gets B's claims of the same day, B A's water of the
@@ -212,8 +213,8 @@ shared_days :: proc(t: ^thread.Thread) {
 test_ic_shared_water_hand_over :: proc(t: ^testing.T) {
 	for days_b in ([]int{400, 7}) {
 		DAYS :: 400
-		link := mcore.make_ic_link()
-		defer mcore.destroy_ic_link(link)
+		link := mintercropping.make_ic_link()
+		defer mintercropping.destroy_ic_link(link)
 		a := Shared_Side {
 			ep = {link = link, side = .A},
 			days = DAYS,
@@ -292,22 +293,22 @@ test_interception_of_two_crops_adds_up :: proc(t: ^testing.T) {
 @(test)
 test_ic_auto_ph_reduction :: proc(t: ^testing.T) {
 	dvs :: 5.791262
-	before := mcore.Ic_Crop_Info {
+	before := mintercropping.Ic_Crop_Info {
 		developmental_stage           = 2,
 		anthesis_stage                = 4,
 		current_total_temperature_sum = 800,
 	}
-	testing.expect_value(t, mcore.ic_auto_ph_reduction(before, dvs), cr_math.log10(800.0) / dvs)
-	after := mcore.Ic_Crop_Info {
+	testing.expect_value(t, mintercropping.ic_auto_ph_reduction(before, dvs), cr_math.log10(800.0) / dvs)
+	after := mintercropping.Ic_Crop_Info {
 		developmental_stage           = 5,
 		anthesis_stage                = 4,
 		temperature_sum_at_anthesis   = 1200,
 		total_temperature_sum         = 2000,
 		current_total_temperature_sum = 2000,
 	}
-	testing.expect(t, abs(mcore.ic_auto_ph_reduction(after, dvs)) < 1e-12, "at maturity the reduction is 0")
+	testing.expect(t, abs(mintercropping.ic_auto_ph_reduction(after, dvs)) < 1e-12, "at maturity the reduction is 0")
 	after.current_total_temperature_sum = 1200
-	testing.expect_value(t, mcore.ic_auto_ph_reduction(after, dvs), cr_math.log10(1200.0) / dvs)
+	testing.expect_value(t, mintercropping.ic_auto_ph_reduction(after, dvs), cr_math.log10(1200.0) / dvs)
 }
 
 // An env with intercrops run on its own (the servers): refused, not silently

@@ -41,6 +41,7 @@ import "crop"
 import "shared"
 import "soil"
 import "soil/stics"
+import "intercropping"
 
 // C++: struct monica::MonicaModel
 Monica_Model :: struct {
@@ -94,7 +95,7 @@ Monica_Model :: struct {
 	cultivation_method_count:      int `unit:"1"`,
 	modules:                       Modules, // NOTE(deviation): modules run alongside, see soil_temperature_impl.odin
 	// intercropping: this run's end of the link to the other crop's run (intercropping.odin); nil without
-	intercropping:                 ^Ic_Endpoint `serde:"-"`, // not state: the link (run/state.odin)
+	intercropping:                 ^intercropping.Ic_Endpoint `serde:"-"`, // not state: the link (run/state.odin)
 }
 
 // C++: kj::Own<MonicaModel> monica::makeMonicaModel(const CentralParameterProvider&)
@@ -721,13 +722,13 @@ monica_model_step :: proc(model: ^Monica_Model, allocator := context.allocator) 
 	// intercropping: the day's crop exchange without a crop (C++: the
 	// Intercropping-async branch), the moisture of the other crop's run
 	if model.intercropping != nil {
-		ic_after_crop_step(model)
+		intercropping.ic_after_crop_step(model.intercropping)
 	}
 
 	monica_model_general_step(model, allocator)
 
 	if model.intercropping != nil {
-		ic_after_soil_step(model)
+		intercropping.ic_after_soil_step(model.intercropping)
 	}
 }
 
@@ -752,7 +753,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	ic := model.intercropping
 	shared_water := ic != nil && ic.use_shared_water_use
 	if shared_water && ic.side == .B {
-		ic_post_water_claims(ic, model.crop_to_soil, len(model.soil_column.layers))
+		intercropping.ic_post_water_claims(ic, model.crop_to_soil, len(model.soil_column.layers))
 	}
 	tavg := daily_climate.values[.tavg]
 	tmax := daily_climate.values[.tmax]
@@ -855,7 +856,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	}
 	other_transpiration: []f64
 	if shared_water && ic.side == .A {
-		other_transpiration = ic_take_water_claims(ic, len(model.soil_column.layers))
+		other_transpiration = intercropping.ic_take_water_claims(ic, len(model.soil_column.layers))
 	}
 	soil.soil_moisture_step(
 		&model.soil_moisture,
@@ -883,9 +884,9 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	}
 	if shared_water {
 		if ic.side == .A {
-			ic_post_shared_water(ic, &model.soil_moisture)
+			intercropping.ic_post_shared_water(ic, &model.soil_moisture)
 		} else {
-			ic_take_shared_water(ic, &model.soil_moisture)
+			intercropping.ic_take_shared_water(ic, &model.soil_moisture)
 		}
 	}
 	n_start: Balance_Start

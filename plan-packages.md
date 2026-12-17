@@ -164,3 +164,12 @@ component inputs, drivers), then the suites, `check_state.py`,
   model puts STICS' into the slots (`monica_model_choose_n_processes`).
   `component_check.py` reads the slot files (`SLOT_FILES`). Gate (the STICS
   scenario identical), suites, `check_state.py`, `check_plugins.py` passed.
+- **Step 6 (2026-12-17).** `core/intercropping` (package `intercropping`).
+  Its procedures took the model only for the endpoint and the soil column:
+  `make_ic_endpoint` takes the crop module parameters and the soil column,
+  `ic_day_start`/`ic_after_crop_step`/`ic_after_soil_step` the endpoint.
+  It imports crop, soil and shared; the crop knows it only through
+  `Crop_Ic_Hooks` (step 2). Imports now: crop -> hourly, shared; soil ->
+  shared; stics -> soil, shared; intercropping -> crop, soil, shared; core
+  -> all. Gate (the intercropping scenario identical), suites (incl.
+  `sim-min-ic`), `check_state.py`, `check_plugins.py` passed.

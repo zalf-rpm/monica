@@ -23,6 +23,7 @@ import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 import core "../core"
+import intercropping "../core/intercropping"
 import mio "../io"
 import pl "../modules/plugin"
 import p "../params"
@@ -784,8 +785,8 @@ find_next_cultivation_method :: proc(
 run_monica :: proc(
 	env: ^Env,
 	allocator := context.allocator,
-	ic_link: ^core.Ic_Link = nil,
-	ic_side := core.Ic_Side.A,
+	ic_link: ^intercropping.Ic_Link = nil,
+	ic_side := intercropping.Ic_Side.A,
 ) -> mio.Output {
 	out: mio.Output
 	// C++: out.customId = env.customId; (runMonicaIC, run-monica.cpp) - was missing
@@ -873,7 +874,7 @@ run_monica :: proc(
 
 	model := core.make_monica_model(&env.params, allocator)
 	if ic_link != nil {
-		model.intercropping = core.make_ic_endpoint(ic_link, ic_side, model, allocator)
+		model.intercropping = intercropping.make_ic_endpoint(ic_link, ic_side, &model.crop_mod_params, &model.soil_column, allocator)
 	}
 	// as the C++ AMEI branch (run-monica.cpp) for its modules: the climate's
 	// tav/tamp if given (climate.csv-options), else calculated from the data
@@ -1014,7 +1015,7 @@ run_monica :: proc(
 		// intercropping: the first crop takes over the second one's soil moisture
 		// of yesterday (C++ runMonicaIC: twoWaySync && sequentialWaterUse)
 		if model.intercropping != nil {
-			core.ic_day_start(model, step_no)
+			intercropping.ic_day_start(model.intercropping, step_no)
 		}
 
 		model.current_step_date = current_date
@@ -1202,8 +1203,8 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 	mem.mutex_allocator_init(&ma, allocator)
 	a := mem.mutex_allocator(&ma)
 
-	link := core.make_ic_link(a)
-	defer core.destroy_ic_link(link)
+	link := intercropping.make_ic_link(a)
+	defer intercropping.destroy_ic_link(link)
 
 	// the intercrop's env: the env with the intercrop's rotation(s) and events
 	// (its own copy: a run changes its env's rotations and the climate's
@@ -1217,8 +1218,8 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 
 	Side_Run :: struct {
 		env:       ^Env,
-		link:      ^core.Ic_Link,
-		side:      core.Ic_Side,
+		link:      ^intercropping.Ic_Link,
+		side:      intercropping.Ic_Side,
 		allocator: mem.Allocator,
 		logger:    log.Logger,
 		out:       mio.Output,
@@ -1235,7 +1236,7 @@ run_monica_ic :: proc(env: ^Env, allocator := context.allocator) -> (outs: [2]mi
 		// and the caller's logger (a server's collects the request's warnings)
 		context.logger = r.logger
 		// whatever happens, the other side mustn't wait for this one anymore
-		defer core.ic_close(r.link, r.side)
+		defer intercropping.ic_close(r.link, r.side)
 		r.out = run_monica(r.env, r.allocator, r.link, r.side)
 	}
 	threads: [2]^thread.Thread

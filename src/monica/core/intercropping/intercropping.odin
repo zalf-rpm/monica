@@ -1,4 +1,19 @@
-// Intercropping: two crops on one field, each simulated by its own
+// Package intercropping: two crops on one field, a research extension of
+// MONICA - not part of the calibrated model. Switched on by an intercrop in the
+// document (format 2: `intercrops`, docs/intercropping.md), with the crop
+// module parameters' intercropping settings.
+//
+// How far it is tested: the link between the two runs has unit tests
+// (tests/intercropping_test.odin); the results are close to the C++ MONICA
+// 3's, not identical, by design (see the deviation below;
+// tests/check_intercropping.py compares them with tolerances in CI). Whether
+// the processes give correct results has not been tested.
+//
+// The crop knows nothing of this package: it gets procedures to call
+// (crop.Crop_Ic_Hooks, made by ic_crop_hooks); the model calls ic_day_start,
+// ic_after_crop_step, ic_after_soil_step and the water hand-overs.
+//
+// Two crops on one field, each simulated by its own
 // Monica_Model in its own thread (run_monica_ic, run/run_monica.odin). The two
 // runs are the unchanged single-model run; they only meet at the exchange
 // points below - the idea of the C++ MONICA 3's Cap'n Proto variant
@@ -37,16 +52,16 @@
 //    canopy side stays A's: interception and soil evaporation with A's crop
 //    (B gets no rain, as with 2); B's own water step runs, but its result is
 //    replaced - so B's worksteps that add water (irrigation) are lost.
-package core
+package intercropping
 
 import "base:intrinsics"
 import "base:runtime"
 import "core:sync"
-import "../../support/cr_math"
-import p "../params"
-import "crop"
-import "shared"
-import "soil"
+import "../../../support/cr_math"
+import p "../../params"
+import "../crop"
+import "../shared"
+import "../soil"
 
 // A: the document's main crop (its rotation and output), B: the intercrop.
 Ic_Side :: enum u8 {
@@ -165,22 +180,25 @@ Ic_Endpoint :: struct {
 	day_start:            Ic_Crop_Info,
 }
 
+// crop_mod_params, soil_column: the model's (Monica_Model.crop_mod_params,
+// soil_column)
 make_ic_endpoint :: proc(
 	link: ^Ic_Link,
 	side: Ic_Side,
-	model: ^Monica_Model,
+	crop_mod_params: ^p.Crop_Module_Parameters,
+	soil_column: ^shared.Soil_Column,
 	allocator := context.allocator,
 ) -> ^Ic_Endpoint {
 	ep := new(Ic_Endpoint, allocator)
 	ep.link = link
 	ep.side = side
-	ep.crop_mod_params = &model.crop_mod_params
-	ep.soil_column = &model.soil_column
-	ep.use_shared_water_use = model.crop_mod_params.use_shared_water_use
+	ep.crop_mod_params = crop_mod_params
+	ep.soil_column = soil_column
+	ep.use_shared_water_use = crop_mod_params.use_shared_water_use
 	// shared water use replaces the sequential one
 	ep.use_sequential_water_use =
-		model.crop_mod_params.use_sequential_water_use && !ep.use_shared_water_use
-	ep.use_two_way_sync = model.crop_mod_params.use_two_way_sync
+		crop_mod_params.use_sequential_water_use && !ep.use_shared_water_use
+	ep.use_two_way_sync = crop_mod_params.use_two_way_sync
 	ep.other_claims = make([dynamic]f64, allocator)
 	return ep
 }
@@ -376,19 +394,17 @@ ic_take_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^soil.Soil_Moisture) -> bool 
 // The start of the model's day (run loop, after daily_reset, before the
 // worksteps). C++ runMonicaIC: monica takes over monica2's moisture of
 // yesterday (twoWaySync && sequentialWaterUse).
-ic_day_start :: proc(model: ^Monica_Model, day: int) {
-	ep := model.intercropping
+ic_day_start :: proc(ep: ^Ic_Endpoint, day: int) {
 	ep.day = day
 	ep.exchanged = false
 	if ep.side == .A && ep.use_two_way_sync && ep.use_sequential_water_use && day > 0 {
-		ic_take_moisture(ep, &model.soil_column, day - 1)
+		ic_take_moisture(ep, ep.soil_column, day - 1)
 	}
 }
 
 // After the crop step, before the soil step (monica_model_step): the day's
 // crop exchange if the crop didn't do it (no crop, a crop cleared today).
-ic_after_crop_step :: proc(model: ^Monica_Model) {
-	ep := model.intercropping
+ic_after_crop_step :: proc(ep: ^Ic_Endpoint) {
 	if !ep.exchanged {
 		// C++ MonicaModel::step, Intercropping-async branch: "tell other side
 		// that there is currently no crop"
@@ -397,10 +413,9 @@ ic_after_crop_step :: proc(model: ^Monica_Model) {
 }
 
 // After the soil step (monica_model_step): the moisture for the other side.
-ic_after_soil_step :: proc(model: ^Monica_Model) {
-	ep := model.intercropping
+ic_after_soil_step :: proc(ep: ^Ic_Endpoint) {
 	if ep.use_sequential_water_use {
-		ic_post_moisture(ep, &model.soil_column)
+		ic_post_moisture(ep, ep.soil_column)
 	}
 }
 

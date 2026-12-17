@@ -15,6 +15,7 @@ import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 import core "../core"
+import intercropping "../core/intercropping"
 import crop "../core/crop"
 import shared "../core/shared"
 import soil "../core/soil"
@@ -147,7 +148,7 @@ sowing_apply :: proc(
 			&model.site_params,
 			&model.crop_mod_params,
 			&model.sim_params,
-			core.ic_crop_hooks(model.intercropping),
+			intercropping.ic_crop_hooks(model.intercropping),
 			allocator,
 		)
 		model.current_crop_module = cm
