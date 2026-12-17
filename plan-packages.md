@@ -132,3 +132,16 @@ component inputs, drivers), then the suites, `check_state.py`,
 
   `component_check.py` understands a cast to a hook's data. Gate, suites
   (67 files identical), `check_state.py`, `check_plugins.py` passed.
+- **Step 3 (2026-12-17).** `core/crop` (22 files), `core/soil` (11),
+  `core/shared` (`soil_column.odin`, `crop_to_soil.odin`, `et0.odin`,
+  `radiation.odin` - was `crop_radiation.odin`); `core` keeps the model, the
+  mass balances, the module glue, intercropping and `crop_soil_exchange.odin`.
+  Names from another package with its prefix (`shared.Soil_Column`,
+  `soil.Soil_Moisture`, `crop.Crop_Module`; a script, comments and strings
+  untouched), `run`, `io`, `monica-module` and the tests import the packages
+  they use. Odin doesn't allow two packages of one name: the soil parameters
+  package (`src/monica/soil`, the C++'s `Soil` namespace: tables,
+  pedotransfer, constants) is `src/monica/soil_params` now.
+  `component_check.py` finds the files in the packages and reads prefixed
+  types. Gate, suites (67 identical), `check_state.py`, `check_plugins.py`
+  passed.

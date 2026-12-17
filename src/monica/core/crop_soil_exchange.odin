@@ -1,11 +1,14 @@
 package core
 
 import p "../params"
+import "crop"
+import "shared"
+import "soil"
 
 // Fills the crop <-> soil interfaces (crop_to_soil.odin) from the crop and
 // the soil moisture: the model's part, since it is the one that has both.
 
-crop_to_soil_of :: proc(cm: ^Crop_Module, being_cleared: bool) -> (cts: Crop_To_Soil) {
+crop_to_soil_of :: proc(cm: ^crop.Crop_Module, being_cleared: bool) -> (cts: shared.Crop_To_Soil) {
 	if cm == nil {
 		return
 	}
@@ -30,7 +33,7 @@ crop_to_soil_of :: proc(cm: ^Crop_Module, being_cleared: bool) -> (cts: Crop_To_
 	return
 }
 
-irrigation_crop_window :: proc(cm: ^Crop_Module) -> Irrigation_Crop_Window {
+irrigation_crop_window :: proc(cm: ^crop.Crop_Module) -> shared.Irrigation_Crop_Window {
 	if cm == nil {
 		return {}
 	}
@@ -42,14 +45,14 @@ irrigation_crop_window :: proc(cm: ^Crop_Module) -> Irrigation_Crop_Window {
 	}
 }
 
-snow_for_crop :: proc(sm: ^Soil_Moisture) -> Snow_For_Crop {
+snow_for_crop :: proc(sm: ^soil.Soil_Moisture) -> shared.Snow_For_Crop {
 	return {snow_depth = sm.snow_component.snow_depth, frost_depth = sm.frost_component.frost_depth}
 }
 
 // The crop's dead roots go to the soil organic matter (Dead_Roots_Sink).
-monica_model_dead_roots_sink :: proc(model: ^Monica_Model) -> Dead_Roots_Sink {
+monica_model_dead_roots_sink :: proc(model: ^Monica_Model) -> crop.Dead_Roots_Sink {
 	add :: proc(data: rawptr, params: ^p.Organic_Matter_Parameters, layer_to_amount: map[int]f64, n_concentration: f64) {
-		soil_organic_add_organic_matter((^Soil_Organic)(data), params, layer_to_amount, n_concentration)
+		soil.soil_organic_add_organic_matter((^soil.Soil_Organic)(data), params, layer_to_amount, n_concentration)
 	}
 	return {data = &model.soil_organic, add = add}
 }

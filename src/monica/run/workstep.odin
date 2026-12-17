@@ -27,6 +27,7 @@ import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 import core "../core"
+import crop "../core/crop"
 import mio "../io"
 import p "../params"
 import "core:fmt"
@@ -155,7 +156,7 @@ Automatic_Harvest_Data :: struct {
 // `core` (Cutting_Value/Cutting_Unit/Cutting_Cl) since crop_module.odin's
 // applyCutting needs them and cannot import this `run` package back.
 Cutting_Data :: struct {
-	organ_id_2_cutting_spec:            map[int]core.Cutting_Value,
+	organ_id_2_cutting_spec:            map[int]crop.Cutting_Value,
 	organ_id_2_biom_after_cutting:      map[int]f64,
 	organ_id_2_export_fraction:         map[int]f64,
 	max_assimilation_rate_after_cut:    f64 `unit:"0-1" unit_guess:"high"`, // of the rate before the cut; the C++'s cut-max-assimilation-rate (in %, default 100)

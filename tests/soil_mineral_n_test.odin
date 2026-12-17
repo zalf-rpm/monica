@@ -5,11 +5,12 @@
 package tests
 
 import "core:testing"
-import mcore "../src/monica/core"
+import mshared "../src/monica/core/shared"
+import msoil "../src/monica/core/soil"
 
 @(private = "file")
-one_layer :: proc(carbamid, nh4, no2, no3: f64) -> [1]mcore.Soil_Layer {
-	l: [1]mcore.Soil_Layer
+one_layer :: proc(carbamid, nh4, no2, no3: f64) -> [1]mshared.Soil_Layer {
+	l: [1]mshared.Soil_Layer
 	l[0].thickness = 0.1
 	l[0].urea = carbamid
 	l[0].nh4 = nh4
@@ -24,8 +25,8 @@ EPS :: 1e-15
 @(test)
 test_mineral_n_unlimited :: proc(t: ^testing.T) {
 	layers := one_layer(0.002, 0.010, 0.001, 0.020)
-	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
+	d := msoil.make_mineral_n_rates(1, context.temp_allocator)
+	a := msoil.make_mineral_n_rates(1, context.temp_allocator)
 	d.hydrolysis[0] = 0.001
 	d.mineralization[0] = 0.0005
 	d.volatilization_urea[0] = 0.0002
@@ -35,7 +36,7 @@ test_mineral_n_unlimited :: proc(t: ^testing.T) {
 	d.crop_uptake[0] = 0.002
 	d.deposition[0] = 0.00001
 
-	err := mcore.mineral_n_apply(layers[:], &d, &a)
+	err := msoil.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
 	testing.expect_value(t, a.ammonia_oxidation[0], d.ammonia_oxidation[0])
 	testing.expect_value(t, a.crop_uptake[0], d.crop_uptake[0])
@@ -51,13 +52,13 @@ test_mineral_n_unlimited :: proc(t: ^testing.T) {
 @(test)
 test_mineral_n_limited_proportionally :: proc(t: ^testing.T) {
 	layers := one_layer(0, 0.010, 0, 0.020)
-	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
+	d := msoil.make_mineral_n_rates(1, context.temp_allocator)
+	a := msoil.make_mineral_n_rates(1, context.temp_allocator)
 	d.immobilization_nh4[0] = 0.004
 	d.volatilization_manure[0] = 0.003
 	d.ammonia_oxidation[0] = 0.009 // with volatilisation 0.012 > the 0.006 left
 
-	err := mcore.mineral_n_apply(layers[:], &d, &a)
+	err := msoil.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
 	testing.expect_value(t, a.immobilization_nh4[0], 0.004)
 	testing.expect(t, abs(a.volatilization_manure[0] - 0.0015) < EPS)
@@ -72,13 +73,13 @@ test_mineral_n_limited_proportionally :: proc(t: ^testing.T) {
 @(test)
 test_mineral_n_committed_exceed :: proc(t: ^testing.T) {
 	layers := one_layer(0, 0, 0, 0.010)
-	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
+	d := msoil.make_mineral_n_rates(1, context.temp_allocator)
+	a := msoil.make_mineral_n_rates(1, context.temp_allocator)
 	d.immobilization_no3[0] = 0.005
 	d.crop_uptake[0] = 0.015
 	d.denitrification[0] = 0.001
 
-	err := mcore.mineral_n_apply(layers[:], &d, &a)
+	err := msoil.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
 	testing.expect(t, abs(a.immobilization_no3[0] - 0.0025) < EPS)
 	testing.expect(t, abs(a.crop_uptake[0] - 0.0075) < EPS)
@@ -91,13 +92,13 @@ test_mineral_n_committed_exceed :: proc(t: ^testing.T) {
 @(test)
 test_mineral_n_same_day_inflows :: proc(t: ^testing.T) {
 	layers := one_layer(0, 0.010, 0, 0)
-	d := mcore.make_mineral_n_rates(1, context.temp_allocator)
-	a := mcore.make_mineral_n_rates(1, context.temp_allocator)
+	d := msoil.make_mineral_n_rates(1, context.temp_allocator)
+	a := msoil.make_mineral_n_rates(1, context.temp_allocator)
 	d.ammonia_oxidation[0] = 0.002
 	d.nitrite_oxidation[0] = 0.003 // more than the 0.002 arriving
 	d.denitrification[0] = 0.001
 
-	err := mcore.mineral_n_apply(layers[:], &d, &a)
+	err := msoil.mineral_n_apply(layers[:], &d, &a)
 	testing.expect(t, err < EPS)
 	testing.expect_value(t, a.nitrite_oxidation[0], 0.002)
 	testing.expect_value(t, layers[0].no2, 0.0)
@@ -107,8 +108,8 @@ test_mineral_n_same_day_inflows :: proc(t: ^testing.T) {
 
 @(test)
 test_mineral_n_limit_factor :: proc(t: ^testing.T) {
-	testing.expect_value(t, mcore.mineral_n_limit_factor(1, 0), 1.0)
-	testing.expect_value(t, mcore.mineral_n_limit_factor(1, 0.5), 1.0)
-	testing.expect_value(t, mcore.mineral_n_limit_factor(1, 4), 0.25)
-	testing.expect_value(t, mcore.mineral_n_limit_factor(-1, 4), 0.0)
+	testing.expect_value(t, msoil.mineral_n_limit_factor(1, 0), 1.0)
+	testing.expect_value(t, msoil.mineral_n_limit_factor(1, 0.5), 1.0)
+	testing.expect_value(t, msoil.mineral_n_limit_factor(1, 4), 0.25)
+	testing.expect_value(t, msoil.mineral_n_limit_factor(-1, 4), 0.0)
 }

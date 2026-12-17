@@ -11,7 +11,7 @@ import d "../../support/date"
 import "../names"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
-import "../soil"
+import "../soil_params"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
@@ -349,7 +349,7 @@ get_groundwater_information :: proc(
 //
 // The C++ `calculateAndSetPwpFcSatFunctions` map<string, std::function> is not a
 // data member here (the port has no std::function); pwp_fc_sat_function selects the method by
-// name at the point of use, via soil.pwp_fc_sat_method_from_name.
+// name at the point of use, via soil_params.pwp_fc_sat_method_from_name.
 Site_Parameters :: struct {
 	latitude:                               f64 `unit:"°" unit_guess:"high"`, // ZALF latitude
 	slope:                                  f64 `unit:"m m-1"`,
@@ -364,7 +364,7 @@ Site_Parameters :: struct {
 	kc_factor_before_emergence:             f64 `unit:"1" unit_guess:"high"`, // the crop's Kc while sown but not emerged (stage 0)
 	number_of_layers:                       int `unit:"1" unit_guess:"high"`,
 	layer_thickness:                        f64 `unit:"m" unit_guess:"high"`,
-	soil_parameters:                        [dynamic]soil.Soil_Parameters,
+	soil_parameters:                        [dynamic]soil_params.Soil_Parameters,
 	init_soil_profile_spec:                 jx.Value, // the raw SoilProfileParameters array
 	pwp_fc_sat_function:                    string,
 }
@@ -433,14 +433,14 @@ site_parameters_merge :: proc(
 
 	// C++: std::function selectedSetPwpFcSatFunction = noSetPwpFcSat; if (find in
 	// calculateAndSetPwpFcSatFunctions) ... else warn
-	method, found := soil.pwp_fc_sat_method_from_name(sp.pwp_fc_sat_function)
+	method, found := soil_params.pwp_fc_sat_method_from_name(sp.pwp_fc_sat_function)
 	if !found {
 		tl.append_warningf(&res, "Couldn't find pwpFcSatFunction: %s", sp.pwp_fc_sat_function)
 	}
 
 	if jx.is_array(jx.get(j, "soil_profile")) {
 		sp.init_soil_profile_spec = jx.get(j, "soil_profile")
-		r := soil.create_equal_sized_soil_pms(
+		r := soil_params.create_equal_sized_soil_pms(
 			method,
 			path_to_soil_dir,
 			jx.array_items(sp.init_soil_profile_spec),
@@ -493,7 +493,7 @@ site_parameters_to_json :: proc(sp: ^Site_Parameters, a: Allocator) -> jx.Value 
 	oo := o.(jx.Object)
 	soil_profile_params := make(jx.Array, 0, len(sp.soil_parameters), a)
 	for &sp_item in sp.soil_parameters {
-		append(&soil_profile_params, soil.soil_parameters_to_json(&sp_item, a))
+		append(&soil_profile_params, soil_params.soil_parameters_to_json(&sp_item, a))
 	}
 	jx.obj_set(&oo, "SoilProfileParameters", jx.Value(soil_profile_params), a)
 	return jx.Value(oo)

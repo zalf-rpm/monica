@@ -12,7 +12,7 @@ import "core:reflect"
 import "core:strings"
 import "core:testing"
 import p "../src/monica/params"
-import soil "../src/monica/soil"
+import "../src/monica/soil_params"
 import jx "../src/support/jsonx"
 import tl "../src/support/tools"
 
@@ -110,6 +110,6 @@ test_built_in_soil_tables :: proc(t: ^testing.T) {
 	for name in ([]string{"CapillaryRiseRates.json", "SoilCharacteristicData.json", "SoilCharacteristicModifier.json"}) {
 		data, err := os.read_entire_file(strings.concatenate({dir, "/soil/", name}, context.temp_allocator), context.temp_allocator)
 		testing.expectf(t, err == nil, "%s: %v", name, err)
-		testing.expectf(t, string(data) == soil.built_in_table(name), "monica/soil/tables/%s isn't monica-parameters/soil/%s", name, name)
+		testing.expectf(t, string(data) == soil_params.built_in_table(name), "monica/soil/tables/%s isn't monica-parameters/soil/%s", name, name)
 	}
 }

@@ -17,6 +17,9 @@ package monica_io
 import d "../../support/date"
 import tl "../../support/tools"
 import core "../core"
+import crop "../core/crop"
+import shared "../core/shared"
+import soil "../core/soil"
 import p "../params"
 
 Derived_Kind :: enum u8 {
@@ -71,33 +74,33 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if m.current_crop_module == nil {
 			 return false
 		 }
-		 core.set_stage(m.current_crop_module, max(0, int(value) - 1))
+		 crop.set_stage(m.current_crop_module, max(0, int(value) - 1))
 		 return true
 	 }},
 	{name = "crop.primary_yield", unit = "kgDM ha-1", description = "the primary yield (the yield organs' biomass x the yield share)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_primary_crop_yield)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_primary_crop_yield)}},
 	{name = "crop.secondary_yield", unit = "kgDM ha-1", description = "the secondary yield",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_secondary_crop_yield)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_secondary_crop_yield)}},
 	{name = "crop.primary_yield_n", unit = "kgN ha-1", description = "N in the primary yield",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^core.Crop_Module) -> f64 {return core.get_primary_yield_n_content(cm)})}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^crop.Crop_Module) -> f64 {return crop.get_primary_yield_n_content(cm)})}},
 	{name = "crop.primary_yield_n_concentration", unit = "kgN kgDM-1", description = "N concentration of the primary yield",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^core.Crop_Module) -> f64 {return core.get_primary_yield_n_concentration(cm)})}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^crop.Crop_Module) -> f64 {return crop.get_primary_yield_n_concentration(cm)})}},
 	{name = "crop.aboveground_biomass_n", unit = "kgN ha-1", description = "N in the aboveground biomass",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_aboveground_biomass_n_content)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_aboveground_biomass_n_content)}},
 	{name = "crop.fruit_biomass_n", unit = "kgN ha-1", description = "N in the fruit (grain)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_fruit_biomass_n_content)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_fruit_biomass_n_content)}},
 	{name = "crop.residues_n", unit = "kgN ha-1", description = "N in the crop residues",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^core.Crop_Module) -> f64 {return core.get_residues_n_content(cm)})}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, proc(cm: ^crop.Crop_Module) -> f64 {return crop.get_residues_n_content(cm)})}},
 	{name = "crop.effective_rooting_depth", unit = "m", description = "the effective rooting depth",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_effective_rooting_depth)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_effective_rooting_depth)}},
 	{name = "crop.intercepted_radiation_1", unit = "0-1", description = "share of the radiation intercepted by a single crop, or the top layer of a taller one",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_fraction_of_intercepted_radiation1)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_fraction_of_intercepted_radiation1)}},
 	{name = "crop.intercepted_radiation_2", unit = "0-1", description = "share of the radiation intercepted by the lower layer of a taller crop",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_fraction_of_intercepted_radiation2)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_fraction_of_intercepted_radiation2)}},
 	{name = "crop.raw_protein_concentration", unit = "kg kg-1", description = "raw protein concentration of the primary yield",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_raw_protein_concentration)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_raw_protein_concentration)}},
 	{name = "crop.autotrophic_respiration", unit = "kgC ha-1", description = "autotrophic respiration",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, core.get_autotrophic_respiration)}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return crop_value(m, crop.get_autotrophic_respiration)}},
 	{name = "crop.n_stress", unit = "0-1", description = "N stress index: the aboveground biomass' N concentration / the critical one, at most 1 (both rounded to 5 digits first, as in MONICA 3)",
 	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {
 		 cm := m.current_crop_module
@@ -120,13 +123,13 @@ DERIVED_VALUES := [?]Derived_Value {
 
 	// the soil
 	{name = "soil.denitrification", unit = "kgN ha-1", description = "denitrification (the day's)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.soil_organic_get_denitrification(&m.soil_organic), true}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return soil.soil_organic_get_denitrification(&m.soil_organic), true}},
 	{name = "soil.net_n_mineralization", unit = "kgN ha-1", description = "net N mineralization (the day's)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.soil_organic_get_net_n_mineralisation(&m.soil_organic), true}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return soil.soil_organic_get_net_n_mineralisation(&m.soil_organic), true}},
 	{name = "soil.nh3_volatilization", unit = "kgN ha-1", description = "NH3 volatilization (the day's)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.soil_organic_get_nh3_volatilised(&m.soil_organic), true}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return soil.soil_organic_get_nh3_volatilised(&m.soil_organic), true}},
 	{name = "soil.decomposer_respiration", unit = "kgC ha-1", description = "heterotrophic (decomposer) respiration (the day's)",
-	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return core.soil_organic_get_decomposer_respiration(&m.soil_organic), true}},
+	 number = proc(m: ^core.Monica_Model) -> (f64, bool) {return soil.soil_organic_get_decomposer_respiration(&m.soil_organic), true}},
 
 	// per organ: "organ": "leaf", ["OrgBiom", "Leaf"]; only the organs the
 	// species has (MONICA 3's guard: the arrays may be longer, a perennial
@@ -144,12 +147,12 @@ DERIVED_VALUES := [?]Derived_Value {
 	{name = "crop.organ_npp", kind = .PER_ORGAN, unit = "kgC ha-1", description = "an organ's share of the net primary production (by its share of the biomass)",
 	 at = proc(m: ^core.Monica_Model, o: int) -> (f64, bool) {
 		 cm := crop_organ(m, o) or_else nil
-		 return cm != nil ? core.get_organ_specific_npp(cm, o) : 0, cm != nil
+		 return cm != nil ? crop.get_organ_specific_npp(cm, o) : 0, cm != nil
 	 }},
 	{name = "crop.organ_respiration", kind = .PER_ORGAN, unit = "kgC ha-1", description = "an organ's share of the autotrophic respiration (by its share of the biomass)",
 	 at = proc(m: ^core.Monica_Model, o: int) -> (f64, bool) {
 		 cm := crop_organ(m, o) or_else nil
-		 return cm != nil ? core.get_organ_specific_total_respired(cm, o) : 0, cm != nil
+		 return cm != nil ? crop.get_organ_specific_total_respired(cm, o) : 0, cm != nil
 	 }},
 
 	// per soil layer
@@ -159,7 +162,7 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if !found {
 			 return 0, false
 		 }
-		 return core.soil_organic_carbon(l), true
+		 return shared.soil_organic_carbon(l), true
 	 }},
 	{name = "soil.organic_carbon_stock", kind = .PER_LAYER, unit = "gC m-2", description = "soil organic carbon stock: content x bulk density x thickness",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -167,7 +170,7 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if !found {
 			 return 0, false
 		 }
-		 return core.soil_organic_carbon(l) * core.soil_bulk_density(l) * l.thickness * 1000, true
+		 return shared.soil_organic_carbon(l) * shared.soil_bulk_density(l) * l.thickness * 1000, true
 	 }},
 	{name = "soil.nmin", kind = .PER_LAYER, unit = "kgN m-3", description = "mineral N (NO3 + NH4)",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -175,7 +178,7 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if !found {
 			 return 0, false
 		 }
-		 return core.soil_nmin(l), true
+		 return shared.soil_nmin(l), true
 	 }},
 	{name = "soil.nmin_mass", kind = .PER_LAYER, unit = "kgN ha-1", description = "mineral N (NO3 + NH4) in the layer: per volume x thickness",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -183,7 +186,7 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if !found {
 			 return 0, false
 		 }
-		 return core.soil_nmin(l) * l.thickness * 10000, true
+		 return shared.soil_nmin(l) * l.thickness * 10000, true
 	 }},
 	{name = "soil.water_storage", kind = .PER_LAYER, unit = "mm", description = "water in the layer: moisture x thickness",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -199,7 +202,7 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if !found {
 			 return 0, false
 		 }
-		 return core.soil_silt_content(l), true
+		 return shared.soil_silt_content(l), true
 	 }},
 	{name = "soil.available_water_capacity", kind = .PER_LAYER, unit = "m3 m-3", description = "available water capacity: field capacity - permanent wilting point",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -265,14 +268,14 @@ DERIVED_VALUES := [?]Derived_Value {
 		 if _, found := organic_layer(m, i); !found || i >= len(m.soil_organic.organic_carbon_per_volume) {
 			 return 0, false
 		 }
-		 return core.soil_organic_get_soil_organic_c(&m.soil_organic, i), true
+		 return soil.soil_organic_get_soil_organic_c(&m.soil_organic, i), true
 	 }},
 	{name = "soil.organic_n", kind = .PER_LAYER, unit = "kgN m-3", description = "organic N (microbial biomass and organic matter); organic layers only",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
 		 if _, found := organic_layer(m, i); !found {
 			 return 0, false
 		 }
-		 return core.soil_organic_get_organic_n(&m.soil_organic, i), true
+		 return soil.soil_organic_get_organic_n(&m.soil_organic, i), true
 	 }},
 	{name = "soil.net_n_mineralization_rate", kind = .PER_LAYER, unit = "kgN ha-1", description = "net N mineralization in the layer (the day's); organic layers only",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
@@ -300,7 +303,7 @@ DERIVED_VALUES := [?]Derived_Value {
 
 // a value of the crop, if there is one
 @(private = "file")
-crop_value :: proc(m: ^core.Monica_Model, f: proc(_: ^core.Crop_Module) -> f64) -> (f64, bool) {
+crop_value :: proc(m: ^core.Monica_Model, f: proc(_: ^crop.Crop_Module) -> f64) -> (f64, bool) {
 	if m.current_crop_module == nil {
 		return 0, false
 	}
@@ -309,7 +312,7 @@ crop_value :: proc(m: ^core.Monica_Model, f: proc(_: ^core.Crop_Module) -> f64) 
 
 // the crop, if there is one and its species has organ o
 @(private = "file")
-crop_organ :: proc(m: ^core.Monica_Model, o: int) -> (^core.Crop_Module, bool) {
+crop_organ :: proc(m: ^core.Monica_Model, o: int) -> (^crop.Crop_Module, bool) {
 	cm := m.current_crop_module
 	if cm == nil || o < 0 || o >= p.species_parameters_number_of_organs(&cm.crop_params.species_params) {
 		return nil, false
@@ -319,8 +322,8 @@ crop_organ :: proc(m: ^core.Monica_Model, o: int) -> (^core.Crop_Module, bool) {
 
 // layer i, if it is an organic layer (down to max_mineralization_depth)
 @(private = "file")
-organic_layer :: proc(m: ^core.Monica_Model, i: int) -> (^core.Soil_Layer, bool) {
-	if i < 0 || i >= core.number_of_organic_layers(&m.soil_column) || i >= len(m.soil_column.layers) {
+organic_layer :: proc(m: ^core.Monica_Model, i: int) -> (^shared.Soil_Layer, bool) {
+	if i < 0 || i >= shared.number_of_organic_layers(&m.soil_column) || i >= len(m.soil_column.layers) {
 		return nil, false
 	}
 	return &m.soil_column.layers[i], true
@@ -337,7 +340,7 @@ organic_array :: proc(m: ^core.Monica_Model, i: int, xs: []f64) -> (f64, bool) {
 
 // the soil column's layer i, if there is one
 @(private = "file")
-layer :: proc(m: ^core.Monica_Model, i: int) -> (^core.Soil_Layer, bool) {
+layer :: proc(m: ^core.Monica_Model, i: int) -> (^shared.Soil_Layer, bool) {
 	if i < 0 || i >= len(m.soil_column.layers) {
 		return nil, false
 	}

@@ -15,6 +15,9 @@ import d "../../support/date"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 import core "../core"
+import crop "../core/crop"
+import shared "../core/shared"
+import soil "../core/soil"
 import mio "../io"
 import p "../params"
 import "core:log"
@@ -136,8 +139,8 @@ sowing_apply :: proc(
 		model.cultivation_method_count += 1
 
 		model.current_crop_module = nil
-		cm := new(core.Crop_Module, allocator)
-		cm^ = core.make_crop_module(
+		cm := new(crop.Crop_Module, allocator)
+		cm^ = crop.make_crop_module(
 			&model.soil_column,
 			&s.crop_params,
 			&s.residue_params,
@@ -152,7 +155,7 @@ sowing_apply :: proc(
 
 		if s.separate_perennial_crop_params != nil {
 			model.current_crop_module.perennial_crop_params = new(p.Crop_Parameters, allocator)
-			model.current_crop_module.perennial_crop_params^ = core.clone_crop_parameters(
+			model.current_crop_module.perennial_crop_params^ = crop.clone_crop_parameters(
 				s.separate_perennial_crop_params^,
 				allocator,
 			)
@@ -160,7 +163,7 @@ sowing_apply :: proc(
 
 		if model.sim_params.use_n_min_fertilizing &&
 		   !model.current_crop_module.crop_params.cultivar_params.is_winter_crop {
-			core.clear_top_dressing_params(&model.soil_column)
+			shared.clear_top_dressing_params(&model.soil_column)
 			fert_amount := core.monica_model_apply_mineral_fertiliser_via_n_min_method(
 				model,
 				model.sim_params.n_min_fertilizer,
@@ -245,7 +248,7 @@ transplant_apply :: proc(
 		return false
 	}
 
-	core.force_transplant_state(
+	crop.force_transplant_state(
 		crop_module,
 		t.initial_temperature_sum,
 		t.initial_lai,
@@ -359,7 +362,7 @@ automatic_sowing_apply :: proc(
 automatic_sowing_avg_soil_temp :: proc(as: ^Automatic_Sowing_Data, model: ^core.Monica_Model) -> f64 {
 	avg_soil_temp := 0.0
 	i := 0
-	size := core.get_layer_number_for_depth(&model.soil_column, as.soil_depth_for_averaging) + 1
+	size := shared.get_layer_number_for_depth(&model.soil_column, as.soil_depth_for_averaging) + 1
 	for ; i < size; i += 1 {
 		// C++: model->soilTemperature->soilColumn->layers.at(int(i)).vs_SoilTemperature
 		// NOTE(deviation): read from the model's soil column, which is the
@@ -667,7 +670,7 @@ automatic_harvest_condition :: proc(
 		condition_met =
 			d.ge(model.current_step_date, ah.abs_latest_date) ||
 			(ah.harvest_time == "maturity" &&
-					core.maturity_reached(cg) &&
+					crop.maturity_reached(cg) &&
 					is_soil_moisture_ok(model, ah.min_asw, ah.max_asw) &&
 					is_precipitation_ok(
 						model.climate_data, // harvest after or at latest date
@@ -749,7 +752,7 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 		if oid == -1 {
 			continue
 		}
-		val := core.Cutting_Value{}
+		val := crop.Cutting_Value{}
 		arr := jx.array_items(v)
 		if len(arr) > 0 {
 			val.value = jx.number_value(arr[0])
@@ -786,7 +789,7 @@ cutting_merge :: proc(c: ^Cutting_Data, j: jx.Value, allocator := context.alloca
 		}
 
 		if c.organ_id_2_cutting_spec == nil {
-			c.organ_id_2_cutting_spec = make(map[int]core.Cutting_Value, 0, allocator)
+			c.organ_id_2_cutting_spec = make(map[int]crop.Cutting_Value, 0, allocator)
 		}
 		c.organ_id_2_cutting_spec[oid] = val
 		if c.organ_id_2_export_fraction == nil {
@@ -841,14 +844,14 @@ cutting_apply :: proc(c: ^Cutting_Data, ws: ^Workstep, model: ^core.Monica_Model
 		return true
 	}
 	cm := model.current_crop_module
-	residues, residue_n_concentration := core.apply_cutting(
+	residues, residue_n_concentration := crop.apply_cutting(
 		cm,
 		c.organ_id_2_cutting_spec,
 		c.organ_id_2_export_fraction,
 		c.max_assimilation_rate_after_cut,
 	)
 	if len(residues) > 0 {
-		core.soil_organic_add_organic_matter(
+		soil.soil_organic_add_organic_matter(
 			&model.soil_organic,
 			&cm.residue_params.base,
 			residues,
@@ -899,7 +902,7 @@ mineral_fertilization_apply :: proc(
 	// NOTE(deviation): atLayer/depth (not in the C++), see Mineral_Fertilization_Data
 	layer := mf.layer - 1
 	if layer < 0 && mf.depth > 0 {
-		layer = core.get_layer_number_for_depth(&model.soil_column, mf.depth)
+		layer = shared.get_layer_number_for_depth(&model.soil_column, mf.depth)
 	}
 	layer = clamp(layer, 0, len(model.soil_column.layers) - 1)
 	core.monica_model_apply_mineral_fertiliser(model, mf.fertilizer, mf.amount, layer)
@@ -955,7 +958,7 @@ n_demand_fertilization_apply :: proc(
 	workstep_apply_common(ws, model)
 
 	rd := model.current_crop_module.rooting_depth
-	applied_amount := core.apply_mineral_fertiliser_via_n_demand(
+	applied_amount := shared.apply_mineral_fertiliser_via_n_demand(
 		&model.soil_column,
 		nd.fertilizer,
 		rd < nd.depth ? rd : nd.depth,
@@ -1128,7 +1131,7 @@ irrigation_apply :: proc(i: ^Irrigation_Data, ws: ^Workstep, model: ^core.Monica
 
 	layer := i.layer - 1
 	if layer < 0 && i.depth > 0 {
-		layer = core.get_layer_number_for_depth(&model.soil_column, i.depth)
+		layer = shared.get_layer_number_for_depth(&model.soil_column, i.depth)
 	}
 	if layer >= 0 {
 		layer = min(layer, len(model.soil_column.layers) - 1)
@@ -1217,7 +1220,7 @@ automatic_irrigation_apply :: proc(
 		return true
 	}
 
-	irrigation_triggered, irrigation_amount := core.apply_irrigation_via_trigger(
+	irrigation_triggered, irrigation_amount := shared.apply_irrigation_via_trigger(
 		&model.soil_column,
 		&ai.params,
 		core.irrigation_crop_window(model.current_crop_module),

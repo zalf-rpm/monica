@@ -25,6 +25,9 @@ import etm "../modules/evapotranspiration"
 import p "../params"
 import "core:fmt"
 import "core:mem"
+import "crop"
+import "shared"
+import "soil"
 
 Evapotranspiration_Module :: struct {
 	name:        string,
@@ -107,7 +110,7 @@ make_evapotranspiration_module :: proc(
 
 // Instead of soil_moisture_step's call of `evapotranspiration` when modules
 // are configured; the same input.
-evapotranspiration_with_modules :: proc(data: rawptr, sm: ^Soil_Moisture, input: Evapotranspiration_In) {
+evapotranspiration_with_modules :: proc(data: rawptr, sm: ^soil.Soil_Moisture, input: soil.Evapotranspiration_In) {
 	ms := (^Modules)(data)
 	model := ms.model
 	sc := sm.soil_column
@@ -148,10 +151,10 @@ evapotranspiration_with_modules :: proc(data: rawptr, sm: ^Soil_Moisture, input:
 	// doesn't calculate it. Soil moisture's procedure writes a field (the net
 	// radiation), here a function's result. The crop
 	// module's step ran before, so its state is the day's.
-	terms: Et0_Terms
+	terms: shared.Et0_Terms
 	if input.developmental_stage > 0 && cm != nil {
-		_, terms = crop_et0(
-			crop_et0_in(
+		_, terms = crop.crop_et0(
+			crop.crop_et0_in(
 				cm,
 				input.max_air_temperature,
 				input.min_air_temperature,
@@ -163,13 +166,13 @@ evapotranspiration_with_modules :: proc(data: rawptr, sm: ^Soil_Moisture, input:
 			),
 		)
 	} else {
-		_, terms = soil_reference_evapotranspiration(input)
+		_, terms = soil.soil_reference_evapotranspiration(input)
 	}
 	day.vapor_pressure = terms.vapour_pressure
 	day.saturated_vapor_pressure = terms.saturated_vapour_pressure
 	day.stomata_resistance = terms.stomata_resistance
 	day.net_radiation = terms.net_radiation
-	gather :: proc(m: ^Evapotranspiration_Module, day: ^etm.Daily, sc: ^Soil_Column, cm: ^Crop_Module) {
+	gather :: proc(m: ^Evapotranspiration_Module, day: ^etm.Daily, sc: ^shared.Soil_Column, cm: ^crop.Crop_Module) {
 		m.input.daily = day^
 		for &l, i in sc.layers {
 			m.input.soil_moisture[i] = l.moisture
@@ -213,11 +216,11 @@ evapotranspiration_with_modules :: proc(data: rawptr, sm: ^Soil_Moisture, input:
 		sm.actual_transpiration = o.actual_transpiration
 		sm.actual_evapotranspiration = o.actual_evapotranspiration
 	} else {
-		evapotranspiration(&sm.et, &sm.mod_params, input)
+		soil.evapotranspiration(&sm.et, &sm.mod_params, input)
 		if sm.mod_params.use_water_as_rates {
 			sc.surface_water_storage -= sm.evaporated_from_surface
 		} else {
-			soil_moisture_take_evapotranspiration(sm)
+			soil.soil_moisture_take_evapotranspiration(sm)
 		}
 	}
 

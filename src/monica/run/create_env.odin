@@ -19,7 +19,7 @@ import "core:mem/virtual"
 import "core:os"
 import "core:sync"
 import "core:time"
-import soil "../soil"
+import "../soil_params"
 import jx "../../support/jsonx"
 import tl "../../support/tools"
 
@@ -226,7 +226,7 @@ pattern_humus2corg :: proc(
 	res.allocator = allocator
 
 	if len(jx.array_items(j)) == 2 && jx.is_number(jx.at(j, 1)) {
-		ecorg := soil.humus_class_2_corg(jx.int_value_of(jx.at(j, 1)), allocator)
+		ecorg := soil_params.humus_class_2_corg(jx.int_value_of(jx.at(j, 1)), allocator)
 		if tl.success(ecorg.errs) {
 			res.result = jx.Value(jx.Float(ecorg.result))
 			return res
@@ -249,7 +249,7 @@ pattern_bdc2rd :: proc(root: jx.Value, j: jx.Value, allocator: Allocator) -> tl.
 	res.allocator = allocator
 
 	if len(jx.array_items(j)) == 3 && jx.is_number(jx.at(j, 1)) && jx.is_number(jx.at(j, 2)) {
-		erd := soil.bulk_density_class_2_raw_density(
+		erd := soil_params.bulk_density_class_2_raw_density(
 			jx.int_value_of(jx.at(j, 1)),
 			jx.number_value(jx.at(j, 2)),
 			allocator,
@@ -280,7 +280,7 @@ pattern_ka5_2_clay :: proc(
 	res.allocator = allocator
 
 	if len(jx.array_items(j)) == 2 && jx.is_string(jx.at(j, 1)) {
-		ec := soil.ka5_texture_2_clay(jx.string_value_of(jx.at(j, 1)), allocator)
+		ec := soil_params.ka5_texture_2_clay(jx.string_value_of(jx.at(j, 1)), allocator)
 		if tl.success(ec.errs) {
 			res.result = jx.Value(jx.Float(ec.result))
 			return res
@@ -307,7 +307,7 @@ pattern_ka5_2_sand :: proc(
 	res.allocator = allocator
 
 	if len(jx.array_items(j)) == 2 && jx.is_string(jx.at(j, 1)) {
-		es := soil.ka5_texture_2_sand(jx.string_value_of(jx.at(j, 1)), allocator)
+		es := soil_params.ka5_texture_2_sand(jx.string_value_of(jx.at(j, 1)), allocator)
 		if tl.success(es.errs) {
 			res.result = jx.Value(jx.Float(es.result))
 			return res
@@ -336,7 +336,7 @@ pattern_sand_clay_2_lambda :: proc(
 	if len(jx.array_items(j)) == 3 && jx.is_number(jx.at(j, 1)) && jx.is_number(jx.at(j, 2)) {
 		res.result = jx.Value(
 			jx.Float(
-				soil.sand_and_clay_2_lambda(
+				soil_params.sand_and_clay_2_lambda(
 					jx.number_value(jx.at(j, 1)),
 					jx.number_value(jx.at(j, 2)),
 				),

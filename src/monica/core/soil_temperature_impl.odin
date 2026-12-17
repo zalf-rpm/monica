@@ -25,11 +25,13 @@ import p "../params"
 import "base:runtime"
 import "core:fmt"
 import "core:mem"
+import "shared"
+import "soil"
 
 // The zero value is MONICA's own implementation (#no_nil makes it the first
 // variant's), which make_monica_model then initialises.
 Soil_Temperature_Impl :: union #no_nil {
-	Soil_Temperature, // MONICA's own (soil_temperature.odin), "internal"
+	soil.Soil_Temperature, // MONICA's own (soil_temperature.odin), "internal"
 	^Soil_Temperature_Module, // a module (monica/modules/soil_temperature), integrated
 }
 
@@ -56,7 +58,7 @@ make_internal_soil_temperature :: proc(
 	cpp: ^p.Central_Parameter_Provider,
 	allocator := context.allocator,
 ) -> Soil_Temperature_Impl {
-	return make_soil_temperature(
+	return soil.make_soil_temperature(
 		&model.soil_column,
 		cpp.soil_temperature_mod_params,
 		model.env_params.time_step,
@@ -187,13 +189,13 @@ soil_temperature_input_from_model :: proc(
 	in_.soil_moisture = make([]f64, n, allocator)
 	for &l, i in model.soil_column.layers {
 		in_.layer_thickness[i] = l.thickness
-		in_.bulk_density[i] = soil_bulk_density(&l)
+		in_.bulk_density[i] = shared.soil_bulk_density(&l)
 		in_.pore_volume[i] = l.pore_volume
-		in_.organic_matter[i] = soil_organic_matter(&l)
-		in_.organic_carbon[i] = soil_organic_carbon(&l)
+		in_.organic_matter[i] = shared.soil_organic_matter(&l)
+		in_.organic_carbon[i] = shared.soil_organic_carbon(&l)
 		in_.sand[i] = l.sand
 		in_.clay[i] = l.clay
-		in_.silt[i] = soil_silt_content(&l)
+		in_.silt[i] = shared.soil_silt_content(&l)
 		in_.stone_content[i] = l.stone_content
 		in_.field_capacity[i] = l.field_capacity
 		in_.permanent_wilting_point[i] = l.permanent_wilting_point

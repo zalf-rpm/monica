@@ -27,7 +27,7 @@ import "core:strings"
 import core "../core"
 import nm "../names"
 import p "../params"
-import soil "../soil"
+import "../soil_params"
 import clim "../../support/climate"
 import d "../../support/date"
 import jx "../../support/jsonx"
@@ -40,7 +40,7 @@ kind_structs :: proc(kind: nm.Names_Kind) -> [2]typeid {
 	case .Site:
 		return {p.Site_Parameters, nil}
 	case .Soil_Layer:
-		return {soil.Soil_Parameters, nil}
+		return {soil_params.Soil_Parameters, nil}
 	case .Simulation:
 		return {p.Simulation_Parameters, nil}
 	case .Auto_Irrigation:

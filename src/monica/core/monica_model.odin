@@ -35,8 +35,11 @@ import clim "../../support/climate"
 import "../../support/cr_math"
 import d "../../support/date"
 import p "../params"
-import "../soil"
+import "../soil_params"
 import "core:slice"
+import "crop"
+import "shared"
+import "soil"
 
 // C++: struct monica::MonicaModel
 Monica_Model :: struct {
@@ -45,13 +48,13 @@ Monica_Model :: struct {
 	crop_mod_params:         p.Crop_Module_Parameters,
 	sim_params:              p.Simulation_Parameters,
 	groundwater_information: p.Measured_Groundwater_Table_Information,
-	soil_column:             Soil_Column, // main soil data structure
+	soil_column:             shared.Soil_Column, // main soil data structure
 	soil_temperature:        Soil_Temperature_Impl, // temperature code; see soil_temperature_impl.odin
-	soil_moisture:           Soil_Moisture, // moisture code
-	soil_organic:            Soil_Organic, // organic code
-	soil_transport:          Soil_Transport, // transport code
-	current_crop_module:     ^Crop_Module, // crop code for possibly planted crop; nil if none
-	crop_to_soil:            Crop_To_Soil, // what the soil components read from the crop today; crop_to_soil.odin
+	soil_moisture:           soil.Soil_Moisture, // moisture code
+	soil_organic:            soil.Soil_Organic, // organic code
+	soil_transport:          soil.Soil_Transport, // transport code
+	current_crop_module:     ^crop.Crop_Module, // crop code for possibly planted crop; nil if none
+	crop_to_soil:            shared.Crop_To_Soil, // what the soil components read from the crop today; crop_to_soil.odin
 
 	// store applied fertiliser during one production process
 	sum_mineral_fertilizer: f64 `unit:"kgN ha-1"`, // mineral N
@@ -114,7 +117,7 @@ make_monica_model :: proc(
 	model.sim_params = cpp.sim_params
 	model.groundwater_information = cpp.groundwater_information
 
-	model.soil_column = make_soil_column(
+	model.soil_column = shared.make_soil_column(
 		model.sim_params.layer_thickness,
 		cpp.soil_organic_mod_params.max_mineralization_depth,
 		model.site_params.soil_parameters[:],
@@ -131,7 +134,7 @@ make_monica_model :: proc(
 	// soil temperature just did - make_soil_organic below moves part of the
 	// organic carbon into its pools, which changes the organic matter.
 	make_soil_temperature_drivers(model, cpp, allocator)
-	model.soil_moisture = make_soil_moisture(
+	model.soil_moisture = soil.make_soil_moisture(
 		&model.soil_column,
 		&model.site_params,
 		cpp.soil_moisture_mod_params,
@@ -140,8 +143,8 @@ make_monica_model :: proc(
 		model.sim_params.layer_thickness,
 		allocator,
 	)
-	model.soil_organic = make_soil_organic(&model.soil_column, cpp.soil_organic_mod_params)
-	model.soil_transport = make_soil_transport(
+	model.soil_organic = soil.make_soil_organic(&model.soil_column, cpp.soil_organic_mod_params)
+	model.soil_transport = soil.make_soil_transport(
 		cpp.soil_transport_mod_params,
 		&model.soil_column,
 		&model.site_params,
@@ -171,8 +174,8 @@ make_monica_model :: proc(
 
 // C++: [model](string event) { model->currentEvents.insert(std::move(event)); }
 // - the crop step returns its events instead (Crop_Events).
-monica_model_add_crop_events :: proc(model: ^Monica_Model, events: Crop_Events) {
-	names, n := crop_event_names(events)
+monica_model_add_crop_events :: proc(model: ^Monica_Model, events: crop.Crop_Events) {
+	names, n := crop.crop_event_names(events)
 	for name in names[:n] {
 		model.current_events[name] = true
 	}
@@ -209,11 +212,11 @@ monica_model_add_daily_sum_org_fertiliser :: proc(
 	amount_fm: f64,
 	params: ^p.Organic_Matter_Parameters,
 ) {
-	aom_fast_factor := soil.AOM_TO_C * params.part_aom_to_aom_fast / params.cn_ratio_aom_fast
-	aom_slow_factor := soil.AOM_TO_C * params.part_aom_to_aom_slow / params.cn_ratio_aom_slow
+	aom_fast_factor := soil_params.AOM_TO_C * params.part_aom_to_aom_fast / params.cn_ratio_aom_fast
+	aom_slow_factor := soil_params.AOM_TO_C * params.part_aom_to_aom_slow / params.cn_ratio_aom_slow
 	som_factor :=
 		(1 - (params.part_aom_to_aom_fast + params.part_aom_to_aom_slow)) *
-		soil.AOM_TO_C /
+		soil_params.AOM_TO_C /
 		model.soil_column.layers[0].cn_ratio // TODO ask CN for correctness
 
 	conversion :=
@@ -236,7 +239,7 @@ monica_model_apply_mineral_fertiliser :: proc(
 	layer := 0, // NOTE(deviation): the C++ always uses the top layer
 ) {
 	if !model.sim_params.use_n_min_fertilizing {
-		apply_mineral_fertiliser(&model.soil_column, partition, amount, layer)
+		shared.apply_mineral_fertiliser(&model.soil_column, partition, amount, layer)
 		monica_model_add_daily_sum_fertiliser(model, amount)
 	}
 }
@@ -251,7 +254,7 @@ monica_model_apply_organic_fertiliser :: proc(
 	incorporate_into_layer_index: int = 0,
 ) {
 	model.soil_organic.incorporation = incorporation
-	soil_organic_add_organic_matter_amount(
+	soil.soil_organic_add_organic_matter_amount(
 		&model.soil_organic,
 		params,
 		amount_fm,
@@ -273,7 +276,7 @@ monica_model_apply_mineral_fertiliser_via_n_min_method :: proc(
 	cps: p.NMin_Crop_Parameters,
 ) -> f64 {
 	ups := &model.sim_params.n_min_parameters
-	return apply_mineral_fertiliser_via_n_min_method(
+	return shared.apply_mineral_fertiliser_via_n_min_method(
 		&model.soil_column,
 		partition,
 		cps.sampling_depth,
@@ -315,7 +318,7 @@ monica_model_apply_irrigation :: proc(
 ) {
 	// if the production process has still some defined manual irrigation dates
 	if !model.sim_params.use_automatic_irrigation {
-		apply_irrigation(&model.soil_column, amount, nitrate_concentration)
+		shared.apply_irrigation(&model.soil_column, amount, nitrate_concentration)
 		model.soil_organic.irrigation_amount += amount
 		monica_model_add_daily_sum_irrigation_water(model, amount)
 	}
@@ -330,7 +333,7 @@ monica_model_apply_irrigation_at_layer :: proc(
 	layer: int,
 ) {
 	if !model.sim_params.use_automatic_irrigation {
-		apply_irrigation_at_layer(&model.soil_column, amount, nitrate_concentration, layer)
+		shared.apply_irrigation_at_layer(&model.soil_column, amount, nitrate_concentration, layer)
 		model.soil_organic.irrigation_amount += amount
 		monica_model_add_daily_sum_irrigation_water(model, amount)
 	}
@@ -338,7 +341,7 @@ monica_model_apply_irrigation_at_layer :: proc(
 
 // C++: void monica::monicamodel::applyTillage(MonicaModel*, double)
 monica_model_apply_tillage :: proc(model: ^Monica_Model, depth: f64) {
-	apply_tillage(&model.soil_column, depth)
+	shared.apply_tillage(&model.soil_column, depth)
 }
 
 // C++: double monica::monicamodel::CO2ForDate(double year, double julianDay,
@@ -507,9 +510,9 @@ monica_model_harvest_current_crop :: proc(
 		// dead root biomass has already been added daily, so just living root
 		// biomass is left
 		root_biomass := cm.organ_green_biomass[0]
-		roots := add_and_distribute_root_biomass_in_soil(cm, root_biomass, allocator)
+		roots := crop.add_and_distribute_root_biomass_in_soil(cm, root_biomass, allocator)
 		if len(roots) > 0 {
-			soil_organic_add_organic_matter(
+			soil.soil_organic_add_organic_matter(
 				&model.soil_organic,
 				&cm.residue_params.base,
 				roots,
@@ -520,7 +523,7 @@ monica_model_harvest_current_crop :: proc(
 
 		if exported && len(spec.organ_to_spec_val) == 0 {
 			if opt_carb_mgmt_data.optimize_carbon_conservation {
-				residue_biomass := get_residue_biomass(cm, false, -1)
+				residue_biomass := crop.get_residue_biomass(cm, false, -1)
 				// kg ha-1, secondary yield is ignored with this approach
 				crop_contrib_to_humus := opt_carb_mgmt_data.crop_impact_on_humus_balance
 				applied_organic_fertilizer_dry_matter := model.sum_organic_fertilizer_dm // kg ha-1
@@ -565,11 +568,11 @@ monica_model_harvest_current_crop :: proc(
 						residue_biomass - model.opt_carbon_exported_residues
 				}
 
-				soil_organic_add_organic_matter_amount(
+				soil.soil_organic_add_organic_matter_amount(
 					&model.soil_organic,
 					&cm.residue_params.base,
 					model.opt_carbon_returned_residues,
-					get_residues_n_concentration(cm, -1),
+					crop.get_residues_n_concentration(cm, -1),
 					incorporate_into_layer_index,
 					allocator,
 				)
@@ -578,13 +581,13 @@ monica_model_harvest_current_crop :: proc(
 					intermediate_humus_balance +
 					model.opt_carbon_returned_residues / 1000.0 * opt_carb_mgmt_data.residue_heq
 			} else { 	// old default behavior
-				residue_biomass := get_residue_biomass(
+				residue_biomass := crop.get_residue_biomass(
 					cm,
 					model.sim_params.use_secondary_yields,
 					-1,
 				)
-				residue_n_concentration := get_residues_n_concentration(cm, -1)
-				soil_organic_add_organic_matter_amount(
+				residue_n_concentration := crop.get_residues_n_concentration(cm, -1)
+				soil.soil_organic_add_organic_matter_amount(
 					&model.soil_organic,
 					&cm.residue_params.base,
 					residue_biomass,
@@ -598,7 +601,7 @@ monica_model_harvest_current_crop :: proc(
 			primary_crop_yield := 0.0
 			sum_organ_residue_biomass_as_overlay := 0.0
 			sum_organ_residue_biomass_to_incorporate := 0.0
-			primary_yield_organ_ids := organ_ids_for_primary_yield(cm, allocator)
+			primary_yield_organ_ids := crop.organ_ids_for_primary_yield(cm, allocator)
 
 			keys := make([dynamic]int, 0, len(spec.organ_to_spec_val), allocator)
 			for k in spec.organ_to_spec_val {
@@ -625,11 +628,11 @@ monica_model_harvest_current_crop :: proc(
 					sum_organ_residue_biomass_as_overlay += organ_biomass - organ_yield
 				}
 			}
-			total_residue_biomass := get_residue_biomass(cm, false, crop_yield)
+			total_residue_biomass := crop.get_residue_biomass(cm, false, crop_yield)
 			total_residue_biomass_to_incorporate :=
 				total_residue_biomass - sum_organ_residue_biomass_as_overlay
-			residues_n_concentration := get_residues_n_concentration(cm, primary_crop_yield)
-			soil_organic_add_organic_matter_amount(
+			residues_n_concentration := crop.get_residues_n_concentration(cm, primary_crop_yield)
+			soil.soil_organic_add_organic_matter_amount(
 				&model.soil_organic,
 				&cm.residue_params.base,
 				total_residue_biomass_to_incorporate,
@@ -641,7 +644,7 @@ monica_model_harvest_current_crop :: proc(
 			// prepare to add the total plant to soilorganic (AOMs)
 			aboveground_biomass := cm.aboveground_biomass
 			aboveground_biomass_n_concentration := cm.n_concentration_aboveground_biomass
-			soil_organic_add_organic_matter_amount(
+			soil.soil_organic_add_organic_matter_amount(
 				&model.soil_organic,
 				&cm.residue_params.base,
 				aboveground_biomass,
@@ -666,10 +669,10 @@ monica_model_incorporate_current_crop :: proc(
 		// prepare to add root and crop residues to soilorganic (AOMs)
 		total_biomass := cm.total_biomass
 		total_n_content :=
-			get_aboveground_biomass_n_content(cm) + cm.n_concentration_root * cm.organ_biomass[0]
+			crop.get_aboveground_biomass_n_content(cm) + cm.n_concentration_root * cm.organ_biomass[0]
 		total_n_concentration := total_n_content / total_biomass
 
-		soil_organic_add_organic_matter_amount(
+		soil.soil_organic_add_organic_matter_amount(
 			&model.soil_organic,
 			&cm.residue_params.base,
 			total_biomass,
@@ -785,18 +788,18 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		)
 	}
 
-	delete_aom_pool(&model.soil_column)
+	shared.delete_aom_pool(&model.soil_column)
 
-	possible_delayed_fertilizer_amount := apply_possible_delayed_fertilizer(&model.soil_column)
+	possible_delayed_fertilizer_amount := shared.apply_possible_delayed_fertilizer(&model.soil_column)
 	monica_model_add_daily_sum_fertiliser(model, possible_delayed_fertilizer_amount)
-	possible_top_dressing_amount := apply_possible_top_dressing(&model.soil_column)
+	possible_top_dressing_amount := shared.apply_possible_top_dressing(&model.soil_column)
 	monica_model_add_daily_sum_fertiliser(model, possible_top_dressing_amount)
 
 	if model.current_crop_module != nil &&
 	   model.sim_params.use_n_min_fertilizing &&
 	   model.current_crop_module.crop_params.cultivar_params.is_winter_crop &&
 	   int(julday) == model.sim_params.n_min_fertilizing_doy {
-		clear_top_dressing_params(&model.soil_column)
+		shared.clear_top_dressing_params(&model.soil_column)
 		sps := model.current_crop_module.crop_params.species_params
 		fertilizer_amount := monica_model_apply_mineral_fertiliser_via_n_min_method(
 			model,
@@ -818,8 +821,8 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		modules_day = soil_temperature_daily(model, int(julday), daily_climate, soil_coverage)
 	}
 	switch &st in model.soil_temperature {
-	case Soil_Temperature:
-		soil_temperature_step(
+	case soil.Soil_Temperature:
+		soil.soil_temperature_step(
 			&st,
 			tmin,
 			tmax,
@@ -852,9 +855,9 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	if shared_water && ic.side == .A {
 		other_transpiration = ic_take_water_claims(ic, len(model.soil_column.layers))
 	}
-	soil_moisture_step(
+	soil.soil_moisture_step(
 		&model.soil_moisture,
-		Soil_Moisture_In {
+		soil.Soil_Moisture_In {
 			crop = model.crop_to_soil,
 			groundwater_depth = model.groundwater_depth,
 			precipitation = precip,
@@ -889,7 +892,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 	}
 
 	if model.soil_organic.mod_params.use_mineral_n_as_rates {
-		soil_n_step_as_rates(
+		soil.soil_n_step_as_rates(
 			&model.soil_organic,
 			&model.soil_transport,
 			tavg,
@@ -901,12 +904,12 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 			balance_check_n_c(model, n_start)
 		}
 	} else {
-		soil_organic_step(&model.soil_organic, tavg, precip, wind, model.crop_to_soil)
+		soil.soil_organic_step(&model.soil_organic, tavg, precip, wind, model.crop_to_soil)
 		when MONICA_BALANCE_CHECKS {
 			balance_check_n_c(model, n_start, .Organic)
 			n_start = balance_n_start(model)
 		}
-		soil_transport_step(&model.soil_transport, model.crop_to_soil)
+		soil.soil_transport_step(&model.soil_transport, model.crop_to_soil)
 		when MONICA_BALANCE_CHECKS {
 			balance_check_n_c(model, n_start, .Transport)
 		}
@@ -978,8 +981,8 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 	wind_speed_height := model.env_params.wind_speed_height
 
 	// what the crop reads from the soil column today (crop_to_soil.odin)
-	model.current_crop_module.soil = soil_to_crop_of(&model.soil_column)
-	events := crop_module_step(
+	model.current_crop_module.soil = shared.soil_to_crop_of(&model.soil_column)
+	events := crop.crop_module_step(
 		model.current_crop_module,
 		tavg,
 		tmax,
@@ -1005,7 +1008,7 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 			   d.le(model.sim_params.automatic_irrigation_parameters.start_date, date)) &&
 	   (!d.is_valid(model.sim_params.automatic_irrigation_parameters.end_date) ||
 			   d.le(date, model.sim_params.automatic_irrigation_parameters.end_date)) {
-		irrigation_triggered, irrigation_amount := apply_irrigation_via_trigger(
+		irrigation_triggered, irrigation_amount := shared.apply_irrigation_via_trigger(
 			&model.soil_column,
 			&model.sim_params.automatic_irrigation_parameters,
 			irrigation_crop_window(model.current_crop_module),

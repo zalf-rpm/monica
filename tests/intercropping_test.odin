@@ -6,7 +6,10 @@ package tests
 
 import "../src/support/cr_math"
 import mcore "../src/monica/core"
-import msoil "../src/monica/soil"
+import mcrop "../src/monica/core/crop"
+import mshared "../src/monica/core/shared"
+import msoil "../src/monica/core/soil"
+import msoil_params "../src/monica/soil_params"
 import run "../src/monica/run"
 import "core:strings"
 import "core:testing"
@@ -27,9 +30,9 @@ Side_Test :: struct {
 @(private = "file")
 side_days :: proc(t: ^thread.Thread) {
 	s := (^Side_Test)(t.data)
-	layers := make([dynamic]mcore.Soil_Layer, 3)
+	layers := make([dynamic]mshared.Soil_Layer, 3)
 	defer delete(layers)
-	sc := mcore.Soil_Column {
+	sc := mshared.Soil_Column {
 		layers = layers,
 	}
 	for day in 0 ..< s.days {
@@ -153,12 +156,12 @@ Shared_Side :: struct {
 shared_days :: proc(t: ^thread.Thread) {
 	s := (^Shared_Side)(t.data)
 	N :: 3
-	layers := make([dynamic]mcore.Soil_Layer, N)
+	layers := make([dynamic]mshared.Soil_Layer, N)
 	defer delete(layers)
-	sc := mcore.Soil_Column {
+	sc := mshared.Soil_Column {
 		layers = layers,
 	}
-	sm := mcore.Soil_Moisture {
+	sm := msoil.Soil_Moisture {
 		soil_column = &sc,
 	}
 	resize(&sm.transpiration, N)
@@ -182,7 +185,7 @@ shared_days :: proc(t: ^thread.Thread) {
 			}
 			mcore.ic_post_water_claims(
 				&s.ep,
-				mcore.Crop_To_Soil{has_crop = true, developmental_stage = 1, transpiration = transpiration},
+				mshared.Crop_To_Soil{has_crop = true, developmental_stage = 1, transpiration = transpiration},
 				N,
 			)
 			if mcore.ic_take_shared_water(&s.ep, &sm) {
@@ -253,35 +256,35 @@ test_ic_shared_water_hand_over :: proc(t: ^testing.T) {
 test_interception_of_two_crops_adds_up :: proc(t: ^testing.T) {
 	k_t, k_s := 0.8, 0.6
 	lai_t1, lai_t2, lai_s := 2.1, 0.9, 1.4
-	upper := mcore.Interception {
+	upper := mcrop.Interception {
 		kind = .Upper,
 		k_t  = k_t,
 	}
-	f_t1 := mcore.interception_fraction(upper, 0, lai_t1)
+	f_t1 := mcrop.interception_fraction(upper, 0, lai_t1)
 	one_minus := 1 - f_t1
-	lower_t := mcore.Interception {
+	lower_t := mcrop.Interception {
 		kind               = .Taller_Lower,
 		k_t                = k_t,
 		k_s                = k_s,
 		other_lai          = lai_s,
 		one_minus_f_t1_val = one_minus,
 	}
-	smaller := mcore.Interception {
+	smaller := mcrop.Interception {
 		kind               = .Smaller,
 		k_t                = k_t,
 		k_s                = k_s,
 		other_lai          = lai_t2,
 		one_minus_f_t1_val = one_minus,
 	}
-	f_t2 := mcore.interception_fraction(lower_t, 0, lai_t2)
-	f_s := mcore.interception_fraction(smaller, 0, lai_s)
+	f_t2 := mcrop.interception_fraction(lower_t, 0, lai_t2)
+	f_s := mcrop.interception_fraction(smaller, 0, lai_s)
 	all := 1 - cr_math.exp(-k_t * lai_t1) * cr_math.exp(-k_t * lai_t2 - k_s * lai_s)
 	testing.expectf(t, abs(f_t1 + f_t2 + f_s - all) < 1e-12, "F_t1 + F_t2 + F_s = %v, one canopy: %v", f_t1 + f_t2 + f_s, all)
 
-	single := mcore.Interception {
+	single := mcrop.Interception {
 		kind = .Single,
 	}
-	testing.expect_value(t, mcore.interception_fraction(single, 0.6, 2.0), 1.0 - cr_math.exp(-0.6 * 2.0))
+	testing.expect_value(t, mcrop.interception_fraction(single, 0.6, 2.0), 1.0 - cr_math.exp(-0.6 * 2.0))
 }
 
 // The automatic height reduction (C++ runMonicaIC): before the first crop's
@@ -312,7 +315,7 @@ test_ic_auto_ph_reduction :: proc(t: ^testing.T) {
 @(test)
 test_run_monica_refuses_intercrops_alone :: proc(t: ^testing.T) {
 	env: run.Env
-	append(&env.params.site_params.soil_parameters, msoil.Soil_Parameters{})
+	append(&env.params.site_params.soil_parameters, msoil_params.Soil_Parameters{})
 	defer delete(env.params.site_params.soil_parameters)
 	append(&env.intercrops, run.Intercrop{})
 	defer delete(env.intercrops)

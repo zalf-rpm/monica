@@ -6,41 +6,43 @@ package tests
 import "core:reflect"
 import "core:slice"
 import "core:testing"
-import mcore "../src/monica/core"
+import mcrop "../src/monica/core/crop"
+import mshared "../src/monica/core/shared"
+import msoil "../src/monica/core/soil"
 
 @(private = "file")
 COMPONENT_INPUTS := []typeid {
-	mcore.Radiation_In,
-	mcore.Daylength_Factor_In,
-	mcore.Vernalisation_In,
-	mcore.Canopy_Kc_In,
-	mcore.Canopy_Growth_In,
-	mcore.Oxygen_Deficiency_In,
-	mcore.Heat_Stress_In,
-	mcore.Frost_Kill_In,
-	mcore.Drought_Impact_In,
-	mcore.N_Status_In,
-	mcore.Root_System_In,
-	mcore.O3_Hourly_In,
-	mcore.Voc_In,
-	mcore.Crop_Et0_In,
-	mcore.Phenology_In,
-	mcore.Phenology_Events_In,
-	mcore.Growth_In,
-	mcore.Growth_N_Limit_In,
-	mcore.Water_Uptake_In,
-	mcore.N_Uptake_In,
-	mcore.Photosynthesis_In,
-	mcore.Carbon_In,
+	mshared.Radiation_In,
+	mcrop.Daylength_Factor_In,
+	mcrop.Vernalisation_In,
+	mcrop.Canopy_Kc_In,
+	mcrop.Canopy_Growth_In,
+	mcrop.Oxygen_Deficiency_In,
+	mcrop.Heat_Stress_In,
+	mcrop.Frost_Kill_In,
+	mcrop.Drought_Impact_In,
+	mcrop.N_Status_In,
+	mcrop.Root_System_In,
+	mcrop.O3_Hourly_In,
+	mcrop.Voc_In,
+	mcrop.Crop_Et0_In,
+	mcrop.Phenology_In,
+	mcrop.Phenology_Events_In,
+	mcrop.Growth_In,
+	mcrop.Growth_N_Limit_In,
+	mcrop.Water_Uptake_In,
+	mcrop.N_Uptake_In,
+	mcrop.Photosynthesis_In,
+	mcrop.Carbon_In,
 	// soil
-	mcore.Soil_Moisture_In,
-	mcore.Evapotranspiration_In,
-	mcore.Urea_In,
-	mcore.Volatilisation_In,
-	mcore.Manure_Volatilisation_In,
-	mcore.Nitrification_In,
-	mcore.Denitrification_In,
-	mcore.N2O_In,
+	msoil.Soil_Moisture_In,
+	msoil.Evapotranspiration_In,
+	msoil.Urea_In,
+	msoil.Volatilisation_In,
+	msoil.Manure_Volatilisation_In,
+	msoil.Nitrification_In,
+	msoil.Denitrification_In,
+	msoil.N2O_In,
 }
 
 // Where a value comes from: a crop component (its state struct without the

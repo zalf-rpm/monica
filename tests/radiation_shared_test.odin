@@ -10,7 +10,8 @@ package tests
 import "core:testing"
 import tl "../src/support/tools"
 import "../src/support/cr_math"
-import mcore "../src/monica/core"
+import mshared "../src/monica/core/shared"
+import msoil "../src/monica/core/soil"
 
 // soil_moisture.odin's reference_evapotranspiration before G1, the part
 // leading to the extraterrestrial radiation, verbatim.
@@ -41,7 +42,7 @@ test_soil_et0_extraterrestrial_radiation_is_the_crops :: proc(t: ^testing.T) {
 		latitude := f64(lat10) / 10.0
 		for julian_day in 1 ..= 366 {
 			want := former_soil_extraterrestrial_radiation(latitude, julian_day)
-			got := mcore.crop_radiation({julian_day = f64(julian_day), latitude = latitude}).extraterrestrial_radiation
+			got := mshared.crop_radiation({julian_day = f64(julian_day), latitude = latitude}).extraterrestrial_radiation
 			if transmute(u64)want != transmute(u64)got {
 				mismatches += 1
 				if mismatches <= 5 {
@@ -58,7 +59,7 @@ test_soil_et0_extraterrestrial_radiation_is_the_crops :: proc(t: ^testing.T) {
 @(test)
 test_soil_et0_global_radiation_from_sunshine_hours :: proc(t: ^testing.T) {
 	et0 :: proc(globrad, sunshine_hours: f64) -> f64 {
-		v, _ := mcore.soil_reference_evapotranspiration(
+		v, _ := msoil.soil_reference_evapotranspiration(
 			{
 				max_air_temperature = 25,
 				min_air_temperature = 12,
@@ -76,7 +77,7 @@ test_soil_et0_global_radiation_from_sunshine_hours :: proc(t: ^testing.T) {
 		)
 		return v
 	}
-	estimated := mcore.crop_radiation({julian_day = 172, latitude = 52.8, sunshine_hours = 8}).global_radiation
+	estimated := mshared.crop_radiation({julian_day = 172, latitude = 52.8, sunshine_hours = 8}).global_radiation
 	testing.expect(t, estimated > 0)
 	// the estimate, as if measured
 	testing.expect_value(t, et0(0, 8), et0(estimated, -1))

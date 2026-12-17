@@ -44,6 +44,9 @@ import "base:runtime"
 import "core:sync"
 import "../../support/cr_math"
 import p "../params"
+import "crop"
+import "shared"
+import "soil"
 
 // A: the document's main crop (its rotation and output), B: the intercrop.
 Ic_Side :: enum u8 {
@@ -154,7 +157,7 @@ Ic_Endpoint :: struct {
 	// models' crop parameters
 	crop_mod_params:      ^p.Crop_Module_Parameters,
 	// the model's soil column: the moisture hand-overs
-	soil_column:          ^Soil_Column,
+	soil_column:          ^shared.Soil_Column,
 	// B: the height reduction it computed, to send to A with the next exchange
 	has_ph_reduction_for_a: bool,
 	ph_reduction_for_a:   f64,
@@ -233,7 +236,7 @@ ic_exchange :: proc(ep: ^Ic_Endpoint, own: Ic_Crop_Info) -> (other: Ic_Crop_Info
 
 // Sequential water use: this side's moisture after its soil step today, for
 // the other side.
-ic_post_moisture :: proc(ep: ^Ic_Endpoint, sc: ^Soil_Column) {
+ic_post_moisture :: proc(ep: ^Ic_Endpoint, sc: ^shared.Soil_Column) {
 	l := ep.link
 	sync.mutex_lock(&l.mutex)
 	defer sync.mutex_unlock(&l.mutex)
@@ -248,7 +251,7 @@ ic_post_moisture :: proc(ep: ^Ic_Endpoint, sc: ^Soil_Column) {
 
 // Sequential water use: takes over the other side's moisture of `day` (waits
 // for it). false: the other side has finished, nothing taken over.
-ic_take_moisture :: proc(ep: ^Ic_Endpoint, sc: ^Soil_Column, day: int) -> bool {
+ic_take_moisture :: proc(ep: ^Ic_Endpoint, sc: ^shared.Soil_Column, day: int) -> bool {
 	l := ep.link
 	other_side := ic_other_side(ep.side)
 	for _ in 0 ..< IC_SPIN {
@@ -293,7 +296,7 @@ ic_wait_for_day :: proc(l: ^Ic_Link, other_side: Ic_Side, posted_day: ^int, day:
 // Shared water use, B: its crop's transpiration per layer today as A's soil
 // takes it (the crop's when it is there, not being cleared and emerged -
 // soil_moisture_step's condition - else none).
-ic_post_water_claims :: proc(ep: ^Ic_Endpoint, crop: Crop_To_Soil, number_of_layers: int) {
+ic_post_water_claims :: proc(ep: ^Ic_Endpoint, crop: shared.Crop_To_Soil, number_of_layers: int) {
 	l := ep.link
 	sync.mutex_lock(&l.mutex)
 	defer sync.mutex_unlock(&l.mutex)
@@ -320,7 +323,7 @@ ic_take_water_claims :: proc(ep: ^Ic_Endpoint, number_of_layers: int) -> []f64 {
 }
 
 // Shared water use, A: the water after its soil moisture step, for B.
-ic_post_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^Soil_Moisture) {
+ic_post_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^soil.Soil_Moisture) {
 	l := ep.link
 	sc := sm.soil_column
 	sync.mutex_lock(&l.mutex)
@@ -342,7 +345,7 @@ ic_post_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^Soil_Moisture) {
 // Shared water use, B: takes over A's water of today after its own soil
 // moisture step (its own result is replaced), and its crop's actual
 // transpiration. false: A has finished, B keeps its own.
-ic_take_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^Soil_Moisture) -> bool {
+ic_take_shared_water :: proc(ep: ^Ic_Endpoint, sm: ^soil.Soil_Moisture) -> bool {
 	l := ep.link
 	sc := sm.soil_column
 	posted := ic_wait_for_day(l, .A, &l.shared_day, ep.day)
@@ -403,14 +406,14 @@ ic_after_soil_step :: proc(model: ^Monica_Model) {
 
 // The crop's hooks (Crop_Ic_Hooks) to this side's end of the link; zero
 // without intercropping (ep nil).
-ic_crop_hooks :: proc(ep: ^Ic_Endpoint) -> Crop_Ic_Hooks {
+ic_crop_hooks :: proc(ep: ^Ic_Endpoint) -> crop.Crop_Ic_Hooks {
 	if ep == nil {
 		return {}
 	}
-	day_start :: proc(endpoint: rawptr, cm: ^Crop_Module) {
+	day_start :: proc(endpoint: rawptr, cm: ^crop.Crop_Module) {
 		ic_crop_day_start((^Ic_Endpoint)(endpoint), cm)
 	}
-	exchange :: proc(endpoint: rawptr, cm: ^Crop_Module) {
+	exchange :: proc(endpoint: rawptr, cm: ^crop.Crop_Module) {
 		ic_crop_exchange((^Ic_Endpoint)(endpoint), cm)
 	}
 	return {endpoint = ep, is_second_crop = ep.side == .B, day_start = day_start, exchange = exchange}
@@ -419,24 +422,24 @@ ic_crop_hooks :: proc(ep: ^Ic_Endpoint) -> Crop_Ic_Hooks {
 // A's crop at the start of its day (crop_module_step, before anything
 // changes it): what B's automatic height reduction reads, as the C++ read
 // monica's crop in the run loop before the steps.
-ic_crop_day_start :: proc(ep: ^Ic_Endpoint, cm: ^Crop_Module) {
+ic_crop_day_start :: proc(ep: ^Ic_Endpoint, cm: ^crop.Crop_Module) {
 	if ep.side != .A {
 		return
 	}
-	_, anthesis_stage := anthesis_between_stages(cm)
+	_, anthesis_stage := crop.anthesis_between_stages(cm)
 	ep.day_start = Ic_Crop_Info {
 		developmental_stage           = cm.developmental_stage,
 		anthesis_stage                = anthesis_stage,
 		current_total_temperature_sum = cm.current_total_temperature_sum,
-		temperature_sum_at_anthesis   = sum_stage_temperature_sums(cm, 0, anthesis_stage),
-		total_temperature_sum         = sum_stage_temperature_sums(cm, 0, -1),
+		temperature_sum_at_anthesis   = crop.sum_stage_temperature_sums(cm, 0, anthesis_stage),
+		total_temperature_sum         = crop.sum_stage_temperature_sums(cm, 0, -1),
 	}
 }
 
 // The day's crop exchange (cm nil: no crop today): sends this side's crop,
 // stores the other's in the crop (C++: setOtherCropHeightAndLAIt / icSendRcv)
 // and handles the automatic height reduction.
-ic_crop_exchange :: proc(ep: ^Ic_Endpoint, cm: ^Crop_Module) {
+ic_crop_exchange :: proc(ep: ^Ic_Endpoint, cm: ^crop.Crop_Module) {
 	if ep.exchanged {
 		return
 	}
@@ -474,9 +477,9 @@ ic_crop_exchange :: proc(ep: ^Ic_Endpoint, cm: ^Crop_Module) {
 	if cm != nil {
 		// C++: setOtherCropHeightAndLAIt(-1, -1) without the other crop
 		if ok && other.has_crop {
-			set_other_crop_height_and_lait(cm, other.crop_height, other.lai)
+			crop.set_other_crop_height_and_lait(cm, other.crop_height, other.lai)
 		} else {
-			set_other_crop_height_and_lait(cm, -1, -1)
+			crop.set_other_crop_height_and_lait(cm, -1, -1)
 		}
 	}
 	if !ok {

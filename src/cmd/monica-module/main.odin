@@ -44,6 +44,8 @@
 package monica_module
 
 import "../../monica/core"
+import shared "../../monica/core/shared"
+import soil "../../monica/core/soil"
 import etm "../../monica/modules/evapotranspiration"
 import pl "../../monica/modules/plugin"
 import stm "../../monica/modules/soil_temperature"
@@ -173,19 +175,19 @@ run_soil_temperature :: proc(impl, input_path, out_path: string) -> (err: string
 
 	if impl == p.MODULE_IMPL_INTERNAL {
 		// MONICA's own needs a soil column; only these fields are read
-		sc: core.Soil_Column
-		sc.layers = make([dynamic]core.Soil_Layer, n)
+		sc: shared.Soil_Column
+		sc.layers = make([dynamic]shared.Soil_Layer, n)
 		for &l, i in sc.layers {
-			l = core.make_default_soil_layer()
+			l = shared.make_default_soil_layer()
 			l.thickness = in_.layer_thickness[i]
 			l.bulk_density = in_.bulk_density[i]
 			l.pore_volume = in_.pore_volume[i]
 			l.organic_matter = in_.organic_matter[i]
 		}
-		st := core.make_soil_temperature(&sc, in_.params, in_.time_step)
+		st := soil.make_soil_temperature(&sc, in_.params, in_.time_step)
 		for &day in days {
 			set_day(&in_, &day, static_moisture)
-			core.soil_temperature_step(
+			soil.soil_temperature_step(
 				&st,
 				in_.tmin,
 				in_.tmax,

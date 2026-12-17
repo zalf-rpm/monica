@@ -31,6 +31,8 @@ import d "../../support/date"
 import "core:fmt"
 import "core:log"
 import "core:math"
+import "shared"
+import "soil"
 
 MONICA_BALANCE_CHECKS :: #config(MONICA_BALANCE_CHECKS, false)
 MONICA_BALANCE_WARN_ONLY :: #config(MONICA_BALANCE_WARN_ONLY, false)
@@ -54,17 +56,17 @@ balance_report :: proc(format: string, args: ..any) {
 	}
 }
 
-balance_water_storage :: proc(sm: ^Soil_Moisture) -> f64 {
+balance_water_storage :: proc(sm: ^soil.Soil_Moisture) -> f64 {
 	sc := sm.soil_column
 	s := sc.surface_water_storage
 	for l in sc.layers {
-		s += moisture_to_mm(l.moisture, l.thickness)
+		s += shared.moisture_to_mm(l.moisture, l.thickness)
 	}
 	return s
 }
 
 // [kg N ha-1]
-balance_mineral_n :: proc(sc: ^Soil_Column) -> f64 {
+balance_mineral_n :: proc(sc: ^shared.Soil_Column) -> f64 {
 	s := 0.0
 	for l in sc.layers {
 		s += (l.urea + l.nh4 + l.no2 + l.no3) * l.thickness * 10000.0
@@ -73,17 +75,17 @@ balance_mineral_n :: proc(sc: ^Soil_Column) -> f64 {
 }
 
 // [kg N ha-1]
-balance_organic_n :: proc(so: ^Soil_Organic) -> f64 {
+balance_organic_n :: proc(so: ^soil.Soil_Organic) -> f64 {
 	sc := so.soil_column
 	s := 0.0
 	for i in 0 ..< sc.number_of_organic_layers {
-		s += soil_organic_get_organic_n(so, i) * sc.layers[i].thickness * 10000.0
+		s += soil.soil_organic_get_organic_n(so, i) * sc.layers[i].thickness * 10000.0
 	}
 	return s
 }
 
 // [kg C ha-1]
-balance_organic_c :: proc(sc: ^Soil_Column) -> f64 {
+balance_organic_c :: proc(sc: ^shared.Soil_Column) -> f64 {
 	s := 0.0
 	for i in 0 ..< sc.number_of_organic_layers {
 		l := &sc.layers[i]

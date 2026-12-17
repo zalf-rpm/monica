@@ -16,6 +16,7 @@ import jx "../src/support/jsonx"
 import rp "../src/support/reflectpath"
 import mio "../src/monica/io"
 import mcore "../src/monica/core"
+import mshared "../src/monica/core/shared"
 import et "../src/monica/modules/evapotranspiration"
 import stm "../src/monica/modules/soil_temperature"
 
@@ -248,7 +249,7 @@ test_model :: proc() -> ^mcore.Monica_Model {
 	m.soil_moisture.reference_evapotranspiration = 4
 	m.soil_moisture.actual_evaporation = 0.5
 	for temp in ([]f64{10, 12, 14}) {
-		append(&m.soil_column.layers, mcore.Soil_Layer{temperature = temp})
+		append(&m.soil_column.layers, mshared.Soil_Layer{temperature = temp})
 	}
 	return m
 }

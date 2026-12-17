@@ -7,6 +7,8 @@ import "core:math"
 import "core:testing"
 import mio "../src/monica/io"
 import mcore "../src/monica/core"
+import mcrop "../src/monica/core/crop"
+import mshared "../src/monica/core/shared"
 import run "../src/monica/run"
 import jx "../src/support/jsonx"
 import tl "../src/support/tools"
@@ -17,7 +19,7 @@ defs_model :: proc() -> ^mcore.Monica_Model {
 	m.soil_moisture.actual_evapotranspiration = 2
 	m.soil_moisture.reference_evapotranspiration = 4
 	for temp in ([]f64{10, 12, 15}) {
-		append(&m.soil_column.layers, mcore.Soil_Layer{temperature = temp})
+		append(&m.soil_column.layers, mshared.Soil_Layer{temperature = temp})
 	}
 	return m
 }
@@ -234,7 +236,7 @@ test_organs_by_name :: proc(t: ^testing.T) {
 	lock_output_tables()
 	defer unlock_output_tables()
 	m := defs_model()
-	cm := new(mcore.Crop_Module)
+	cm := new(mcrop.Crop_Module)
 	append(&cm.organ_biomass, 100, 200, 300, 400)
 	append(&cm.crop_params.species_params.organ_growth_respiration, 1, 1, 1) // 3 organs
 	m.current_crop_module = cm
