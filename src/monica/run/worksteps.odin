@@ -18,6 +18,7 @@ import core "../core"
 import mio "../io"
 import p "../params"
 import "core:log"
+import "core:fmt"
 import "core:strings"
 
 // ---------------------------------------------------------------------------
@@ -57,6 +58,9 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 
 		if jx.has_object_shape(cps, "species") && jx.has_object_shape(cps, "cultivar") {
 			_ = p.crop_parameters_merge(&s.crop_params, cps)
+			for e in p.crop_parameters_check(&s.crop_params, allocator) {
+				tl.append_error(&res, e)
+			}
 
 			if val, ok := s.is_perennial_crop.?; ok {
 				s.crop_params.cultivar_params.is_perennial_crop = val
@@ -82,6 +86,9 @@ sowing_merge :: proc(s: ^Sowing_Data, j: jx.Value, allocator := context.allocato
 				s.separate_perennial_crop_params = new(p.Crop_Parameters, allocator)
 				s.separate_perennial_crop_params^ = p.make_crop_parameters()
 				_ = p.crop_parameters_merge(s.separate_perennial_crop_params, jcps)
+				for e in p.crop_parameters_check(s.separate_perennial_crop_params, allocator) {
+					tl.append_error(&res, fmt.aprintf("the perennial phase's %s", e, allocator = allocator))
+				}
 			}
 		}
 

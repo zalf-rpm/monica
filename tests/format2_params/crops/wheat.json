@@ -1,1 +1,4 @@
-{"SpeciesName": "wheat", "BaseTemperature": [0, 1, 1]}
+{"SpeciesName": "wheat", "BaseTemperature": [0, 1, 1],
+ "OrganGrowthRespiration": [0.4], "OrganMaintenanceRespiration": [0.01], "InitialOrganBiomass": [50],
+ "AbovegroundOrgan": [true], "StorageOrgan": [true],
+ "StageMaxRootNConcentration": [0.02, 0.02, 0.02], "CriticalOxygenContent": [0.08, 0.08, 0.08]}

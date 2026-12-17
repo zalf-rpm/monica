@@ -717,19 +717,20 @@ include_set :: proc(f: ^F2, path: string, kind: nm.Names_Kind, where_: string) -
 		tl.append_errorf(f.errs, "format 2: %s: couldn't include '%s'", where_, p)
 		return nil
 	}
-	return old_set_to_new(r.result, kind, f.base_path, f.errs, f.a)
+	return old_set_to_new(r.result, kind, f.base_path, f.errs, f.a, fmt.aprintf("%s ('%s')", where_, p, allocator = f.a))
 }
 
 // A parameter set as today's files have it - old names, "=" / "DEFAULT",
 // reference functions ("include-from-file", "%", ...) - as format 2 has it:
 // the new names, "=" applied, the functions' values. Keys MONICA doesn't read
-// are left out.
+// are left out - with a warning, if `where_` is given (x-* keys silently).
 old_set_to_new :: proc(
 	v: jx.Value,
 	kind: nm.Names_Kind,
 	include_base_path: string,
 	errs: ^tl.Errors,
 	a: Allocator,
+	where_ := "",
 ) -> jx.Value {
 	if !jx.is_object(v) && !jx.is_array(v) {
 		return v
@@ -741,18 +742,19 @@ old_set_to_new :: proc(
 		tl.append_errors(errs, r.errs)
 		return nil
 	}
-	return fold(r.result, kind, a)
+	return fold(r.result, kind, a, where_ == "" ? nil : errs, where_)
 }
 
 // "DEFAULT", then "=", then the object's own keys - as the merges read them -
-// and the new names, also in nested parameter sets
+// and the new names, also in nested parameter sets; a key MONICA doesn't read
+// is left out (a warning into errs, if given)
 @(private = "file")
-fold :: proc(v: jx.Value, kind: nm.Names_Kind, a: Allocator) -> jx.Value {
+fold :: proc(v: jx.Value, kind: nm.Names_Kind, a: Allocator, errs: ^tl.Errors = nil, where_ := "") -> jx.Value {
 	if arr, is_arr := v.(jx.Array); is_arr {
 		// a list of sets (a soil profile)
 		items := make(jx.Array, len(arr), a)
 		for item, i in arr {
-			items[i] = fold(item, kind, a)
+			items[i] = fold(item, kind, a, errs, errs == nil ? "" : fmt.aprintf("%s[%d]", where_, i, allocator = a))
 		}
 		return jx.Value(items)
 	}
@@ -763,32 +765,76 @@ fold :: proc(v: jx.Value, kind: nm.Names_Kind, a: Allocator) -> jx.Value {
 	result: jx.Value
 	for k in ([]string{"DEFAULT", "="}) {
 		if b := jx.get(v, k); jx.is_object(b) {
-			result = result == nil ? fold(b, kind, a) : apply_override(kind, result, fold(b, kind, a), a)
+			fb := fold(b, kind, a, errs, errs == nil ? "" : fmt.aprintf("%s.%s", where_, k, allocator = a))
+			result = result == nil ? fb : apply_override(kind, result, fb, a)
 		}
 	}
 	own := make(jx.Object, 0, len(o), a)
+	unread := make([dynamic]string, 0, context.temp_allocator)
 	renamed := nm.to_new(kind, v, a)
 	for m in jx.object_items(renamed) {
 		if m.key == "DEFAULT" || m.key == "=" {
 			continue
 		}
 		// a key that isn't a name of the kind: MONICA doesn't read it (a
-		// file's "type", explanations) - left out, as in the document
+		// misspelling, a file's "type", explanations) - left out
 		_, sub, known, _ := nm.name_info(kind, m.key)
 		if !known && kind != .None {
+			if errs != nil && !ignored_key(m.key) && !slice_has(NOT_PARAMETER_KEYS, m.key) {
+				append(&unread, m.key)
+			}
 			continue
 		}
 		val := m.value
 		if sub != .None {
-			val = fold(val, sub, a)
+			val = fold(val, sub, a, errs, errs == nil ? "" : fmt.aprintf("%s.%s", where_, m.key, allocator = a))
 		}
 		append(&own, jx.Member{m.key, val})
+	}
+	if len(unread) > 0 {
+		warn_unread(errs, kind, unread[:], where_, a)
 	}
 	if result == nil {
 		return jx.Value(own)
 	}
 	return apply_override(kind, result, jx.Value(own), a)
 }
+
+// The keys of an included set MONICA doesn't read: a warning each (with the
+// closest name), many in one - and if most are names of the other crop kind,
+// the file is probably that kind (a species file as the cultivar).
+@(private = "file")
+warn_unread :: proc(errs: ^tl.Errors, kind: nm.Names_Kind, keys: []string, where_: string, a: Allocator) {
+	if len(keys) <= 3 {
+		news := make([dynamic]string, 0, context.temp_allocator)
+		for n in nm.names_of(kind) {
+			append(&news, n.new)
+		}
+		for k in keys {
+			tl.append_warningf(errs, "format 2: %s: '%s' isn't read by MONICA - ignored%s", where_, k, did_you_mean(k, news[:], a))
+		}
+		return
+	}
+	other: nm.Names_Kind = kind == .Species ? .Cultivar : kind == .Cultivar ? .Species : .None
+	hint := ""
+	if other != .None {
+		of_other := 0
+		for k in keys {
+			if _, _, ok, _ := nm.name_info(other, k); ok {
+				of_other += 1
+			}
+		}
+		if 2 * of_other >= len(keys) {
+			hint = fmt.tprintf(" - they are %s parameters: is it a %s file?", other == .Species ? "species" : "cultivar", other == .Species ? "species" : "cultivar")
+		}
+	}
+	shown := strings.join(keys[:min(5, len(keys))], "', '", context.temp_allocator)
+	tl.append_warningf(errs, "format 2: %s: %d keys aren't read by MONICA - ignored ('%s'%s)%s", where_, len(keys), shown, len(keys) > 5 ? ", ..." : "", hint)
+}
+
+// keys of MONICA 3's parameter files that never were parameters: no warning
+@(private = "file")
+NOT_PARAMETER_KEYS :: []string{"type", "id", "metadata"}
 
 // base with over's values: a nested parameter set (an object of a sub-kind)
 // gets over's keys (as the merges do it), everything else is replaced

@@ -820,3 +820,76 @@ test_convert_old_value_comment :: proc(t: ^testing.T) {
 	testing.expectf(t, jx.number_value(jx.get(set, "cn_ratio_aom_slow")) == 100, "%v", set)
 	testing.expectf(t, jx.is_null(jx.get(set, "x-cn_ratio_aom_slow_before")), "%v", set)
 }
+
+// An included set's keys MONICA doesn't read: a warning each, with the
+// closest name (x-*, "type", "id", "metadata" silently); a species file as
+// the cultivar: one warning that says so.
+@(test)
+test_included_set_unread_keys :: proc(t: ^testing.T) {
+	a := context.temp_allocator
+	cwd, _ := os.get_working_directory(a)
+	resolve :: proc(t: ^testing.T, base, cultivar: string) -> tl.Errors {
+		doc := parse(t, strings.concatenate({`{"format": "monica/2", "include_base_path": "`, base, `/tests/format2_params/",
+			"library": {"crops": {"WW": {"species": {"include": "crops/wheat.json"}, "cultivar": {"include": "`, cultivar, `"},
+				"residue": {"include": "crop-residues/wheat.json"}}}},
+			"rotations": [{"rotation": [{"worksteps": [{"date": "0000-09-25", "type": "Sowing", "crop": "WW"}]}]}]}`}, context.temp_allocator))
+		_, errs := run.format2_resolve(doc, "")
+		return errs
+	}
+	errs := resolve(t, cwd, "crops/wheat/typo.json")
+	testing.expectf(t, tl.success(errs), "%v", errs.errors)
+	testing.expect_value(t, len(errs.warnings), 1)
+	if len(errs.warnings) == 1 {
+		w := errs.warnings[0]
+		testing.expectf(t, strings.contains(w, "library.crops.WW.cultivar") && strings.contains(w, "typo.json"), "%s", w)
+		testing.expectf(t, strings.contains(w, "'max_assimilation_ratee' isn't read by MONICA - ignored - did you mean 'max_assimilation_rate'?"), "%s", w)
+	}
+
+	errs = resolve(t, cwd, "crops/wheat.json")
+	testing.expect_value(t, len(errs.warnings), 1)
+	if len(errs.warnings) == 1 {
+		testing.expectf(t, strings.contains(errs.warnings[0], "they are species parameters: is it a species file?"), "%s", errs.warnings[0])
+	}
+}
+
+// Per stage and per organ arrays shorter than the species has stages and
+// organs: errors (MONICA would crash on them), longer ones are fine.
+@(test)
+test_crop_parameters_check :: proc(t: ^testing.T) {
+	a := context.temp_allocator
+	species := parse(t, `{"name": "wheat", "base_temperature": [0, 1, 1], "organ_growth_respiration": [0.4],
+		"organ_maintenance_respiration": [0.01], "initial_organ_biomass": [50], "aboveground_organ": [true],
+		"storage_organ": [true], "stage_max_root_n_concentration": [0.02, 0.02, 0.02],
+		"critical_oxygen_content": [0.08, 0.08, 0.08]}`)
+	cultivar := parse(t, `{"name": "ww", "stage_temperature_sum": [100, 500, 300, 20], "base_daylength": [0, 0, 0],
+		"optimum_temperature": [30, 30, 30], "daylength_requirement": [0, 0, 0], "drought_stress_threshold": [1, 1, 1],
+		"specific_leaf_area": [0.002, 0.002, 0.002], "stage_kc_factor": [0.4, 1, 1], "vernalization_requirement": [0, 0, 0],
+		"assimilate_partitioning_coeff": [[1], [1], [1]], "organ_senescence_rate": [[0], [0], [0]]}`)
+	check :: proc(species, cultivar: jx.Value) -> [dynamic]string {
+		cp := p.make_crop_parameters()
+		p.crop_parameters_merge_sj_cj(&cp, species, cultivar)
+		return p.crop_parameters_check(&cp, context.temp_allocator)
+	}
+	errs := check(species, cultivar)
+	testing.expectf(t, len(errs) == 0, "%v", errs)
+
+	// a cultivar with a stage less
+	short := jx.clone(cultivar, a)
+	if o, ok := short.(jx.Object); ok {
+		jx.obj_set(&o, "stage_kc_factor", parse(t, `[0.4, 1]`), a)
+		jx.obj_set(&o, "organ_senescence_rate", parse(t, `[[0], [0]]`), a)
+		short = jx.Value(o)
+	}
+	errs = check(species, short)
+	testing.expect_value(t, len(errs), 1)
+	if len(errs) == 1 {
+		testing.expectf(t, strings.contains(errs[0], "fewer values than the species' 3 stages: stage_kc_factor (2), organ_senescence_rate (2) - a cultivar of this species?"), "%s", errs[0])
+	}
+
+	// the species file as the cultivar
+	errs = check(species, species)
+	testing.expect_value(t, len(errs), 1)
+	if len(errs) == 1 {
+		testing.expectf(t, strings.contains(errs[0], "is it a cultivar file?"), "%s", errs[0])
+	}
+}

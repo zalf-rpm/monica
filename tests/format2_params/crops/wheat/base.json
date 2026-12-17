@@ -1,1 +1,5 @@
-{"BeginSensitivePhaseHeatStress": 500, "CropSpecificMaxRootingDepth": 1.3}
+{"BeginSensitivePhaseHeatStress": 500, "CropSpecificMaxRootingDepth": 1.3,
+ "StageTemperatureSum": [100, 500, 300], "BaseDaylength": [0, 0, 0], "OptimumTemperature": [30, 30, 30],
+ "DaylengthRequirement": [0, 0, 0], "DroughtStressThreshold": [1, 1, 1], "SpecificLeafArea": [0.002, 0.002, 0.002],
+ "StageKcFactor": [0.4, 1, 1], "VernalisationRequirement": [0, 0, 0],
+ "AssimilatePartitioningCoeff": [[1], [1], [1]], "OrganSenescenceRate": [[0], [0], [0]]}

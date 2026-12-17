@@ -5,6 +5,7 @@ package params
 import jx "../../support/jsonx"
 import "../names"
 import tl "../../support/tools"
+import "core:fmt"
 import "core:strings"
 
 // ---------------------------------------------------------------------------
@@ -557,6 +558,75 @@ crop_parameters_merge_sj_cj :: proc(
 	tl.append_errors(&res, species_parameters_merge(&cp.species_params, sj))
 	tl.append_errors(&res, cultivar_parameters_merge(&cp.cultivar_params, cj))
 	return res
+}
+
+// What MONICA would otherwise crash on: the species' stages (base_temperature)
+// and organs (organ_growth_respiration) give the length of the per stage and
+// per organ arrays - shorter ones are errors (a species file as the cultivar,
+// a cultivar of another species). Longer ones MONICA always accepted.
+crop_parameters_check :: proc(cp: ^Crop_Parameters, a: Allocator) -> (errs: [dynamic]string) {
+	errs = make([dynamic]string, a)
+	sp, cv := &cp.species_params, &cp.cultivar_params
+	crop := crop_name(cp, context.temp_allocator)
+	stages := species_parameters_number_of_developmental_stages(sp)
+	organs := species_parameters_number_of_organs(sp)
+	if stages == 0 || organs == 0 {
+		append(&errs, fmt.aprintf("crop '%s': the species has no %s - is it a species file?", crop, stages == 0 ? "stages (base_temperature)" : "organs (organ_growth_respiration)", allocator = a))
+		return
+	}
+	if len(cv.stage_temperature_sum) == 0 && len(cv.specific_leaf_area) == 0 && len(cv.assimilate_partitioning_coeff) == 0 {
+		append(&errs, fmt.aprintf("crop '%s': the cultivar has no values per stage (stage_temperature_sum, specific_leaf_area, ...) - is it a cultivar file?", crop, allocator = a))
+		return
+	}
+	Short :: struct {
+		key:  string,
+		have: int,
+	}
+	// the arrays shorter than n, one error per set and kind of count
+	report :: proc(errs: ^[dynamic]string, crop, set: string, shorts: []Short, n: int, what, hint: string, a: Allocator) {
+		if len(shorts) == 0 {
+			return
+		}
+		b := strings.builder_make(context.temp_allocator)
+		for x, i in shorts {
+			fmt.sbprintf(&b, "%s%s (%d)", i == 0 ? "" : ", ", x.key, x.have)
+		}
+		append(errs, fmt.aprintf("crop '%s': the %s has fewer values than the species' %d %s: %s%s", crop, set, n, what, strings.to_string(b), hint, allocator = a))
+	}
+	sp_organs, sp_stages, cv_stages, cv_organs: [dynamic]Short
+	sp_organs.allocator, sp_stages.allocator, cv_stages.allocator, cv_organs.allocator = context.temp_allocator, context.temp_allocator, context.temp_allocator, context.temp_allocator
+	add :: proc(list: ^[dynamic]Short, key: string, have, n: int) {
+		if have < n {
+			append(list, Short{key, have})
+		}
+	}
+	add(&sp_organs, "organ_maintenance_respiration", len(sp.organ_maintenance_respiration), organs)
+	add(&sp_organs, "initial_organ_biomass", len(sp.initial_organ_biomass), organs)
+	add(&sp_organs, "aboveground_organ", len(sp.aboveground_organ), organs)
+	add(&sp_organs, "storage_organ", len(sp.storage_organ), organs)
+	add(&sp_stages, "stage_max_root_n_concentration", len(sp.stage_max_root_n_concentration), stages)
+	add(&sp_stages, "critical_oxygen_content", len(sp.critical_oxygen_content), stages)
+	add(&cv_stages, "stage_temperature_sum", len(cv.stage_temperature_sum), stages)
+	add(&cv_stages, "base_daylength", len(cv.base_daylength), stages)
+	add(&cv_stages, "optimum_temperature", len(cv.optimum_temperature), stages)
+	add(&cv_stages, "daylength_requirement", len(cv.daylength_requirement), stages)
+	add(&cv_stages, "drought_stress_threshold", len(cv.drought_stress_threshold), stages)
+	add(&cv_stages, "specific_leaf_area", len(cv.specific_leaf_area), stages)
+	add(&cv_stages, "stage_kc_factor", len(cv.stage_kc_factor), stages)
+	add(&cv_stages, "vernalization_requirement", len(cv.vernalization_requirement), stages)
+	add(&cv_stages, "assimilate_partitioning_coeff", len(cv.assimilate_partitioning_coeff), stages)
+	add(&cv_stages, "organ_senescence_rate", len(cv.organ_senescence_rate), stages)
+	for row, i in cv.assimilate_partitioning_coeff {
+		add(&cv_organs, fmt.tprintf("assimilate_partitioning_coeff[%d]", i), len(row), organs)
+	}
+	for row, i in cv.organ_senescence_rate {
+		add(&cv_organs, fmt.tprintf("organ_senescence_rate[%d]", i), len(row), organs)
+	}
+	report(&errs, crop, "species", sp_organs[:], organs, "organs", "", a)
+	report(&errs, crop, "species", sp_stages[:], stages, "stages", "", a)
+	report(&errs, crop, "cultivar", cv_stages[:], stages, "stages", " - a cultivar of this species?", a)
+	report(&errs, crop, "cultivar", cv_organs[:], organs, "organs", " - a cultivar of this species?", a)
+	return
 }
 
 // C++: json11::Json cropparameters::to_json(const CropParameters*)
