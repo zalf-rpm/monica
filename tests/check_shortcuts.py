@@ -147,8 +147,10 @@ def check_groundwater(monica: str, work: Path, env: dict) -> tuple[str, list[str
     doc["site"]["groundwater_information"] = {"depths": {"1991-01-01": 1.2, "1997-12-31": 1.2}}
     doc["output"] = shortcut_output("out.csv")
     status, problems = run_and_check(monica, doc, work, env, ["out.csv"])
+    if status != "ok":
+        return status, problems
     used = terms_used(work / "out.csv")
-    if status == "ok" and "water.groundwater_inflow" not in used:
+    if "water.groundwater_inflow" not in used:
         return "failed", [f"the groundwater terms stay 0 (used: {sorted(used)})"]
     return status, problems
 
@@ -161,8 +163,10 @@ def check_intercropping(monica: str, work: Path, env: dict) -> tuple[str, list[s
     doc["output"] = shortcut_output("first.csv")
     doc["intercrops"][0]["output"] = shortcut_output("second.csv")
     status, problems = run_and_check(monica, doc, work, env, ["first.csv"])
+    if status != "ok":
+        return status, problems
     used = terms_used(work / "first.csv")
-    if status == "ok" and "water.shared_transpiration" not in used:
+    if "water.shared_transpiration" not in used:
         return "failed", ["the other crop's transpiration stays 0"]
     return status, problems
 
@@ -179,6 +183,7 @@ def main() -> None:
     p.add_argument("--cache", type=Path, default=TESTS / ".suites")
     a = p.parse_args()
     monica = str(Path(a.monica).resolve())
+    work = a.work.resolve()  # the runs' working directory is their own
     env = dict(os.environ)
     if "MONICA_PARAMETERS" not in env:
         sys.exit("error: MONICA_PARAMETERS isn't set")
@@ -190,9 +195,9 @@ def main() -> None:
             manifest = tomllib.loads((directory / suites.MANIFEST).read_text())
             for sim in suites.sim_files(directory, manifest["sims"]):
                 name = f"{suite['name']}/{sim.relative_to(directory).with_suffix('').as_posix()}"
-                jobs.append((name, pool.submit(check, monica, sim, a.work / name, env)))
-        jobs.append(("groundwater (Hohenfinow2, 1.2 m)", pool.submit(check_groundwater, monica, a.work / "groundwater", env)))
-        jobs.append(("intercropping (shared water use)", pool.submit(check_intercropping, monica, a.work / "intercropping", env)))
+                jobs.append((name, pool.submit(check, monica, sim, work / name, env)))
+        jobs.append(("groundwater (Hohenfinow2, 1.2 m)", pool.submit(check_groundwater, monica, work / "groundwater", env)))
+        jobs.append(("intercropping (shared water use)", pool.submit(check_intercropping, monica, work / "intercropping", env)))
         failed = 0
         for name, future in jobs:
             status, problems = future.result()
