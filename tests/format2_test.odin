@@ -826,8 +826,11 @@ test_convert_old_value_comment :: proc(t: ^testing.T) {
 // the cultivar: one warning that says so.
 @(test)
 test_included_set_unread_keys :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
 	a := context.temp_allocator
 	cwd, _ := os.get_working_directory(a)
+	// into a JSON string: Windows' backslashes would be escapes
+	cwd, _ = strings.replace_all(cwd, "\\", "/", a)
 	resolve :: proc(t: ^testing.T, base, cultivar: string) -> tl.Errors {
 		doc := parse(t, strings.concatenate({`{"format": "monica/2", "include_base_path": "`, base, `/tests/format2_params/",
 			"library": {"crops": {"WW": {"species": {"include": "crops/wheat.json"}, "cultivar": {"include": "`, cultivar, `"},
@@ -856,6 +859,7 @@ test_included_set_unread_keys :: proc(t: ^testing.T) {
 // organs: errors (MONICA would crash on them), longer ones are fine.
 @(test)
 test_crop_parameters_check :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
 	a := context.temp_allocator
 	species := parse(t, `{"name": "wheat", "base_temperature": [0, 1, 1], "organ_growth_respiration": [0.4],
 		"organ_maintenance_respiration": [0.01], "initial_organ_biomass": [50], "aboveground_organ": [true],
