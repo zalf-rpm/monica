@@ -53,7 +53,8 @@ rm -rf "$out"; mkdir -p "$out"
 
 for sim in $SIMS; do
   echo "== running $sim"
-  ( cd "$out" && "$REPO/build/monica-run" -m "$REPO/$sim" ) || exit 1
+  # one CSV per simulation, its events as sections (MONICA 3's -m is gone)
+  "$REPO/build/monica-run" -o "$out/$(basename "$sim" .json).csv" "$REPO/$sim" 2>"$out/$(basename "$sim" .json).log" || exit 1
 done
 
 n=$(ls "$out"/*.csv 2>/dev/null | wc -l)

@@ -12,8 +12,9 @@ reference binary and the current one (docs/component-interfaces.md, gate 6).
 The scenarios exercise paths a refactoring can break without the fixtures
 noticing: automatic irrigation (workstep and model-level), FAO-56 dual Kc,
 output sections keyed to every crop event, N-min fertilising, the hourly FvCB
-photosynthesis with O3 and VOC, a Transplant workstep, perennials with cuttings
-(one reducing the max assimilation rate) - all on the Hohenfinow2 climate,
+photosynthesis with O3 and VOC, STICS nitrification/denitrification/N2O,
+intercropping, a Transplant workstep, perennials with cuttings (one reducing
+the max assimilation rate) - all on the Hohenfinow2 climate,
 built with the MCP server's scenario builders (tools/mcp/monica_jobs.py).
 
 Typical use: build the commit before a change once, keep its monica-run as
@@ -114,6 +115,13 @@ def scenarios():
         "perennial_clover": dict(crop=perennial_crop("clover-grass-ley"), auto_irrigation=False, sim={}),
         "perennial_alfalfa": dict(crop=perennial_crop("alfalfa", cut_max_assimilation=90),
                                   auto_irrigation=False, sim={}),
+        # STICS nitrification, denitrification and N2O (soil/stics)
+        "stics_n": dict(rotation=[ww(160), maize()], auto_irrigation=False, sim={},
+                        soil_organic={"stics": {"use_nit": True, "use_denit": True, "use_n2o": True}},
+                        extra_daily=["N2O", "Denit", "NetNmin"],
+                        events=["xxxx-xx-xx", ["Date", ["NO3", [1, 5]], ["NH4", [1, 5]], ["N", [1, 5]]]]),
+        # intercropping: the example's two crops, each its own run (core/intercropping)
+        "intercropping": dict(example="sim-min-ic.json"),
     }
 
 
@@ -122,6 +130,13 @@ def write(root, name, sc):
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)
+    if "example" in sc:  # an example of examples/Hohenfinow2, its files by absolute paths
+        ex = REPO / "examples" / "Hohenfinow2"
+        sim = json.loads((ex / sc["example"]).read_text())
+        for k in ("crop.json", "site.json", "climate.csv"):
+            sim[k] = str(ex / sim[k])
+        (d / "sim.json").write_text(json.dumps(sim, indent=1))
+        return
     crop = sc["crop"] if "crop" in sc else mj.build_crop_json(sc["rotation"], sc["auto_irrigation"])[0]
     crop["CropParameters"].update(sc.get("crop_module_params", {}))
     sim = mj.build_sim_json(EXTRA + sc.get("extra_daily", []))
@@ -129,6 +144,8 @@ def write(root, name, sc):
     sim["output"]["events"] += sc.get("events", [])
     site = mj.build_site_json(None)
     site["EnvironmentParameters"].update(sc.get("environment", {}))
+    if "soil_organic" in sc:
+        site["SoilOrganicParameters"] = {"=": site["SoilOrganicParameters"], **sc["soil_organic"]}
     (d / "crop.json").write_text(json.dumps(crop, indent=1))
     (d / "site.json").write_text(json.dumps(site, indent=1))
     (d / "sim.json").write_text(json.dumps(sim, indent=1))

@@ -68,7 +68,7 @@ fi
 step "component inputs"
 python tools/component_check.py check > "$R/build/refactor-gate/components.log" 2>&1 \
   && tail -1 "$R/build/refactor-gate/components.log" || { cat "$R/build/refactor-gate/components.log"; ok=0; }
-python tools/component_check.py doc -o components.md --check || ok=0
+python tools/component_check.py doc -o docs/components.md --check || ok=0
 
 if [ "${1:-}" != "--no-drivers" ]; then
   step "test drivers compile"

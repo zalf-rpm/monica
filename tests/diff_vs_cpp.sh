@@ -28,8 +28,10 @@ cd "$REPO"
 
 CPP_REPO="${CPP_REPO:-$(cd "$REPO/../monica" 2>/dev/null && pwd)}"
 CPP_RUN="${CPP_RUN:-$CPP_REPO/build/monica-run.exe}"
+[ -x "$CPP_RUN" ] || CPP_RUN="$CPP_REPO/build/monica-run"
 CPP_SIM="${CPP_SIM:-$CPP_REPO/installer/Hohenfinow2/sim-min.json}"
-ODIN_SIM="${ODIN_SIM:-$REPO/examples/Hohenfinow2/sim-min.json}"
+# the same file for both (this repository's examples have moved on to MONICA 4's names)
+ODIN_SIM="${ODIN_SIM:-$CPP_SIM}"
 OUT="build/out-vs-cpp"
 export MONICA_PARAMETERS="${MONICA_PARAMETERS:-$HOME/GitHub/monica-parameters}"
 
@@ -45,7 +47,22 @@ rm -rf "$OUT"; mkdir -p "$OUT/cpp" "$OUT/odin"
 echo "== C++:  $CPP_RUN  ($(git -C "$CPP_REPO" log -1 --format='%h %s' 2>/dev/null))"
 ( cd "$OUT/cpp" && "$CPP_RUN" -m "$CPP_SIM" > run.log 2>&1 ) || { echo "FAIL - C++ run failed, see $OUT/cpp/run.log"; exit 1; }
 echo "== Odin: build/monica-run"
-( cd "$OUT/odin" && "$REPO/build/monica-run" -m "$ODIN_SIM" > run.log 2>&1 ) || { echo "FAIL - Odin run failed, see $OUT/odin/run.log"; exit 1; }
+# MONICA 4: a file per event via the document (a copy with absolute paths),
+# named X_daily.csv where the C++ writes X_section_daily.csv
+python - "$ODIN_SIM" "$OUT/odin/sim.json" <<'EOF'
+import json, sys
+from pathlib import Path
+src = Path(sys.argv[1]).resolve()
+s = json.loads(src.read_text())
+for k in ("crop.json", "site.json", "climate.csv"):
+    s[k] = str(src.parent / s[k])
+s["output"]["file_per_event"] = True
+Path(sys.argv[2]).write_text(json.dumps(s))
+EOF
+( cd "$OUT/odin" && "$REPO/build/monica-run" sim.json > run.log 2>&1 ) || { echo "FAIL - Odin run failed, see $OUT/odin/run.log"; exit 1; }
+for f in "$OUT/odin"/*.csv; do
+  b=$(basename "$f"); stem=${b%_*}; mv "$f" "$OUT/odin/${stem}_section_${b##*_}"
+done
 
 n=$(ls "$OUT/cpp"/*.csv 2>/dev/null | wc -l)
 [ "$n" -gt 0 ] || { echo "FAIL - C++ produced no CSV"; exit 1; }
@@ -57,7 +74,7 @@ for f in "$OUT/cpp"/*.csv; do
   if [ ! -f "$OUT/odin/$b" ]; then
     echo "  MISSING  $b (Odin)"; rc=1; continue
   fi
-  if cmp -s "$f" "$OUT/odin/$b"; then
+  if cmp -s <(tr -d "\r" < "$f") <(tr -d "\r" < "$OUT/odin/$b"); then  # the C++ writes CRLF
     echo "  ok       $b"
   else
     echo "  DIFFERS  $b"

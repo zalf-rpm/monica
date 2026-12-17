@@ -1,0 +1,106 @@
+# Plan: core/ as packages, research code apart
+
+Before MONICA 4 replaces MONICA 3 (from then on scientists read this code,
+and a restructuring would confuse them more than help). Written 2026-12-17 on
+main-next (1504df80). It takes `plan-code-structure.md` E.2 (packages) forward
+and adds the research code.
+
+## Why
+
+- The compiler keeps the boundaries: in Odin a folder is a package, and
+  packages can't import each other in a cycle. The crop can't reach into the
+  soil, the soil not into the crop, except through what the model passes.
+- Code that is rarely used, maybe never validated, stays available but
+  apart. The daily MONICA reads without it: hourly FvCB photosynthesis with
+  O3 and VOC, STICS nitrification/denitrification/N2O, intercropping.
+  Each package's header says what it is and how far it is tested.
+
+## The idea: process slots (not runtime wiring)
+
+Not modular like Simplace (modules connected at runtime with transformation
+steps between them): too slow, and every boundary would ask for
+recalibration. Instead a few **process slots**:
+
+- a process with a declared interface: an `_In` struct it reads (filled by
+  plain field copies, as the crop and soil components already are), its own
+  state struct, one procedure type;
+- the implementation chosen at setup (a procedure value): one indirect call a
+  day, no transformations;
+- MONICA's calibrated process is always the default; an alternative is an
+  explicit opt-in, a "research extension" in the docs;
+- slots only where alternatives exist or research asks for one. Now: soil
+  temperature and evapotranspiration (the swappable modules), nitrification /
+  denitrification / N2O (MONICA or STICS), photosynthesis (daily or hourly
+  FvCB). A slot with clean `_In`/state structs can later be offered through
+  the plugin ABI like soil temperature and ET are.
+
+This plan applies the pattern where code moves anyway; more slots when
+someone wants an alternative.
+
+## Layout
+
+```
+src/monica/core/            package core: the model (Monica_Model, the day's
+                            order, mass balances, the module glue, the
+                            crop <-> soil exchange filled here)
+src/monica/core/shared/     Soil_Column/Soil_Layer, Crop_To_Soil,
+                            Soil_To_Crop, et0 - what crop and soil share
+src/monica/core/soil/       water balance, ET, snow, frost, temperature,
+                            organic matter, N, transport
+src/monica/core/soil/stics/ STICS nitrification, denitrification, N2O
+src/monica/core/crop/       the crop components
+src/monica/core/crop/hourly/  hourly FvCB photosynthesis with O3 and VOC
+                            (Guenther, JJV), the hourly loop included
+src/monica/core/intercropping/  the exchange between the two crops' runs
+```
+
+Imports only downwards: core -> crop, soil, intercropping, shared;
+crop -> crop/hourly, shared; soil -> shared; soil/stics -> shared (its
+procedures chosen by the model). The outputs' paths and the state files use
+field names, so they don't change; nothing outside `run`, `io` and
+`cmd/monica-module` imports `core`.
+
+## Steps (each one: not a single result changes)
+
+0. **Safety net.** A reference binary from 1504df80. `tests/extra_scenarios.py`
+   gets STICS nitrification/denitrification/N2O and intercropping next to the
+   hourly FvCB/O3/VOC scenario it has. These variants are not in the CI's
+   suites; their results are compared with the C++ once (port fidelity, not
+   scientific validity: recorded below).
+1. **Dead code:** the procedures nothing calls (about 30 in `core/`, getters
+   ported from the C++ and unused variants).
+2. **`core/shared`** and the cycles broken (`plan-code-structure.md` E.2):
+   the crop calls the soil only through the model (residues, N uptake);
+   `soil_to_crop_of`/`crop_to_soil` filled at the model level; the module
+   glue in the model package.
+3. **`core/soil`, `core/crop`**; every `core.X` outside renamed.
+4. **`core/crop/hourly`**: FvCB, O3, VOC and the hourly loop out of
+   `photosynthesis_step`, which keeps one call.
+5. **`core/soil/stics`**: the three STICS procedures and `soil_stics.odin`.
+6. **`core/intercropping`**: link, endpoint, exchange; its hooks into the
+   crop and the model stay there.
+7. **Tools and docs:** `component_check.py`, `field_deps.py` and the scripts
+   with paths; `docs/architecture.md`, `components.md`, the process slots in
+   `docs/` (what a slot is, which exist, how to add an alternative).
+
+The gate after every step: `tests/refactor_gate.sh` (build, unit tests, the
+fixtures, sim-min vs the C++, the extra scenarios vs the reference binary,
+component inputs, drivers), then the suites, `check_state.py`,
+`check_plugins.py`, `check_intercropping.py`; CI compares with the C++.
+
+## Results
+
+- **Step 0 (2026-12-17).** Reference binary and outputs from 1504df80
+  (`build/reference-bin`, `build/out-baseline`, `build/extra-scenarios/*/base`).
+  `extra_scenarios.py` has 11 scenarios now (`stics_n`, `intercropping` new).
+  Against the C++ (nix build of 72ca56d5, the parameters with both
+  fertilizer folder spellings): `fvcb_o3_voc` (hourly FvCB, O3 damage, VOC
+  Guenther and JJV) and `stics_n` (STICS nitrification, denitrification,
+  N2O) identical in every value - the port is faithful; whether the
+  processes are right is another question. Intercropping is close to the
+  C++, not identical (known, `tests/check_intercropping.py`). The gate's
+  scripts were fixed on the way: `diff_outputs.sh` and `diff_vs_cpp.sh`
+  used MONICA 3's `-m` (one CSV per simulation now; a file per event via the
+  document, named as the C++'s); `diff_vs_cpp.sh` runs the C++'s
+  `sim-min.json` on both and ignores the C++'s CRLF; the gate's
+  `components.md` path.
