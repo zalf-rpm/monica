@@ -13,6 +13,7 @@
 // mistyped path from a silent zero into a failing test.
 package tests
 
+import "core:log"
 import "core:slice"
 import "core:strings"
 import "core:testing"
@@ -215,4 +216,57 @@ test_output_int_op :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, oids[0].layer_agg_op == .INT && oids[0].unit == "kgN m-2", "NO3: %v [%s]", oids[0].layer_agg_op, oids[0].unit)
 	testing.expectf(t, oids[1].layer_agg_op == .INT && oids[1].unit == "m", "Mois: %v [%s]", oids[1].layer_agg_op, oids[1].unit)
+}
+
+// The readable names (outputs-named.jsonc): each gives a column, its path
+// compiles to a number, and no name is also one of MONICA 3's.
+@(test)
+test_every_named_output_resolves :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	context.logger = log.nil_logger() // the per-layer ones warn: no layers given
+	old := mio.builtin_output_definitions()
+	n := 0
+	for m in jx.object_items(mio.builtin_named_output_definitions()) {
+		n += 1
+		testing.expectf(t, !jx.is_object(jx.get(old, m.key)), "%q is a MONICA 3 name too", m.key)
+		testing.expectf(t, jx.is_string(jx.get(m.value, "description")), "%q has no description", m.key)
+		testing.expectf(t, !jx.is_number(jx.get(m.value, "round")), "%q rounds (the readable names don't)", m.key)
+		oids := mio.parse_output_ids([]jx.Value{jx.s(m.key, context.temp_allocator)}, allocator = context.temp_allocator)
+		testing.expectf(t, len(oids) == 1 && mio.oid_has_getter(oids[0]), "%q doesn't resolve", m.key)
+		path := jx.string_value_of(jx.get(m.value, "path"))
+		if strings.has_prefix(path, mio.DERIVED_PREFIX) {
+			_, found := mio.derived_value(path)
+			testing.expectf(t, found, "%q -> %q: no such derived value", m.key, path)
+			continue
+		}
+		plan, err := rp.compile(typeid_of(mcore.Monica_Model), path, context.temp_allocator)
+		if testing.expectf(t, !rp.failed(err), "%q -> %q: %s (at %q)", m.key, path, err.msg, err.at) {
+			testing.expectf(t, rp.leaf_is_numeric(&plan), "%q -> %q: not a number", m.key, path)
+		}
+	}
+	testing.expectf(t, n > 150, "outputs-named.jsonc has %d names", n)
+}
+
+// The ICASA codes (outputs-icasa.jsonc, "include": "monica:icasa"): each
+// resolves, through the readable names, when a document includes the set.
+@(test)
+test_icasa_output_set_resolves :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	context.logger = log.nil_logger()
+	set, found := mio.builtin_output_set("icasa", context.temp_allocator)
+	if !testing.expect(t, found) {
+		return
+	}
+	_, unknown := mio.builtin_output_set("dssat", context.temp_allocator)
+	testing.expect(t, !unknown)
+	mio.set_output_definitions(set)
+	defer mio.set_output_definitions(nil)
+	n := 0
+	for m in jx.object_items(set) {
+		n += 1
+		testing.expectf(t, mio.output_definition_problem(m.value) == "", "%q: %s", m.key, mio.output_definition_problem(m.value))
+		oids := mio.parse_output_ids([]jx.Value{jx.s(m.key, context.temp_allocator)}, allocator = context.temp_allocator)
+		testing.expectf(t, len(oids) == 1 && mio.oid_has_getter(oids[0]), "%q doesn't resolve", m.key)
+	}
+	testing.expectf(t, n > 40, "outputs-icasa.jsonc has %d codes", n)
 }

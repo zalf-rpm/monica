@@ -21,7 +21,7 @@ Values:
 | `climate` | `files` (one or a list) with `csv` (its options and `columns`), or `data` / `text`; `capnp`: Cap'n Proto sturdy refs to TimeSeries services, merged with the files' data (the servers read them); `annual_average_temperature`, `annual_temperature_amplitude` [°C] |
 | `site` | [Site](#site), with `soil_profile` and `groundwater_information` |
 | `parameters` | the model's parameter sets: `simulation`, `crop_module`, `environment`, `soil_moisture`, `soil_organic`, `soil_temperature`, `soil_transport`; one left out is MONICA's defaults, the same as `general/crop.json`, `general/environment.json`, ... |
-| `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` by id - what the worksteps name; `outputs`: output names (name -> definition as a column object; built-in: `src/monica/io/outputs.jsonc`) |
+| `library` | `crops`, `mineral_fertilizers`, `organic_fertilizers` by id - what the worksteps name; `outputs`: output names (name -> definition as a column object; built-in: `src/monica/io/outputs.jsonc` and `outputs-named.jsonc`; `{"include": "monica:icasa"}`: the ICASA codes) |
 | `rotation` | a list of [Cultivation Method](#cultivation-method)s |
 | `rotations` | a list of `{start, end, rotation}` |
 | `modules` | [Modules](#modules): which module computes what |
@@ -897,6 +897,8 @@ Values computed by MONICA's code, for outputs: a path `derived.<name>` (in a col
 | `derived.soil.organic_carbon` | number per soil layer | kgC kg-1 | soil organic carbon content |
 | `derived.soil.organic_carbon_stock` | number per soil layer | gC m-2 | soil organic carbon stock: content x bulk density x thickness |
 | `derived.soil.nmin` | number per soil layer | kgN m-3 | mineral N (NO3 + NH4) |
+| `derived.soil.nmin_mass` | number per soil layer | kgN ha-1 | mineral N (NO3 + NH4) in the layer: per volume x thickness |
+| `derived.soil.water_storage` | number per soil layer | mm | water in the layer: moisture x thickness |
 | `derived.soil.silt` | number per soil layer | kg kg-1 | silt content (1 - sand - clay) |
 | `derived.soil.available_water_capacity` | number per soil layer | m3 m-3 | available water capacity: field capacity - permanent wilting point |
 | `derived.soil.plant_available_water` | number per soil layer | m3 m-3 | plant-available water: moisture - permanent wilting point |

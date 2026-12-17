@@ -168,6 +168,22 @@ DERIVED_VALUES := [?]Derived_Value {
 		 }
 		 return core.soil_nmin(l), true
 	 }},
+	{name = "soil.nmin_mass", kind = .PER_LAYER, unit = "kgN ha-1", description = "mineral N (NO3 + NH4) in the layer: per volume x thickness",
+	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
+		 l, found := layer(m, i)
+		 if !found {
+			 return 0, false
+		 }
+		 return core.soil_nmin(l) * l.thickness * 10000, true
+	 }},
+	{name = "soil.water_storage", kind = .PER_LAYER, unit = "mm", description = "water in the layer: moisture x thickness",
+	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
+		 l, found := layer(m, i)
+		 if !found {
+			 return 0, false
+		 }
+		 return l.moisture * l.thickness * 1000, true
+	 }},
 	{name = "soil.silt", kind = .PER_LAYER, unit = "kg kg-1", description = "silt content (1 - sand - clay)",
 	 at = proc(m: ^core.Monica_Model, i: int) -> (f64, bool) {
 		 l, found := layer(m, i)

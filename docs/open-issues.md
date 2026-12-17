@@ -247,8 +247,11 @@ the field's own unit.
   simulations. One deviation from MONICA 3: an organic output's layer range
   past the organic layers has as many values as columns (MONICA 3 wrote
   fewer, the row's later columns shifted). Open:
-  - The C++'s inconsistent names stay as they are; a file of new, readable
-    names (to include) could follow once the names are agreed.
+  - The C++'s inconsistent names stay as they are; the readable names are
+    a second built-in set (2026-12-17, `docs/plan-output-names.md`), and the
+    ICASA codes an optional one (`"include": "monica:icasa"`,
+    `docs/output-names-icasa.md`). Open: shortcuts (named column lists),
+    `monica-run reference` listing the names.
   - Output descriptions from tags: the fields have no description tags
     (`docs/component-interfaces.md` H3); the MCP server's
     `monica://docs/outputs` describes its own daily columns.

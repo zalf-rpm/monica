@@ -5,7 +5,9 @@
 //
 // Three things live here:
 //   - builtin_output_definitions, outputs.jsonc: MONICA 3's output names as
-//     definitions (a path plus rounding, or "computed") - built into the binary
+//     definitions (a path plus rounding, or "computed") - built into the binary;
+//     builtin_named_output_definitions, outputs-named.jsonc: the readable
+//     names (crop.lai, water.et_actual, ...: docs/plan-output-names.md)
 //   - oid_bind_path, which compiles a path onto an OId at SETUP time
 //   - resolve_oid_value, the daily read, which hands an open (unindexed)
 //     dimension straight to get_complex_values so the layer-range and
@@ -101,6 +103,50 @@ builtin_output_definitions :: proc() -> jx.Value {
 		sync.atomic_store(&g_builtin_outputs_built, true)
 	}
 	return g_builtin_outputs
+}
+
+BUILTIN_NAMED_OUTPUTS_JSONC :: #load("outputs-named.jsonc", string)
+
+@(private)
+g_builtin_named_outputs: jx.Value
+@(private)
+g_builtin_named_outputs_built: bool
+
+// outputs-named.jsonc, parsed once: the readable names (crop.lai, ...), next
+// to MONICA 3's. No name of one set is a name of the other (a test checks).
+builtin_named_output_definitions :: proc() -> jx.Value {
+	if sync.atomic_load(&g_builtin_named_outputs_built) {
+		return g_builtin_named_outputs
+	}
+	sync.guard(&g_output_tables_lock)
+	if !g_builtin_named_outputs_built {
+		r := jx.parse(BUILTIN_NAMED_OUTPUTS_JSONC, "outputs-named.jsonc", tl.process_cache_allocator())
+		fmt.assertf(tl.success(r.errs) && jx.is_object(r.result), "outputs-named.jsonc: %v", r.errs.errors)
+		g_builtin_named_outputs = r.result
+		sync.atomic_store(&g_builtin_named_outputs_built, true)
+	}
+	return g_builtin_named_outputs
+}
+
+// Name sets built in but not on by default: a document takes one with
+// "library": {"outputs": {"include": "monica:<name>"}}.
+BUILTIN_OUTPUT_SET_PREFIX :: "monica:"
+BUILTIN_OUTPUT_SET_NAMES :: "monica:icasa"
+BUILTIN_ICASA_OUTPUTS_JSONC :: #load("outputs-icasa.jsonc", string)
+
+// The set's definitions (name -> definition), parsed on each call (a
+// document's library, in its allocator).
+builtin_output_set :: proc(name: string, allocator := context.allocator) -> (jx.Value, bool) {
+	text: string
+	switch name {
+	case "icasa":
+		text = BUILTIN_ICASA_OUTPUTS_JSONC
+	case:
+		return nil, false
+	}
+	r := jx.parse(text, "outputs-icasa.jsonc", allocator)
+	fmt.assertf(tl.success(r.errs) && jx.is_object(r.result), "outputs-icasa.jsonc: %v", r.errs.errors)
+	return r.result, true
 }
 
 // The built-in names that are a path (not "computed"), as the alias rows they

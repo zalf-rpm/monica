@@ -1,0 +1,91 @@
+// ICASA (v4.1) output codes, as AgMIP and the AMEI exercises ask for them
+// (docs/output-names-icasa.md), as MONICA output names. Not on by default: a
+// document takes them with
+//
+//   "library": {"outputs": {"include": "monica:icasa"}}
+//
+// and then names LAID, CWAD, ETAD, ... in its output events. ICASA's last
+// letters say when a value is meant: ...D daily, ...A at anthesis, ...M at
+// maturity, ...X / ...CM the season's maximum / sum. MONICA says when by the
+// event the column is in, so CWAA and CWAM are the same value: put CWAA in
+// the "anthesis" event and CWAM in the "maturity" one; the season values
+// (LAIX, ...CM) aggregate ("agg") over a from/to event (sowing to maturity).
+// The units are ICASA's (kg[DM]/ha = kgDM ha-1, mm/d = mm, W/m2).
+//
+// Codes MONICA has no value for (leaf and grain numbers, canopy temperature,
+// the daily soil temperature extremes, the energy balance's fluxes, the
+// potential soil evaporation, N immobilization, the ASCE reference ETs) are
+// not here: docs/output-names-icasa.md lists them.
+{
+  // events and dates: in the "Sowing", "emergence", "anthesis", "maturity" events
+  "PDATE": {"path": "date", "description": "planting date (in the Sowing event)"},
+  "PLDAE": {"path": "date", "description": "emergence date (in the emergence event)"},
+  "ADAT": {"path": "date", "description": "anthesis date (in the anthesis event; MONICA: the start of stage 5 of a 6-stage crop)"},
+  "MDAT": {"path": "date", "description": "physiological maturity date (in the maturity event)"},
+
+  // crop, daily
+  "LAID": {"path": "crop.lai", "description": "leaf area index"},
+  "CWAD": {"path": "crop.aboveground_biomass", "description": "tops dry weight"},
+  "GWAD": {"path": "current_crop_module.organ_biomass.fruit", "description": "grain dry weight (the fruit organ's biomass)"},
+  "CNAD": {"path": "crop.n_aboveground", "description": "N in the tops"},
+  "GNAD": {"path": "crop.n_fruit", "description": "N in the grain"},
+  "RDPD": {"path": "crop.effective_rooting_depth", "description": "root depth (MONICA's effective rooting depth; the root front is crop.rooting_depth)"},
+  "LIPCD": {"path": "crop.light_interception", "calc": ["*", 100], "unit": "%", "description": "share of the radiation intercepted (MONICA: of the global radiation, not PAR)"},
+
+  // crop, at anthesis or maturity (the event decides)
+  "CWAA": {"path": "crop.aboveground_biomass", "description": "tops dry weight at anthesis (in the anthesis event)"},
+  "CWAM": {"path": "crop.aboveground_biomass", "description": "tops dry weight at maturity (in the maturity event)"},
+  "GWAM": {"path": "current_crop_module.organ_biomass.fruit", "description": "grain dry weight at maturity (in the maturity event)"},
+  "HWAM": {"path": "crop.yield", "description": "harvested yield (MONICA's primary yield; in the Harvest or maturity event)"},
+  "CNAA": {"path": "crop.n_aboveground", "description": "N in the tops at anthesis (in the anthesis event)"},
+  "CNAM": {"path": "crop.n_aboveground", "description": "N in the tops at maturity (in the maturity event)"},
+  "GNAM": {"path": "crop.n_fruit", "description": "N in the grain at maturity (in the maturity event)"},
+
+  // crop, over the season (in a from/to event: sowing to maturity)
+  "LAIX": {"path": "crop.lai", "agg": "MAX", "description": "maximum leaf area index of the season"},
+  "RDPM": {"path": "crop.effective_rooting_depth", "agg": "MAX", "description": "maximum root depth of the season"},
+
+  // water, daily
+  "ETO": {"path": "water.et0", "description": "reference evapotranspiration (MONICA's ET0; after emergence with the crop's surface resistance)"},
+  "EOAD": {"path": "water.et_potential", "description": "potential evapotranspiration (ET0 x Kc)"},
+  "ETP": {"path": "water.et_potential", "description": "potential evapotranspiration (ET0 x Kc)"},
+  "ETAD": {"path": "water.et_actual", "description": "actual evapotranspiration"},
+  "ESAD": {"path": "water.evaporation", "description": "soil evaporation"},
+  "EPPAD": {"path": "water.transpiration_potential", "description": "potential transpiration"},
+  "EPAD": {"path": "water.transpiration", "description": "actual transpiration (the Ames exercise uses EPAD for the potential soil evaporation)"},
+  "DRND": {"path": "water.drainage", "description": "drainage at the profile's bottom"},
+  "ROFD": {"path": "water.runoff", "description": "surface runoff"},
+  "SWWPD": {"path": "soil.moisture", "layers": {"depth": [0, 100, "AVG"]}, "description": "soil water of the whole profile: the layers' mean volumetric moisture"},
+  "RND": {"path": "water.net_radiation", "calc": ["*", 11.574074074074074], "unit": "W m-2", "description": "net radiation, the day's mean (MJ m-2 d-1 x 1e6 / 86400)"},
+  "RHFD": {"path": "RND", "description": "net radiation (the Ames exercise's code for RND)"},
+
+  // water, over the season (sums in a from/to event)
+  "EOCM": {"path": "water.et_potential", "agg": "SUM", "description": "potential evapotranspiration of the season"},
+  "ETCM": {"path": "water.et_actual", "agg": "SUM", "description": "actual evapotranspiration of the season"},
+  "ESCM": {"path": "water.evaporation", "agg": "SUM", "description": "soil evaporation of the season"},
+  "EPPCM": {"path": "water.transpiration_potential", "agg": "SUM", "description": "potential transpiration of the season"},
+  "EPCM": {"path": "water.transpiration", "agg": "SUM", "description": "transpiration of the season"},
+  "DRCM": {"path": "water.drainage", "agg": "SUM", "description": "drainage at the profile's bottom over the season"},
+  "ROCM": {"path": "water.runoff", "agg": "SUM", "description": "surface runoff of the season"},
+
+  // nitrogen, daily
+  "NIAD": {"path": "soil.mineral_n_mass", "layers": {"depth": [0, 100, "SUM"]}, "description": "mineral N (NO3 + NH4) in the profile"},
+  "NLCD": {"path": "nitrogen.leaching", "description": "N leached at the profile's bottom"},
+  "NMND": {"path": "nitrogen.mineralization", "description": "N mineralization of the profile (MONICA: net)"},
+  "N2OED": {"path": "nitrogen.n2o", "description": "N2O emission"},
+  "NDND": {"path": "nitrogen.denitrification", "description": "denitrification of the profile"},
+
+  // nitrogen, over the season
+  "NLCM": {"path": "nitrogen.leaching", "agg": "SUM", "description": "N leached over the season"},
+  "NMNCM": {"path": "nitrogen.mineralization", "agg": "SUM", "description": "net N mineralization of the season"},
+  "N2OECM": {"path": "nitrogen.n2o", "agg": "SUM", "description": "N2O emission of the season"},
+  "NDNCM": {"path": "nitrogen.denitrification", "agg": "SUM", "description": "denitrification of the season"},
+
+  // soil temperature
+  "TSSAV": {"path": "soil.surface_temperature", "description": "soil surface temperature, the day's mean"},
+
+  // per layer (give the layers: ["TSAV", [1, 42]])
+  "TSAV": {"path": "soil.temperature", "description": "soil temperature, the day's mean"},
+  "SWLD": {"path": "soil.moisture", "description": "volumetric soil water"},
+  "SNLD": {"path": "soil.mineral_n_mass", "description": "mineral N (NO3 + NH4) in the layer"}
+}

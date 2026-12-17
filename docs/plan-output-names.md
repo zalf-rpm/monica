@@ -1,7 +1,12 @@
 # Plan: readable output names
 
-A proposal: nothing here is implemented yet. `src/monica/io/outputs.jsonc`
-has MONICA 3's ~190 output names (`AbBiom`, `Act_ET`, `Mois`, ...). They stay
+**Implemented (2026-12-17)**, with the decisions at the end: the names are
+`src/monica/io/outputs-named.jsonc` (181 names; that file is the list, the
+tables below were the proposal), the wrong units of the old names are fixed
+(here and in the C++), and the ICASA codes of AgMIP/AMEI are an optional set
+(`docs/output-names-icasa.md`). Shortcuts are still a proposal.
+
+`src/monica/io/outputs.jsonc` has MONICA 3's ~190 output names (`AbBiom`, `Act_ET`, `Mois`, ...). They stay
 as they are: changing one changes results for everyone who uses it. This plan
 adds a **second set of names** next to them, readable and without the
 duplicates, and checks what is missing. The new set can then be the base
@@ -295,25 +300,37 @@ Values the model has and people ask for, with no output name today:
 | `crop.harvest_index` | yield / aboveground biomass | asked for regularly; a calc today |
 | `crop.stage_name` | | the stage as text (emergence, flowering, ...) |
 
+Done: `water.groundwater_inflow`, `water.drainage`,
+`water.interception_storage`, `water.snow_water_equivalent`,
+`water.shared_transpiration`, `crop.harvest_index`, and per layer
+`soil.mineral_n_mass` and `soil.water_storage` (the profile's: a SUM over the
+layers), plus `water.transpiration_potential` (the ICASA set needs it). Open:
+`nitrogen.deposition`, `nitrogen.urea_hydrolysis`, the profile sums of
+nitrification and denitrification to N2 (needs profile values from the
+mineral N step), and `crop.stage_name` (a text value).
+
 The mass-balance terms (docs/mass-balances.md) are the obvious check: every
 term of the water and N balances should have an output, so a user can
 redo the balance from a CSV.
 
-## How it would look in the code
+## How it is in the code
 
-- A second file `src/monica/io/outputs-named.jsonc` in the same format
-  (`path`, `calc`, `layers`, `unit`, `description`; no `round`).
-- Lookup: a name with a `.` (or one of the single-word new names) is looked
-  up in the new set, everything else in the old one. They cannot clash: no
-  old name has a dot.
-- `monica-run reference` lists both, the new set first, with the old name
-  next to each new one. The old names get a line "MONICA 3 name; the same
-  value as `water.transpiration`".
-- A test checks every new name resolves, and that new and old give the same
-  value (before rounding) on Hohenfinow2.
-- Format 1 documents keep the old names. `monica-run convert` could rewrite
-  them to the new ones, but only where the rounding is not lost: an old
-  name becomes `{"name": "water.transpiration", "round": 1}`. Optional.
+- `src/monica/io/outputs-named.jsonc`, in the format of `outputs.jsonc`
+  (`path`, `calc`, `layers`, `organ`, `unit` only with a calc,
+  `description`; no `round`). Generated once from `outputs.jsonc` so each
+  new name has the old one's path; each description ends with the old name
+  (`(MONICA 3: Mois)`).
+- A name is looked up in the document's definitions, then MONICA 3's, then
+  the readable ones (`build_output.odin`, `output_definition`). No name is
+  in both sets (`tests/output_paths_test.odin`).
+- `tests/check_output_names.py` (CI) runs Hohenfinow2 with every old name and
+  with its new one (rounded as the old one) and compares every day: 175 pairs,
+  2557 days, identical.
+- New values for it: `derived.soil.nmin_mass` (kgN ha-1 per layer) and
+  `derived.soil.water_storage` (mm per layer), as `soil.mineral_n_mass` and
+  `soil.water_storage`; a profile's is the layers' SUM.
+- Not done: `monica-run reference` does not list the output names yet;
+  `monica-run convert` keeps the old names.
 
 ## Shortcuts, later
 
@@ -321,29 +338,56 @@ With the new names, a shortcut is a named list of columns:
 
 ```jsonc
 "water-balance": ["date", "weather.precipitation", "water.irrigation",
-                  "water.et_actual", "water.runoff", "water.recharge",
-                  "water.capillary_rise", {"name": "soil.moisture", "layers": "all"}],
+                  "water.et_actual", "water.runoff", "water.drainage",
+                  "water.groundwater_inflow", "water.capillary_rise",
+                  {"name": "soil.water_storage", "layers": {"depth": [0, 2, "SUM"]}}],
 "crop-summary":  ["crop.name", "crop.yield", "crop.aboveground_biomass",
                   "crop.n_uptake_sum", "crop.water_stress", "crop.n_stress"]
 ```
 
+The risk is that a shortcut hides what it writes. So, before one is
+implemented:
+
+- Every shortcut is documented with its full column list, generated from
+  the same file the code reads (like `format2/reference.md`), and the CSV
+  header shows the columns, not the shortcut's name.
+- A balance shortcut's columns are exactly the terms of its mass-balance
+  check (`docs/mass-balances.md`), with the sign each has there, plus the
+  storage at the start and the end: the documentation states the equation
+  (precipitation + irrigation + groundwater inflow - ET - runoff - drainage =
+  change of the storage), and a test closes the balance from the CSV of a
+  suite run. That makes the shortcut a statement that can be checked, not
+  just a convenience.
+- `monica-run resolve` writes the shortcut out as its columns, so a resolved
+  document shows what ran.
+
 Good first shortcuts: `weather`, `water-balance`, `nitrogen-balance`,
-`crop-daily`, `crop-at-harvest`, `soil-profile`. Each balance shortcut gets
-exactly the terms its mass-balance check uses.
+`crop-daily`, `crop-at-harvest`, `soil-profile`.
 
-## Questions
+## Decisions
 
-1. Dots in names (`crop.lai`) or flat with underscores (`crop_lai`)? Dots
-   read well and cannot clash with old names, but look like paths. The two
-   lookups are separate, so dots are safe; it is a taste question.
-2. British or American spelling (`fertiliser`, `volatilisation` vs
-   `fertilizer`, `volatilization`)? The paths use American (`vernalization`,
-   `mineralization`). Following the paths would be the consistent choice.
-3. `crop.water_stress` (1 = no stress) or `crop.water_factor`? The first is
-   what people search for; the second says what the number means.
-4. The old names with wrong units: fix the unit strings in outputs.jsonc?
-   The values do not change, only the CSV header. It breaks nothing that
-   reads values, but tests/compare.py compares the unit rows too, so the
-   C++ reference would need the same fix or an exception.
-5. Drop `AOM_Fast`/`AOM_Slow`/`CN_Ratio_AOM_Fast` (the first AOM pool only)
-   from the new set?
+1. Dots: `crop.lai`.
+2. American spelling, as the paths: `fertilizer`, `volatilization`,
+   `mineralization`, `vernalization`.
+3. The stresses keep the name *stress* and are **0 = no stress, 1 = the
+   process stops** in the new names: 1 - MONICA's factor (`crop.water_stress`
+   = 1 - `TraDef`), as DSSAT and AgMIP report stresses. Without a crop they
+   are 0 (no stress; the old factors write 0 there, which reads as full
+   stress). The model keeps its factors: they are multiplied into the rates,
+   which is what they are for, and turning them around in the code (every use
+   `1 - stress`) would change the floating-point results, break the
+   comparison with the C++ and buy nothing a reader of the code needs. The
+   old names keep the factors.
+4. The wrong units are fixed in `outputs.jsonc` and in the C++
+   (`build-output.cpp`, master 72ca56d5, the new C++ reference): `AbBiomNc`,
+   `CritN`, `Target`, `YieldNc`, `rootNConcentration` kgN kgDM-1, `GrainN`
+   kgN ha-1, `pH` none, `AOM_Fast`/`AOM_Slow` kgC m-3, `NO3conv`/`NO3disp`
+   kgN m-3 d-1, `WaterFlux` mm d-1, the O3 factors `0;1`. Only the CSV's units
+   row changes.
+5. `AOM_Fast`, `AOM_Slow`, `CN_Ratio_AOM_Fast` (the first AOM pool) have no
+   new name; neither have the duplicates (`Act_Trans`, `Transpiration`,
+   `Evaporation`, `SoilpH`).
+
+Also found on the way: `CapillaryRise` is per layer (the capillary rise into
+each layer), so `water.capillary_rise` is too; `water.drainage` equals the
+last layer's `PercolationRate`.

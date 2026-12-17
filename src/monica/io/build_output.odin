@@ -382,6 +382,9 @@ output_definition :: proc(name: string) -> (def: jx.Value, from_document, found:
 	if d := jx.get(builtin_output_definitions(), name); jx.is_object(d) {
 		return d, false, true
 	}
+	if d := jx.get(builtin_named_output_definitions(), name); jx.is_object(d) {
+		return d, false, true
+	}
 	return nil, false, false
 }
 
@@ -415,7 +418,8 @@ output_definition_problem :: proc(def: jx.Value) -> string {
 // An output by name - also what a column object's "path" may be:
 //
 //   1. a definition of the document (library.outputs)
-//   2. a built-in definition (outputs.jsonc: MONICA 3's names)
+//   2. a built-in definition (outputs.jsonc: MONICA 3's names;
+//      outputs-named.jsonc: the readable names)
 //   3. a path into the model (also derived.*: derived.odin)
 //   4. otherwise skipped WITH A WARNING
 //

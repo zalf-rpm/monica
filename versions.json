@@ -24,7 +24,7 @@
   },
   "vcpkg_baseline": "9e593bb18ea69cc5095e012465dcd675a822ed0d",
   "cpp_reference": {
-    "commit": "8276cfab9946a8656fd4866ddffc5706577f22a9",
+    "commit": "72ca56d5465c926b0c6ddc89987c4c0201baf8ff",
     "ignore": [
       "hohenfinow2/sim-min-ic"
     ]

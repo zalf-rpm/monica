@@ -316,7 +316,9 @@ N digits" is one entry there, not a new proc. A value that is genuinely computed
 entry in `src/monica/io/derived.odin`'s table (a procedure that gets the model and returns the
 value and whether there is one), reached as `derived.<name>`, and its output name a definition in
 `outputs.jsonc` that points to it. Arithmetic over values a path reaches is a definition with a
-`calc`, not a derived value. No output has code of its own. How users name outputs:
+`calc`, not a derived value. No output has code of its own. A new output name goes into
+`src/monica/io/outputs-named.jsonc` (the readable names: `domain.quantity`, no rounding, the
+path's unit, a description), not into `outputs.jsonc`, which stays MONICA 3's. How users name outputs:
 [`how-to-use.md`](how-to-use.md), "Getting the results out".
 
 The same paths are the *write* side: the SetValue workstep sets any field a path reaches, through

@@ -521,7 +521,7 @@ its unit from the field ([`CONVENTIONS.md`](CONVENTIONS.md) §9a) and optionally
 
 ### Output names
 
-An output name (`"Mois"`, `"Yield"`) stands for such a column object. MONICA
+An output name (`"Mois"`, `"Yield"`, `"crop.lai"`) stands for such a column object. MONICA
 3's 182 names are built in, as definitions in `src/monica/io/outputs.jsonc`: a
 path plus rounding (`"Act_ET": {"path":
 "soil_moisture.actual_evapotranspiration", "round": 1, "unit": "mm"}`), a
@@ -540,6 +540,25 @@ column object (`path`, `name`, `unit`, `round`, `cast`, `layers`, `organ`,
   }
 }
 ```
+
+**Readable names.** Next to MONICA 3's names there is a second built-in
+set, `src/monica/io/outputs-named.jsonc`: `domain.quantity` names such as
+`crop.lai`, `crop.yield`, `water.et_actual`, `water.transpiration`,
+`soil.moisture`, `soil.no3`, `nitrogen.leaching` (the domains: `date`,
+`weather`, `crop`, `water`, `soil`, `nitrogen`, `carbon`, `management`). Each
+has the value of a MONICA 3 name (its description names it), without the
+rounding and with the path's unit; duplicates are gone, and a few values
+have a name for the first time (`water.drainage`,
+`water.transpiration_potential`, `soil.mineral_n_mass`,
+`soil.water_storage`, `crop.harvest_index`, ...). One difference in meaning:
+the stresses (`crop.water_stress`, `crop.n_stress`, `crop.heat_stress`, ...)
+are 0 = no stress, 1 = the process stops - 1 minus MONICA 3's factors
+(`TraDef`, `NDef`, `HeatRed`: 1 = no stress). MONICA 3's names stay as they
+are ([plan-output-names.md](plan-output-names.md)).
+
+**ICASA codes.** For AgMIP and AMEI exercises, `"library": {"outputs":
+{"include": "monica:icasa"}}` makes the ICASA codes output names (`LAID`,
+`CWAD`, `ETAD`, `ADAT`, `CWAM`, `ETCM`, ...): [output-names-icasa.md](output-names-icasa.md).
 
 - `"path"` is a path into the model or an output's name (with its definition:
   rounding, unit, layers, calc).

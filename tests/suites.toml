@@ -12,7 +12,7 @@
 [[suite]]
 name = "hohenfinow2"
 git = "https://github.com/zalf-rpm/monica.git"
-rev = "8276cfab9946a8656fd4866ddffc5706577f22a9"
+rev = "72ca56d5465c926b0c6ddc89987c4c0201baf8ff"
 dir = "installer/Hohenfinow2"
 
 [[suite]]

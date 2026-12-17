@@ -314,11 +314,15 @@ rotations_into :: proc(f: ^F2, out: ^jx.Object, from: jx.Value, prefix: string) 
 
 // library.outputs: name -> definition of an output (as a column object:
 // "path", "calc", "unit", "round", ...). An object, a file
-// ({"include": "my-outputs.jsonc"}, relative to the document) or a list of
-// them; a later definition of a name replaces an earlier one. nil: none.
+// ({"include": "my-outputs.jsonc"}, relative to the document), a set built
+// into MONICA ({"include": "monica:icasa"}) or a list of them; a later
+// definition of a name replaces an earlier one. nil: none.
 @(private = "file")
 library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
-	v := section(f, library, "outputs", "library.")
+	v := jx.get(library, "outputs")
+	if inc, is_inc := include_only(v); !is_inc || !strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
+		v = section(f, library, "outputs", "library.") // a file
+	}
 	if jx.is_null(v) {
 		return nil
 	}
@@ -330,7 +334,14 @@ library_outputs :: proc(f: ^F2, library: jx.Value) -> jx.Value {
 	for part, i in parts {
 		where_ := jx.is_array(v) ? fmt.aprintf("library.outputs[%d]", i, allocator = f.a) : "library.outputs"
 		d := part
-		if inc, is_inc := include_only(part); is_inc {
+		if inc, is_inc := include_only(part); is_inc && strings.has_prefix(inc, mio.BUILTIN_OUTPUT_SET_PREFIX) {
+			set, found := mio.builtin_output_set(inc[len(mio.BUILTIN_OUTPUT_SET_PREFIX):])
+			if !found {
+				tl.append_errorf(f.errs, "format 2: %s: no built-in output names '%s' (known: %s)", where_, inc, mio.BUILTIN_OUTPUT_SET_NAMES)
+				continue
+			}
+			d = set
+		} else if is_inc {
 			path := relative_to(f, inc)
 			r := jx.read_and_parse_json_file(path, f.a)
 			if tl.failure(r.errs) {
