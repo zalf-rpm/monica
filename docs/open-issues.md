@@ -256,8 +256,10 @@ the field's own unit.
   DOCUMENT` and the commands `resolve`, `convert`, `convert-parameters`,
   `schema`, `reference` (`docs/how-to-use.md`); MONICA 3's options are an error
   naming the replacement, `run.debug` and `MONICA_MINERAL_N_AS_RATES` are gone.
-  Open: the servers' options in the same style (single-dash long options
-  `-bi`, `-ci`, `-bo`, `-co`, `-or`).
+  The servers followed (2026-12-17, `docs/plan-server-cli.md`): one parser
+  (`src/support/tools/cli.odin`), `--pull`/`--push`/`--serve`/`--proxy`
+  with `bind:`/`connect:` addresses, `--sockets` for the proxy; the C++
+  options still work with a deprecation warning (`--help-deprecated`).
 - **Logging: core:log (2026-12-15).** MONICA's warnings (an output written as 0,
   a renamed parameter directory, climate data that can't be appended, the soil
   moisture's "water balance wrong!") go through `core:log`

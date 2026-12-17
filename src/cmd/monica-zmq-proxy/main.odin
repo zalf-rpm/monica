@@ -3,16 +3,20 @@
 // image's supervisord.conf runs two of these (jobs in, results out) in front
 // of the monica-zmq-server workers.
 //
-// NOTE(c++-quirk): -c/--start-control-node is parsed but not acted on. The C++
-// shells out to a `monica-zmq-control` binary via system(), which neither the
-// C++ CMake build nor this port produces; a warning is printed instead.
-// debug() lines are dropped, matching monica-zmq-server's main.odin.
+// The command line (docs/plan-server-cli.md): --sockets KIND says the socket
+// types; the C++ options (-pps, -prs, -fst, -bst, ...) still work with a
+// deprecation warning. -c/--start-control-node and -d are accepted and do
+// nothing (with a warning): the C++ shells out to a `monica-zmq-control`
+// binary that neither the C++ CMake build nor this port produces, and the
+// proxy has no debug output. A port that is not a number is an error (the
+// C++ stoi() aborted).
 package main
 
 import version "../../monica/version"
 import "core:c"
 import "core:fmt"
 import "core:os"
+import "core:strconv"
 import "core:strings"
 import tl "../../support/tools"
 import zmq "../../support/zeromq"
@@ -23,41 +27,52 @@ VERSION :: version.VERSION
 // C++: monica-zmq-defaults.h
 DEF_PROXY_FRONTEND_PORT :: 5555
 DEF_PROXY_BACKEND_PORT :: 5566
-DEF_CONTROL_PORT :: 8888
 
-// C++: auto printHelp = [=]()
-print_help :: proc(frontend_port, backend_port, control_port: int) {
-	fmt.printfln("%s [options] ", APP_NAME)
-	fmt.println()
-	fmt.println("options:")
-	fmt.println()
-	fmt.println(" -h | --help ... this help output")
-	fmt.printfln(" -v | --version ... outputs %s version", APP_NAME)
-	fmt.println()
-	fmt.println(" -p | --pipeline-ports (use PULL/PUSH sockets for frontend/backend) ... deprecated")
-	fmt.println(" -pps | --pull-push-sockets (use PULL/PUSH sockets for frontend/backend)")
-	fmt.println(" -prs | --pull-router-sockets (use PULL/ROUTER sockets for frontend/backend)")
-	fmt.println(
-		" -fst | --frontend-socket-type FRONTEND_SOCKET_TYPE (default: ROUTER) ... use given frontend socket type",
-	)
-	fmt.println(
-		" -bst | --backend-type BACKEND_SOCKET_TYPE (default: DEALER) ... use given backend socket type",
-	)
-	fmt.printfln(
-		" -f | --frontend-port FRONTEND-PORT (default: %d) ... run %s with given frontend port",
-		frontend_port,
-		APP_NAME,
-	)
-	fmt.printfln(
-		" -b | --backend-port BACKEND-PORT (default: %d) ... run %s with given backend port",
-		backend_port,
-		APP_NAME,
-	)
-	fmt.printfln(
-		" -c | --start-control-node [CONTROL-NODE-PORT] (default: %d) ... start control node, connected to proxy, on given port",
-		control_port,
-	)
-	fmt.println(" -d | --debug ... enable debug outputs")
+OPTIONS := []tl.Cli_Option {
+	{long = "--help", short = "-h", help = "this help"},
+	{long = "--help-deprecated", help = "the old options that still work"},
+	{long = "--version", short = "-v", help = "the version"},
+	{long = "--log", value = "LEVEL", help = "what to say on stderr: " + tl.LOG_LEVEL_NAMES + " (default: warning)"},
+	{
+		long = "--frontend",
+		short = "-f",
+		value = "PORT",
+		aliases = {"--frontend-port"},
+		help = "the clients connect here (default 5555)",
+	},
+	{
+		long = "--backend",
+		short = "-b",
+		value = "PORT",
+		aliases = {"--backend-port"},
+		help = "the servers connect here (default 5566)",
+	},
+	{
+		long = "--sockets",
+		value = "KIND",
+		help = "router-dealer (default), pull-push, pull-router, or FRONT-BACK\nwith any two of router, dealer, push, pull, req, rep",
+	},
+	// the C++ options
+	{long = "--pull-push-sockets", short = "-pps", deprecated = "use --sockets pull-push"},
+	{long = "--pipeline-ports", short = "-p", deprecated = "use --sockets pull-push"},
+	{long = "--pull-router-sockets", short = "-prs", deprecated = "use --sockets pull-router"},
+	{long = "--frontend-socket-type", short = "-fst", value = "TYPE", deprecated = "use --sockets TYPE-BACKEND"},
+	{
+		long = "--backend-socket-type",
+		short = "-bst",
+		value = "TYPE",
+		aliases = {"--backend-type"},
+		deprecated = "use --sockets FRONTEND-TYPE",
+	},
+	{
+		long = "--start-control-node",
+		short = "-c",
+		value = "PORT",
+		optional = true,
+		deprecated = "it is ignored: there is no control node",
+	},
+	{long = "--debug", short = "-d", deprecated = "it is ignored: the proxy has nothing to say"},
+	{long = "--print-config", hidden = true},
 }
 
 // C++: auto parseSocketType = [](const string &s)
@@ -86,63 +101,94 @@ bind_or_exit :: proc(s: ^zmq.Socket, port: int) {
 	}
 }
 
+fail :: proc(format: string, args: ..any) -> ! {
+	fmt.eprintf("%s: ", APP_NAME)
+	fmt.eprintfln(format, ..args)
+	os.exit(1)
+}
+
+parse_port :: proc(option, s: string) -> int {
+	port, ok := strconv.parse_int(s)
+	if !ok || port < 0 || port > 65535 {
+		fail("%s takes a port number, not %q", option, s)
+	}
+	return port
+}
+
 main :: proc() {
-	args := os.args
+	context.logger = tl.set_console_logger()
+
+	parsed, err := tl.cli_parse(OPTIONS, os.args[1:])
+	if err != "" {
+		fail("%s", err)
+	}
 
 	frontend_port := DEF_PROXY_FRONTEND_PORT
 	backend_port := DEF_PROXY_BACKEND_PORT
-	start_control_node := false
-	control_port := DEF_CONTROL_PORT
 	frontend_type := zmq.Socket_Type.ROUTER
 	backend_type := zmq.Socket_Type.DEALER
+	print_config := false
+	log_level := tl.console_logger.lowest_level
 
-	// C++ stoi() throws (and so aborts) on a malformed port; satoi falls back
-	// to the default instead.
-	i := 1
-	for i < len(args) {
-		arg := args[i]
-		has_next := i + 1 < len(args)
-		switch {
-		case (arg == "-f" || arg == "--frontend-port") && has_next:
-			i += 1
-			frontend_port = tl.satoi(args[i], frontend_port)
-		case (arg == "-b" || arg == "--backend-port") && has_next:
-			i += 1
-			backend_port = tl.satoi(args[i], backend_port)
-		case arg == "-c" || arg == "--start-control-node":
-			start_control_node = true
-			if has_next && !strings.has_prefix(args[i + 1], "-") {
-				i += 1
-				control_port = tl.satoi(args[i], control_port)
-			}
-		case arg == "-p" || arg == "--pipeline-ports" || arg == "-pps" || arg == "--pull-push-sockets":
-			frontend_type, backend_type = .PULL, .PUSH
-		case arg == "-prs" || arg == "--pull-router-sockets":
-			frontend_type, backend_type = .PULL, .ROUTER
-		case (arg == "-fst" || arg == "--frontend-socket-type") && has_next:
-			i += 1
-			ok: bool
-			if frontend_type, ok = parse_socket_type(args[i]); !ok {
-				fmt.eprintln("invalid frontend-socket-type parameter")
-				os.exit(1)
-			}
-		case (arg == "-bst" || arg == "--backend-socket-type") && has_next:
-			i += 1
-			ok: bool
-			if backend_type, ok = parse_socket_type(args[i]); !ok {
-				fmt.eprintln("invalid backend-socket-type parameter")
-				os.exit(1)
-			}
-		case arg == "-d" || arg == "--debug":
-		// no debug-trace facility ported
-		case arg == "-h" || arg == "--help":
-			print_help(frontend_port, backend_port, control_port)
+	for a in parsed.args {
+		switch a.name {
+		case "":
+			fail("no arguments besides the options, not %q; try --help", a.value)
+		case "--help":
+			tl.cli_print_help(fmt.tprintf("%s [OPTIONS]", APP_NAME), "Binds a frontend and a backend socket and passes the messages between them.", OPTIONS)
 			os.exit(0)
-		case arg == "-v" || arg == "--version":
+		case "--help-deprecated":
+			tl.cli_print_help_deprecated(APP_NAME, OPTIONS)
+			os.exit(0)
+		case "--version":
 			fmt.printfln("%s version %s", APP_NAME, VERSION)
 			os.exit(0)
+		case "--log":
+			ok: bool
+			if log_level, ok = tl.parse_log_level(a.value); !ok {
+				fail("--log takes %s, not %q", tl.LOG_LEVEL_NAMES, a.value)
+			}
+		case "--frontend":
+			frontend_port = parse_port(a.spelling, a.value)
+		case "--backend":
+			backend_port = parse_port(a.spelling, a.value)
+		case "--sockets":
+			kinds := strings.split(a.value, "-", context.temp_allocator)
+			ok1, ok2: bool
+			if len(kinds) == 2 {
+				frontend_type, ok1 = parse_socket_type(kinds[0])
+				backend_type, ok2 = parse_socket_type(kinds[1])
+			}
+			if !ok1 || !ok2 {
+				fail("--sockets takes FRONT-BACK with router, dealer, push, pull, req or rep (router-dealer, pull-push, ...), not %q", a.value)
+			}
+		case "--pull-push-sockets", "--pipeline-ports":
+			frontend_type, backend_type = .PULL, .PUSH
+		case "--pull-router-sockets":
+			frontend_type, backend_type = .PULL, .ROUTER
+		case "--frontend-socket-type":
+			ok: bool
+			if frontend_type, ok = parse_socket_type(a.value); !ok {
+				fail("%s takes router, dealer, push, pull, req or rep, not %q", a.spelling, a.value)
+			}
+		case "--backend-socket-type":
+			ok: bool
+			if backend_type, ok = parse_socket_type(a.value); !ok {
+				fail("%s takes router, dealer, push, pull, req or rep, not %q", a.spelling, a.value)
+			}
+		case "--start-control-node", "--debug":
+		// ignored (the file header)
+		case "--print-config":
+			print_config = true
 		}
-		i += 1
+	}
+	context.logger = tl.set_console_logger(log_level)
+	tl.cli_log_deprecations(APP_NAME, parsed)
+
+	if print_config {
+		fmt.printfln("frontend: %v %d", frontend_type, frontend_port)
+		fmt.printfln("backend: %v %d", backend_type, backend_port)
+		os.exit(0)
 	}
 
 	zmq_context := zmq.ctx_new()
@@ -158,13 +204,6 @@ main :: proc() {
 		zmq.setsockopt(backend, .ROUTER_MANDATORY, &mandatory, size_of(mandatory))
 	}
 	bind_or_exit(backend, backend_port)
-
-	if start_control_node {
-		fmt.eprintfln(
-			"%s: -c/--start-control-node is not supported by the Odin port (no monica-zmq-control binary), ignoring",
-			APP_NAME,
-		)
-	}
 
 	// Only returns on error (e.g. the context being terminated).
 	if zmq.proxy(frontend, backend, nil) != 0 {

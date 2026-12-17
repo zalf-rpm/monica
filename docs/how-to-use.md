@@ -242,6 +242,23 @@ sim.json and site.json each had their own: a request that set 42 × 0.05 m only
 in `siteParameters` got 42 soil layers of 0.1 m each (each layer's properties
 at twice its depth). Set only in sim.json: the same as before.
 
+### The servers' command lines
+
+The servers take their options in the same style (`--help` lists them):
+
+    monica-zmq-server --serve tcp://*:6666                          # REP (the default)
+    monica-zmq-server --proxy tcp://localhost:5566                  # behind a proxy's backend
+    monica-zmq-server --pull tcp://host:6677 --push tcp://host:7788 # a pipeline
+    monica-zmq-server --pull bind:tcp://*:6666 --push bind:tcp://*:7777
+    monica-zmq-proxy --sockets pull-push --frontend 6666 --backend 6677
+    monica-capnp-server --host 0.0.0.0 --port 6666 --print-sturdy-ref
+    monica-capnp-fbp-component --env-in SR --result-out SR
+
+An address is `connect:` (the default, except for `--serve`) or `bind:`. The
+MONICA 3 options (`-bi`, `-or`, `-pps`, `-fst`, `-d`, `-h HOST`, ...) still
+work with a deprecation warning until MONICA 5; `--help-deprecated` lists them
+with their replacements (`docs/plan-server-cli.md`).
+
 ### The servers: format 2 requests
 
 `monica-zmq-server` and `monica-capnp-server` (its `run`, the JSON in

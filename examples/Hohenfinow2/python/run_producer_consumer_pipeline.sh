@@ -2,7 +2,7 @@
 #
 # Start "monica server" start_monica_server.cmd
 export MONICA_PARAMETERS=../../../../monica-parameters
-#../../../build/monica-zmq-server -bi -i tcp://localhost:6666 -bo -o tcp://localhost:7777
+#../../../build/monica-zmq-server --pull bind:tcp://localhost:6666 --push bind:tcp://localhost:7777
 ../../../../monica/_cmake_debug/monica-zmq-server -bi -i tcp://localhost:6666 -bo -o tcp://localhost:7777 &
 echo "pid="$!
 pid=$!

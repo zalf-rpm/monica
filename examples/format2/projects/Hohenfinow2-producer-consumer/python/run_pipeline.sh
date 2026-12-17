@@ -9,7 +9,7 @@ cd "$(dirname "$0")" || exit 1
 YEARS=${1:-1991,1992,1993}
 COUNT=$(echo "$YEARS" | tr ',' '\n' | grep -c .)
 
-../../../bin/monica-zmq-server -bi -i tcp://localhost:6666 -bo -o tcp://localhost:7777 &
+../../../bin/monica-zmq-server --pull bind:tcp://localhost:6666 --push bind:tcp://localhost:7777 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT INT TERM
 

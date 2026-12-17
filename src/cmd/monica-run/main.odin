@@ -3,8 +3,8 @@
 // `monica-run [-o FILE] DOCUMENT`, everything else a command (resolve,
 // convert, convert-parameters, schema, reference). MONICA 3's options that
 // changed the simulation (-c, -s, -w, -sd, -ed, -op, -m, -d) are gone - the
-// document says it; using one is an error naming the replacement
-// (REMOVED_OPTIONS).
+// document says it; using one is an error naming the replacement (the
+// `removed` entries of OPTIONS; the parser: tools/cli.odin).
 //
 // Not ported (see also run_monica.odin's header comment): Cap'n
 // Proto/ZeroMQ RPC (kj::setupAsyncIo, ConnectionManager, sturdy-ref
@@ -39,52 +39,48 @@ import tl "../../support/tools"
 APP_NAME :: "monica-run"
 VERSION :: version.VERSION
 
-print_help :: proc() {
-	fmt.printfln("%s [--log LEVEL] [-o FILE] DOCUMENT ... run a simulation", APP_NAME)
-	fmt.printfln("%s COMMAND ...", APP_NAME)
-	fmt.println()
-	fmt.println("DOCUMENT: a format 2 document (docs/format2/README.md), a MONICA 3 sim.json")
-	fmt.println("(with its crop.json and site.json) or a saved server request (\"type\": \"Env\").")
-	fmt.println()
-	fmt.println("options:")
-	fmt.println(" -o FILE ... the output file (default: the document's output.file, or stdout)")
-	fmt.printfln(" --log LEVEL ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
-	fmt.println(" -h | --help ... this help")
-	fmt.println(" -v | --version ... the version")
-	fmt.println()
-	fmt.println("commands:")
-	fmt.println(" resolve DOCUMENT FILE ... write the document as MONICA runs it (format 2, everything resolved) to FILE")
-	fmt.println(" convert SIM.json FILE ... write a MONICA 3 sim.json (with its crop.json and site.json) as one format 2 document to FILE")
-	fmt.println(" convert-parameters DIR ... convert the parameter sets of a monica-parameters directory to format 2's names, in place")
-	fmt.println(" schema FILE ... write format 2's JSON Schema (docs/format2/monica-format2.schema.json)")
-	fmt.println(" reference FILE ... write format 2's reference (docs/format2/reference.md)")
+OPTIONS := []tl.Cli_Option {
+	{long = "--help", short = "-h", help = "this help"},
+	{long = "--version", short = "-v", help = "the version"},
+	{long = "--log", value = "LEVEL", help = "what to say on stderr: " + tl.LOG_LEVEL_NAMES + " (default: warning)"},
+	{long = "--output", short = "-o", value = "FILE", help = "the output file (default: the document's output.file, or stdout)"},
+	// the options before MONICA 4: an error naming what replaces them
+	{long = "--path-to-crop", short = "-c", value = "FILE", removed = "the crop file is the sim.json's crop.json (or the format 2 document's rotation)"},
+	{long = "--path-to-site", short = "-s", value = "FILE", removed = "the site file is the sim.json's site.json (or the format 2 document's site)"},
+	{long = "--path-to-climate", short = "-w", value = "FILE", removed = "the climate is the document's (climate.files)"},
+	{long = "--start-date", short = "-sd", value = "DATE", removed = "the start date is the document's run.start"},
+	{long = "--end-date", short = "-ed", value = "DATE", removed = "the end date is the document's run.end"},
+	{long = "--path-to-output", short = "-op", value = "DIR", removed = "the output directory is part of the document's output.file (or -o FILE)"},
+	{long = "--write-multiple-output-files", short = "-m", removed = "a file per event: \"file_per_event\": true in the document's output section"},
+	{long = "--debug", short = "-d", removed = "warnings are always printed, more with --log debug"},
+	{long = "--resolved", short = "-r", removed = "monica-run resolve DOCUMENT FILE"},
+	{long = "--convert", removed = "monica-run convert SIM.json FILE"},
+	{long = "--convert-parameters", removed = "monica-run convert-parameters DIR"},
+	{long = "--schema", removed = "monica-run schema FILE"},
+	{long = "--reference", removed = "monica-run reference FILE"},
 }
 
-// The options and modes before MONICA 4 - an error naming what replaces them
-@(private)
-REMOVED_OPTIONS := [?][2]string {
-	{"-c", "the crop file is the sim.json's crop.json (or the format 2 document's rotation)"},
-	{"--path-to-crop", "the crop file is the sim.json's crop.json (or the format 2 document's rotation)"},
-	{"-s", "the site file is the sim.json's site.json (or the format 2 document's site)"},
-	{"--path-to-site", "the site file is the sim.json's site.json (or the format 2 document's site)"},
-	{"-w", "the climate is the document's (climate.files)"},
-	{"--path-to-climate", "the climate is the document's (climate.files)"},
-	{"-sd", "the start date is the document's run.start"},
-	{"--start-date", "the start date is the document's run.start"},
-	{"-ed", "the end date is the document's run.end"},
-	{"--end-date", "the end date is the document's run.end"},
-	{"-op", "the output directory is part of the document's output.file (or -o FILE)"},
-	{"--path-to-output", "the output directory is part of the document's output.file (or -o FILE)"},
-	{"-m", "a file per event: \"file_per_event\": true in the document's output section"},
-	{"--write-multiple-output-files", "a file per event: \"file_per_event\": true in the document's output section"},
-	{"-d", "warnings are always printed, more with --log debug"},
-	{"--debug", "warnings are always printed, more with --log debug"},
-	{"-r", "monica-run resolve DOCUMENT FILE"},
-	{"--resolved", "monica-run resolve DOCUMENT FILE"},
-	{"--convert", "monica-run convert SIM.json FILE"},
-	{"--convert-parameters", "monica-run convert-parameters DIR"},
-	{"--schema", "monica-run schema FILE"},
-	{"--reference", "monica-run reference FILE"},
+COMMANDS_HELP :: `DOCUMENT: a format 2 document (docs/format2/README.md), a MONICA 3 sim.json
+(with its crop.json and site.json) or a saved server request ("type": "Env").
+
+commands:
+  resolve DOCUMENT FILE      write the document as MONICA runs it (format 2,
+                             everything resolved) to FILE
+  convert SIM.json FILE      write a MONICA 3 sim.json (with its crop.json and
+                             site.json) as one format 2 document to FILE
+  convert-parameters DIR     convert the parameter sets of a monica-parameters
+                             directory to format 2's names, in place
+  schema FILE                write format 2's JSON Schema
+                             (docs/format2/monica-format2.schema.json)
+  reference FILE             write format 2's reference (docs/format2/reference.md)`
+
+print_help :: proc() {
+	tl.cli_print_help(
+		fmt.tprintf("%s [OPTIONS] DOCUMENT\n       %s COMMAND ...", APP_NAME, APP_NAME),
+		"Runs a simulation.",
+		OPTIONS,
+		COMMANDS_HELP,
+	)
 }
 
 @(private)
@@ -175,46 +171,34 @@ main :: proc() {
 	// a run: [--log LEVEL] [-o FILE] DOCUMENT
 	path_to_output_file := ""
 	path_to_doc := ""
-	for i := 0; i < len(args); i += 1 {
-		arg := args[i]
-		switch {
-		case arg == "-h" || arg == "--help":
+	parsed, err := tl.cli_parse(OPTIONS, args)
+	if err != "" {
+		fmt.eprintfln("Error: %s.", err)
+		os.exit(1)
+	}
+	for a in parsed.args {
+		switch a.name {
+		case "--help":
 			print_help()
 			os.exit(0)
-		case arg == "-v" || arg == "--version":
+		case "--version":
 			fmt.printfln("%s version %s", APP_NAME, VERSION)
 			os.exit(0)
-		case arg == "-o" && i + 1 < len(args):
-			i += 1
-			path_to_output_file = args[i]
-		case arg == "-o":
-			fmt.eprintln("Error: -o needs the output file: -o FILE.")
-			os.exit(1)
-		case arg == "--log" && i + 1 < len(args):
-			i += 1
-			level, ok := tl.parse_log_level(args[i])
+		case "--output":
+			path_to_output_file = a.value
+		case "--log":
+			level, ok := tl.parse_log_level(a.value)
 			if !ok {
-				fmt.eprintfln("Error: --log %s: the level is one of %s.", args[i], tl.LOG_LEVEL_NAMES)
+				fmt.eprintfln("Error: --log %s: the level is one of %s.", a.value, tl.LOG_LEVEL_NAMES)
 				os.exit(1)
 			}
 			log_level = level
-		case arg == "--log":
-			fmt.eprintfln("Error: --log needs the level: --log LEVEL (%s).", tl.LOG_LEVEL_NAMES)
-			os.exit(1)
-		case strings.has_prefix(arg, "-") && len(arg) > 1:
-			for r in REMOVED_OPTIONS {
-				if r[0] == arg {
-					fmt.eprintfln("Error: %s is gone (MONICA 4): %s.", arg, r[1])
-					os.exit(1)
-				}
+		case "":
+			if path_to_doc != "" {
+				fmt.eprintfln("Error: one document to run, not %s and %s.", path_to_doc, a.value)
+				os.exit(1)
 			}
-			fmt.eprintfln("Error: unknown option %s (%s --help).", arg, APP_NAME)
-			os.exit(1)
-		case path_to_doc != "":
-			fmt.eprintfln("Error: one document to run, not %s and %s.", path_to_doc, arg)
-			os.exit(1)
-		case:
-			path_to_doc = arg
+			path_to_doc = a.value
 		}
 	}
 	context.logger = tl.set_console_logger(log_level)

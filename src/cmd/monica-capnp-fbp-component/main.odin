@@ -17,8 +17,12 @@
 // of indirection - and the inline case is genuinely inline either way, which is
 // the point of it.
 //
-// -l/--log_level LEVEL: as monica-run's --log (tools/logging.odin). NOT
-// PORTED: -n/--name, which the C++ accepts but never reads.
+// The command line (docs/plan-server-cli.md): --env-in, --config-in,
+// --result-out and --print-default-config (-O); the C++ names (--env_in_sr,
+// --config_in_sr, --result_out_sr, --output_json_default_config) are
+// accepted silently, the FBP runner passes them. -l/--log_level: --log with a
+// deprecation warning. -n/--name, which the C++ accepts but never reads,
+// is accepted and ignored with a warning.
 package main
 
 import version "../../monica/version"
@@ -44,7 +48,7 @@ PORT_ENV :: "env"
 PORT_RESULT :: "result"
 
 // C++: const std::string DEFAULT_CONFIG - printed verbatim by
-// -O/--output_json_default_config, to be used as an IIP on the 'conf' port.
+// -O/--print-default-config, to be used as an IIP on the 'conf' port.
 DEFAULT_CONFIG :: `{
   "category": {
     "id": "models/monica",
@@ -93,31 +97,39 @@ DEFAULT_CONFIG :: `{
   }
 }`
 
-print_help :: proc() {
-	fmt.printfln("%s [options] [port_infos_reader_SR]", APP_NAME)
-	fmt.println()
-	fmt.println("Offers a MONICA service.")
-	fmt.println()
-	fmt.println("options:")
-	fmt.println()
-	fmt.println("      --help ... this help output")
-	fmt.printfln(" -v | --version ... outputs %s version", APP_NAME)
-	fmt.println()
-	fmt.println(
-		" -O | --output_json_default_config ... output JSON configuration file with default settings",
-	)
-	fmt.println("                                       at commandline. To be used with IIP at 'conf' port.")
-	fmt.println("      --env_in_sr [SR] ... sturdy ref to input channel")
-	fmt.println("      --config_in_sr [SR] ... sturdy ref to config channel")
-	fmt.println("      --result_out_sr [SR] ... sturdy ref to output channel")
-	fmt.printfln(
-		"      --schemas [DIR] (default: $%s, else the schemas built in) ... a zalfmas_capnp_schemas directory to use instead of the built-in ones",
-		SCHEMA_DIR_ENV,
-	)
-	fmt.println()
-	fmt.printfln(" -l | --log_level [LEVEL] ... what to say on stderr: %s (default: warning)", tl.LOG_LEVEL_NAMES)
-	fmt.println()
-	fmt.println("Accepted but ignored: -n | --name (see the file header).")
+OPTIONS := []tl.Cli_Option {
+	{long = "--help", short = "-h", help = "this help"},
+	{long = "--help-deprecated", help = "the old options that still work"},
+	{long = "--version", short = "-v", help = "the version"},
+	{
+		long = "--log",
+		value = "LEVEL",
+		deprecated_aliases = {"-l", "--log_level"},
+		help = "what to say on stderr: " + tl.LOG_LEVEL_NAMES + " (default: warning)",
+	},
+	{
+		long = "--print-default-config",
+		short = "-O",
+		aliases = {"--output_json_default_config"},
+		help = "print the component's default configuration (JSON), the IIP\nfor the 'conf' port",
+	},
+	{long = "--env-in", value = "SR", aliases = {"--env_in_sr"}, help = "the sturdy ref of the env (input) channel"},
+	{long = "--config-in", value = "SR", aliases = {"--config_in_sr"}, help = "the sturdy ref of the config channel"},
+	{long = "--result-out", value = "SR", aliases = {"--result_out_sr"}, help = "the sturdy ref of the result (output) channel"},
+	{
+		long = "--schemas",
+		value = "DIR",
+		help = "a zalfmas_capnp_schemas directory to use instead of the built-in\nones (default: $" + SCHEMA_DIR_ENV + ", else the built-in ones)",
+	},
+	// the C++ options
+	{long = "--name", short = "-n", value = "NAME", deprecated = "it is ignored (the C++ never read it)"},
+	{long = "--print-config", hidden = true},
+}
+
+fail :: proc(format: string, args: ..any) -> ! {
+	fmt.eprintf("%s: ", APP_NAME)
+	fmt.eprintfln(format, ..args)
+	os.exit(1)
 }
 
 // Where MONICA runs: a capability on some other vat, or this process.
@@ -127,7 +139,6 @@ Monica :: union {
 }
 
 main :: proc() {
-	args := os.args
 
 	// C++: FBPMain's members
 	port_infos_reader_sr := ""
@@ -143,51 +154,65 @@ main :: proc() {
 	context.logger = tl.set_console_logger()
 	log_level := tl.console_logger.lowest_level
 
-	i := 1
-	for i < len(args) {
-		arg := args[i]
-		has_value := i + 1 < len(args)
-		switch {
-		case arg == "-O" || arg == "--output_json_default_config":
-			output_json_default_config = true
-		case arg == "--env_in_sr" && has_value:
-			i += 1
-			env_in_sr = args[i]
-		case arg == "--config_in_sr" && has_value:
-			i += 1
-			config_in_sr = args[i]
-		case arg == "--result_out_sr" && has_value:
-			i += 1
-			result_out_sr = args[i]
-		case (arg == "-n" || arg == "--name") && has_value:
-			i += 1 // accepted and ignored, as in the C++ (it never reads `name`)
-		case (arg == "-l" || arg == "--log_level") && has_value:
-			i += 1
-			level, ok := tl.parse_log_level(args[i])
-			if !ok {
-				fmt.eprintfln("%s: --log_level takes %s, not %q", APP_NAME, tl.LOG_LEVEL_NAMES, args[i])
-				os.exit(1)
+	print_config := false
+	parsed, err := tl.cli_parse(OPTIONS, os.args[1:])
+	if err != "" {
+		fail("%s", err)
+	}
+	for a in parsed.args {
+		switch a.name {
+		case "":
+			// C++: .expectOptionalArg("port_infos_reader_SR", ...)
+			if port_infos_reader_sr != "" {
+				fail("one port infos reader sturdy ref, not %q and %q", port_infos_reader_sr, a.value)
 			}
-			log_level = level
-		case arg == "--schemas" && has_value:
-			i += 1
-			schema_root = args[i]
-		case arg == "--help":
-			print_help()
+			port_infos_reader_sr = a.value
+		case "--help":
+			tl.cli_print_help(
+				fmt.tprintf("%s [OPTIONS] [PORT_INFOS_READER_SR]", APP_NAME),
+				"MONICA as a flow-based programming component: Envs in, results out.\nThe channels come from the port infos reader or from --env-in,\n--config-in and --result-out.",
+				OPTIONS,
+			)
 			os.exit(0)
-		case arg == "-v" || arg == "--version":
+		case "--help-deprecated":
+			tl.cli_print_help_deprecated(APP_NAME, OPTIONS)
+			os.exit(0)
+		case "--version":
 			fmt.printfln("%s version %s", APP_NAME, VERSION)
 			os.exit(0)
-		case strings.has_prefix(arg, "-"):
-			fmt.eprintfln("%s: unrecognized option '%s'; try --help", APP_NAME, arg)
-			os.exit(1)
-		case:
-			// C++: .expectOptionalArg("port_infos_reader_SR", ...)
-			port_infos_reader_sr = arg
+		case "--log":
+			ok: bool
+			if log_level, ok = tl.parse_log_level(a.value); !ok {
+				fail("%s takes %s, not %q", a.spelling, tl.LOG_LEVEL_NAMES, a.value)
+			}
+		case "--print-default-config":
+			output_json_default_config = true
+		case "--env-in":
+			env_in_sr = a.value
+		case "--config-in":
+			config_in_sr = a.value
+		case "--result-out":
+			result_out_sr = a.value
+		case "--schemas":
+			schema_root = a.value
+		case "--name":
+		// ignored, as in the C++ (it never reads `name`)
+		case "--print-config":
+			print_config = true
 		}
-		i += 1
 	}
 	context.logger = tl.set_console_logger(log_level)
+	tl.cli_log_deprecations(APP_NAME, parsed)
+	if print_config {
+		fmt.printfln("port-infos-reader: %s", port_infos_reader_sr)
+		fmt.printfln("env-in: %s", env_in_sr)
+		fmt.printfln("config-in: %s", config_in_sr)
+		fmt.printfln("result-out: %s", result_out_sr)
+		fmt.printfln("print-default-config: %v", output_json_default_config)
+		fmt.printfln("schemas: %s", schema_root)
+		fmt.printfln("log: %v", log_level)
+		os.exit(0)
+	}
 
 	// C++: if (outputJsonDefaultConfig) { cout << DEFAULT_CONFIG << endl; return true; }
 	if output_json_default_config {

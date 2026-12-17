@@ -1,8 +1,10 @@
 # Plan: the server command lines
 
-A proposal: nothing here is implemented yet. It covers `monica-zmq-server`,
-`monica-zmq-proxy`, `monica-capnp-server` and `monica-capnp-fbp-component`.
-`monica-run` already has the new style and is the model for the rest.
+**Implemented (2026-12-17)**, with the decisions at the end. It covers
+`monica-zmq-server`, `monica-zmq-proxy`, `monica-capnp-server` and
+`monica-capnp-fbp-component`; `monica-run` uses the same parser
+(`src/support/tools/cli.odin`). `tests/check_cli.py` (CI) runs every old
+spelling against its new one with the hidden `--print-config`.
 
 ## Constraints
 
@@ -170,13 +172,23 @@ in its own time.
    new spellings. The Docker env `monica_proxy_out_mode=-pps` becomes
    `--sockets pull-push`; old values in users' compose files still work.
 
-## Questions
+## Decisions
 
-- `--pull`/`--push` versus `--input`/`--output`: ZeroMQ users know
-  PULL/PUSH, but `-i`/`-o` suggest input/output. Both could be accepted;
-  the help would show one.
-- Is the fbp component's `-O` used by anything other than people? If the
-  FBP tooling calls it, keep the long form undeprecated too.
-- Should `monica-zmq-server` keep the control socket on by default? It
-  connects to `tcp://localhost:8888` even when nothing listens there.
-  `--control none` could switch it off.
+- **`--pull`/`--push`** are shown (the ZeroMQ terms); `--input`/`--output`
+  (and the old `--input-address`/`--output-address`, `-i`/`-o`) are accepted
+  too.
+- **The control socket is gone** in `monica-zmq-server` (it subscribed to
+  `tcp://localhost:8888` for "finish"; nothing publishes there): `-c` is
+  accepted, warns and does nothing. A `{"type": "finish"}` on the work
+  socket still ends the server. The proxy's `-c` warns and does nothing, as
+  before.
+- **Silent aliases**: `--output_srs` (capnp server) and `--env_in_sr`,
+  `--config_in_sr`, `--result_out_sr`, `--output_json_default_config` (FBP
+  component) are accepted without a warning and shown nowhere: code (the FBP
+  runner, scripts reading `monicaSR=`) passes them. So are `--srt` and
+  `--proxy-address`, `--serve-address`, `--frontend-port`, `--backend-port`.
+- **`-O`** is the short of `--print-default-config`.
+- `--push` alone (old: `-o` alone) still works with the default pull
+  address; `--pull` alone is an error.
+- The 13 ignored Restorer options warn; `--help-deprecated` lists them in one
+  paragraph.

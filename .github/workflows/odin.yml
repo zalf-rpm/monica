@@ -198,6 +198,13 @@ jobs:
           MONICA_PARAMETERS="$GITHUB_WORKSPACE/monica/monica-parameters" \
             pixi run python tests/check_plugins.py --build build --work build/check-plugins
 
+      # The servers' command lines: every old spelling gives the settings of
+      # its new one (tests/check_cli.py)
+      - name: Server command lines
+        shell: bash
+        working-directory: monica
+        run: pixi run python tests/check_cli.py --build build
+
       # A saved model state continues a run exactly, with and without modules
       # (tests/check_state.py; needs the amei plugin built above)
       - name: Model state

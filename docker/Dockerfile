@@ -95,7 +95,8 @@ ENV monica_auto_restart_proxies=true
 ENV monica_auto_restart_worker=true
 ENV monica_proxy_in_host=localhost
 ENV monica_proxy_out_host=localhost
-ENV monica_proxy_out_mode=-pps
+# the result proxy's sockets (an old value such as -pps still works)
+ENV monica_proxy_out_mode="--sockets pull-push"
 
 ENV monica_intern_in_port=6677
 ENV monica_intern_out_port=7788
