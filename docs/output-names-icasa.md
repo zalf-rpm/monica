@@ -49,7 +49,12 @@ without `"LAST"` it is averaged over the period. So:
 | `LAIX`, `RDPM` (MAX), `...CM` (SUM) | a period: `{"from": "Sowing", "to": "maturity"}` (or `crop`) | `{"event": {"from": "Sowing", "to": "maturity"}, "columns": ["LAIX", "ETCM"]}` |
 
 The season codes carry their aggregation; in an event without a period
-(`daily`, `maturity`) they are the day's value. The `A`/`M` codes could have
+(`daily`, `maturity`) they are the day's value.
+
+A period from `Sowing` to `maturity` needs a crop that reaches maturity: for
+a crop that doesn't (a grass that is cut, a crop harvested before maturity),
+the period runs on to the next crop's maturity. Use `crop` (sowing to
+harvest) for such rotations. The `A`/`M` codes could have
 been bound to their event (an output name that is a whole event), but a
 user wants them in an event of their own, next to other columns; so the
 event stays the document's choice.
