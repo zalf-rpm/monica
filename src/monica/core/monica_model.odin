@@ -995,7 +995,7 @@ monica_model_crop_step :: proc(model: ^Monica_Model, allocator := context.alloca
 		precip,
 		et0,
 		snow_for_crop(&model.soil_moisture),
-		&model.soil_organic,
+		monica_model_dead_roots_sink(model),
 		allocator,
 	)
 	monica_model_add_crop_events(model, events)

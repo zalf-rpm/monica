@@ -1,8 +1,5 @@
 package core
 
-import "base:runtime"
-import "core:fmt"
-
 // The crop -> soil interface (architecture.md section 9, plan-component-
 // interfaces.md phase A): what the soil components read from the crop,
 // declared in one place instead of each holding a ^Crop_Module.
@@ -48,31 +45,6 @@ Crop_To_Soil :: struct {
 	net_primary_production: f64 `unit:"kgC ha-1"`,
 }
 
-crop_to_soil_of :: proc(cm: ^Crop_Module, being_cleared: bool) -> (cts: Crop_To_Soil) {
-	if cm == nil {
-		return
-	}
-	cts.has_crop = true
-	cts.being_cleared = being_cleared
-	cts.developmental_stage = cm.developmental_stage
-	cts.soil_coverage = cm.soil_coverage
-	cts.kc_factor = cm.kc_factor
-	cts.kcb_factor = cm.kcb_factor
-	cts.crop_height = cm.crop_height
-	cts.leaf_area_index = cm.leaf_area_index
-	cts.aboveground_biomass = cm.aboveground_biomass
-	cts.reference_evapotranspiration = cm.reference_evapotranspiration
-	cts.net_radiation = cm.et0.net_radiation
-	cts.remaining_evapotranspiration = cm.remaining_evapotranspiration
-	cts.net_precipitation = cm.net_precipitation
-	cts.evaporated_from_intercept = cm.evaporated_from_intercept
-	cts.rooting_layers = cm.rooting_layers
-	cts.transpiration = cm.transpiration[:]
-	cts.n_uptake_from_layer = cm.n_uptake_from_layer[:]
-	cts.net_primary_production = cm.net_primary_production
-	return
-}
-
 // The crop's side of the automatic irrigation trigger
 // (apply_irrigation_via_trigger). Separate from Crop_To_Soil because the
 // trigger is checked at other times of the day: in the crop step and by the
@@ -82,51 +54,6 @@ Irrigation_Crop_Window :: struct {
 	current_total_temperature_sum: f64 `unit:"°C d"`,
 	heat_sum_irrigation_start:     f64 `unit:"°C d"`,
 	heat_sum_irrigation_end:       f64 `unit:"°C d"`,
-}
-
-irrigation_crop_window :: proc(cm: ^Crop_Module) -> Irrigation_Crop_Window {
-	if cm == nil {
-		return {}
-	}
-	return {
-		has_crop = true,
-		current_total_temperature_sum = cm.current_total_temperature_sum,
-		heat_sum_irrigation_start = cm.crop_params.cultivar_params.heat_sum_irrigation_start,
-		heat_sum_irrigation_end = cm.crop_params.cultivar_params.heat_sum_irrigation_end,
-	}
-}
-
-// The events of a crop step (crop_module_step's result), instead of the
-// C++'s `fireEvent` callback into the model. Their names in the model's
-// current events: crop_event_names.
-Crop_Events :: struct {
-	emergence:              bool,
-	anthesis:               bool,
-	maturity:               bool,
-	cereal_stem_elongation: bool,
-	stage:                  int `unit:"" unit_guess:"high"`, // "Stage-<stage>" (1-based) on a stage change or right after sowing; 0: none
-}
-
-// The C++ event names, in the order the C++ step fires them. They stay in the
-// model's event maps until the next day, so they must outlive the day's temp
-// allocations: "Stage-<n>" comes from a table (formatted onto the heap beyond
-// it, a few bytes per stage change).
-crop_event_names :: proc(e: Crop_Events) -> (names: [5]string, n: int) {
-	if e.emergence {names[n] = "emergence"; n += 1}
-	if e.anthesis {names[n] = "anthesis"; n += 1}
-	if e.maturity {names[n] = "maturity"; n += 1}
-	if e.cereal_stem_elongation {names[n] = "cereal-stem-elongation"; n += 1}
-	if e.stage > 0 {
-		names[n] = e.stage < len(STAGE_EVENT_NAMES) ? STAGE_EVENT_NAMES[e.stage] : fmt.aprintf("Stage-%d", e.stage, allocator = runtime.heap_allocator())
-		n += 1
-	}
-	return
-}
-
-@(private = "file", rodata)
-STAGE_EVENT_NAMES := [?]string {
-	"", "Stage-1", "Stage-2", "Stage-3", "Stage-4", "Stage-5", "Stage-6", "Stage-7", "Stage-8",
-	"Stage-9", "Stage-10", "Stage-11", "Stage-12", "Stage-13", "Stage-14", "Stage-15", "Stage-16",
 }
 
 // What the crop's frost kill needs from soil moisture's snow and frost
@@ -139,8 +66,20 @@ Snow_For_Crop :: struct {
 	frost_depth: f64 `unit:"m" unit_guess:"high"`,
 }
 
-snow_for_crop :: proc(sm: ^Soil_Moisture) -> Snow_For_Crop {
-	return {snow_depth = sm.snow_component.snow_depth, frost_depth = sm.frost_component.frost_depth}
+// C++: frostcomponent::calcTemperatureUnderSnow on values: the soil frost's
+// (calc_temperature_under_snow) and the crop's frost kill's (Snow_For_Crop),
+// which has no Frost_Component.
+temperature_under_snow :: proc(mean_air_temperature, snow_depth, frost_depth: f64) -> f64 {
+	temperature_under_snow := 0.0
+	if snow_depth / 100.0 < 0.01 {
+		temperature_under_snow = mean_air_temperature
+	} else if frost_depth < 0.01 {
+		temperature_under_snow = mean_air_temperature
+	} else {
+		temperature_under_snow =
+			mean_air_temperature / (1.0 + (10.0 * snow_depth / 100.0) / frost_depth)
+	}
+	return temperature_under_snow
 }
 
 // The soil -> crop interface: what the crop reads from the soil column,

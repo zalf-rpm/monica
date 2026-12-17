@@ -162,7 +162,7 @@ photosynthesis_in :: proc(
 		crop_height = cm.crop_height,
 		intercropping_other_crop_height = cm.intercropping_other_crop_height,
 		intercropping_other_lai = cm.intercropping_other_lait,
-		intercropping_is_second_crop = cm.intercropping != nil && cm.intercropping.side == .B,
+		intercropping_is_second_crop = cm.intercropping.is_second_crop,
 	}
 }
 

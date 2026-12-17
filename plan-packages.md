@@ -114,3 +114,21 @@ component inputs, drivers), then the suites, `check_state.py`,
   defaults that nothing used. Kept: `fvcb_gm_bernacchi_f` (the TODO in
   the hourly FvCB names it as the alternative), the organ index constants
   (a complete set). Gate passed.
+- **Step 2 (2026-12-17).** Still one package; the references that would
+  cross the coming package boundaries replaced (a text scan of the
+  identifiers per file, then none left):
+  - the crop step's `soil_organic: ^Soil_Organic` (the dead roots, during
+    the step, before the N uptake) -> `Dead_Roots_Sink` (a procedure and its
+    data; the model's `monica_model_dead_roots_sink`);
+  - the crop's `^Ic_Endpoint` -> `Crop_Ic_Hooks` (endpoint, `is_second_crop`,
+    `day_start`, `exchange`; `ic_crop_hooks`);
+  - soil moisture's `^Modules` -> `Et_Module_Hook` (the evapotranspiration
+    slot; `evapotranspiration_with_modules` takes its data);
+  - `crop_to_soil.odin` keeps the interface types (and `soil_to_crop_of`,
+    `temperature_under_snow` from soil_frost, which both use); the fills
+    reading the crop or soil moisture went to `crop_soil_exchange.odin` (the
+    model's), the crop events to `crop_events.odin`;
+  - `crop_radiation.odin` goes to shared as it is (the soil's ET0 uses it).
+
+  `component_check.py` understands a cast to a hook's data. Gate, suites
+  (67 files identical), `check_state.py`, `check_plugins.py` passed.

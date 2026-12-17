@@ -401,12 +401,26 @@ ic_after_soil_step :: proc(model: ^Monica_Model) {
 	}
 }
 
+// The crop's hooks (Crop_Ic_Hooks) to this side's end of the link; zero
+// without intercropping (ep nil).
+ic_crop_hooks :: proc(ep: ^Ic_Endpoint) -> Crop_Ic_Hooks {
+	if ep == nil {
+		return {}
+	}
+	day_start :: proc(endpoint: rawptr, cm: ^Crop_Module) {
+		ic_crop_day_start((^Ic_Endpoint)(endpoint), cm)
+	}
+	exchange :: proc(endpoint: rawptr, cm: ^Crop_Module) {
+		ic_crop_exchange((^Ic_Endpoint)(endpoint), cm)
+	}
+	return {endpoint = ep, is_second_crop = ep.side == .B, day_start = day_start, exchange = exchange}
+}
+
 // A's crop at the start of its day (crop_module_step, before anything
 // changes it): what B's automatic height reduction reads, as the C++ read
 // monica's crop in the run loop before the steps.
-ic_crop_day_start :: proc(cm: ^Crop_Module) {
-	ep := cm.intercropping
-	if ep == nil || ep.side != .A {
+ic_crop_day_start :: proc(ep: ^Ic_Endpoint, cm: ^Crop_Module) {
+	if ep.side != .A {
 		return
 	}
 	_, anthesis_stage := anthesis_between_stages(cm)

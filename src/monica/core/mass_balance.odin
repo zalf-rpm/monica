@@ -106,7 +106,7 @@ balance_water_start :: proc(model: ^Monica_Model) -> f64 {
 
 balance_check_water :: proc(model: ^Monica_Model, start: f64) {
 	sm := &model.soil_moisture
-	if sm.modules != nil {
+	if sm.et_module.step != nil {
 		return // the evapotranspiration modules' terms aren't known here
 	}
 	delta := balance_water_storage(sm) - start

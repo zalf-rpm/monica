@@ -40,9 +40,10 @@ Crop_Module :: struct {
 	no_of_organs:                   int `unit:"" unit_guess:"high"`, // C++ size_t
 	number_of_developmental_stages: int `unit:"" unit_guess:"high"`, // C++ size_t
 	storage_organ:                  int `unit:"" unit_guess:"high"`, // index of the species' storage organ, set when the crop is made
-	// C++: Intercropping *intercropping - here the model's end of the link to
-	// the other crop's run (intercropping.odin); nil without intercropping
-	intercropping:  ^Ic_Endpoint `serde:"-"`,
+	// C++: Intercropping *intercropping - here the hooks to the model's end
+	// of the link to the other crop's run (Crop_Ic_Hooks); zero without
+	// intercropping
+	intercropping:  Crop_Ic_Hooks `serde:"-"`,
 	// the soil column, read only (crop_to_soil.odin); refreshed before each step
 	soil:           Soil_To_Crop,
 	site_params:    ^p.Site_Parameters,
@@ -75,6 +76,18 @@ Crop_Module :: struct {
 	using carbon:          Crop_Carbon,
 	using management:      Crop_Management,
 	using ic:              Crop_Intercropping,
+}
+
+// The crop's end of an intercropping link (intercropping.odin, the model's):
+// the crop doesn't know the link, it gets procedures and the endpoint they
+// work on (ic_crop_hooks). endpoint nil: no intercropping.
+Crop_Ic_Hooks :: struct {
+	endpoint:       rawptr,
+	is_second_crop: bool, // the intercrop (side B), not the document's main crop
+	// the crop as it starts its day (before anything changes it)
+	day_start:      proc(endpoint: rawptr, cm: ^Crop_Module),
+	// the day's exchange with the other crop (C++: icSendRcv)
+	exchange:       proc(endpoint: rawptr, cm: ^Crop_Module),
 }
 
 // Intercropping: the other crop's height and LAI (set_other_crop_height_and_lait).
@@ -245,7 +258,7 @@ make_crop_module :: proc(
 	site_params: ^p.Site_Parameters,
 	crop_module_params: ^p.Crop_Module_Parameters,
 	sim_params: ^p.Simulation_Parameters,
-	intercropping: ^Ic_Endpoint,
+	intercropping: Crop_Ic_Hooks,
 	allocator := context.allocator,
 ) -> Crop_Module {
 	cm := make_crop_module_defaults()
@@ -541,8 +554,8 @@ get_effective_rooting_depth :: proc(cm: ^Crop_Module) -> f64 {
 // (intercropping.odin). Without intercropping (no link) nothing.
 @(private)
 crop_module_ic_send_rcv :: proc(cm: ^Crop_Module, outmsg: string) {
-	if cm.intercropping != nil {
-		ic_crop_exchange(cm.intercropping, cm)
+	if cm.intercropping.endpoint != nil {
+		cm.intercropping.exchange(cm.intercropping.endpoint, cm)
 	}
 }
 
@@ -560,6 +573,16 @@ frost_kill_in :: proc(cm: ^Crop_Module, max_air_temperature, min_air_temperature
 		vernalization_factor = cm.vernalization_factor,
 		current_temperature_sum = cm.current_temperature_sum[:],
 	}
+}
+
+// Where the dead roots go during the crop step (the C++ addOrganicMatter
+// callback into the model): the model's soil organic matter
+// (monica_model_dead_roots_sink). The crop doesn't know the soil's
+// components, so it gets a procedure and the data it works on. add nil:
+// nowhere (test drivers without soil organic).
+Dead_Roots_Sink :: struct {
+	data: rawptr,
+	add:  proc(data: rawptr, params: ^p.Organic_Matter_Parameters, layer_to_amount: map[int]f64, n_concentration: f64),
 }
 
 // C++: void monica::cropmodule::step(CropModule*, double meanAirTemperature,
@@ -585,9 +608,8 @@ crop_module_step :: proc(
 	atmospheric_co2_concentration, atmospheric_o3_concentration: f64,
 	gross_precipitation, reference_evapotranspiration: f64,
 	snow: Snow_For_Crop,
-	// where the dead roots go during the step (the C++ addOrganicMatter
-	// callback); nil: nowhere (test drivers without soil organic)
-	soil_organic: ^Soil_Organic,
+	// where the dead roots go during the step (Dead_Roots_Sink)
+	dead_roots_sink: Dead_Roots_Sink,
 	allocator := context.allocator,
 ) -> (
 	events: Crop_Events,
@@ -601,8 +623,8 @@ crop_module_step :: proc(
 	cultivar_ps := &cm.crop_params.cultivar_params
 
 	// intercropping: the first crop as it starts the day (intercropping.odin)
-	if cm.intercropping != nil {
-		ic_crop_day_start(cm)
+	if cm.intercropping.endpoint != nil {
+		cm.intercropping.day_start(cm.intercropping.endpoint, cm)
 	}
 
 	// The values the parts below read from yesterday (crop_carry_over.odin).
@@ -835,9 +857,9 @@ crop_module_step :: proc(
 		)
 		// the dead roots go to soil organic now, before N uptake reads the soil
 		// N (the residues' NH4 and NO3 are added to the layers)
-		if len(dead_roots) > 0 && soil_organic != nil {
-			soil_organic_add_organic_matter(
-				soil_organic,
+		if len(dead_roots) > 0 && dead_roots_sink.add != nil {
+			dead_roots_sink.add(
+				dead_roots_sink.data,
 				&cm.residue_params.base,
 				dead_roots,
 				prev.n_concentration_root,

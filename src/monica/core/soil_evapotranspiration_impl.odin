@@ -4,8 +4,8 @@
 // (evapotranspiration) evapotranspiration->run();").
 //
 // The same place here: soil_moisture_step calls MONICA's own
-// `evapotranspiration` exactly as before as long as Soil_Moisture.modules is
-// nil, i.e. without "Evapotranspiration"/"EvapotranspirationDrivers" in
+// `evapotranspiration` exactly as before as long as Soil_Moisture.et_module is
+// unset, i.e. without "Evapotranspiration"/"EvapotranspirationDrivers" in
 // sim.json (R1). Otherwise evapotranspiration_with_modules gathers the
 // modules' input there, after infiltration and percolation:
 //   - integrated (Modules.evapotranspiration), the module's results replace
@@ -51,7 +51,7 @@ make_evapotranspiration_modules :: proc(
 	ms := &model.modules
 	modules_init(ms, allocator)
 	ms.model = model
-	model.soil_moisture.modules = ms
+	model.soil_moisture.et_module = {data = ms, step = evapotranspiration_with_modules}
 	if integrated {
 		ms.evapotranspiration = make_evapotranspiration_module(model, cpp, impl, allocator)
 	}
@@ -107,8 +107,8 @@ make_evapotranspiration_module :: proc(
 
 // Instead of soil_moisture_step's call of `evapotranspiration` when modules
 // are configured; the same input.
-evapotranspiration_with_modules :: proc(sm: ^Soil_Moisture, input: Evapotranspiration_In) {
-	ms := sm.modules
+evapotranspiration_with_modules :: proc(data: rawptr, sm: ^Soil_Moisture, input: Evapotranspiration_In) {
+	ms := (^Modules)(data)
 	model := ms.model
 	sc := sm.soil_column
 

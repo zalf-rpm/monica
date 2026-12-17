@@ -230,6 +230,9 @@ class Types:
         m = re.search(rf"^\t+{name}\s*:=\s*&?(.+)$", body, re.M)
         if m and depth < 3:
             expr = m.group(1).strip()
+            c = re.fullmatch(r"\((\^?[\w.]+)\)\(.*\)", expr)
+            if c:  # a cast, e.g. (^Modules)(data) in a hook
+                return self.base(c.group(1))
             c = re.fullmatch(r"(\w+)\(.*\)", expr)
             if c:  # a call: its declared result type
                 p = re.search(rf"^{c.group(1)} :: proc\(.*?\)\s*->\s*([\^\w]+)", self.procs_src, re.M | re.S)

@@ -25,6 +25,16 @@ import "../soil"
 import libc "core:c/libc"
 import "core:log"
 
+// The evapotranspiration process slot: modules (integrated, or drivers next
+// to MONICA's own) instead of `evapotranspiration`, set up by the model
+// (soil_evapotranspiration_impl.odin), with the same input. Soil moisture
+// doesn't know the modules: it gets a procedure and the data it works on.
+// step nil: MONICA's own.
+Et_Module_Hook :: struct {
+	data: rawptr,
+	step: proc(data: rawptr, sm: ^Soil_Moisture, input: Evapotranspiration_In),
+}
+
 // C++: struct monica::SoilMoisture
 //
 // The fields are grouped by the process that owns them into sub-structs
@@ -32,9 +42,9 @@ import "core:log"
 // works, output paths (`soil_moisture.<field>`) too (reflectpath looks
 // through `using`). Snow and frost are components of their own already.
 Soil_Moisture :: struct {
-	// NOTE(deviation): the evapotranspiration modules, nil without
-	// (soil_evapotranspiration_impl.odin)
-	modules:                  ^Modules,
+	// NOTE(deviation): evapotranspiration modules instead of MONICA's own
+	// evapotranspiration (Et_Module_Hook); zero without
+	et_module:                Et_Module_Hook `serde:"-"`,
 	soil_column:              ^Soil_Column,
 	site_params:              ^p.Site_Parameters,
 	mod_params:               p.Soil_Moisture_Module_Parameters,
@@ -303,21 +313,21 @@ soil_moisture_step :: proc(sm: ^Soil_Moisture, input: Soil_Moisture_In) {
 	if sm.mod_params.use_water_as_rates || input.other_transpiration != nil {
 		// the losses and the capillary rise from this state, then applied
 		// together (soil_water_apply)
-		if sm.modules == nil {
+		if sm.et_module.step == nil {
 			evapotranspiration(&sm.et, &sm.mod_params, et_in)
 			sc.surface_water_storage -= sm.evaporated_from_surface
 		} else {
-			evapotranspiration_with_modules(sm, et_in)
+			sm.et_module.step(sm.et_module.data, sm, et_in)
 		}
 		cr_layer, cr_water := capillary_rise_rate(sm, crop)
 		soil_water_apply(sm, cr_layer, cr_water, input.other_transpiration)
 		return
 	}
-	if sm.modules == nil {
+	if sm.et_module.step == nil {
 		evapotranspiration(&sm.et, &sm.mod_params, et_in)
 		soil_moisture_take_evapotranspiration(sm)
 	} else {
-		evapotranspiration_with_modules(sm, et_in)
+		sm.et_module.step(sm.et_module.data, sm, et_in)
 	}
 
 	capillary_rise(sm, crop)
