@@ -1,4 +1,4 @@
-# Open issues (temporary, updated 2026-12-14)
+# Open issues (temporary, updated 2026-12-17)
 
 A list to check back on. Points 1-4 wait for the scientists or the MONICA team; points 5-9
 are ours.
@@ -203,6 +203,28 @@ the C++; not changed, results would change:
   that SMB and the respiration still count; the clamps against negative pools
   use `+pool` instead of `-pool`; `crop-residues/wheat_aom.json`'s AOM
   fractions add up to 0.6.
+
+**Crop parameter sets that don't fit together** (found 2026-12-17 by
+`crop_parameters_check`, `src/monica/params/crop_parameters.odin`; the same in
+monica-parameters `master` and `format2`). Using one is an error now; before,
+the run crashed (index out of range) when the crop reached a stage the
+cultivar has no values for (the C++ read past the arrays' end). Not changed -
+which values are right is the scientists' call:
+
+- **Cotton:** `crops/cotton.json` has 7 stages, `crops/cotton/mid.json`,
+  `long.json` and `br-mid.json` have 6 (every per stage value:
+  `stage_temperature_sum`, `base_daylength`, `assimilate_partitioning_coeff`,
+  ...); only `short.json` fits. Either the cultivars need a seventh stage or
+  the species six. A hint: `projects/carbiocial/` has a 6-stage cotton species
+  of its own (`cotton-br.json`) that fits its `cotton-mid-br.json`.
+- **Leftovers that never worked:** `crops/alfalfa-clover-grass-ley-mix/.json`
+  (`drought_stress_threshold` and `vernalization_requirement` with 1 value
+  for 6 stages), `crops/sudan-grass/.json` (no stages), `crops/field-pea/26.json`
+  (no values per stage), `crops/rye-grass/backup.json` (3 organs in
+  `assimilate_partitioning_coeff` and `organ_senescence_rate`, the species
+  has 4). Delete them?
+- `EmpiricalExtinctionCoeffDiffuse` in 8 species on `master` is read by
+  neither MONICA (`x-` on `format2`): a parameter that got lost, or a leftover?
 
 **611 `unit_guess` tags** (`git grep -o 'unit_guess:"' -- src | wc -l`) mark
 units we inferred, 197 of them in the parameter structs (`src/monica/params`).
