@@ -102,5 +102,13 @@ matplotlib-base = ">=3.11.2,<4"
 [feature.validate.tasks]
 validate = { cmd = "python tests/validate.py", description = "Simulated vs measured: statistics and plots for the suites with measurements: -- RESULT_DIR --out DIR" }
 
+[feature.calibrate.dependencies]
+spotpy = ">=1.6"
+numpy = "*"
+
+[feature.calibrate.tasks]
+calibrate = { cmd = "python tools/calibrate.py", description = "Calibrate cultivar parameters against a suite's measurements (calibration/<suite>/calibration.toml): -- SUITE [STEP ...]" }
+
 [environments]
 validate = ["validate"]
+calibrate = ["validate", "calibrate"]

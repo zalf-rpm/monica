@@ -1,0 +1,9 @@
+name,position in array,low,high,optguess,derived params
+dst_f,,0.5,1.25,1,
+drought_stress_threshold,0,,,,"min(1.0, cultivar['drought_stress_threshold'][0] * dst_f)"
+drought_stress_threshold,1,,,,"min(1.0, cultivar['drought_stress_threshold'][1] * dst_f)"
+drought_stress_threshold,2,,,,"min(1.0, cultivar['drought_stress_threshold'][2] * dst_f)"
+drought_stress_threshold,3,,,,"min(1.0, cultivar['drought_stress_threshold'][3] * dst_f)"
+drought_stress_threshold,4,,,,"min(1.0, cultivar['drought_stress_threshold'][4] * dst_f)"
+drought_stress_threshold,5,,,,"min(1.0, cultivar['drought_stress_threshold'][5] * dst_f)"
+crop_specific_max_rooting_depth,,0.6,2.0,,

@@ -1,0 +1,59 @@
+# Calibration of regional cultivars for the Müncheberg V140 experiment
+# (tools/calibrate.py; pilot: winter wheat and spring barley).
+#
+# Per crop the steps run in order, each from the cultivar the previous one
+# left. Every other harvest year of a crop is calibrated against, the others
+# are the evaluation (alternating rather than early/late: 62 years of
+# breeding; not odd/even: the fixed rotation puts e.g. winter wheat into even
+# years only).
+# The results are cultivar files <cultivar>_muencheberg.json - regional
+# variants, the default cultivars stay as they are.
+
+suite = "muencheberg_v140"
+region = "muencheberg"
+observed = "Yield"            # the [[observed]] entry of monica-test.toml with the yields
+treatment-column = "treatment"
+calibration-years = "alternate"
+yield-scale = 0.001           # kg DM/ha -> t DM/ha
+yield-unit = "t DM/ha"
+regularization = 0.05         # pull towards the starting values (target unit per parameter range)
+
+[crops."winter wheat"]
+cultivar = "crops/wheat/winter-wheat.json"
+output-crop = "wheat/winter wheat"
+
+[crops."spring barley"]
+cultivar = "crops/barley/spring-barley.json"
+output-crop = "barley/spring barley"
+
+# 1. Phenology: V140 has no phenology observations, but its harvest dates: a
+#    grain crop is harvested shortly after it is ripe. One factor on the
+#    temperature sums of stages 2-5 (emergence to maturity; the distribution
+#    between the stages stays). Not ripe at harvest: the days the remaining
+#    temperature sum needs at about 9 °C d per day (grain filling's base
+#    temperature is 9 °C). All years: no yields involved, nothing leaks into
+#    the evaluation.
+[[steps]]
+name = "phenology"
+target = "maturity"
+years = "all"
+window-days = [0, 14]
+degree-days-per-day = 9
+params = "phenology.csv"
+regularization = 1.0          # days per parameter range: the window leaves a range of factors
+
+# 2. Growth: the yield level of the well fertilised treatments (15-45; the
+#    control 10 and 13 are N-limited and only evaluated).
+[[steps]]
+name = "growth"
+target = "yield"
+treatments = ["15", "25", "35", "45"]
+params = "growth.csv"
+
+# 3. Water: the drought response on the sandy soil - the year-to-year
+#    differences of the same treatments.
+[[steps]]
+name = "water"
+target = "yield"
+treatments = ["15", "25", "35", "45"]
+params = "water.csv"

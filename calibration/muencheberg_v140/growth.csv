@@ -1,0 +1,9 @@
+name,position in array,low,high,optguess,derived params
+max_assimilation_rate,,10,60,,
+sla_f,,0.5,1.5,1,
+specific_leaf_area,0,,,,cultivar['specific_leaf_area'][0][0] * sla_f
+specific_leaf_area,1,,,,cultivar['specific_leaf_area'][0][1] * sla_f
+specific_leaf_area,2,,,,cultivar['specific_leaf_area'][0][2] * sla_f
+specific_leaf_area,3,,,,cultivar['specific_leaf_area'][0][3] * sla_f
+specific_leaf_area,4,,,,cultivar['specific_leaf_area'][0][4] * sla_f
+specific_leaf_area,5,,,,cultivar['specific_leaf_area'][0][5] * sla_f

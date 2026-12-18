@@ -1,0 +1,6 @@
+name,position in array,low,high,optguess,derived params
+tsum_f,,0.6,1.4,1,
+stage_temperature_sum,1,,,,cultivar['stage_temperature_sum'][0][1] * tsum_f
+stage_temperature_sum,2,,,,cultivar['stage_temperature_sum'][0][2] * tsum_f
+stage_temperature_sum,3,,,,cultivar['stage_temperature_sum'][0][3] * tsum_f
+stage_temperature_sum,4,,,,cultivar['stage_temperature_sum'][0][4] * tsum_f
