@@ -2,6 +2,13 @@
 
 # MONICA - The Model for Nitrogen and Carbon in Agro-ecosystems
 
+> 📖 **Documentation: https://zalf-rpm.github.io/monica-documentation/**
+> (the model, its parameters, how to use MONICA; MONICA 3:
+> [version 3.7](https://zalf-rpm.github.io/monica-documentation/3.7/))
+>
+> 📈 **Validation over the versions: https://zalf-rpm.github.io/monica_validation/**
+> (simulated vs measured, for every push to `main` and every release)
+
 MONICA is a dynamic, process-based agro-ecosystem model. It simulates crop
 growth, soil water, and the transport and bio-chemical turnover of nitrogen and
 carbon in soil and plant, in daily time steps. The processes are modelled
@@ -64,6 +71,12 @@ older format). How to use MONICA, its modules and outputs:
 [docs/format2/reference.md](docs/format2/reference.md).
 
 ## Documentation
+
+The [MONICA documentation](https://zalf-rpm.github.io/monica-documentation/)
+describes the model, its parameters and how to use it; its Developers tab shows
+the code's architecture from [docs/](docs/). How the results compare with
+measurements, push by push and release by release:
+[monica_validation](https://zalf-rpm.github.io/monica_validation/).
 
 The developer documentation is in [docs/](docs/): building
 ([how-to-build.md](docs/how-to-build.md)), using
