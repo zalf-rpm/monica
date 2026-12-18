@@ -11,9 +11,8 @@ MONICA is a dynamic, process-based simulation model which describes transport an
 
 The acronym MONICA is derived from „MOdel of Nitrogen and Carbon dynamics in Agro-ecosystems”.
 
-**Documentation:** the [MONICA documentation](https://zalf-rpm.github.io/monica-documentation/)
-covers the model, its parameters and how to use it; the
-[wiki](https://github.com/zalf-rpm/monica/wiki) has further notes.
+**Documentation:** the [MONICA 3 documentation](https://zalf-rpm.github.io/monica-documentation/3.7/)
+covers the model, its parameters and how to use it.
 
 # Getting MONICA
 
@@ -188,9 +187,9 @@ releases: https://zalf-rpm.github.io/monica_validation/. See
 
 ## Step-by-step guides
 
-The wiki has step-by-step instructions for
-[Windows](https://github.com/zalf-rpm/monica/wiki/How-to-compile-MONICA-(Windows)) and
-[Linux](https://github.com/zalf-rpm/monica/wiki/How-to-compile-MONICA-(Linux)).
+The MONICA 3 documentation has step-by-step instructions for
+[Windows](https://zalf-rpm.github.io/monica-documentation/3.7/user_guide/installation/windows_compilation/) and
+[Linux](https://zalf-rpm.github.io/monica-documentation/3.7/user_guide/installation/linux_installation/).
 
 # Contributing
 
