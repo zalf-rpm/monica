@@ -1386,7 +1386,7 @@ read_rows :: proc(
 	}
 
 	if len(rows) == 0 {
-		tl.append_error(&res, "Climate data error: No data could be read from file!")
+		tl.append_error(&res, NO_CLIMATE_DATA_ERROR)
 		res.result = make_data_accessor(allocator)
 		return res
 	}
@@ -1567,6 +1567,14 @@ read_climate_data_from_csv_file_via_headers :: proc(
 	return res
 }
 
+NO_CLIMATE_DATA_ERROR :: "Climate data error: No data could be read from file!"
+
+// The errors of a file are just that it has no data (in the period).
+@(private)
+only_no_data_error :: proc(es: tl.Errors) -> bool {
+	return len(es.errors) == 1 && strings.has_prefix(es.errors[0], NO_CLIMATE_DATA_ERROR)
+}
+
 // C++: Tools::EResult<Climate::DataAccessor> Climate::readClimateDataFromCSVFilesViaHeaders(
 //        const vector<string>&, const CSVViaHeaderOptions&)
 read_climate_data_from_csv_files_via_headers :: proc(
@@ -1581,6 +1589,7 @@ read_climate_data_from_csv_files_via_headers :: proc(
 	// some climate elements (see data_accessor_merge_climate_data)
 	supplementary_options := options
 	supplementary_options.supplementary = true
+	skipped_empty := false
 
 	for path_to_file in paths_to_files {
 		if strings.has_prefix(path_to_file, "capnp") {
@@ -1594,12 +1603,29 @@ read_climate_data_from_csv_files_via_headers :: proc(
 			allocator,
 		)
 
+		// a file without data in the period (e.g. the historical file of a
+		// historical + future pair) is no error as long as another one has
+		// data (issue #27)
+		if len(paths_to_files) > 1 && only_no_data_error(eda.errs) {
+			skipped_empty = true
+			for w in eda.warnings {
+				tl.append_warning(&res, w)
+			}
+			continue
+		}
+
 		if !data_accessor_is_valid(&final_da) {
 			final_da = eda.result
 		} else {
 			data_accessor_merge_climate_data(&final_da, eda.result, true, allocator)
 		}
 		tl.append_errors(&res, eda.errs)
+	}
+
+	if skipped_empty && !data_accessor_is_valid(&final_da) {
+		tl.append_error(&res, "Climate data error: No data could be read from any of the climate files!")
+		res.result = make_data_accessor(allocator)
+		return res
 	}
 
 	if d.is_valid(options.start_date) && d.is_valid(options.end_date) {

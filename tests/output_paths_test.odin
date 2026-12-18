@@ -270,3 +270,19 @@ test_icasa_output_set_resolves :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, n > 40, "outputs-icasa.jsonc has %d codes", n)
 }
+
+// [n] is layer n alone, like n and [n, n] (issue #10: [n] left the to-layer
+// unset, so a SetValue set nothing and an output column stayed empty)
+@(test)
+test_output_single_layer_list :: proc(t: ^testing.T) {
+	lock_output_tables()
+	defer unlock_output_tables()
+	jr := jx.parse_json_string(`[["Mois", [3]], ["Mois", 3], ["Mois", [3, 3]]]`, context.temp_allocator)
+	oids := mio.parse_output_ids(jx.array_items(jr.result), allocator = context.temp_allocator)
+	if !testing.expectf(t, len(oids) == 3, "3 valid, got %d", len(oids)) {
+		return
+	}
+	for oid in oids {
+		testing.expect(t, oid.from_layer == 2 && oid.to_layer == 2)
+	}
+}

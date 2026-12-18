@@ -620,6 +620,9 @@ oid_apply_slot1 :: proc(oid: ^OId, val1: jx.Value) -> (msg: string) {
 			val1_0 := arr2[0]
 			if jx.is_number(val1_0) {
 				oid.from_layer = jx.int_value_of(val1_0) - 1
+				// [n] is layer n alone, like n and [n, n] (issue #10: it set
+				// nothing and gave an empty column)
+				oid.to_layer = oid.from_layer
 			} else if jx.is_string(val1_0) {
 				oid.organ = oid_organ_of(arr2, 0, .UNDEFINED_ORGAN)
 			}

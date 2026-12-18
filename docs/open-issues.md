@@ -409,12 +409,5 @@ For the scientists (behaviour as described, the port keeps it):
   dark maintenance respiration the night temperature (marked c++-quirk in
   `crop_photosynthesis.odin`). Photo/Dark mean day/night; renaming suggested.
 
-Code fixes (no scientific decision needed):
-- **#10 (2017) SetValue `["Mois", [3]]`**: a one-element layer list sets
-  only the from-layer, the to-layer stays unset, so nothing is set (and as an
-  output the column stays empty) - silently. `3` and `[3, 3]` work. Fix:
-  `[n]` as `[n, n]` (`io/build_output.odin`, the layer parsing).
-- **#27 (2022) two climate files, the period in one**: with
-  `"climate.csv": [hist, future]` and start/end dates in only one of them,
-  the other one fails with "No data could be read from file!" and the run
-  stops. Reproduced in MONICA 4. Only an error if no file gives data.
+Fixed 2026-12-18 (and closed): #10 (`["Mois", [3]]` is layer 3) and #27 (a
+climate file without data in the period is skipped if another one has data).
