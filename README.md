@@ -1,4 +1,4 @@
-[![Build and test](https://github.com/zalf-rpm/monica/actions/workflows/odin.yml/badge.svg)](https://github.com/zalf-rpm/monica/actions/workflows/odin.yml)
+[![Build and test](https://github.com/zalf-rpm/monica/actions/workflows/odin.yml/badge.svg?branch=main)](https://github.com/zalf-rpm/monica/actions/workflows/odin.yml?query=branch%3Amain)
 
 # MONICA - The Model for Nitrogen and Carbon in Agro-ecosystems
 

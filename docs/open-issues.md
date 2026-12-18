@@ -340,12 +340,27 @@ See `docs/crop2ml-modules.md`.
 
 ## 9. Release, housekeeping
 
-- **Odin becomes the default branch** (`plan-main-switch.md` at the
-  repository root, until the switch): `main-next` becomes `main`, the C++
-  `master` becomes `monica_cpp_legacy`. `.github/workflows/release.yml` can
-  only be started by hand once it is on the default branch. When the Odin
-  MONICA replaces the C++ one, it gets the tag trigger and `on-tag.yml`
-  loses its Windows job.
+- **MONICA 3 lives on as `monica_cpp_legacy`** (C++, bug fixes only). It
+  keeps its own release path: `tag_and_release.sh` and `on-tag.yml` of that
+  branch (a tag runs the workflows of the tagged commit), Docker
+  `zalfrpm/monica-cluster:3.7.x`. Publish its releases with `--latest=false`,
+  so MONICA 4 stays "Latest". Nix for the C++:
+  `git+https://github.com/zalf-rpm/monica?ref=monica_cpp_legacy&submodules=1`
+  (without `ref` it is MONICA 4). A fix that concerns both: fix on one
+  branch, port to the other.
+- **The comparison with the C++** (`versions.json` `cpp_reference`, CI's
+  `compare` job) stays as long as it is useful; when MONICA 4 changes results
+  on purpose, the pinned commit stays and the differences go into
+  `cpp_reference.ignore`, or the job is retired.
+- **monica-parameters**: `format2` is MONICA 4's, `master` the C++'s. Maybe
+  later rename them (`master` -> `cpp_legacy`, `format2` -> `main`): the C++
+  submodule pins a commit, so that doesn't break it.
+- **Other repositories that clone the default branch** of zalf-rpm/monica get
+  MONICA 4 now: `zalf-rpm/build-pipeline` (`buildscripts/*.sh`, the
+  Dockerfiles) still builds the C++ that way - point them to
+  `-b monica_cpp_legacy` or retire them.
+- **Old branches** (`amei`, `component-interfaces`, `simplify_copilot`, the
+  experiments, ...): per branch decide - keep for reference, port, or delete.
 
 Branches on GitHub kept for reference:
 - `water-uptake-10cm-blocks` (the alternative to the current water uptake
