@@ -23,6 +23,7 @@ Two processes can be swapped so far: **soil temperature** and
 goes like this:
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     IN["the day's weather and MONICA's state<br/>(soil column, crop, ...)"] --> CHOICE{"Modules.SoilTemperature.impl<br/>or Modules.Evapotranspiration.impl"}
     CHOICE -->|"none or 'internal'<br/>(MONICA as is)"| OWN["MONICA's own code"]
@@ -52,6 +53,7 @@ flowchart TB
 ## Standalone
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart LR
     J["input.json<br/>(per run: site, soil profile)"] --> MM["monica-module run process module"]
     C["daily CSV<br/>(one row per day)"] --> MM
@@ -753,6 +755,7 @@ one long one.
 ## Which one do I want?
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     Q1{"Do you need MONICA<br/>(crop, soil water, nitrogen)?"}
     Q1 -->|"no, just the model on given inputs"| SA["standalone: monica-module"]

@@ -432,7 +432,7 @@ def node_id(name):
 
 
 def graph(model, external=False):
-    lines = ["flowchart LR"]
+    lines = ['%%{init: {"flowchart": {"curve": "linear"}}}%%', "flowchart LR"]
     es = {k: v for k, v in edges(model).items() if external or k[0] not in EXTERNAL}
     used = {s for (s, r, _) in es} | {r for (s, r, _) in es}
     for ext in EXTERNAL:

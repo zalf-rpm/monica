@@ -9,6 +9,7 @@ weather, the soil, the site and the parameters are in the tables. What the crop 
 is `Crop_To_Soil` (`crop_to_soil.odin`).
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart LR
     Radiation[Radiation]
     Phenology[Phenology]

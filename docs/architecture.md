@@ -14,12 +14,15 @@ split: what the crop module consisted of, which data flowed between its parts,
 and what stood in the way of separating them. Much of it is kept because it
 explains why the components look as they do. How to read it:
 
-- **Describes the code as it is:** sections 1 and 7 (the other modules), the
-  conventions of section 12 as implemented, and the notes marked
-  *Implemented*, *Resolved* or *Since phase ...*.
-- **The state before the split:** sections 2-4 (the crop ↔ soil interface,
-  the day, the crop module's procedures and couplings) describe the single
-  `Crop_Module` the split started from; the notes in them say what changed.
+- **Describes the code as it is:** section 1 (packages), section 2 up to
+  "Before the split" (the calibrated model, the crop components, the files),
+  section 3 (a day), section 7 (the other modules), the conventions of
+  section 12 as implemented, and the notes marked *Implemented*, *Resolved*
+  or *Since phase ...*.
+- **The state before the split:** "Before the split" and "The crop ↔ soil
+  interface" in section 2, and section 4 (the crop module's procedures and
+  couplings) describe the single `Crop_Module` the split started from; the
+  notes in them say what changed.
 - **The proposal:** sections 5, 6, 8, 9 and 12 were written as proposals;
   most of it is implemented (the sub-structs, the carry-over struct,
   `Crop_To_Soil`, the components with `*_In` inputs). Sections 10, 11 and the
@@ -47,6 +50,7 @@ It is a text scan, not a parser: check what matters by hand.
 ## 1. Packages
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     subgraph cmd["cmd/ (programs)"]
         RUN[monica-run]
@@ -57,13 +61,15 @@ flowchart TB
         MOD[monica-module]
     end
     subgraph monica["monica/"]
-        mrun[run<br/>env, worksteps, cultivation methods, ZMQ serving]
+        mrun[run<br/>env, worksteps, cultivation methods,<br/>state files, ZMQ serving]
         mcapnp["capnp<br/>Cap'n Proto service"]
         io[io<br/>outputs, output paths, calc]
-        core[core<br/>the model]
-        modules[modules<br/>soil_temperature, evapotranspiration]
+        core[core<br/>the model, see below]
+        modules[modules<br/>soil_temperature, evapotranspiration,<br/>plugin, crop2ml]
         params[params]
         soilp[soil_params<br/>soil parameters, PTFs]
+        names[names<br/>parameter and output names]
+        version
     end
     amei[amei/<br/>generated Crop2ML packages]
     subgraph support["support/"]
@@ -74,24 +80,30 @@ flowchart TB
         crmath[cr_math]
         reflectpath
         serde
+        deflate
+        units
+        calc
         zeromq
         capnpdyn[capnp]
         sfbp[fbp]
     end
 
-    RUN --> mrun & io
-    ZMQS --> mrun & zeromq
+    RUN --> mrun & mcapnp & io
+    ZMQS --> mrun & mcapnp & zeromq
     ZMQP --> zeromq
-    CAPS --> mcapnp
-    FBP --> mcapnp & io & sfbp
+    CAPS --> mrun & mcapnp
+    FBP --> mrun & mcapnp & sfbp
     MOD --> core & modules & mrun & params
+    RUN & ZMQS & ZMQP & CAPS & FBP --> version
 
     mcapnp --> mrun & io & params & capnpdyn
-    mrun --> core & io & params & soilp & zeromq & serde
-    io --> core & params & reflectpath
+    mrun --> core & io & modules & params & soilp & names & version
+    mrun --> zeromq & serde & deflate & units
+    io --> core & params & reflectpath & units & calc
     core --> modules & params & soilp
-    modules --> amei & params
-    params --> soilp
+    modules --> amei & params & serde
+    params --> soilp & names
+    soilp --> names
 
     core & io & mrun --> climate
     climate --> jsonx & date & tools
@@ -100,10 +112,10 @@ flowchart TB
     sfbp --> capnpdyn
 ```
 
-(Edges to `support/date`, `tools`, `jsonx` and `cr_math` from most packages
-left out.) The package level is clean: no cycles, and the layers are clear -
-programs → `run`/`capnp` → `io` → `core` → `modules` → `amei`, with `params`
-and `soil_params` below `core`.
+(Edges to `support/date`, `tools`, `jsonx`, `reflectpath` and `cr_math`
+from most packages left out.) The package level is clean: no cycles, and the
+layers are clear - programs → `run`/`capnp` → `io` → `core` → `modules` →
+`amei`, with `params`, `soil_params` and `names` below `core`.
 
 ### `core` and its packages
 
@@ -112,6 +124,7 @@ the compiler keeps its boundaries: a package can't use another one it doesn't
 import, and imports can't form a cycle.
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     core["core<br/>the model: Monica_Model, the day's order,<br/>mass balances, the module glue,<br/>the crop ↔ soil exchange"]
     crop["core/crop<br/>the crop components"]
@@ -152,11 +165,173 @@ crop components are files of their own (`crop/crop_phenology.odin`,
 
 ## 2. Inside `core`
 
-*The state before the split* (see the note at the end of "The crop ↔ soil
-interface today" for what changed). References between the files of `core` (an arrow: uses a declaration of; the
-number: how many references):
+### The calibrated model at a glance
+
+Only MONICA's own, calibrated components: no research packages (hourly
+photosynthesis, O3, VOC, STICS, intercropping) and no Crop2ML modules. The
+crop runs first, then the soil components in the order top to bottom; each
+reads what the ones before it wrote into the soil column.
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+flowchart LR
+    W[/"weather of the day, CO2,<br/>groundwater depth"/]
+    MGMT[/"worksteps: sowing, fertiliser,<br/>irrigation, tillage, harvest"/]
+    CROP["crop<br/>(13 components, below)"]
+    subgraph SOIL["soil"]
+        direction TB
+        ST[soil temperature]
+        SM["soil moisture<br/>water balance, ET, snow, frost"]
+        SO["soil organic<br/>decomposition, urea, volatilisation,<br/>nitrification, denitrification, N2O"]
+        TR["soil transport<br/>N movement and leaching"]
+        ST --> SM --> SO --> TR
+    end
+    COL[("soil column<br/>per layer: water, NO3, NH4,<br/>temperature, organic matter")]
+
+    W --> CROP & SOIL
+    MGMT --> CROP & COL
+    COL -->|"Soil_To_Crop: water, N,<br/>temperature (yesterday's)"| CROP
+    SM -->|"snow (Snow_For_Crop)"| CROP
+    CROP -->|"soil coverage"| ST
+    CROP -->|"Crop_To_Soil: transpiration,<br/>Kc, coverage, net precipitation"| SM
+    CROP -->|"NPP; dead roots<br/>(Dead_Roots_Sink)"| SO
+    CROP -->|"N uptake per layer"| TR
+    SOIL <--> COL
+```
+
+The crop and the soil components don't call each other: the model
+(`monica_model.odin`) passes the values between them, built in
+`crop_soil_exchange.odin` (`Crop_To_Soil`) and `shared/crop_to_soil.odin`
+(`Soil_To_Crop`). Section 3 shows the same day as a sequence.
+
+### The crop components
+
+The crop's calibrated components and the values each passes on the same day
+(generated in full, with the values named and the research components O3 and
+VOC, in [`components.md`](components.md)). Left out: the previous day's
+feedbacks (water and N stress, the leaf increments, the rooting layers, ...;
+dashed in `components.md`, from `Crop_Carry_Over`).
+
+```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+flowchart LR
+    RAD[Radiation]
+    PHE[Phenology]
+    CAN[Canopy]
+    MAN[Management]
+    STR[Stress]
+    PS[Photosynthesis]
+    ET0[Et0]
+    ROOT[Root_System]
+    WUP[Water_Uptake]
+    NST[N_Status]
+    GRO[Growth]
+    NUP[N_Uptake]
+    CARB[Carbon]
+
+    RAD --> PHE & PS & ET0
+    PHE --> CAN & STR & PS & ROOT & WUP & GRO & NUP
+    STR --> PHE & PS & WUP & GRO
+    CAN --> PS & WUP
+    MAN --> PS & WUP
+    PS --> ET0 & GRO & CARB
+    ET0 --> WUP
+    ROOT --> WUP & NUP & GRO
+    WUP --> NUP
+    NST --> GRO & NUP
+    GRO --> ROOT & NUP
+```
+
+`crop_module_step` (`crop/crop_module.odin`) calls them and wires their
+inputs; each has its own file (`crop/crop_phenology.odin`, ...) with a state
+struct and a declared `*_In` input ([`CONVENTIONS.md`](CONVENTIONS.md) §9b).
+Stress and Phenology pass values both ways on the same day because Stress
+has two parts: the oxygen deficit before phenology, the heat, frost and
+drought effects after photosynthesis.
+
+### The files of `core`
+
+The files per package and the main references between them (an arrow: uses
+declarations of). Research packages are marked.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
+flowchart LR
+    subgraph P_core["core"]
+        MM[monica_model]
+        CSE[crop_soil_exchange]
+        MB[mass_balance]
+        STI[soil_temperature_impl]
+        ETI[soil_evapotranspiration_impl]
+        BMP["builtin_modules,<br/>module_paths"]
+    end
+    subgraph P_crop["core/crop"]
+        CM[crop_module]
+        CCOMP["crop_phenology, crop_canopy,<br/>crop_photosynthesis, crop_stress,<br/>crop_n_status, crop_growth,<br/>crop_root_system, crop_et0,<br/>crop_water_uptake, crop_n_uptake,<br/>crop_carbon, crop_management"]
+        CCO["crop_carry_over,<br/>crop_events"]
+    end
+    subgraph P_hourly["core/crop/hourly (research)"]
+        HP[crop_photosynthesis_hourly]
+        HREST["crop_photosynthesis_fvcb,<br/>crop_o3, crop_o3_impact,<br/>crop_voc, crop_voc_common,<br/>crop_voc_guenther, crop_voc_jjv"]
+    end
+    subgraph P_soil["core/soil"]
+        SM[soil_moisture]
+        SMX["soil_evapotranspiration,<br/>soil_snow, soil_frost"]
+        STE[soil_temperature]
+        SO[soil_organic]
+        SOX["soil_organic_matter,<br/>soil_nitrogen"]
+        SMN[soil_mineral_n]
+        TR[soil_transport]
+    end
+    subgraph P_stics["core/soil/stics (research)"]
+        SP[stics_processes]
+        STX[stics]
+    end
+    subgraph P_ic["core/intercropping (research)"]
+        IC[intercropping]
+    end
+    subgraph P_shared["core/shared"]
+        SC[soil_column]
+        CTS[crop_to_soil]
+        SHX["et0, radiation"]
+    end
+
+    MM --> CSE & MB & STI & ETI
+    MM --> CM & SM & STE & SO & SMN & TR & SP & IC
+    CSE --> CM & SO & SM & CTS
+    CM --> CCOMP & CCO
+    CCOMP -->|"one call"| HP
+    HP --> HREST
+    SM --> SMX
+    SO --> SOX
+    SO <--> SMN
+    SMN --> TR
+    SP --> STX
+    SP -->|"slot types"| SOX
+    IC --> CM & SM
+    CM & SM & SO & TR & STE --> SC & CTS
+    CCOMP & SMX --> SHX
+```
+
+`monica_model.odin` owns `Monica_Model` and the day's order (section 3);
+`soil_temperature_impl.odin` and `soil_evapotranspiration_impl.odin`
+dispatch to MONICA's own soil temperature and ET or to the Crop2ML modules
+(`modules/`); `builtin_modules.odin` and `module_paths.odin` register the
+built-in modules and their output paths at program start (no calls from the
+other files). `soil_mineral_n.odin` is the N step "as rates"
+(`use_mineral_n_as_rates`), which runs soil organic's and transport's parts
+together. How the research packages are reached (one call or a slot) is in
+section 1 and [`process-slots.md`](process-slots.md).
+
+### Before the split
+
+*The files of `core` as they were when this analysis began* (all in one
+package; see the note at the end of the next section for what changed).
+References between them (an arrow: uses a declaration of; the number: how
+many references):
+
+```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart LR
     MM[monica_model] --> CM[crop_module]
     MM --> SC[soil_column]
@@ -201,7 +376,7 @@ The crop module also reaches back into the model through three callbacks that
 | `add_organic_matter(layer → amount, N conc.)` | `soil_organic_add_organic_matter` | dead roots (`fc_move_dead_root_biomass_to_soil`), `apply_cutting` |
 | `get_snow_depth_and_calc_temp_under_snow(tavg)` | `soil_moisture`'s snow component | `fc_frost_kill` |
 
-### The crop ↔ soil interface today
+### The crop ↔ soil interface, before and since the split
 
 Good news: the crop never writes into the soil column's layers directly. Water
 and nitrogen uptake are written into the crop's own per-layer arrays, and the
@@ -248,21 +423,24 @@ sequenceDiagram
     participant SO as soil organic
     participant T as soil transport
     M->>M: CO2 of the day
-    M->>C: weather, CO2, O3, ET0 from climate (if any)
-    Note over C: reads soil water, N, temperature<br/>writes its own per-layer uptake arrays
-    C-->>M: fire_event, add_organic_matter (callbacks)
-    M->>M: automatic irrigation, stress sums
-    M->>ST: soil coverage (crop), snow (soil moisture, yesterday's)
-    M->>SM: weather, groundwater
-    Note over SM: pulls transpiration[], Kc, coverage,<br/>net precipitation ... from the crop
-    M->>SO: tavg, precip, wind
-    Note over SO: pulls NPP from the crop
-    M->>T: (nothing)
-    Note over T: pulls n_uptake_from_layer[] from the crop
+    M->>C: weather, CO2, O3, ET0 from climate (if any),<br/>Soil_To_Crop (from the soil column),<br/>Snow_For_Crop, Dead_Roots_Sink
+    Note over C: writes its own per-layer<br/>uptake arrays
+    C->>SO: dead roots (through the sink)
+    C-->>M: Crop_Events
+    M->>M: automatic irrigation (Irrigation_Crop_Window),<br/>stress sums
+    M->>M: Crop_To_Soil from the crop,<br/>groundwater, delayed fertiliser
+    M->>ST: weather, soil coverage,<br/>snow (soil moisture, yesterday's)
+    M->>SM: weather, groundwater, irrigation, Crop_To_Soil<br/>(transpiration[], Kc, coverage, net precipitation ...)
+    M->>SO: tavg, precip, wind, Crop_To_Soil (NPP)
+    M->>T: Crop_To_Soil (n_uptake_from_layer[])
 ```
 
 The crop runs first, on the soil state of the end of yesterday; the soil
-components then use the crop's results of today.
+components then use the crop's results of today, which the model hands them
+as `Crop_To_Soil` (`monica_model_step` and `monica_model_general_step` in
+`monica_model.odin`). With `use_mineral_n_as_rates` soil organic and transport
+run as one N step (`soil_n_step_as_rates`). Intercropping's calls
+(`ic_after_crop_step`, `ic_after_soil_step`) are left out.
 
 ## 4. The crop module: what it consists of
 
@@ -364,6 +542,7 @@ Grouping the procedures by the state they own and the data they exchange gives
 these components (bold arrows: same day; dashed: yesterday's value):
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     W(["weather: tavg, tmin, tmax, globrad,<br/>sunshine, rh, wind, CO2, O3"])
     S(["soil: water, NO3, temperature,<br/>saturation, snow (callback)"])
