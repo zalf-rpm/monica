@@ -2,14 +2,13 @@
 # The crop components
 
 Generated from the state structs and the tagged inputs in `src/monica/core/crop/crop_*.odin`
-([CONVENTIONS.md](CONVENTIONS.md) 9b, [component-interfaces.md](component-interfaces.md)). Solid arrows: the same day's value;
+([CONVENTIONS.md](CONVENTIONS.md) 9b). Solid arrows: the same day's value;
 dashed: the previous day's (`lag:"1d"`, from `Crop_Carry_Over`, or read in place before
 the source runs). Same-day edges from a component to itself are left out; the inputs from the
 weather, the soil, the site and the parameters are in the tables. What the crop gives the soil
 is `Crop_To_Soil` (`crop_to_soil.odin`).
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart LR
     Radiation[Radiation]
     Phenology[Phenology]
@@ -699,7 +698,7 @@ State `Crop_Management`:
 
 # The soil components
 
-Split from `soil_moisture.odin` and `soil_organic.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); their states are embedded in `Soil_Moisture` and `Soil_Organic` with `using`. What they read from the crop is `Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).
+The parts of `soil_moisture.odin` and `soil_organic.odin` with declared inputs; their states are embedded in `Soil_Moisture` and `Soil_Organic` with `using`. What they read from the crop is `Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).
 
 ## Water_Balance
 

@@ -9,9 +9,9 @@ The producer and consumer are implemented as python scripts. The producer script
 
 The required data files are:
 climate-min.csv
-crop-min.csv
-site-min.csv
-sim-min.csv
+crop-min.json
+site-min.json
+sim-min.json
 
 These files are depending on base files located in monica-parameters folder.
 The monica-parameters folder should be available to the monica server and project files as environment variable `MONICA_PARAMETERS`.

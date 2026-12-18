@@ -1,6 +1,6 @@
-# Unit proposals for the other structs — applied, as guesses
+# Unit proposals for the other structs — in the code, as guesses
 
-> **Every unit in this file is a machine-made guess** (Claude, 2026-11-20), not documentation.
+> **Every unit in this file is a machine-made guess** (by Claude), not documentation.
 > They cover the 423 numeric fields of the structs in `src/monica` outside `src/monica/params`
 > (see `unit-proposals.md` for those) that have no `unit` tag yet. Not covered: the
 > infrastructure packages `capnp` and `io` (ports, output ids, rounding digits), and the
@@ -15,42 +15,27 @@ a best guess. Units follow `CONVENTIONS.md` §9a: `"0-1"` fractions, `"1"` other
 numbers, `""` no quantity (flags, categories, stage numbers), `"layer#"` layer indices and counts,
 `"d"` counts of days; arrays get the unit of an element.
 
-All 423 are in the code since 2026-11-20 (applied by a one-off script), as
-`unit:"..." unit_guess:"<confidence>"`. **To review** a field: correct `unit` in the code if
-needed and delete its `unit_guess` tag; `grep -rn 'unit_guess:"low"' src/monica` lists what
-is left. The tables are the record of why each unit was guessed (the `ok` column is no longer
-used).
+All 423 are in the code, as `unit:"..." unit_guess:"<confidence>"`. **To review** a field:
+correct `unit` in the code if needed and delete its `unit_guess` tag;
+`grep -rn 'unit_guess:"low"' src/monica` lists what is left. The tables are the record of why
+each unit was guessed (the `ok` column isn't used: a reviewed field loses its `unit_guess` tag
+in the code).
 
-The field names link to their declarations (`#L<line>`, as of 2026-11-20; the lines may have
-moved since).
+The field names link to their declarations (`#L<line>`). The lines may have moved, and some
+fields have been renamed or moved since the scan (e.g. `nh3_volatilised` is now
+`nh3_volatilized` in `soil_nitrogen.odin`): what is left to review are the `unit_guess` tags in
+the code, not the tables.
 
 Proposals: 423 — 342 high, 65 medium, 16 low confidence.
 
 ## Findings beyond units
 
 The scan reads every use of these fields, and noticed things that aren't unit questions. Marked
-**(checked)** where verified by hand; the rest are the scan's reading of the code, to be checked.
-The names link to the code (`python tools/link_unit_proposals.py` refreshes them).
+**(checked)** where verified by hand; the rest are the scan's reading of the code, to be checked
+(with the names of the time of the scan).
 
-- **Fields whose unit changes during a step.** [`Crop_Growth.crop_n_demand`](../src/monica/core/crop/crop_growth.odin#L27): kgN ha-1 in
-  [`growth_step`](../src/monica/core/crop/crop_growth.odin#L86), divided by 10000 into kgN m-2 in [`growth_limit_n_demand`](../src/monica/core/crop/crop_growth.odin#L337); the final value is
-  kgN m-2 (the [`PotNup`](../src/monica/io/build_output.odin#L1561) output multiplies by 10000) **(checked)**. *Resolved (2026-11-20): [`Crop_Growth.crop_n_demand`](../src/monica/core/crop/crop_growth.odin#L27) stays in kgN ha-1; the N uptake converts its input to kgN m-2 ([`n_uptake_in`](../src/monica/core/crop/crop_n_uptake.odin#L53)), the [`PotNup`](../src/monica/io/build_output.odin#L1561) output no longer multiplies.* [`Soil_Temperature.solution`](../src/monica/core/soil/soil_temperature.odin#L47)
+- **A field whose unit changes during a step.** [`Soil_Temperature.solution`](../src/monica/core/soil/soil_temperature.odin#L47)
   holds a right-hand side in J m-2, then the solved temperatures in °C.
-- **Parameter tags corrected** (in [`unit-proposals.md`](unit-proposals.md) and the code, 2026-11-20) **(checked)**:
-  [`Species_Parameters.max_n_uptake_param`](../src/monica/params/crop_parameters.odin#L47) is per metre of root (kg N m-1 d-1, not per ha), and
-  [`Soil_Moisture_Module_Parameters.xsa_critical_soil_moisture`](../src/monica/params/module_parameters.odin#L68) is a factor on field capacity
-  ("1", not m3 m-3).
-- **Output units that looked wrong** *(resolved 2026-11-20: fixed in the Odin and C++ output tables, in MONICA master and AMEI too)*:
-  [`RootWaUptak`](../src/monica/io/output_paths.odin#L176) "KgN ha-1" reads transpiration (mm); [`TimeUnderAnoxia`](../src/monica/io/output_paths.odin#L209) "0;1" is a number of
-  days; [`rootDensity`](../src/monica/io/output_paths.odin#L171) has no unit (m m-3); [`SMB-CO2-ER`](../src/monica/io/build_output.odin#L1586) has none (kgC m-3 d-1); [`ActNupLayer`](../src/monica/io/build_output.odin#L1570)
-  is spelled "KgN ha-1". Now "mm", "d", "m m-3", "kgC m-3 d-1" and "kgN ha-1".
-- **Comments with wrong units** *(resolved 2026-11-20 in Odin and in the C++ of all three versions; the C++ of [`Rpscd_Res`](../src/monica/soil_params/soil_tables.odin#L102) is in the mas_cpp_misc submodule in master and AMEI, fixed only in the C++ MONICA 3's copy ([`soil.cpp:531`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/soil/soil.cpp#L531)); no "[m]" comment on [`Soil_Temperature.b`](../src/monica/core/soil/soil_temperature.odin#L39) exists in any version)*. [`Fvcb_Leaf_Fraction`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L110): [`oi`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L115), [`ci`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L116), [`cc`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L117) labelled "umol m-2"
-  (are mmol mol-1, umol mol-1, umol mol-1), [`kc`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L113)/[`ko`](../src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin#L114) "umol mol-1 mbar-1"; [`Voc_Cp_Data`](../src/monica/core/crop/hourly/crop_voc_common.odin#L75):
-  [`oi`](../src/monica/core/crop/hourly/crop_voc_common.odin#L78)/[`ci`](../src/monica/core/crop/hourly/crop_voc_common.odin#L79) comments swapped; [`Voc_Leaf_Emissions`](../src/monica/core/crop/hourly/crop_voc_common.odin#L239): "ug m-2ground h-1" for values per g leaf dry
-  weight; [`Soil_Temperature.b`](../src/monica/core/soil/soil_temperature.odin#L39) "[m]" for a value in m-1; [`O3_Impact_Params.gamma2`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L16)
-  "nmol m-2 s-1" for its inverse; [`Rpscd_Res.sat`](../src/monica/soil_params/soil_tables.odin#L103)/[`fc`](../src/monica/soil_params/soil_tables.odin#L104)/[`pwp`](../src/monica/soil_params/soil_tables.odin#L105) "[m3 m-3]" for vol% (divided by
-  100 later); [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L54) "per hour" for a value per second; [`O3_Impact_In.gs`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L43)
-  "ground area" but divided by LAI (per leaf area).
 - **Possible bugs, same in the C++.** [`Voc_Photosynth_T.par`](../src/monica/core/crop/hourly/crop_voc_common.odin#L211): the Guenther path multiplies by
   [`VOC_W_IN_UMOL`](../src/monica/core/crop/hourly/crop_voc_common.odin#L16) (1/4.57), i.e. divides, where its own comment and the JJV path
   ([`VOC_UMOL_IN_W`](../src/monica/core/crop/hourly/crop_voc_common.odin#L15)) multiply by 4.57 ([`crop_voc_guenther.odin:83`](../src/monica/core/crop/hourly/crop_voc_guenther.odin#L83), C++ [`voc-guenther.cpp:96`](https://github.com/zalf-rpm/monica/blob/monica_cpp_legacy/src/core/voc-guenther.cpp#L96))
@@ -58,8 +43,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
   [`Soil_Organic.sum_nh3_volatilised`](../src/monica/core/soil/soil_organic.odin#L58) sums only the urea part, not [`total_nh3_volatilised`](../src/monica/core/soil/soil_organic.odin#L44).
   [`Soil_Organic.net_n_mineralisation_rate`](../src/monica/core/soil/soil_organic.odin#L43) uses layer 0's thickness for every layer.
   [`Crop_Root_System.total_root_length`](../src/monica/core/crop/crop_root_system.odin#L25) is computed differently at initialisation/transplant
-  than daily (the C++ has a todo there). [`Crop_Photosynthesis.fraction_of_intercepted_radiation2`](../src/monica/core/crop/crop_photosynthesis.odin#L34) is
-  never set but read by the [`LightInterception2`](../src/monica/io/build_output.odin#L1554) output.
+  than daily (the C++ has a todo there).
   [`Crop_Photosynthesis.gross_photosynthesis_reference_mol`](../src/monica/core/crop/crop_photosynthesis.odin#L22) is tagged "mol m-2 s-1" in
   [`Crop_Et0_In`](../src/monica/core/crop/crop_et0.odin#L17) and "µmol m-2 s-1" in the ET module's input, and its 22414 factor fits neither
   exactly. Automatic sowing reads JSON [`max-3d-precip`](../src/monica/run/worksteps.odin#L321) but writes [`max-3d-precip-sum`](../src/monica/run/worksteps.odin#L647).
@@ -121,7 +105,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`Crop_Growth.belowground_biomass_old`](../src/monica/core/crop/crop_growth.odin#L23) | 23 | `f64` | `kgDM ha-1` | high | yesterday's belowground_biomass, crop_growth.odin:132; N_Uptake_In tag kgDM ha-1 |
 | [ ] | [`Crop_Growth.total_biomass`](../src/monica/core/crop/crop_growth.odin#L24) | 24 | `f64` | `kgDM ha-1` | high | sum of organ_biomass (kgDM ha-1), crop_growth.odin:272 |
 | [ ] | [`Crop_Growth.reserve_assimilate_pool`](../src/monica/core/crop/crop_growth.odin#L25) | 25 | `f64` | `kgCH2O ha-1` | low | only ever set to 0 (crop_growth.odin:128/276), never read; assimilate pool by name |
-| [ ] | [`Crop_Growth.crop_n_demand`](../src/monica/core/crop/crop_growth.odin#L27) | 27 | `f64` | `kgN ha-1` | high | resolved 2026-11-20: kept in kgN ha-1 (was kgN ha-1 in growth_step, kgN m-2 after growth_limit_n_demand); the N uptake converts |
+| [ ] | [`Crop_Growth.crop_n_demand`](../src/monica/core/crop/crop_growth.odin#L27) | 27 | `f64` | `kgN ha-1` | high | kgN ha-1 throughout; the N uptake converts its input to kgN m-2 |
 | [ ] | [`Crop_Growth.max_n_uptake`](../src/monica/core/crop/crop_growth.odin#L28) | 28 | `f64` | `kgN m-1 d-1` | medium | total_root_length (m m-2) * max_n_uptake * time_step compared to kgN m-2, crop_growth.odin:342; param tag kg N ha-1 d-1 wrong |
 
 ## `Crop_Management` (src/monica/core/crop/crop_management.odin)
@@ -341,7 +325,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 | [ ] | [`O3_Impact_In.swc`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L40) | 40 | `f64` | `m3 m-3` | high | comment m3 m-3; avg of soil_moisture_m3, crop_o3.odin:61 |
 | [ ] | [`O3_Impact_In.et0`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L41) | 41 | `f64` | `mm d-1` | high | comment mm d-1; from reference_et0 (daily, tagged mm), crop_o3.odin:62; Raes adj uses (5-et0) |
 | [ ] | [`O3_Impact_In.o3a`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L42) | 42 | `f64` | `ppb` | high | from atmospheric_o3_concentration `unit:"ppb"`, crop_o3.odin:63; comment nbar or nmol mol-1 |
-| [ ] | [`O3_Impact_In.gs`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L43) | 43 | `f64` | `mol m-2 s-1 bar-1` | medium | crop_o3.odin:52-55 divides gs by LAI -> per leaf area; comment fixed (2026-11-20) |
+| [ ] | [`O3_Impact_In.gs`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L43) | 43 | `f64` | `mol m-2 s-1 bar-1` | medium | crop_o3.odin:52-55 divides gs by LAI -> per leaf area |
 | [ ] | [`O3_Impact_In.h`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L44) | 44 | `int` | `h` | high | hour of day 0-23, from O3_Hourly_In.hour `unit:"h"`; h==0 resets daily damage |
 | [ ] | [`O3_Impact_In.reldev`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L45) | 45 | `f64` | `0-1` | high | from relative_total_development `unit:"0-1"`, crop_o3.odin:66 |
 | [ ] | [`O3_Impact_In.gdd_flo`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L46) | 46 | `f64` | `°C d` | high | from temperature_sum_to_flowering `unit:"°C d"`, crop_o3.odin:67 |
@@ -353,7 +337,7 @@ The names link to the code (`python tools/link_unit_proposals.py` refreshes them
 
 | ok | field | line | type | proposed unit | confidence | basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L54) | 54 | `f64` | `umol m-2 s-1` | high | comment umol m-2 h-1, but code is nmol m-2 s-1 /1000 without *3600 (crop_o3_impact.odin:209): numerically µmol m-2 s-1; tag and comment now umol m-2 s-1 (2026-11-20) |
+| [ ] | [`O3_Impact_Out.hourly_o3_up`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L54) | 54 | `f64` | `umol m-2 s-1` | high | comment umol m-2 h-1, but code is nmol m-2 s-1 /1000 without *3600 (crop_o3_impact.odin:209): numerically µmol m-2 s-1, as tag and comment say |
 | [ ] | [`O3_Impact_Out.f_o3s_d`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L55) | 55 | `f64` | `0-1` | high | product of 0..1 hourly reduction factors, crop_o3_impact.odin:213; stored as o3_short_term_damage 0-1 |
 | [ ] | [`O3_Impact_Out.f_o3l`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L56) | 56 | `f64` | `0-1` | high | max(0.5, 1-gamma3*O3_tot_up), crop_o3_impact.odin:122 |
 | [ ] | [`O3_Impact_Out.f_ls`](../src/monica/core/crop/hourly/crop_o3_impact.odin#L57) | 57 | `f64` | `0-1` | high | between 0.6 and 1, crop_o3_impact.odin:132-142; multiplies vcmax_25 |

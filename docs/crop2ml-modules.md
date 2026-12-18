@@ -32,26 +32,26 @@ to configure and run them: `docs/how-to-use.md`.
   registers it (in `src/monica/core/builtin_modules.odin` or a plugin package). No other files
   change.
 
-Related: `docs/CONVENTIONS.md` (rules for Odin code here), `docs/plan-serde.md` (saving state),
-the C++ AMEI branch (frozen, reference only), and in PyCrop2ML `doc/odin-target.md` and
-`plan-odin-target.md` (the B numbers below, B9-B12, are that file's).
+Related: `docs/CONVENTIONS.md` (rules for Odin code here), `docs/how-to-use.md` "Saving and
+loading the model state", the C++ AMEI branch (frozen, reference only), and in PyCrop2ML
+`doc/odin-target.md` and `plan-odin-target.md` (the B numbers below, B9-B12, are that file's).
 
 ---
 
-## 0. Starting point
+## 0. Background
 
-### The processes were nearly modules already
+### A process's parameter list is its interface
 
-The port replaced the C++ back-pointers with explicit parameters, e.g.
+MONICA 4 passes a process its inputs as explicit parameters, where the C++ uses back-pointers,
+e.g.
 
 ```odin
-soil_temperature_step(&model.soil_temperature, tmin, tmax, globrad, soil_coverage,
-                      snow_depth, temperature_under_snow)
+soil.soil_temperature_step(&st, tmin, tmax, globrad, soil_coverage,
+                           snow_depth, temperature_under_snow)
 ```
 
 in `monica_model_general_step` (`src/monica/core/monica_model.odin`). That parameter list *is*
-the interface of the process. The module mechanism wraps the existing call; it didn't need to
-redesign it.
+the interface of the process. The module mechanism wraps this call.
 
 ### PyCrop2ML's Odin target
 
@@ -78,9 +78,9 @@ except BiomaSurfacePartonSoilSWATHourlyPartonC, which can't run on any target (B
 * Outputs are per-module ids in `build-output.cpp` that dereference the adapter without a null
   check.
 
-Carried over: adapters (bindings) as the only code that knows both MONICA and a module;
-selection by name. Not carried over: the compile-time mode, implicit inputs, per-module output
-ids, repeated input code.
+Taken from it: adapters (bindings) as the only code that knows both MONICA and a module;
+selection by name. Not taken: the compile-time mode, implicit inputs, per-module output ids,
+repeated input code.
 
 ---
 
@@ -110,7 +110,10 @@ Why this meets R1 and R2:
   compiler sees every case, and the default case can be inlined.
 * The other places that touch `model.soil_temperature` (init, reflective outputs, other
   processes reading soil temperature results) go through the same `switch`, or through the
-  shared output of §1.2.
+  shared output of §1.2: the automatic sowing's soil temperature average and the `STemp`
+  output read `model.soil_column` directly. `reflectpath` traverses unions: a field segment is
+  looked up in the variants (struct or pointer to struct, first match wins) and reads as missing
+  while another variant is active (§1.5; `tests/reflectpath_test.odin`).
 
 Evapotranspiration has no union: its modules hook into the soil moisture step, and an unset
 `Soil_Moisture.et_module` (the evapotranspiration slot, [`process-slots.md`](process-slots.md)) means MONICA's own `evapotranspiration`, called unchanged
@@ -157,7 +160,7 @@ renamed inputs; B3).
 Before each `calculate_model`, the binding copies the state `s` into the previous-day state
 `s1` (`c2m.copy_state`, `src/monica/modules/crop2ml/state.odin`): that is the host's job in
 Crop2ML, and models with `<x>_t1` inputs read yesterday's values from `s1`. The packages bound
-so far don't read `s1`; the copy is for those that will (`docs/architecture.md` §11).
+now don't read `s1`; the copy is for those that will (`docs/architecture.md`, Crop2ML's s and s1).
 
 Each binding is its own package, `src/monica/modules/<process>/<name>/`, importing only its
 process's interface, and ends with its table row (§1.4). Binding decisions (unit conversions,
@@ -165,7 +168,7 @@ deviations from the C++ adapters) are documented in the binding files.
 
 A hand-written variant can skip the input struct and read `Monica_Model` directly, like
 MONICA's own implementation, if it only ever runs integrated; it then has to live in `core`
-(see phase 1).
+(§1.7).
 
 ### 1.4 Configuration and modes
 
@@ -241,8 +244,9 @@ bring that mapping in its binding.
 * `src/monica/modules/<process>/`: the `Input`/`Output` structs, `Module_Entry`, the table of
   modules (`register_builtin`, plugin lookup), and one package per binding. `core` imports them.
 * `src/monica/core/soil_temperature_impl.odin`, `soil_evapotranspiration_impl.odin`: the union, the
-  dispatch, gather and scatter (phase 1: the union names `Soil_Temperature`, which needs
-  `Soil_Column`, and `Monica_Model` holds the union, so it can't live outside `core`).
+  name table, the dispatch, gather and scatter. They are in `core` because `Monica_Model` holds
+  the union. So a hand-written variant that reads `Monica_Model` directly has to live in `core`
+  too; one that works on the input/output structs can be its own package.
 * `src/amei/<package>/`: generated Crop2ML packages, never edited. `pixi run gen-amei`
   regenerates them from the pinned sources (`versions.json`, `crop2ml`;
   `docs/UPDATING_VERSIONS.md`), and CI checks that regenerating changes nothing.
@@ -251,7 +255,8 @@ bring that mapping in its binding.
 
 ### 1.8 State and serialization
 
-A saved model state (`src/monica/run/state.odin`, `docs/plan-serde.md`) has the modules' state:
+A saved model state (`src/monica/run/state.odin`, `docs/how-to-use.md` "Saving and loading the
+model state") has the modules' state:
 a built-in module's binding struct is written by `support/serde` like the rest of the model
 (the generated structs are plain data), as `{"Dssat_St": {...}}`; a plugin module's by the
 plugin (`state_save`, `state_load`, `docs/module-plugins.md`), as `{"plugin": {...}}`. Loading
@@ -280,36 +285,20 @@ modules the run has made.
 
 ---
 
-## 3. Phases
+## 3. How the modules are generated and checked
 
-How the mechanism was built, one phase at a time, and what each phase established. R1 was
-checked in every phase (`diff_outputs.sh` and the C++ suites byte-identical with no
-configuration), and R2 by timing the fixtures before and after (`hyperfine`, several rounds,
+R1 is checked by `diff_outputs.sh` and the C++ suites, byte-identical with no configuration. R2
+was checked by timing the fixtures with and without the mechanism (`hyperfine`, several rounds,
 binaries alternating): every difference stayed within run-to-run noise (about 1-2 %, both
 signs).
 
-**Phase 0: generator options (PyCrop2ML).** §2.1 and §2.2, documented in PyCrop2ML's
-`doc/odin-target.md`. With `cr_math`, the numeric comparison against the Python reference is
-unchanged.
+The generator options of §2.1 and §2.2 are documented in PyCrop2ML's `doc/odin-target.md`.
+The pinned Odin compiler rejects `#no_nil` on a union with a single variant, so a process's union
+needs at least one module variant besides MONICA's own.
 
-**Phase 1: the mechanism, with only MONICA's own implementation.** The union, the dispatch, the
-configuration section, the name table with `"internal"`. Decisions:
+### 3.1 Generating, standalone
 
-* The pinned compiler rejects `#no_nil` on a union with a single variant, so the union got
-  `#no_nil` together with its second variant (phase 4).
-* Location (§1.7): the union, name table and dispatch are in `core`. What doesn't depend on
-  `core` (input/output structs, bindings of generated modules) is in
-  `src/monica/modules/<process>/`, which `core` imports. A consequence for R3: a hand-written
-  variant that reads `Monica_Model` directly has to live in `core` too; one that works on the
-  input/output structs can be its own package.
-* Other users of `model.soil_temperature`: the automatic sowing's soil temperature average and
-  the `STemp` output read `model.soil_column` directly (the same memory, §1.2). `reflectpath`
-  traverses unions: a field segment is looked up in the variants (struct or pointer to struct,
-  first match wins) and reads as missing while another variant is active (§1.5;
-  `tests/reflectpath_test.odin`).
-
-**Phase 2: standalone, two modules.** Input/output structs, bindings for Monica_SoilTemp and
-DSSAT_ST_standalone, `cmd/monica-module`, and the generated code:
+`cmd/monica-module` runs a module standalone; the generated code and its checks:
 
 * `pixi run gen-amei` (`tools/odinw.py gen-amei`) fetches PyCrop2ML and the Crop2ML source
   repositories at the pinned commits into `build/crop2ml/`, deletes their committed `src/odin`
@@ -329,8 +318,9 @@ DSSAT_ST_standalone, `cmd/monica-module`, and the generated code:
 * Monica_SoilTemp's Crop2ML source keeps MONICA's evaluation order, so it is bit-identical to
   MONICA's own (`internal`) on the same input.
 
-**Phase 3: MONICA as driver.** The drivers, the gather in `monica_model_general_step`, output
-paths. Decisions:
+### 3.2 MONICA as driver
+
+The drivers, the gather in `monica_model_general_step`, the output paths:
 
 * The per-run input is gathered right after MONICA's own soil temperature is made. Not later:
   `make_soil_organic` moves part of the organic carbon into its pools, which changes the
@@ -356,12 +346,13 @@ paths. Decisions:
   moisture, Odin's DSSAT is within 0.00025 °C of the C++ AMEI DSSAT (the precision of the
   available outputs).
 
-**Phase 4: integrated.** `soil_temperature_module_scatter` writes the module's output into the
+### 3.3 Integrated
+
+`soil_temperature_module_scatter` writes the module's output into the
 soil column: the layers' `soil_temperature` and `soil_surface_temperature`, which the crop
 module reads (MONICA's own step writes the same two). One `Soil_Temperature_Module` struct
 serves an integrated module and a driver (module, input, output): both are made at the same
 point, step through the same proc on the same daily values, and share the scratch arena.
-Decisions:
 
 * `SurfTemp` reads `soil_column.soil_surface_temperature` (NOTE(deviation); MONICA's own sets it
   to the same value, so R1 holds). The C++ path read MONICA's own object, which an integrated
@@ -377,10 +368,9 @@ driver too, the soil column's temperatures equal the driver's outputs exactly (t
 exact). DSSAT_ST_standalone integrated changes the results through the feedback, e.g.
 sim.json's yields by up to about 10 %.
 
-**Phase 5: the remaining soil temperature modules, then evapotranspiration.**
+### 3.4 The soil temperature modules
 
-Soil temperature: all nine packages with a C++ AMEI adapter, one binding each, after its
-adapter. Not included: BiomaSurfacePartonSoilSWATHourlyPartonC (B9) and campbell_SoilTemp (no
+All nine packages with a C++ AMEI adapter, one binding each, after its adapter. Not included: BiomaSurfacePartonSoilSWATHourlyPartonC (B9) and campbell_SoilTemp (no
 adapter). Deviations from the adapters, documented in each binding: thicknesses in cm are
 rounded, not truncated (`thickness_cm`; DSSAT, EPIC, Stics: `int(0.29 * 100)` is 28);
 ApsimCampbell gets the canopy height in mm (the adapter passed metres) and the soil albedo from
@@ -412,7 +402,7 @@ layers, largest absolute difference:
 
 | module | layers [°C] | surface [°C] | why |
 | --- | --- | --- | --- |
-| DSSAT_ST_standalone | 0.018 | 0.00005 | the AMEI branch's soil moisture (phase 3) |
+| DSSAT_ST_standalone | 0.018 | 0.00005 | the AMEI branch's soil moisture (§3.2) |
 | DSSAT_EPICST_standalone | 0.017 | 0.00005 | same |
 | BiomaSurfacePartonSoilSWATC | 0.010 | 0.0001 | same |
 | BiomaSurfaceSWATSoilSWATC | 0.0096 | 0.0001 | same |
@@ -422,7 +412,9 @@ layers, largest absolute difference:
 | Monica_SoilTemp | 3.5 | 0.0001 | the C++ binary predates the unit order fix (B12), and its adapter's constant moisture differs (§4) |
 | ApsimCampbell | 3.5 | 4.7 | soil albedo 0 in C++ (with 0 here too: 2.1 / 3.0), the rest the hand-edited C++ code (§4) |
 
-Evapotranspiration. In the C++ AMEI branch the module replaces exactly one call:
+### 3.5 Evapotranspiration
+
+In the C++ AMEI branch the module replaces exactly one call:
 `SoilMoisture::fm_Evapotranspiration` inside the soil moisture step, after infiltration and
 percolation, before the capillary rise. Unlike soil temperature, it changes MONICA's state (soil
 moisture, surface water) and needs crop values (transpiration, remaining ET, intercepted
@@ -469,10 +461,9 @@ Evapotranspiration's `Module_Entry` has `integrated`, `needs_layers` and `inputs
 the daily ones in a CSV with the `Daily` field names as columns). Odin == the generated Python
 for both driver-only packages (every value).
 
-**MONICA's ET changed to agree with the module.** Before, Monica_Evapotranspiration differed
-from MONICA's own ET (soil evaporation by up to 3 mm on some days, ET0 with a crop by up to
-1.2 mm). The causes, and the fixes made in MONICA (in the C++ MONICA 3 as well, its
-`cpp_reference` moved to them; they changed all suite results):
+**MONICA's ET and Monica_Evapotranspiration agree** because MONICA (MONICA 4 and the C++
+MONICA 3 alike) computes the ET as follows; MONICA versions without these points differ from the
+module (soil evaporation by up to 3 mm on some days, ET0 with a crop by up to 1.2 mm):
 
 1. `eReducer1` uses the current soil moisture (after infiltration), not the soil column's
    start-of-day value, which is only written back at the end of the step.
@@ -482,7 +473,7 @@ from MONICA's own ET (soil evaporation by up to 3 mm on some days, ET0 with a cr
    moisture's ET0 and FAO-56 (it mattered on 28 of 1961 crop days on Hohenfinow2, clear days in
    late winter and early spring).
 4. The soil moisture step ignores a crop marked `clearCropUponNextDay` (harvested, removed the
-   next day); before, it reported yesterday's crop ET0 on harvest days.
+   next day); otherwise it would report yesterday's crop ET0 on harvest days.
 5. The soil moisture's ET0 computes the extraterrestrial radiation with the solar constant
    0.082 and the aerodynamic term as `rs / ra`, as the crop module does (MONICA had
    `(rs / 208) * u2`, which differs in the last bits).
@@ -492,9 +483,11 @@ and `pet * (kc / 1.1)`, and `transpiration[i] = 0` also with snow without a crop
 branch has fixes 1-4; with public getters for gross photosynthesis and carboxylation pathway
 its adapter agrees with its own ET (tested by patching, not committed in `monica_amei`).
 
-**Phase 6: a second process as a module, R3 in the code.** A table row carries the procedures,
-so a new module needs no `switch` case anywhere (Odin doesn't require a type `switch` to be
-exhaustive, so a forgotten case wasn't a compile error):
+### 3.6 The module table (R3)
+
+A table row carries the procedures, so a new module needs no `switch` case anywhere (Odin
+doesn't require a type `switch` to be exhaustive, so a forgotten case would not be a compile
+error):
 
 ```odin
 Module_Entry :: struct {
@@ -527,7 +520,8 @@ Open ones are also listed in `docs/open-issues.md`.
 * MONICA evapotranspiration, `radiation.pyx` lines 41-45 and `stomata_resistance.pyx` line 5:
   a result stays unassigned with the default input (B10/B11). In Odin it silently becomes 0.0.
 * BiomaSurfacePartonSoilSWATHourlyPartonC can't run (B9).
-* Unit order in compositions (B12): fixed upstream (PyCrop2ML 4683b96).
+* Unit order in compositions (B12): fixed in PyCrop2ML (4683b96); the C++ AMEI binary is older
+  (the Monica_SoilTemp row in §3.4).
 * ApsimCampbell's cpp2 code in `monica_amei` was hand-edited; the Odin code is generated from
   the Crop2ML sources, so compare behaviour, not code.
 * Monica_SoilTemp's C++ adapter uses a constant soil moisture per layer, `pwp + awc * (fc - pwp)`
@@ -535,7 +529,7 @@ Open ones are also listed in `docs/open-issues.md`.
   `SoilTemperatureParameters.SoilMoisture`, 0.25 m3 m-3 in every layer (`soil_temperature.odin`,
   `soil_moisture_const`). The other modules get the actual moisture per layer. The Odin binding
   uses MONICA's own constant, which makes Monica_SoilTemp bit-identical to MONICA's own soil
-  temperature (phase 4).
+  temperature (§3.3).
 * ApsimCampbell's adapter sets both Eo and Eos to the potential ET (with a `!!!` comment
   questioning it), and Simplace's sets `iRAIN = precip` "so that no snowcover will build up".
   Adapter decisions, carried into the bindings explicitly and documented there.

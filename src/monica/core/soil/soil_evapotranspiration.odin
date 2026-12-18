@@ -1,5 +1,5 @@
-// The evapotranspiration of the soil moisture as a component of its own
-// (plan-code-structure.md A2): ET0, Kc, the evaporation and transpiration per
+// The evapotranspiration of the soil moisture as a component of its own:
+// ET0, Kc, the evaporation and transpiration per
 // layer. Moved from soilmoisture.cpp's evapotranspiration and its helpers.
 //
 // It reads its input and the soil layers and writes only its state: the water
@@ -538,9 +538,9 @@ evapotranspiration :: proc(
 // Monica_AMEI_potential_Evapotranspiration takes as inputs,
 // soil_evapotranspiration_impl.odin).
 soil_reference_evapotranspiration :: proc(input: Evapotranspiration_In) -> (et0: f64, terms: shared.Et0_Terms) {
-	// Declination, day lengths and radiation: the crop's function, whose
-	// formulas this procedure used to repeat (docs/component-interfaces.md G1;
-	// tests/radiation_shared_test.odin checks the bits). Of those values the
+	// Declination, day lengths and radiation: the crop's function, one
+	// function for both (tests/radiation_shared_test.odin checks it against
+	// the separate formulas MONICA 3 has). Of those values the
 	// ET0 uses the extraterrestrial radiation and the global radiation; the
 	// others (day lengths, PAR, clear and overcast day radiation) were dead
 	// stores here, in the C++ too.

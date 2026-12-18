@@ -1,8 +1,8 @@
 // Soil moisture's reference ET0 uses the crop's radiation function
-// (docs/component-interfaces.md G1). Before that, it computed declination,
-// day lengths and radiation itself, with the same formulas written
-// separately. The only value of those it uses is the extraterrestrial
-// radiation; this test keeps its former code as the reference and checks that
+// instead of computing declination, day lengths and radiation itself with the
+// same formulas written separately (as MONICA 3 does). The only value of
+// those it uses is the extraterrestrial radiation; this test keeps the
+// separate formulas as the reference and checks that
 // crop_radiation gives the same bits for every day of the year and latitudes
 // from -66 to 66 degrees.
 package tests

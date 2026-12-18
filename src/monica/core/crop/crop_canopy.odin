@@ -1,7 +1,7 @@
 package crop
 
-// The canopy component (docs/component-interfaces.md D3; architecture.md
-// sections 5 and 12): size, leaf area, soil coverage, Kc and the FAO-56
+// The canopy component (docs/components.md; architecture.md
+// sections 4 and 10): size, leaf area, soil coverage, Kc and the FAO-56
 // dual-Kc Kcb curve. Its state is Crop_Canopy (embedded in Crop_Module), its
 // day's inputs are Canopy_Kc_In and Canopy_Growth_In, its parameters the
 // crop's. Photosynthesis, water uptake and Crop_To_Soil read its state.

@@ -1,7 +1,7 @@
 package crop
 
-// The root system (docs/component-interfaces.md E1; architecture.md section
-// 5): rooting depth and zone, root biomass, length, density and diameter.
+// The root system (docs/components.md; architecture.md section
+// 4): rooting depth and zone, root biomass, length, density and diameter.
 // Cut out of the C++ fcCropDryMatter, which computed it after growth. State:
 // Crop_Root_System (embedded in Crop_Module).
 

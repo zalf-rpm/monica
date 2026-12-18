@@ -44,10 +44,10 @@ Every client below takes either spelling of the target and does the right thing
 
     $PY spike_client.py $SCHEMAS localhost:6789
 
-Calls `info()` and a trivial `run()`. This is what established that the dynamic
-API can host `EnvInstance` at all, which was the open question: it is a *generic*
-interface (`EnvInstance(RestInput, Output)`), so the shim gets the unbound schema
-in which both parameters degrade to AnyPointer. Checks, in order:
+Calls `info()` and a trivial `run()`. It checks that the dynamic API can host
+`EnvInstance` at all: it is a *generic* interface (`EnvInstance(RestInput,
+Output)`), so the shim gets the unbound schema in which both parameters degrade
+to AnyPointer. Checks, in order:
 
 1. `capnp_dyn_server_new` accepts an unbound generic `InterfaceSchema`;
 2. an inherited method (`info`, from `Identifiable`) dispatches;
@@ -119,10 +119,10 @@ byte-identical data. `monica-run` makes the format 2 request (`resolve`). With
 
 Odin has no exceptions, so the C++'s `try/catch` around `runMonica` cannot be
 ported: anything that panics inside the model aborts the whole process, and a
-server is reachable by any client. The concrete case was an env with **no soil
+server is reachable by any client. One such case is an env with **no soil
 profile** — every soil module indexes the soil column unconditionally, so an
 empty one is an out-of-bounds access (undefined behaviour in the C++, a
-process-aborting bounds check in Odin). `run_monica.odin` now refuses such a run
+process-aborting bounds check in Odin). `run_monica.odin` refuses such a run
 up front and reports it through `Output.errors`.
 
 This sends an empty object, a `customId`-only env, an env with the soil profile
@@ -180,8 +180,7 @@ ic.json` in `examples/Hohenfinow2`): then each result must be both
 crops' outputs, `{"1": ..., "2": ...}`, each with results and the right
 `customId`.
 
-Two pycapnp things this took to get right, worth knowing before writing another
-harness: a `create_server` callback must stay awaited for the life of the
+Two pycapnp things worth knowing before writing another harness: a `create_server` callback must stay awaited for the life of the
 connection (`await TwoPartyServer(...).on_disconnect()`), or the peer just sees
 "Peer disconnected"; and server methods that receive a struct with a **union**
 must be defined as `<name>_context(self, context)`, because the plain
@@ -191,10 +190,11 @@ the inactive union members (`Channel.Msg` is exactly that shape).
 ## Multiple requests
 
 Worth doing explicitly after any change to allocator handling: send three runs
-over one connection and check all three come back. Until the module-level
-parameter caches were moved onto `tools.process_cache_allocator`, request 2 took
-the server down — the caches were built from request 1's arena and read after it
-was destroyed. `monica-zmq-server` had the identical bug on its second message.
+over one connection and check all three come back. Allocator mistakes tend to
+show only from the second request on: a cache built in request 1's arena is read
+after that arena was destroyed, and the server goes down. That is why the
+module-level parameter caches live in `tools.process_cache_allocator`. The same
+holds for `monica-zmq-server`.
 
 ## Static (single-binary) variant
 
@@ -220,6 +220,6 @@ C++), but carries them: the schemas of the shim submodule are built in
 Sends the Hohenfinow2 fixture again and again and prints the server's resident
 memory (from `/proc`, so Linux) every so often; every reply must be the same.
 A server that keeps something of each request grows steadily
-(`docs/performance.md` O3: 2.9 MB per run before, flat now). The ZMQ server's
+(`docs/performance.md` O3). The ZMQ server's
 counterpart is `tests/zmq_load_client.py`. For the fbp component, raise
 `N_ENVS` in `fbp_harness.py` and watch the component's memory.

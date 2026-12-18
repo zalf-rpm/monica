@@ -1,6 +1,6 @@
 package crop
 
-// Phenology (docs/component-interfaces.md F1; architecture.md section 5):
+// Phenology (docs/components.md; architecture.md section 4):
 // developmental stage, temperature sums, vernalisation, day length factor,
 // dormancy and the crop's events. State: Crop_Phenology (embedded in
 // Crop_Module).
@@ -407,7 +407,7 @@ wang_engel_temperature_response :: proc(t, tmin, topt, tmax, betacoeff: f64) -> 
 	return cr_math.pow(numerator / denominator, betacoeff)
 }
 
-// What crop_daylength_factor needs (docs/component-interfaces.md D2).
+// What crop_daylength_factor needs.
 Daylength_Factor_In :: struct {
 	// > 0: long-day plant; < 0: short-day plant, the critical day length
 	daylength_requirement:    f64 `unit:"h" src:"cultivar"`,
@@ -451,7 +451,7 @@ crop_daylength_factor :: proc(input: Daylength_Factor_In) -> (factor: f64) {
 	return
 }
 
-// What crop_vernalisation_factor needs (docs/component-interfaces.md D2).
+// What crop_vernalisation_factor needs.
 Vernalisation_In :: struct {
 	mean_air_temperature:      f64 `unit:"°C" src:"weather"`,
 	vernalization_requirement: f64 `unit:"d" src:"cultivar"`,

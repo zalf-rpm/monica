@@ -6,7 +6,7 @@
 // for the C++ name each one had.
 //
 // The cropmodule:: functions are ported here and in the crop_*.odin
-// component files (architecture.md section 5).
+// component files (architecture.md section 4).
 package crop
 
 import d "../../../support/date"
@@ -33,11 +33,12 @@ Organ_Sugar :: 5
 // C++: struct monica::CropModule (src/core/crop-module.h)
 //
 // The fields are grouped by the component that owns them (architecture.md
-// section 5, docs/component-interfaces.md C2) into sub-structs embedded with
+// section 4) into sub-structs embedded with
 // `using`: `cm.leaf_area_index` still works, output paths (`crop.<field>`)
 // too (reflectpath looks through `using`), and the grouping is visible in the
 // type. Owner = the procedure that computes a field; which procedures still
-// write another group's fields is listed in architecture.md.
+// write another group's fields is listed in architecture.md section 4,
+// "Field ownership".
 Crop_Module :: struct {
 	no_of_organs:                   int `unit:"" unit_guess:"high"`, // C++ size_t
 	number_of_developmental_stages: int `unit:"" unit_guess:"high"`, // C++ size_t
@@ -598,8 +599,8 @@ Dead_Roots_Sink :: struct {
 // in step()'s real order, plus the FAO-56 dual-Kc
 // block below.
 //
-// Returns the day's events instead of the C++'s `fireEvent` callback
-// (docs/component-interfaces.md A4); the model adds them to its current
+// Returns the day's events instead of the C++'s `fireEvent` callback;
+// the model adds them to its current
 // events (monica_model_add_crop_events). Nothing in the step reads them.
 crop_module_step :: proc(
 	cm: ^Crop_Module,
@@ -680,7 +681,7 @@ crop_module_step :: proc(
 		}
 		if reset_perennial {
 			// the perennial reset replaces the crop parameters (parameters as
-			// state, docs/component-interfaces.md F6), then resets phenology
+			// state), then resets phenology
 			// with the new ones - the C++ order
 			fc_update_crop_parameters_for_perennial(cm, allocator)
 			phenology_reset_perennial(&cm.phenology, &cm.crop_params, cm.number_of_developmental_stages, current_date)

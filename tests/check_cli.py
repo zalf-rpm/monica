@@ -1,4 +1,4 @@
-"""The servers' command lines (docs/plan-server-cli.md): every old spelling
+"""The servers' command lines (docs/how-to-use.md): every old spelling
 gives the same settings as its new one, the deprecated ones warn, the silent
 aliases (the underscore names other programs pass) do not.
 

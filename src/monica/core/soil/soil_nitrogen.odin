@@ -1,5 +1,5 @@
 // The urea hydrolysis, NH3 volatilisation, nitrification, denitrification and
-// N2O production of soil organic as components (plan-code-structure.md B2).
+// N2O production of soil organic as components.
 // Moved from soilorganic.cpp's foUrea, foVolatilisation, fo_Nitrification,
 // fo_Denitrification, fo_N2OProduction, their STICS variants and the response
 // functions only they use. The decomposition (soil_organic_mit) stays in

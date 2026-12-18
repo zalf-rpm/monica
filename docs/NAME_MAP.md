@@ -1,37 +1,32 @@
 # C++/legacy name -> Odin field name map
 
-The port first kept every struct field's exact C++ spelling, so that it could be
-compared with the C++ by name. Since the Crop_Module cleanup the fields are snake_cased like the
-rest of the Odin code; this file is the lookup that replaces "the name already tells you" for
-anyone reading the Odin code next to the C++ MONICA 3 (branch `monica_cpp_legacy`).
+MONICA 4's struct fields don't keep their C++ spelling: they are snake_case, without the C++
+prefixes (`vs_`, `vo_`, `po_`, ...) and leading underscores, with scientific symbols lowercased
+(`EF_ISO` -> `ef_iso`, `LAI` -> `lai`), and names that are an interface follow the naming rules
+of [`CONVENTIONS.md`](CONVENTIONS.md) §2. This file is the lookup for anyone reading the Odin
+code next to the C++ MONICA 3 (branch `monica_cpp_legacy`).
 
-Each table covers one C++ struct. Add a new table here whenever a struct's
-fields get renamed away from their C++ spelling.
-
-The tables from `HarvestData::Spec::Value` to the end come from the second pass
-(2026-10-28), which renamed every remaining C++-style struct field, local, parameter and
-procedure: snake_case, C++ prefixes (`vs_`, `vo_`, `po_`, ...) and leading underscores dropped,
-scientific symbols lowercased (`EF_ISO` -> `ef_iso`, `LAI` -> `lai`). Kept: the
-`__enable_..._fix__` feature flags, named after their JSON keys. Tables headed "(port-only)" have no
-C++ struct; their left column is the port's previous name. Locals and parameters aren't listed.
+Each table covers one C++ struct. Fields whose Odin name is just the snake_cased C++ name
+(`soilColumn` -> `soil_column`, `EF_MONO` -> `ef_mono`) are not always listed. Locals and
+parameters aren't listed. When a field gets a new name, update its row here.
 
 This file is for humans reading the two implementations side by side, not for any running
 code.
 
-## `monica::CropModule` -> `core.Crop_Module` (src/monica/core/crop/crop_module.odin)
+## `monica::CropModule` -> `crop.Crop_Module` (src/monica/core/crop/crop_module.odin)
 
 | C++ (`crop-module.h`) | Odin |
 | --- | --- |
 | `addOrganicMatter` | `add_organic_matter` |
 | `assimilatePartCoeffsReduced` | `assimilate_part_coeffs_reduced` |
-| `cropModParams` | `crop_mod_params` |
+| `cropModParams` | `mod_params` |
 | `cropParams` | `crop_params` |
 | `cropPhotosynthesisResults` | `crop_photosynthesis_results` |
 | `dyingOut` | `dying_out` |
-| `fireEvent` | `fire_event` |
+| `fireEvent` | (dropped: `crop_module_step` returns the day's `Crop_Events`) |
 | `fractionOfInterceptedRadiation1` | `fraction_of_intercepted_radiation1` |
 | `fractionOfInterceptedRadiation2` | `fraction_of_intercepted_radiation2` |
-| `getSnowDepthAndCalcTempUnderSnow` | `get_snow_depth_and_calc_temp_under_snow` |
+| `getSnowDepthAndCalcTempUnderSnow` | (dropped: `shared.temperature_under_snow`, the snow depth is an input) |
 | `guentherEmissions` | `guenther_emissions` |
 | `intercroppingOtherCropHeight` | `intercropping_other_crop_height` |
 | `intercroppingOtherLAIt` | `intercropping_other_lait` |
@@ -39,44 +34,44 @@ code.
 | `noOfCropSteps` | `no_of_crop_steps` |
 | `noOfDevStages` | `number_of_developmental_stages` |
 | `noOfOrgans` | `no_of_organs` |
-| `pc_CO2Method` | `pc_co2_method` |
+| `pc_CO2Method` | `co2_method` |
 | `perennialCropDormancyPeriodEndDate` | `perennial_crop_dormancy_period_end_date` |
 | `perennialCropParams` | `perennial_crop_params` |
 | `residueParams` | `residue_params` |
-| `rootNRedux` | `root_n_redux` |
+| `rootNRedux` | `root_n_reduction` |
 | `simParams` | `sim_params` |
 | `siteParams` | `site_params` |
-| `soilColumn` | `soil_column` |
+| `soilColumn` | `soil` (a read-only view, `shared.Soil_To_Crop`) |
 | `stemElongationEventFired` | `stem_elongation_event_fired` |
 | `stepSize24` | `step_size24` |
 | `stepSize240` | `step_size240` |
 | `TimeUnderAnoxiaThresholdDefault` | `time_under_anoxia_threshold_default` |
 | `vc_AbovegroundBiomass` | `aboveground_biomass` |
 | `vc_AbovegroundBiomassOld` | `aboveground_biomass_old` |
-| `vc_AccumulatedETa` | `accumulated_et_a` |
+| `vc_AccumulatedETa` | `accumulated_actual_evapotranspiration` |
 | `vc_AccumulatedTranspiration` | `accumulated_transpiration` |
 | `vc_ActualTranspiration` | `actual_transpiration` |
 | `vc_ActualTranspirationDeficit` | `actual_transpiration_deficit` |
 | `vc_AnthesisDay` | `anthesis_day` |
 | `vc_Assimilates` | `assimilates` |
 | `vc_AssimilationRate` | `assimilation_rate` |
-| `vc_AstronomicDayLenght` | `astronomic_day_lenght` |
+| `vc_AstronomicDayLenght` | `astronomic_day_length` |
 | `vc_BelowgroundBiomass` | `belowground_biomass` |
 | `vc_BelowgroundBiomassOld` | `belowground_biomass_old` |
 | `vc_ClearDayRadiation` | `clear_day_radiation` |
 | `vc_CriticalNConcentration` | `critical_n_concentration` |
 | `vc_CropDiameter` | `crop_diameter` |
-| `vc_CropFrostRedux` | `crop_frost_redux` |
-| `vc_CropHeatRedux` | `crop_heat_redux` |
+| `vc_CropFrostRedux` | `crop_frost_reduction` |
+| `vc_CropHeatRedux` | `crop_heat_reduction` |
 | `vc_CropHeight` | `crop_height` |
 | `vc_CropNDemand` | `crop_n_demand` |
-| `vc_CropNRedux` | `crop_n_redux` |
+| `vc_CropNRedux` | `crop_n_reduction` |
 | `vc_CropWaterUptake` | `crop_water_uptake` |
 | `vc_CurrentTemperatureSum` | `current_temperature_sum` |
 | `vc_CurrentTotalTemperatureSum` | `current_total_temperature_sum` |
 | `vc_CurrentTotalTemperatureSumRoot` | `current_total_temperature_sum_root` |
-| `vc_CuttingDelayDays` | `cutting_delay_days` |
-| `vc_DaylengthFactor` | `daylength_factor` |
+| `vc_CuttingDelayDays` | `cutting_delay` |
+| `vc_DaylengthFactor` | `day_length_factor` |
 | `vc_DaysAfterBeginFlowering` | `days_after_begin_flowering` |
 | `vc_DaysSinceTransplant` | `days_since_transplant` |
 | `vc_Declination` | `declination` |
@@ -98,7 +93,7 @@ code.
 | `vc_GrossPhotosynthesisReference_mol` | `gross_photosynthesis_reference_mol` |
 | `vc_GrossPrimaryProduction` | `gross_primary_production` |
 | `vc_GrowthCycleEnded` | `growth_cycle_ended` |
-| `vc_GrowthRespirationAS` | `growth_respiration_as` |
+| `vc_GrowthRespirationAS` | `growth_respiration` |
 | `vc_InterceptionStorage` | `interception_storage` |
 | `vc_Kcb_end` | `kcb_end` |
 | `vc_Kcb_ini` | `kcb_ini` |
@@ -109,8 +104,8 @@ code.
 | `vc_KTko` | `k_tko` |
 | `vc_LeafAreaIndex` | `leaf_area_index` |
 | `vc_LT50` | `lt50` |
-| `vc_LT50M` | `lt50_m` |
-| `vc_MaintenanceRespirationAS` | `maintenance_respiration_as` |
+| `vc_LT50M` | `lt50` |
+| `vc_MaintenanceRespirationAS` | `maintenance_respiration` |
 | `vc_MaturityDay` | `maturity_day` |
 | `vc_MaturityReached` | `maturity_reached` |
 | `vc_MaxNUptake` | `max_n_uptake` |
@@ -129,7 +124,7 @@ code.
 | `vc_O3_senescence` | `o3_senescence` |
 | `vc_O3_shortTermDamage` | `o3_short_term_damage` |
 | `vc_O3_sumUptake` | `o3_sum_uptake` |
-| `vc_O3_WStomatalClosure` | `o3_w_stomatal_closure` |
+| `vc_O3_WStomatalClosure` | `o3_water_stress_stomatal_closure` |
 | `vc_OrganBiomass` | `organ_biomass` |
 | `vc_OrganDeadBiomass` | `organ_dead_biomass` |
 | `vc_OrganGreenBiomass` | `organ_green_biomass` |
@@ -137,8 +132,8 @@ code.
 | `vc_OrganSenescenceIncrement` | `organ_senescence_increment` |
 | `vc_OvercastDayRadiation` | `overcast_day_radiation` |
 | `vc_OxygenDeficit` | `oxygen_deficit` |
-| `vc_PhotActRadiationMean` | `phot_act_radiation_mean` |
-| `vc_PhotoperiodicDaylength` | `photoperiodic_daylength` |
+| `vc_PhotActRadiationMean` | `mean_par` |
+| `vc_PhotoperiodicDaylength` | `photoperiodic_day_length` |
 | `vc_PotentialTranspiration` | `potential_transpiration` |
 | `vc_PotentialTranspirationDeficit` | `potential_transpiration_deficit` |
 | `vc_ReferenceEvapotranspiration` | `reference_evapotranspiration` |
@@ -153,7 +148,7 @@ code.
 | `vc_RootDiameter` | `root_diameter` |
 | `vc_RootEffectivity` | `root_effectivity` |
 | `vc_RootingDepth` | `rooting_depth` |
-| `vc_RootingDepth_m` | `rooting_depth_m` |
+| `vc_RootingDepth_m` | `rooting_depth` |
 | `vc_RootingZone` | `rooting_zone` |
 | `vc_shadedLeafAreaIndex` | `shaded_leaf_area_index` |
 | `vc_SoilCoverage` | `soil_coverage` |
@@ -179,33 +174,32 @@ code.
 | `vc_Transpiration` | `transpiration` |
 | `vc_TranspirationDeficit` | `transpiration_deficit` |
 | `vc_TranspirationReduced` | `transpiration_reduced` |
-| `vc_TranspirationRedux` | `transpiration_redux` |
+| `vc_TranspirationRedux` | `transpiration_reduction` |
 | `vc_TransplantEfficiency` | `transplant_efficiency` |
 | `vc_TransplantShockDuration` | `transplant_shock_duration` |
-| `vc_VernalisationDays` | `vernalisation_days` |
-| `vc_VernalisationFactor` | `vernalisation_factor` |
+| `vc_VernalisationDays` | `vernalization_days` |
+| `vc_VernalisationFactor` | `vernalization_factor` |
 | `vocSpecies` | `voc_species` |
-| `vs_SoilMineralNContent` | `vs_soil_mineral_n_content` |
-| `vs_SoilSpecificMaxRootingDepth` | `vs_soil_specific_max_rooting_depth` |
+| `vs_SoilMineralNContent` | (dropped: unused) |
+| `vs_SoilSpecificMaxRootingDepth` | `soil_specific_max_rooting_depth` |
 
-Fields not listed here (e.g. `intercropping`, `rad24`, `full240`) were
-already lowercase/snake-shaped and needed no change.
+Fields not listed here (e.g. `rad24`, `full240`) have the same name in both.
 
-## `monica::AOM_Properties` -> `core.Aom_Properties` (src/monica/core/shared/soil_column.odin)
+## `monica::AOM_Properties` -> `shared.Aom_Properties` (src/monica/core/shared/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
 | `vo_AOM_DryMatterContent` | `aom_dry_matter_content` |
 | `vo_AOM_Fast` | `aom_fast` |
 | `vo_AOM_FastDecCoeff` | `aom_fast_decomposition_coeff` |
-| `vo_AOM_FastDecCoeffStandard` | `aom_fast_dec_coeff_standard` |
+| `vo_AOM_FastDecCoeffStandard` | `aom_fast_decomposition_coeff_standard` |
 | `vo_AOM_FastDecRate_to_SMB_Fast` | `aom_fast_decomposition_rate_to_smb_fast` |
 | `vo_AOM_FastDecRate_to_SMB_Slow` | `aom_fast_decomposition_rate_to_smb_slow` |
 | `vo_AOM_FastDelta` | `aom_fast_delta` |
 | `vo_AOM_NH4Content` | `aom_nh4_content` |
 | `vo_AOM_Slow` | `aom_slow` |
 | `vo_AOM_SlowDecCoeff` | `aom_slow_decomposition_coeff` |
-| `vo_AOM_SlowDecCoeffStandard` | `aom_slow_dec_coeff_standard` |
+| `vo_AOM_SlowDecCoeffStandard` | `aom_slow_decomposition_coeff_standard` |
 | `vo_AOM_SlowDecRate_to_SMB_Fast` | `aom_slow_decomposition_rate_to_smb_fast` |
 | `vo_AOM_SlowDecRate_to_SMB_Slow` | `aom_slow_decomposition_rate_to_smb_slow` |
 | `vo_AOM_SlowDelta` | `aom_slow_delta` |
@@ -215,9 +209,7 @@ already lowercase/snake-shaped and needed no change.
 | `vo_PartAOM_Slow_to_SMB_Fast` | `part_aom_slow_to_smb_fast` |
 | `vo_PartAOM_Slow_to_SMB_Slow` | `part_aom_slow_to_smb_slow` |
 
-Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no `vo_` prefix).
-
-## `monica::SoilLayer` -> `core.Soil_Layer` (src/monica/core/shared/soil_column.odin)
+## `monica::SoilLayer` -> `shared.Soil_Layer` (src/monica/core/shared/soil_column.odin)
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
@@ -253,9 +245,7 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 | `vs_SOM_Slow` | `som_slow` |
 | `vo_AOM_Pool` | `aom_pool` |
 
-`vo_AOM_Pool` was renamed in the second pass (2026-10-28).
-
-## `monica::FrostComponent` -> `core.Frost_Component` (src/monica/core/soil/soil_frost.odin)
+## `monica::FrostComponent` -> `soil.Frost_Component` (src/monica/core/soil/soil_frost.odin)
 
 | C++ (`frost-component.h`) | Odin |
 | --- | --- |
@@ -268,9 +258,9 @@ Not renamed this round: `incorporation`, `noVolatilization` (plain camelCase, no
 | `vm_TemperatureUnderSnow` | `temperature_under_snow` |
 | `vm_ThawDepth` | `thaw_depth` |
 
-Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_HydraulicConductivityRedux` was renamed later, see `monica::SoilMoistureModuleParameters` below.
+`pm_HydraulicConductivityRedux`: see `monica::SoilMoistureModuleParameters` below.
 
-## `monica::SnowComponent` -> `core.Snow_Component` (src/monica/core/soil/soil_snow.odin)
+## `monica::SnowComponent` -> `soil.Snow_Component` (src/monica/core/soil/soil_snow.odin)
 
 | C++ (`snow-component.h`) | Odin |
 | --- | --- |
@@ -294,8 +284,6 @@ Not renamed this round: `soilColumn`, `pt_TimeStep` (no `vm_` prefix). `pm_Hydra
 | `vm_SnowRetentionCapacityMin` | `snow_retention_capacity_min` |
 | `vm_TemperatureLimitForLiquidWater` | `temperature_limit_for_liquid_water` |
 | `vm_WaterToInfiltrate` | `water_to_infiltrate` |
-
-Not renamed this round: `soilColumn` (no `vm_` prefix). Note Soil_Column has its own, separate `vm_SnowDepth` mirror field (`sc.soilColumn.vm_SnowDepth = sc.snow_depth`) - out of scope this round, unrelated to Snow_Component's own field of the same C++ name.
 
 ## `monica::SoilMoistureModuleParameters` -> `params.Soil_Moisture_Module_Parameters` (src/monica/params/module_parameters.odin)
 
@@ -326,10 +314,9 @@ Not renamed this round: `soilColumn` (no `vm_` prefix). Note Soil_Column has its
 | `pm_MoistureInitValue` | `moisture_init_value` |
 
 `pm_SnowAccumulationTresholdTemperature`'s "Treshold" typo (missing `h`) is only in the C++ field
-name and the external JSON key ("SnowAccumulationTresholdTemperature", unchanged - both the merge
-and to_json procs still read/write that literal key, since it must match the parameter files on
-disk). The Odin field itself is spelled correctly, matching the correctly-spelled, unrelated
-`vm_SnowAccumulationThresholdTemperature` in `Snow_Component` above.
+name and MONICA 3's JSON key `"SnowAccumulationTresholdTemperature"` (still read, through
+format 2's names table `src/monica/names`). The Odin field is spelled correctly, like the
+unrelated `vm_SnowAccumulationThresholdTemperature` in `Snow_Component` above.
 
 ## `monica::SoilTemperatureModuleParameters` -> `params.Soil_Temperature_Module_Parameters` (src/monica/params/module_parameters.odin)
 
@@ -338,10 +325,10 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `pt_NTau` | `n_tau` |
 | `pt_InitialSurfaceTemperature` | `initial_surface_temperature` |
 | `pt_BaseTemperature` | `base_temperature` |
-| `pt_QuartzRawDensity` | `quartz_raw_density` |
-| `pt_DensityAir` | `density_air` |
-| `pt_DensityWater` | `density_water` |
-| `pt_DensityHumus` | `density_humus` |
+| `pt_QuartzRawDensity` | `quartz_density` |
+| `pt_DensityAir` | `air_density` |
+| `pt_DensityWater` | `water_density` |
+| `pt_DensityHumus` | `humus_density` |
 | `pt_SpecificHeatCapacityAir` | `specific_heat_capacity_air` |
 | `pt_SpecificHeatCapacityQuartz` | `specific_heat_capacity_quartz` |
 | `pt_SpecificHeatCapacityWater` | `specific_heat_capacity_water` |
@@ -362,8 +349,8 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
-| `po_SOM_SlowDecCoeffStandard` | `som_slow_dec_coeff_standard` |
-| `po_SOM_FastDecCoeffStandard` | `som_fast_dec_coeff_standard` |
+| `po_SOM_SlowDecCoeffStandard` | `som_slow_decomposition_coeff_standard` |
+| `po_SOM_FastDecCoeffStandard` | `som_fast_decomposition_coeff_standard` |
 | `po_SMB_SlowMaintRateStandard` | `smb_slow_maint_rate_standard` |
 | `po_SMB_FastMaintRateStandard` | `smb_fast_maint_rate_standard` |
 | `po_SMB_SlowDeathRateStandard` | `smb_slow_death_rate_standard` |
@@ -381,15 +368,15 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `po_PartSOM_to_SMB_Fast` | `part_som_to_smb_fast` |
 | `po_CN_Ratio_SMB` | `cn_ratio_smb` |
 | `po_LimitClayEffect` | `limit_clay_effect` |
-| `po_QTenFactor` | `q_ten_factor` |
-| `po_TempDecOptimal` | `temp_dec_optimal` |
-| `po_MoistureDecOptimal` | `moisture_dec_optimal` |
+| `po_QTenFactor` | `q10_factor` |
+| `po_TempDecOptimal` | `temperature_decomposition_optimal` |
+| `po_MoistureDecOptimal` | `moisture_decomposition_optimal` |
 | `po_AmmoniaOxidationRateCoeffStandard` | `ammonia_oxidation_rate_coeff_standard` |
 | `po_NitriteOxidationRateCoeffStandard` | `nitrite_oxidation_rate_coeff_standard` |
 | `po_TransportRateCoeff` | `transport_rate_coeff` |
-| `po_SpecAnaerobDenitrification` | `spec_anaerob_denitrification` |
-| `po_ImmobilisationRateCoeffNO3` | `immobilisation_rate_coeff_no3` |
-| `po_ImmobilisationRateCoeffNH4` | `immobilisation_rate_coeff_nh4` |
+| `po_SpecAnaerobDenitrification` | `specific_anaerobic_denitrification` |
+| `po_ImmobilisationRateCoeffNO3` | `immobilization_rate_coeff_no3` |
+| `po_ImmobilisationRateCoeffNH4` | `immobilization_rate_coeff_nh4` |
 | `po_Denit1` | `denit1` |
 | `po_Denit2` | `denit2` |
 | `po_Denit3` | `denit3` |
@@ -400,15 +387,14 @@ disk). The Odin field itself is spelled correctly, matching the correctly-spelle
 | `po_AtmosphericResistance` | `atmospheric_resistance` |
 | `po_N2OProductionRate` | `n2o_production_rate` |
 | `po_Inhibitor_NH3` | `inhibitor_nh3` |
-| `ps_MaxMineralisationDepth` | `max_mineralisation_depth` |
+| `ps_MaxMineralisationDepth` | `max_mineralization_depth` |
 | `sticsParams` | `stics_params` |
+| `__enable_kaiteew_TempOnDecompostion__` | `use_kaiteew_temperature_on_decomposition` |
+| `__enable_kaiteew_MoistOnDecompostion__` | `use_kaiteew_moisture_on_decomposition` |
+| `__enable_kaiteew_ClayOnDecompostion__` | `use_kaiteew_clay_on_decomposition` |
 
-`ps_MaxMineralisationDepth` and `sticsParams` are members of `SoilOrganicModuleParameters` despite
-not following its `po_` prefix (confirmed in the C++ `src/core/monica-parameters.h`/`.cpp` - genuinely `ps_`
-in the C++, not a transcription slip); renamed anyway for consistency with the rest of the struct.
-The three `__enable_kaiteew_*__` flags are left as-is - they follow the codebase-wide dunder-flag
-convention also used by `__enable_vernalisation_factor_fix__` and friends in `crop_parameters.odin`,
-where the literal name doubles as the JSON key, not an unconverted CamelCase leftover.
+`ps_MaxMineralisationDepth` and `sticsParams` are members of `SoilOrganicModuleParameters` in the
+C++ too, despite their prefixes.
 
 ## `monica::OrganicMatterParameters` -> `params.Organic_Matter_Parameters` (src/monica/params/organic_parameters.odin)
 
@@ -417,10 +403,10 @@ where the literal name doubles as the JSON key, not an unconverted CamelCase lef
 | `vo_AOM_DryMatterContent` | `aom_dry_matter_content` |
 | `vo_AOM_NH4Content` | `aom_nh4_content` |
 | `vo_AOM_NO3Content` | `aom_no3_content` |
-| `vo_AOM_CarbamidContent` | `aom_carbamid_content` |
-| `vo_CorgContent` | `corg_content` |
-| `vo_AOM_SlowDecCoeffStandard` | `aom_slow_dec_coeff_standard` |
-| `vo_AOM_FastDecCoeffStandard` | `aom_fast_dec_coeff_standard` |
+| `vo_AOM_CarbamidContent` | `aom_urea_content` |
+| `vo_CorgContent` | `organic_carbon_content` |
+| `vo_AOM_SlowDecCoeffStandard` | `aom_slow_decomposition_coeff_standard` |
+| `vo_AOM_FastDecCoeffStandard` | `aom_fast_decomposition_coeff_standard` |
 | `vo_PartAOM_to_AOM_Slow` | `part_aom_to_aom_slow` |
 | `vo_PartAOM_to_AOM_Fast` | `part_aom_to_aom_fast` |
 | `vo_CN_Ratio_AOM_Slow` | `cn_ratio_aom_slow` |
@@ -433,7 +419,7 @@ where the literal name doubles as the JSON key, not an unconverted CamelCase lef
 `using base: Organic_Matter_Parameters` and inherit the renamed fields; neither adds fields of its
 own with a `vo_` prefix.
 
-## `monica::SoilTransport` -> `core.Soil_Transport` (src/monica/core/soil/soil_transport.odin)
+## `monica::SoilTransport` -> `soil.Soil_Transport` (src/monica/core/soil/soil_transport.odin)
 
 | C++ (`soiltransport.h`) | Odin |
 | --- | --- |
@@ -444,14 +430,12 @@ own with a `vo_` prefix.
 | `vq_LeachingAtBoundary` | `leaching_at_boundary` |
 | `vq_PercolationRate` | `percolation_rate` |
 | `vq_PoreWaterVelocity` | `pore_water_velocity` |
-| `vq_SoilNO3` | `soil_no3` |
+| `vq_SoilNO3` | (dropped: unused) |
 | `vq_SoilNO3_aq` | `no3_aqueous` |
 | `vq_TimeStep` | `time_step` |
 | `vq_TotalDispersion` | `total_dispersion` |
 
-Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `cropModParams`, `cropModule` (camelCase, no `vq_` prefix); `vc_NUptakeFromLayer` (mirrors Crop_Module, already renamed there) and `vs_SoilMineralNContent` (dead field) are also out of scope this round.
-
-## `monica::SoilTemperature` -> `core.Soil_Temperature` (src/monica/core/soil/soil_temperature.odin)
+## `monica::SoilTemperature` -> `soil.Soil_Temperature` (src/monica/core/soil/soil_temperature.odin)
 
 | C++ (`soiltemperature.h`) | Odin |
 | --- | --- |
@@ -476,15 +460,13 @@ Not renamed this round: `soilColumn`, `modParams`, `siteParams`, `envParams`, `c
 | `volumeMatrix` | `volume_matrix` |
 | `volumeMatrixOld` | `volume_matrix_old` |
 
-Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_case pass, unlike the vX_-prefix structs above.
-
 ## `monica::MonicaModel` -> `core.Monica_Model` (src/monica/core/monica_model.odin)
 
 | C++ (`monica-model.h`) | Odin |
 | --- | --- |
 | `clearCropUponNextDay` | `clear_crop_upon_next_day` |
 | `climateData` | `climate_data` |
-| `cropPs` | `crop_ps` |
+| `cropPs` | `crop_mod_params` |
 | `cultivationMethodCount` | `cultivation_method_count` |
 | `currentCropModule` | `current_crop_module` |
 | `currentEvents` | `current_events` |
@@ -493,19 +475,19 @@ Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_cas
 | `dailySumIrrigationWater` | `daily_sum_irrigation_water` |
 | `dailySumOrganicFertilizerDM` | `daily_sum_organic_fertilizer_dm` |
 | `dailySumOrgFertiliser` | `daily_sum_organic_fertilizer` |
-| `envPs` | `env_ps` |
+| `envPs` | `env_params` |
 | `groundwaterInformation` | `groundwater_information` |
 | `humusBalanceCarryOver` | `humus_balance_carry_over` |
 | `optCarbonExportedResidues` | `opt_carbon_exported_residues` |
 | `optCarbonReturnedResidues` | `opt_carbon_returned_residues` |
-| `p_accuHeatStress` | `p_accu_heat_stress` |
-| `p_accuNStress` | `p_accu_n_stress` |
-| `p_accuOxygenStress` | `p_accu_oxygen_stress` |
-| `p_accuWaterStress` | `p_accu_water_stress` |
-| `p_daysWithCrop` | `p_days_with_crop` |
+| `p_accuHeatStress` | `accumulated_heat_stress` |
+| `p_accuNStress` | `accumulated_n_stress` |
+| `p_accuOxygenStress` | `accumulated_oxygen_stress` |
+| `p_accuWaterStress` | `accumulated_water_stress` |
+| `p_daysWithCrop` | `days_with_crop` |
 | `previousDaysEvents` | `previous_days_events` |
-| `simPs` | `sim_ps` |
-| `sitePs` | `site_ps` |
+| `simPs` | `sim_params` |
+| `sitePs` | `site_params` |
 | `soilColumn` | `soil_column` |
 | `soilMoisture` | `soil_moisture` |
 | `soilOrganic` | `soil_organic` |
@@ -517,12 +499,6 @@ Not renamed: `params`, `solution` (already lowercase). Full camelCase->snake_cas
 | `vs_GroundwaterDepth` | `groundwater_depth` |
 | `vw_AtmosphericCO2Concentration` | `atmospheric_co2_concentration` |
 | `vw_AtmosphericO3Concentration` | `atmospheric_o3_concentration` |
-
-Full camelCase->snake_case pass, no prefix stripped (p_/vw_/vs_ prefixes kept, rest snake_cased) -
-except these three, whose `vs_`/`vw_` prefix was dropped (and `GroundwaterDepth` got a `_m` unit
-suffix) in a later rename pass that updated `monica_model.odin` but missed the `AtmCO2`/`AtmO3`/
-`Groundw` rows in `output_paths.odin`, which still had the intermediate `vw_`/`vs_`-prefixed names
-and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed.
 
 ## `monica::SpeciesParameters` -> `params.Species_Parameters` (src/monica/params/crop_parameters.odin)
 
@@ -547,7 +523,7 @@ and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed
 | `pc_LuxuryNCoeff` | `luxury_n_coeff` |
 | `pc_MaxCropDiameter` | `max_crop_diameter` |
 | `pc_MaximumTemperatureForAssimilation` | `maximum_temperature_for_assimilation` |
-| `pc_MaxNUptakeParam` | `max_n_uptake_param` |
+| `pc_MaxNUptakeParam` | `max_n_uptake_parameter` |
 | `pc_MinimumNConcentration` | `minimum_n_concentration` |
 | `pc_MinimumTemperatureForAssimilation` | `minimum_temperature_for_assimilation` |
 | `pc_MinimumTemperatureRootGrowth` | `minimum_temperature_root_growth` |
@@ -560,24 +536,25 @@ and so failed `output_paths_test.odin`'s `test_every_alias_compiles` until fixed
 | `pc_OrganMaintenanceRespiration` | `organ_maintenance_respiration` |
 | `pc_PartBiologicalNFixation` | `part_biological_n_fixation` |
 | `pc_PlantDensity` | `plant_density` |
-| `pc_RootDistributionParam` | `root_distribution_param` |
+| `pc_RootDistributionParam` | `root_distribution_parameter` |
 | `pc_RootFormFactor` | `root_form_factor` |
 | `pc_RootGrowthLag` | `root_growth_lag` |
 | `pc_RootPenetrationRate` | `root_penetration_rate` |
 | `pc_SamplingDepth` | `sampling_depth` |
-| `pc_SpeciesId` | `species_id` |
+| `pc_SpeciesId` | `name` |
 | `pc_SpecificRootLength` | `specific_root_length` |
 | `pc_StageAfterCut` | `stage_after_cut` |
 | `pc_StageAtMaxDiameter` | `stage_at_max_diameter` |
 | `pc_StageAtMaxHeight` | `stage_at_max_height` |
 | `pc_StageMaxRootNConcentration` | `stage_max_root_n_concentration` |
-| `pc_StageMobilFromStorageCoeff` | `stage_mobil_from_storage_coeff` |
+| `pc_StageMobilFromStorageCoeff` | `stage_mobilization_from_storage_coeff` |
 | `pc_StorageOrgan` | `storage_organ` |
 | `pc_TargetN30` | `target_n30` |
 | `pc_TargetNSamplingDepth` | `target_n_sampling_depth` |
 | `pc_TransitionStageLeafExp` | `transition_stage_leaf_exp` |
 
-Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`, `KC25`, `KO25` (ALL-CAPS literature symbols, neither `pc_`-prefixed nor camelCase - out of scope).
+The ALL-CAPS literature symbols are lowercased: `EF_MONO` -> `ef_mono`, likewise `EF_MONOS`,
+`EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`, `KC25`, `KO25`.
 
 ## `monica::CultivarParameters` -> `params.Cultivar_Parameters` (src/monica/params/crop_parameters.odin)
 
@@ -590,7 +567,7 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `pc_CropHeightP1` | `crop_height_p1` |
 | `pc_CropHeightP2` | `crop_height_p2` |
 | `pc_CropSpecificMaxRootingDepth` | `crop_specific_max_rooting_depth` |
-| `pc_CultivarId` | `cultivar_id` |
+| `pc_CultivarId` | `name` |
 | `pc_DaylengthRequirement` | `daylength_requirement` |
 | `pc_Description` | `description` |
 | `pc_DroughtStressThreshold` | `drought_stress_threshold` |
@@ -603,32 +580,32 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `pc_LatestHarvestDoy` | `latest_harvest_doy` |
 | `pc_LightExtinctionCoefficient` | `light_extinction_coefficient` |
 | `pc_LowTemperatureExposure` | `low_temperature_exposure` |
-| `pc_LT50cultivar` | `lt50cultivar` |
+| `pc_LT50cultivar` | `lt50` |
 | `pc_MaxAssimilationRate` | `max_assimilation_rate` |
 | `pc_MaxCropHeight` | `max_crop_height` |
-| `pc_MaxTempDev_WE` | `max_temp_dev_we` |
-| `pc_MinTempDev_WE` | `min_temp_dev_we` |
+| `pc_MaxTempDev_WE` | `max_development_temperature_wang_engel` |
+| `pc_MinTempDev_WE` | `min_development_temperature_wang_engel` |
 | `pc_OptimumTemperature` | `optimum_temperature` |
-| `pc_OptTempDev_WE` | `opt_temp_dev_we` |
-| `pc_OrganIdsForCutting` | `organ_ids_for_cutting` |
-| `pc_OrganIdsForPrimaryYield` | `organ_ids_for_primary_yield` |
-| `pc_OrganIdsForSecondaryYield` | `organ_ids_for_secondary_yield` |
+| `pc_OptTempDev_WE` | `opt_development_temperature_wang_engel` |
+| `pc_OrganIdsForCutting` | `cutting_components` |
+| `pc_OrganIdsForPrimaryYield` | `primary_yield_components` |
+| `pc_OrganIdsForSecondaryYield` | `secondary_yield_components` |
 | `pc_OrganSenescenceRate` | `organ_senescence_rate` |
-| `pc_Perennial` | `perennial` |
+| `pc_Perennial` | `is_perennial_crop` |
 | `pc_RefLeafExp` | `ref_leaf_exp` |
 | `pc_ResidueNRatio` | `residue_n_ratio` |
 | `pc_RespiratoryStress` | `respiratory_stress` |
 | `pc_SpecificLeafArea` | `specific_leaf_area` |
 | `pc_StageKcFactor` | `stage_kc_factor` |
 | `pc_StageTemperatureSum` | `stage_temperature_sum` |
-| `pc_VernalisationRequirement` | `vernalisation_requirement` |
-| `winterCrop` | `winter_crop` |
+| `pc_VernalisationRequirement` | `vernalization_requirement` |
+| `winterCrop` | `is_winter_crop` |
 
 ## `monica::MineralFertilizerParameters` -> `params.Mineral_Fertilizer_Parameters` (src/monica/params/site_sim_parameters.odin)
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
-| `vo_Carbamid` | `carbamid` |
+| `vo_Carbamid` | `urea` |
 | `vo_NH4` | `nh4` |
 | `vo_NO3` | `no3` |
 
@@ -636,7 +613,7 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 
 | C++ (`monica-parameters.h`) | Odin |
 | --- | --- |
-| `delayInDays` | `delay_in_days` |
+| `delayInDays` | `delay` |
 
 ## `monica::IrrigationParameters` -> `params.Irrigation_Parameters` (src/monica/params/site_sim_parameters.odin)
 
@@ -645,8 +622,6 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `nitrateConcentration` | `nitrate_concentration` |
 | `sulfateConcentration` | `sulfate_concentration` |
 | `isDripIrrigation` | `is_drip_irrigation` |
-
-`fw` was already a bare, unprefixed short name - left as-is.
 
 ## `monica::AutomaticIrrigationParameters` -> `params.Automatic_Irrigation_Parameters` (src/monica/params/site_sim_parameters.odin)
 
@@ -658,8 +633,8 @@ Not renamed: `EF_MONO`, `EF_MONOS`, `EF_ISO`, `VCMAX25`, `AEKC`, `AEKO`, `AEVC`,
 | `criticalMoistureDepthM` | `critical_moisture_depth` |
 | `minDaysBetweenIrrigationEvents` | `min_days_between_irrigation_events` |
 
-`amount` and `threshold` were already bare, unprefixed short names - left as-is. `base` (the
-embedded `Irrigation_Parameters`) is untouched.
+`amount`, `threshold` and `base` (the embedded `Irrigation_Parameters`) have the same names in
+both.
 
 ## `monica::MeasuredGroundwaterTableInformation` -> `params.Measured_Groundwater_Table_Information` (src/monica/params/site_sim_parameters.odin)
 
@@ -674,7 +649,7 @@ embedded `Irrigation_Parameters`) is untouched.
 | --- | --- |
 | `vs_Latitude` | `latitude` |
 | `vs_Slope` | `slope` |
-| `vs_HeightNN` | `height_nn` |
+| `vs_HeightNN` | `elevation` |
 | `vs_GroundwaterDepth` | `groundwater_depth` |
 | `vs_Soil_CN_Ratio` | `soil_cn_ratio` |
 | `vs_DrainageCoeff` | `drainage_coeff` |
@@ -706,16 +681,16 @@ Confirmed by reading both call sites' receiver types before touching anything ou
 | `pc_EmergenceMoistureControlOn` | `use_emergence_moisture_control` |
 | `pc_FrostKillOn` | `use_frost_kill` |
 | `p_UseAutomaticIrrigation` | `use_automatic_irrigation` |
-| `p_AutoIrrigationParams` | `auto_irrigation_params` |
-| `p_UseNMinMineralFertilisingMethod` | `use_n_min_mineral_fertilising_method` |
-| `p_NMinFertiliserPartition` | `n_min_fertiliser_partition` |
-| `p_NMinUserParams` | `n_min_user_params` |
+| `p_AutoIrrigationParams` | `automatic_irrigation_parameters` |
+| `p_UseNMinMineralFertilisingMethod` | `use_n_min_fertilizing` |
+| `p_NMinFertiliserPartition` | `n_min_fertilizer` |
+| `p_NMinUserParams` | `n_min_parameters` |
 | `p_UseSecondaryYields` | `use_secondary_yields` |
 | `p_UseAutomaticHarvestTrigger` | `use_automatic_harvest_trigger` |
 | `p_NumberOfLayers` | `number_of_layers` |
 | `p_LayerThickness` | `layer_thickness` |
 | `p_StartPVIndex` | `start_pv_index` |
-| `p_JulianDayAutomaticFertilising` | `julian_day_automatic_fertilising` |
+| `p_JulianDayAutomaticFertilising` | `n_min_fertilizing_doy` |
 | `serializeMonicaStateAtEnd` | `serialize_monica_state_at_end` |
 | `serializeMonicaStateAtEndToJson` | `serialize_monica_state_at_end_to_json` |
 | `pathToSerializationAtEndFile` | `path_to_serialization_at_end_file` |
@@ -725,9 +700,10 @@ Confirmed by reading both call sites' receiver types before touching anything ou
 | `noOfPreviousDaysSerializedClimateData` | `no_of_previous_days_serialized_climate_data` |
 | `dualKcMethod` | `dual_kc_method` |
 
-Several JSON keys are textually identical to the C++ field name (`"startDate"`,
-`"noOfPreviousDaysSerializedClimateData"`, `"serializeMonicaStateAtEnd"` and others across the
-structs above) - those string literals are untouched, only the Odin identifiers changed.
+Several MONICA 3 JSON keys are textually identical to the C++ field name (`"startDate"`,
+`"noOfPreviousDaysSerializedClimateData"`, ...). This file maps field names only; format 2's keys
+and MONICA 3's keys they replace are in `src/monica/names` and
+[`format2/reference.md`](format2/reference.md).
 
 ## `monica::CropModuleParameters` -> `params.Crop_Module_Parameters` (src/monica/params/site_sim_parameters.odin)
 
@@ -743,34 +719,30 @@ structs above) - those string literals are untouched, only the Odin identifiers 
 | `pc_ReferenceAlbedo` | `reference_albedo` |
 | `pc_StomataConductanceAlpha` | `stomata_conductance_alpha` |
 | `pc_SaturationBeta` | `saturation_beta` |
-| `pc_GrowthRespirationRedux` | `growth_respiration_redux` |
+| `pc_GrowthRespirationRedux` | `growth_respiration_reduction` |
 | `pc_MaxCropNDemand` | `max_crop_n_demand` |
 | `pc_GrowthRespirationParameter1` | `growth_respiration_parameter1` |
 | `pc_GrowthRespirationParameter2` | `growth_respiration_parameter2` |
 | `pc_Tortuosity` | `tortuosity` |
-| `pc_AdjustRootDepthForSoilProps` | `adjust_root_depth_for_soil_props` |
+| `pc_AdjustRootDepthForSoilProps` | `use_root_depth_adjusted_to_soil` |
 | `pc_TimeUnderAnoxiaThreshold` | `time_under_anoxia_threshold` |
 | `isIntercropping` | `use_intercropping` |
 | `sequentialWaterUse` | `use_sequential_water_use` |
 | `twoWaySync` | `use_two_way_sync` |
 | `pc_intercropping_k_s` | `intercropping_k_s` |
 | `pc_intercropping_k_t` | `intercropping_k_t` |
-| `pc_intercropping_phRedux` | `intercropping_ph_redux` |
-| `pc_intercropping_dvs_phr` | `intercropping_dvs_phr` |
-| `pc_intercropping_autoPhRedux` | `intercropping_auto_ph_redux` |
+| `pc_intercropping_phRedux` | `intercropping_ph_reduction` |
+| `pc_intercropping_dvs_phr` | `intercropping_dvs_ph_reduction` |
+| `pc_intercropping_autoPhRedux` | `intercropping_auto_ph_reduction` |
 | `pc_intercropping_reader_sr` | `intercropping_reader_sr` |
 | `pc_intercropping_writer_sr` | `intercropping_writer_sr` |
-
-The seven `__enable_*__`/`__disable_*__` flags are left as-is, matching the codebase-wide dunder-flag
-convention (see the `Soil_Organic_Module_Parameters` note above). `EnvironmentParameters` and
-`CentralParameterProvider` in this same file were already fully snake_cased in earlier work and are
-not part of this pass.
-
-Locals and parameters in `crop_module.odin`, `soil_moisture.odin` and `soil_transport.odin` that
-used to cache one of these fields under its original C++ name have since been snake_cased with the
-prefixes dropped (`pc_Tortuosity` -> `tortuosity`, `vm_SoilMoisture_m3` -> `soil_moisture_m3`), and
-aliases that were only read a few times outside loops were inlined (`vs_Latitude` ->
-`cm.site_params.latitude`).
+| `__enable_Phenology_WangEngelTemperatureResponse__` | `use_wang_engel_temperature_response_in_phenology` |
+| `__enable_Photosynthesis_WangEngelTemperatureResponse__` | `use_wang_engel_temperature_response_in_photosynthesis` |
+| `__enable_hourly_FvCB_photosynthesis__` | `use_hourly_fvcb_photosynthesis` |
+| `__enable_T_response_leaf_expansion__` | `use_temperature_response_of_leaf_expansion` |
+| `__disable_daily_root_biomass_to_soil__` | `use_daily_root_biomass_to_soil` (inverted) |
+| `__enable_vernalisation_factor_fix__` | `use_vernalization_factor_fix` |
+| `__enable_PASW_root_penetration__` | `use_pasw_root_penetration` |
 
 ## `monica::CultivationMethod` -> `run.Cultivation_Method` (src/monica/run/cultivation_method.odin)
 
@@ -788,8 +760,8 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | C++ (`workstep.h`) | Odin |
 | --- | --- |
 | `absDate` | `abs_date` |
-| `applyNoOfDaysAfterEvent` | `apply_no_of_days_after_event` |
-| `afterEvent` | `after_event` |
+| `applyNoOfDaysAfterEvent` | `days` |
+| `afterEvent` | `after` |
 | `daysAfterEventCount` | `days_after_event_count` |
 | `daysAfterEventCountActivated` | `days_after_event_count_activated` |
 | `isActive` | `is_active` |
@@ -814,11 +786,11 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | C++ (`worksteps/transplant.h`) | Odin |
 | --- | --- |
 | `initialStage` | `initial_stage` |
-| `initialGDD` | `initial_gdd` |
-| `initRootMass` | `init_root_mass` |
-| `initLeafMass` | `init_leaf_mass` |
-| `initShootMass` | `init_shoot_mass` |
-| `initLAI` | `init_lai` |
+| `initialGDD` | `initial_temperature_sum` |
+| `initRootMass` | `initial_root_biomass` |
+| `initLeafMass` | `initial_leaf_biomass` |
+| `initShootMass` | `initial_shoot_biomass` |
+| `initLAI` | `initial_lai` |
 | `postTransplantDelay` | `post_transplant_delay` |
 
 ## `monica::AutomaticSowingData` -> `run.Automatic_Sowing_Data` (src/monica/run/workstep.odin)
@@ -829,19 +801,19 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `earliestDate` | `earliest_date` |
 | `latestDate` | `latest_date` |
 | `absLatestDate` | `abs_latest_date` |
-| `minTempThreshold` | `min_temp_threshold` |
-| `daysInTempWindow` | `days_in_temp_window` |
+| `minTempThreshold` | `min_temperature` |
+| `daysInTempWindow` | `days_in_temperature_window` |
 | `minPercentASW` | `min_asw` (a fraction) |
 | `maxPercentASW` | `max_asw` (a fraction) |
-| `max3dayPrecipSum` | `max_3day_precip_sum` |
-| `maxCurrentDayPrecipSum` | `max_current_day_precip_sum` |
-| `tempSumAboveBaseTemp` | `temp_sum_above_base_temp` |
-| `baseTemp` | `base_temp` |
+| `max3dayPrecipSum` | `max_precip_3_days` |
+| `maxCurrentDayPrecipSum` | `max_precip_current_day` |
+| `tempSumAboveBaseTemp` | `temperature_sum_above_base` |
+| `baseTemp` | `base_temperature` |
 | `checkForSoilTemperature` | `check_for_soil_temperature` |
 | `soilDepthForAveraging` | `soil_depth_for_averaging` |
 | `daysInSoilTempWindow` | `days_in_soil_temp_window` |
 | `sowingIfAboveAvgSoilTemp` | `sowing_if_above_avg_soil_temp` |
-| `getAvgSoilTemps` | `get_avg_soil_temps` |
+| `getAvgSoilTemps` | `avg_soil_temps` |
 | `inSowingRange` | `in_sowing_range` |
 | `cropSeeded` | `crop_seeded` |
 
@@ -850,7 +822,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | C++ (`worksteps/harvest.h`) | Odin |
 | --- | --- |
 | `optCarbMgmtData` | `opt_carb_mgmt_data` |
-| `incorporateIntoLayerNo` | `incorporate_into_layer_no` |
+| `incorporateIntoLayerNo` | `layer` |
 
 ## `monica::AutomaticHarvestData` -> `run.Automatic_Harvest_Data` (src/monica/run/workstep.odin)
 
@@ -861,8 +833,8 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 | `absLatestDate` | `abs_latest_date` |
 | `minPercentASW` | `min_asw` (a fraction) |
 | `maxPercentASW` | `max_asw` (a fraction) |
-| `max3dayPrecipSum` | `max_3day_precip_sum` |
-| `maxCurrentDayPrecipSum` | `max_current_day_precip_sum` |
+| `max3dayPrecipSum` | `max_precip_3_days` |
+| `maxCurrentDayPrecipSum` | `max_precip_current_day` |
 | `cropHarvested` | `crop_harvested` |
 
 ## `monica::CuttingData` -> `run.Cutting_Data` (src/monica/run/workstep.odin)
@@ -886,7 +858,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 
 | C++ (`worksteps/organic-fertilization.h`) | Odin |
 | --- | --- |
-| `incorporateIntoLayerNo` | `incorporate_into_layer_no` |
+| `incorporateIntoLayerNo` | `layer` |
 
 ## `monica::AutomaticIrrigationData` -> `run.Automatic_Irrigation_Data` (src/monica/run/workstep.odin)
 
@@ -908,7 +880,7 @@ aliases that were only read a few times outside loops were inlined (`vs_Latitude
 `Set_Value_Get_Value.sourceOid` -> `source_oid` has no C++ counterpart (the C++ `getValue` is a
 closure; see `Set_Value_Get_Value` in workstep.odin). Fields inherited via `using` (`Transplant_Data`/
 `Automatic_Sowing_Data` -> `Sowing_Data`, `Automatic_Harvest_Data` -> `Harvest_Data`) are listed only
-under the struct that declares them. JSON keys (`"initialKcb"`, `"runAtStartOfDay"`, ...) are unchanged.
+under the struct that declares them.
 
 ## `monica::CropParameters` -> `params.Crop_Parameters` (src/monica/params/crop_parameters.odin)
 
@@ -916,21 +888,21 @@ under the struct that declares them. JSON keys (`"initialKcb"`, `"runAtStartOfDa
 | --- | --- |
 | `speciesParams` | `species_params` |
 | `cultivarParams` | `cultivar_params` |
+| `__enable_vernalisation_factor_fix__` | `use_vernalization_factor_fix` |
 
-`__enable_vernalisation_factor_fix__` keeps its dunder spelling, like the other `__enable_*__` flags.
-`Species_Parameters` and `Cultivar_Parameters` were already snake_cased (tables above).
+`Species_Parameters` and `Cultivar_Parameters`: tables above.
 
-## `monica::SoilColumn` -> `core.Soil_Column` (src/monica/core/shared/soil_column.odin)
+## `monica::SoilColumn` -> `shared.Soil_Column` (src/monica/core/shared/soil_column.odin)
 
-Only the fields that did not already match their snake_cased C++ name are listed.
+Only the fields whose Odin name is not just the snake_cased C++ name are listed.
 
 | C++ (`soilcolumn.h`) | Odin |
 | --- | --- |
-| `cropModule` | `crop_module` |
+| `cropModule` | (dropped: the soil reads the crop through `Crop_To_Soil`) |
 | `vq_CropNUptake` | `crop_n_uptake` |
 | `_delayedNMinApplications` | `delayed_n_min_applications` |
 
-## `monica::SoilMoisture` -> `core.Soil_Moisture` (src/monica/core/soil/soil_moisture.odin)
+## `monica::SoilMoisture` -> `soil.Soil_Moisture` (src/monica/core/soil/soil_moisture.odin)
 
 Ported in snake_case from the start: every other field is its C++ name with
 the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
@@ -951,13 +923,6 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `_name` | `name` |
 | `_description` | `description` |
 | `pathToSoilDir` | `path_to_soil_dir` |
-
-## (port-only) -> `capnp.Run_Call` (src/monica/capnp/run_monica_capnp.odin)
-
-| previous Odin name | Odin |
-| --- | --- |
-| `envJson` | `env_json` |
-| `dataT` | `data_t` |
 
 ## `HarvestData::Spec::Value` -> `core.Harvest_Spec_Value` (src/monica/core/monica_model.odin)
 
@@ -982,13 +947,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `residueHeq` | `residue_heq` |
 | `organicFertilizerHeq` | `organic_fertilizer_heq` |
 
-## `O3impact::O3_impact_params` -> `core.O3_Impact_Params` (src/monica/core/crop/hourly/crop_o3_impact.odin)
+## `O3impact::O3_impact_params` -> `hourly.O3_Impact_Params` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Fshape_stomatal` | `fshape_stomatal` |
 
-## `O3impact::O3_impact_in` -> `core.O3_Impact_In` (src/monica/core/crop/hourly/crop_o3_impact.odin)
+## `O3impact::O3_impact_in` -> `hourly.O3_Impact_In` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1002,7 +967,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fO3s_d_prev` | `f_o3s_d_prev` |
 | `sum_O3_up` | `sum_o3_up` |
 
-## `O3impact::O3_impact_out` -> `core.O3_Impact_Out` (src/monica/core/crop/hourly/crop_o3_impact.odin)
+## `O3impact::O3_impact_out` -> `hourly.O3_Impact_Out` (src/monica/core/crop/hourly/crop_o3_impact.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1012,13 +977,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `fLS` | `f_ls` |
 | `WS_st_clos` | `ws_st_clos` |
 
-## `FvCB::FvCB_canopy_hourly_params` -> `core.Fvcb_Canopy_Hourly_Params` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_params` -> `hourly.Fvcb_Canopy_Hourly_Params` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `Vcmax_25` | `vcmax_25` |
 
-## `FvCB::FvCB_canopy_hourly_in` -> `core.Fvcb_Canopy_Hourly_In` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_canopy_hourly_in` -> `hourly.Fvcb_Canopy_Hourly_In` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1026,7 +991,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `VPD` | `vpd` |
 | `Ca` | `ca` |
 
-## `FvCB::FvCB_leaf_fraction` -> `core.Fvcb_Leaf_Fraction` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
+## `FvCB::FvCB_leaf_fraction` -> `hourly.Fvcb_Leaf_Fraction` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1034,20 +999,14 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## (port-only) -> `core.Fvcb_Lumped_Coeffs` (src/monica/core/crop/hourly/crop_photosynthesis_fvcb.odin)
-
-| previous Odin name | Odin |
-| --- | --- |
-| `Q` | `q` |
-
-## `Voc::CPData` -> `core.Voc_Cp_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
+## `Voc::CPData` -> `hourly.Voc_Cp_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `vcMax` | `vc_max` |
 | `jMax` | `j_max` |
 
-## `Voc::SpeciesData` -> `core.Voc_Species_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
+## `Voc::SpeciesData` -> `hourly.Voc_Species_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1079,7 +1038,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `SCALE_M` | `scale_m` |
 | `mFol` | `m_fol` |
 
-## `Voc::MicroClimateData` -> `core.Voc_Micro_Climate_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
+## `Voc::MicroClimateData` -> `hourly.Voc_Micro_Climate_Data` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1087,14 +1046,14 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `tFol24` | `t_fol24` |
 | `tFol240` | `t_fol240` |
 
-## `Voc::Emissions` -> `core.Voc_Emissions` (src/monica/core/crop/hourly/crop_voc_common.odin)
+## `Voc::Emissions` -> `hourly.Voc_Emissions` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
 | `speciesId_2_isoprene_emission` | `species_id_to_isoprene_emission` |
 | `speciesId_2_monoterpene_emission` | `species_id_to_monoterpene_emission` |
 
-## `Voc::foliage_t` -> `core.Voc_Foliage_T` (src/monica/core/crop/hourly/crop_voc_common.odin)
+## `Voc::foliage_t` -> `hourly.Voc_Foliage_T` (src/monica/core/crop/hourly/crop_voc_common.odin)
 
 | C++ | Odin |
 | --- | --- |
@@ -1133,10 +1092,10 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 
 | C++ | Odin |
 | --- | --- |
-| `pHminnit` | `ph_min_nit` |
-| `pHmaxnit` | `ph_max_nit` |
-| `pHminden` | `ph_min_den` |
-| `pHmaxden` | `ph_max_den` |
+| `pHminnit` | `phminnit` |
+| `pHmaxnit` | `phmaxnit` |
+| `pHminden` | `phminden` |
+| `pHmaxden` | `phmaxden` |
 | `Kd` | `kd` |
 | `Kamm` | `kamm` |
 
@@ -1145,8 +1104,8 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | C++ | Odin |
 | --- | --- |
 | `organId` | `organ_id` |
-| `yieldPercentage` | `yield_percentage` |
-| `yieldDryMatter` | `yield_dry_matter` |
+| `yieldPercentage` | `share` |
+| `yieldDryMatter` | `dry_matter_content` |
 
 ## `monica::AutomaticHarvestParameters` -> `params.Automatic_Harvest_Parameters` (src/monica/params/organic_parameters.odin)
 
@@ -1174,9 +1133,9 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | C++ | Odin |
 | --- | --- |
 | `atmospheric_CO2` | `atmospheric_co2` |
-| `atmospheric_CO2s` | `atmospheric_co2s` |
+| `atmospheric_CO2s` | `atmospheric_co2_by_year` |
 | `atmospheric_O3` | `atmospheric_o3` |
-| `atmospheric_O3s` | `atmospheric_o3s` |
+| `atmospheric_O3s` | `atmospheric_o3_by_year` |
 
 ## `monica::CropRotation` -> `run.Crop_Rotation` (src/monica/run/run_monica.odin)
 
@@ -1192,13 +1151,7 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `cropRotation` | `crop_rotation` |
 | `cropRotations` | `crop_rotations` |
 | `customId` | `custom_id` |
-| `debugMode` | `debug_mode` |
-
-## (port-only) -> `run.Spec_Expr` (src/monica/run/run_monica.odin)
-
-| previous Odin name | Odin |
-| --- | --- |
-| `eventName` | `event_name` |
+| `debugMode` | (dropped) |
 
 ## `monica::Spec` -> `run.Spec` (src/monica/run/run_monica.odin)
 
@@ -1220,23 +1173,23 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 
 | C++ | Odin |
 | --- | --- |
-| `vs_SoilSandContent` | `soil_sand_content` |
-| `vs_SoilClayContent` | `soil_clay_content` |
-| `vs_SoilpH` | `soil_ph` |
-| `vs_SoilStoneContent` | `soil_stone_content` |
+| `vs_SoilSandContent` | `sand` |
+| `vs_SoilClayContent` | `clay` |
+| `vs_SoilpH` | `ph` |
+| `vs_SoilStoneContent` | `stone_content` |
 | `vs_Lambda` | `lambda` |
 | `vs_FieldCapacity` | `field_capacity` |
-| `vs_Saturation` | `saturation` |
+| `vs_Saturation` | `pore_volume` |
 | `vs_PermanentWiltingPoint` | `permanent_wilting_point` |
-| `vs_SoilTexture` | `soil_texture` |
-| `vs_SoilAmmonium` | `soil_ammonium` |
-| `vs_SoilNitrate` | `soil_nitrate` |
-| `vs_Soil_CN_Ratio` | `soil_cn_ratio` |
+| `vs_SoilTexture` | `ka5_texture_class` |
+| `vs_SoilAmmonium` | `nh4` |
+| `vs_SoilNitrate` | `no3` |
+| `vs_Soil_CN_Ratio` | `cn_ratio` |
 | `vs_SoilMoisturePercentFC` | `initial_moisture_of_fc` (a fraction) |
-| `_vs_SoilRawDensity` | `soil_raw_density` |
-| `_vs_SoilBulkDensity` | `soil_bulk_density` |
-| `_vs_SoilOrganicCarbon` | `soil_organic_carbon` |
-| `_vs_SoilOrganicMatter` | `soil_organic_matter` |
+| `_vs_SoilRawDensity` | `raw_density` |
+| `_vs_SoilBulkDensity` | `bulk_density` |
+| `_vs_SoilOrganicCarbon` | `organic_carbon` |
+| `_vs_SoilOrganicMatter` | `organic_matter` |
 
 ## `Soil::VanGenuchtenParams` -> `soil_params.Van_Genuchten_Params` (src/monica/soil_params/soil_pwp_fc_sat.odin)
 
@@ -1270,16 +1223,13 @@ the `vm_`/`vc_`/`vs_` prefix dropped and snake_cased (`vm_ActualEvaporation`
 | `lineNoOfDataStart` | `line_no_of_data_start` |
 | `lineNoOfDataEnd` | `line_no_of_data_end` |
 | `headerName2ACDName` | `header_name_to_acd_name` |
-| `convertFn` | `convert_fn` |
+| `convertFn` | `convert` |
 | `datePattern` | `date_pattern` |
 
 ## `Tools::Date` -> `date.Date` (src/support/date/date.odin)
 
-The C++ keeps these as `_useLeapYears`/`_isRelative` and a DIM table pointer; the left column is
-the port's previous name.
-
-| previous Odin name | Odin |
+| C++ | Odin |
 | --- | --- |
-| `_no_leap_years` | `no_leap_years` |
-| `_common_year_dim` | `common_year_dim` |
-| `_is_relative` | `is_relative` |
+| `_useLeapYears` | `no_leap_years` (inverted) |
+| `_isRelative` | `is_relative` |
+| the days-in-month table pointer | `common_year_dim` (true: the non-leap table) |

@@ -1,12 +1,12 @@
-# Unit proposals for the parameter structs — applied, as guesses
+# Unit proposals for the parameter structs — in the code, as guesses
 
-> **Every unit in this file is a machine-made guess** (Claude, 2026-10-28), not documentation.
+> **Every unit in this file is a machine-made guess** (by Claude), not documentation.
 > They cover the 203 numeric fields of `src/monica/params` that have no unit in
 > `monica-parameters` (`[value, "unit"]`) or in the C++ `monica-parameters.h` comments; the
 > 86 documented ones are tagged without a mark ([`CONVENTIONS.md`](CONVENTIONS.md) §9a).
 
-All 203 are in the code since 2026-11-20 (applied by a one-off script), each with
-its confidence as a second tag, so a guess stays recognisable and out of the printed unit:
+All 203 are in the code, each with its confidence as a second tag, so a guess stays
+recognisable and out of the printed unit:
 
 ```odin
 luxury_n_coeff: f64 `unit:"1" unit_guess:"medium"`,
@@ -26,15 +26,16 @@ is left to review:
 
     grep -rn 'unit_guess:"low"' src/monica/params        # or "medium", "high", or just unit_guess
 
-The field names link to their declarations (`#L<line>`, as of 2026-11-20; the lines may have
-moved since).
+The field names link to their declarations (`#L<line>`). The lines may have moved, and some
+fields have been renamed since the guesses were made: what is left to review are the
+`unit_guess` tags in the code (the grep above), not the tables.
 
-The tables below are the record of why each unit was guessed (the `ok` column is no longer used).
-The numeric parameter fields added since (e.g. `max_potential_evapotranspiration`,
-`infiltration_depth`) came with their unit; as of 2026-11-20 every numeric field of
-`src/monica/params` has a `unit` tag.
+The tables below are the record of why each unit was guessed (the `ok` column isn't used: a
+reviewed field loses its `unit_guess` tag in the code). Numeric parameter fields that aren't in
+the tables (e.g. `max_potential_evapotranspiration`, `infiltration_depth`) came with their unit;
+every numeric field of `src/monica/params` has a `unit` tag.
 
-Proposals: 203 — 133 high, 46 medium, 24 low confidence (two corrected on 2026-11-20 from the code: `xsa_critical_soil_moisture`, `max_n_uptake_param`).
+Proposals: 203 — 133 high, 46 medium, 24 low confidence (two checked against the code: `xsa_critical_soil_moisture`, a factor on field capacity, and `max_n_uptake_param`, per metre of root).
 
 ## `Species_Parameters` (src/monica/params/crop_parameters.odin)
 

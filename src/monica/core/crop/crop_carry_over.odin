@@ -1,7 +1,6 @@
 package crop
 
-// The crop's previous-day values (architecture.md section 8,
-// docs/component-interfaces.md phase B).
+// The crop's previous-day values (architecture.md section 5).
 //
 // Within crop_module_step, some parts read a value that another part only
 // computes later in the step - so they get yesterday's value. In place, that

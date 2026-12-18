@@ -1,5 +1,5 @@
 // support/tools/cli.odin: the command line parser of monica-run and the
-// servers (docs/plan-server-cli.md).
+// servers (docs/how-to-use.md).
 package tests
 
 import "core:testing"

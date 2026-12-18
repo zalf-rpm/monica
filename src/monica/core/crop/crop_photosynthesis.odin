@@ -1,7 +1,7 @@
 package crop
 
-// Photosynthesis and respiration (docs/component-interfaces.md F5;
-// architecture.md section 5): the daily (classic) assimilation, growth and
+// Photosynthesis and respiration (docs/components.md;
+// architecture.md section 4): the daily (classic) assimilation, growth and
 // maintenance respiration. State: Crop_Photosynthesis (embedded in
 // Crop_Module). With use_hourly_fvcb_photosynthesis the assimilation is the
 // hourly FvCB one of the research package hourly/ (with O3 damage and VOC
@@ -830,6 +830,13 @@ photosynthesis_step :: proc(
 
 // Cutting (apply_cutting): the maximum assimilation rate is reduced by the
 // workstep's fraction.
+//
+// NOTE(deviation): MONICA 3 multiplied the cultivar parameter
+// MaxAssimilationRate; here the crop parameters stay unchanged during a run
+// and the reduced rate is photosynthesis state (max_assimilation_rate), with
+// the same multiplications in the same order. An output path or SetValue on
+// crop_params.cultivar_params.max_assimilation_rate sees the unchanged
+// parameter.
 photosynthesis_cut :: proc(ph: ^Crop_Photosynthesis, cut_max_assimilation_fraction: f64) {
 	ph.max_assimilation_rate *= cut_max_assimilation_fraction
 }

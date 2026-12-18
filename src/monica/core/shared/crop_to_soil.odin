@@ -1,8 +1,7 @@
 package shared
 
-// The crop -> soil interface (architecture.md section 9, plan-component-
-// interfaces.md phase A): what the soil components read from the crop,
-// declared in one place instead of each holding a ^Crop_Module.
+// The crop -> soil interface (architecture.md section 6): what the soil
+// components read from the crop, declared in one place.
 
 // What the crop gives the soil components on a day. Owned by Monica_Model,
 // filled by crop_to_soil_of at the start of monica_model_general_step -

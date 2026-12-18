@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The crop and soil components' declared inputs (docs/CONVENTIONS.md 9b, docs/component-interfaces.md H).
+"""The crop and soil components' declared inputs (docs/CONVENTIONS.md 9b, docs/components.md).
 
 A text scan of src/monica/core/crop/crop_*.odin, crop/hourly/, shared/radiation.odin and the soil components' files
 (SOIL_FILE_COMPONENT), not a parser - like field_deps.py. The fills are also
@@ -54,7 +54,7 @@ FILE_COMPONENT = {
     "crop_water_uptake": "Water_Uptake", "crop_n_uptake": "N_Uptake", "crop_carbon": "Carbon",
     "crop_management": "Management",
 }
-# the soil components split so far (plan-code-structure.md A); state Soil_<component>
+# the soil components with declared inputs; state Soil_<component>
 SOIL_FILE_COMPONENT = {"soil_moisture": ["Water_Balance"], "soil_evapotranspiration": ["Evapotranspiration"],
                        "soil_nitrogen": ["Urea", "Volatilisation", "Nitrification", "Denitrification", "N2O"]}
 SOIL_COMPONENTS = [c for cs in SOIL_FILE_COMPONENT.values() for c in cs]
@@ -432,7 +432,7 @@ def node_id(name):
 
 
 def graph(model, external=False):
-    lines = ['%%{init: {"flowchart": {"curve": "linear"}}}%%', "flowchart LR"]
+    lines = ["flowchart LR"]
     es = {k: v for k, v in edges(model).items() if external or k[0] not in EXTERNAL}
     used = {s for (s, r, _) in es} | {r for (s, r, _) in es}
     for ext in EXTERNAL:
@@ -453,7 +453,7 @@ def doc(model):
            "# The crop components",
            "",
            "Generated from the state structs and the tagged inputs in `src/monica/core/crop/crop_*.odin`",
-           "([CONVENTIONS.md](CONVENTIONS.md) 9b, [component-interfaces.md](component-interfaces.md)). Solid arrows: the same day's value;",
+           "([CONVENTIONS.md](CONVENTIONS.md) 9b). Solid arrows: the same day's value;",
            "dashed: the previous day's (`lag:\"1d\"`, from `Crop_Carry_Over`, or read in place before",
            "the source runs). Same-day edges from a component to itself are left out; the inputs from the",
            "weather, the soil, the site and the parameters are in the tables. What the crop gives the soil",
@@ -469,7 +469,7 @@ def doc(model):
     for soil, prefix, files, states in sections:
         if soil:
             out += ["# The soil components", "",
-                    "Split from `soil_moisture.odin` and `soil_organic.odin` so far ([plan-code-structure.md](../plan-code-structure.md) A); "
+                    "The parts of `soil_moisture.odin` and `soil_organic.odin` with declared inputs; "
                     "their states are embedded in `Soil_Moisture` and `Soil_Organic` with `using`. What they read from the crop is "
                     "`Crop_To_Soil` (src `crop`), the crop reads the soil through `Soil_To_Crop` (`crop_to_soil.odin`).",
                     ""]

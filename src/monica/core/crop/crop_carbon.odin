@@ -1,7 +1,7 @@
 package crop
 
-// The crop's carbon balance (docs/component-interfaces.md F; architecture.md
-// section 5): GPP, autotrophic respiration, NPP - the NPP goes to soil
+// The crop's carbon balance (docs/components.md; architecture.md
+// section 4): GPP, autotrophic respiration, NPP - the NPP goes to soil
 // organic through Crop_To_Soil. State: Crop_Carbon (embedded in Crop_Module).
 
 // Carbon balance (carbon_step).

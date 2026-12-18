@@ -12,11 +12,12 @@ as close to nature as possible. MONICA works one-dimensionally and represents
 The acronym MONICA is derived from "MOdel of Nitrogen and Carbon dynamics in
 Agro-ecosystems".
 
-This repository is MONICA 4. Since version 4 MONICA is written in
-[Odin](https://odin-lang.org). Its results are identical to those of the C++
-MONICA 3: CI runs the test suites with both on every push and compares the
-results value by value. Not (yet) in MONICA 4: intercropping and saving/loading
-the model state ([docs/open-issues.md](docs/open-issues.md)).
+This repository is MONICA 4, written in [Odin](https://odin-lang.org). Its
+results are identical to those of the C++ MONICA 3: CI runs the test suites
+with both on every push and compares the results value by value. Intercropping
+runs differently from MONICA 3 (two linked runs) and its results are close, not
+identical. The model state is saved as JSON; MONICA 3's Cap'n Proto state files
+can't be read ([docs/open-issues.md](docs/open-issues.md)).
 
 ## Getting MONICA
 

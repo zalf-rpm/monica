@@ -73,11 +73,8 @@ Module_Info :: struct {
 monica_module_plugin :: proc "c" (n: ^i32) -> [^]Module_Info
 ```
 
-`ABI_VERSION` changes whenever `Module_Info` or the meaning of its procedures changes (2: the
-path procedures; 3: the processes and the interfaces' fields renamed to the parameters' names -
-`"soil_temperature"`, `"evapotranspiration"`, `pore_volume`, `stone_content`, `doy`,
-`reference_evapotranspiration`, `aboveground_biomass`, `elevation`, `bare_soil_kc_factor`, the
-output `surface_temperature`; 4: `state_save`, `state_load`).
+`ABI_VERSION` changes whenever `Module_Info` or the meaning of its procedures changes (the
+versions are listed in `plugin.odin`).
 
 The package also has the host's registry (load a library, check its modules, find a module by
 process and name) and `layout_hash`. It imports no process package; the process packages import
@@ -89,8 +86,8 @@ it.
   union of module types. `Module_Entry` has a `plugin` field. `find_module(name)` looks in the
   built-in table (filled at startup by `register_builtin`), then among the loaded plugins of its
   process, and returns a `Module_Entry` whose procedures call the plugin's.
-  `make_module(entry, allocator)` replaces `entry.make(allocator)` (a plugin entry's make needs
-  the entry). The "known: ..." lists in the error messages include plugin modules.
+  Modules are made with `make_module(entry, allocator)`, not `entry.make(allocator)` (a plugin
+  entry's make needs the entry). The "known: ..." lists in the error messages include plugin modules.
 - A plugin module with the name of a built-in one is refused (the built-in one wins, and the
   library is reported); two libraries with a module of the same name are refused too.
 - Loading: the document's `modules.plugins` (sim.json `"Modules": {"Plugins": [...]}`,

@@ -17,7 +17,7 @@
 // of indirection - and the inline case is genuinely inline either way, which is
 // the point of it.
 //
-// The command line (docs/plan-server-cli.md): --env-in, --config-in,
+// The command line (docs/how-to-use.md, "The servers' command lines"): --env-in, --config-in,
 // --result-out and --print-default-config (-O); the C++ names (--env_in_sr,
 // --config_in_sr, --result_out_sr, --output_json_default_config) are
 // accepted silently, the FBP runner passes them. -l/--log_level: --log with a

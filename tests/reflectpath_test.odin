@@ -606,7 +606,7 @@ test_reflectpath_leaf_typing :: proc(t: ^testing.T) {
 _ :: runtime
 
 // Fields of structs embedded with `using` resolve under their own name, as
-// Odin's selector does (docs/component-interfaces.md C1): splitting a struct
+// Odin's selector does: splitting a struct
 // into embedded sub-structs must not change any output path.
 @(private = "file")
 Using_Leaf :: struct {

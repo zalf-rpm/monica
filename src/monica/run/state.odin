@@ -1,4 +1,4 @@
-// The model's state as JSON (docs/plan-serde.md): MONICA 3's
+// The model's state as JSON (docs/how-to-use.md, "Saving and loading the model state"): MONICA 3's
 // serializeMonicaStateAtEnd / loadSerializedMonicaStateAtStart
 // (run-monica.cpp), in a format of MONICA 4's own: the Odin fields with their
 // names (support/serde), not the C++'s Cap'n Proto schema.

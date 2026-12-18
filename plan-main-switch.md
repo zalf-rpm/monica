@@ -118,10 +118,9 @@ commit with `git mv` (history and blame survive the moves). Local worktree:
       drivers compile, components, format 2 schema, regressions, plugins,
       Crop2ML modules, release package with --check, nix build, docker
       build + smoke test.
-- [x] Plans: the done ones deleted; format2/module-plugins/crop2ml-modules/
-      component-interfaces/PERFORMANCE became docs in `docs/` (status and
-      checklists removed, section labels the code refers to kept),
-      plan-serde.md -> `docs/plan-serde.md` (open); open items ->
+- [x] Plans: the done ones deleted (history in git); format2/module-plugins/
+      crop2ml-modules/PERFORMANCE became docs in `docs/`, the rules and
+      checks for refactorings are in `tests/README.md`; open items ->
       `docs/open-issues.md`
 - [x] README for MONICA 4; developer docs updated to the new layout
 - [x] `.mcp.json`, `.gitignore`, `.gitattributes`

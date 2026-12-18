@@ -2,7 +2,7 @@ package hourly
 
 import "../../shared"
 
-// O3 uptake and damage as a component (docs/component-interfaces.md E2): cut
+// O3 uptake and damage as a component: cut
 // out of fc_crop_photosynthesis. State: Crop_O3 (embedded in Crop_Module).
 // Stepped hourly from inside photosynthesis' FvCB loop: the damage it
 // computes lowers vcmax in the next hour. The process itself is

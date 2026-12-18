@@ -1,5 +1,5 @@
-// Soil mineral N (urea/carbamid, NH4, NO2, NO3) as rate/state - phase I of
-// docs/component-interfaces.md, architecture.md section 11.
+// Soil mineral N (urea/carbamid, NH4, NO2, NO3) as rate/state, behind the
+// switch use_mineral_n_as_rates (architecture.md section 9, docs/open-issues.md).
 //
 // The default path (`use_mineral_n_as_rates` off, the C++'s behaviour) changes the
 // pools in place, in sequence: urea hydrolysis, mineralisation/immobilisation,
@@ -35,7 +35,7 @@
 // The order of the processes no longer changes the result, every pool stays
 // non-negative, and the sum of the actual rates is the change of the pools.
 // It changes MONICA's results: a model change, validated rather than diffed
-// (tests/divergence_report.py).
+// (tests/deviation.py).
 package soil
 
 import "../shared"

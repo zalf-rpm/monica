@@ -1,5 +1,5 @@
 // MONICA's output shortcuts: whole output events (an event and its columns)
-// by name (docs/plan-output-names.md, "Shortcuts"). In output.events,
+// by name (docs/how-to-use.md, "Output shortcuts"). In output.events,
 //
 //   "monica:water-balance"
 //   {"include": "monica:water-balance", "event": "crop", "file": "wb.csv"}

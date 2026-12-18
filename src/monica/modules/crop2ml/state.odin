@@ -8,7 +8,7 @@
 // Filling `s1` is the host's job: before each calculate_model, `s` - still
 // the end state of the previous day - is copied into `s1`. That is what
 // copy_state does, and every binding calls it before calculate_model.
-// (architecture.md, section 11.)
+// (architecture.md, section 9.)
 //
 // The packages bound so far have no `_t1` inputs and never read `s1`; for
 // them the copy changes nothing but costs a few hundred bytes a day.

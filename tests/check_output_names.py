@@ -1,5 +1,5 @@
 """The readable output names (src/monica/io/outputs-named.jsonc,
-docs/plan-output-names.md) give the values of MONICA 3's names: Hohenfinow2's
+docs/how-to-use.md) give the values of MONICA 3's names: Hohenfinow2's
 sim-min, once with the old names and once with the new ones (rounded as the
 old one rounds), every day compared. The stresses are 1 - the old factor
 (without a crop both are missing, written as 0).

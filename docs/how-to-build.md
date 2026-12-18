@@ -29,7 +29,7 @@ All of them build the same programs from `src/cmd/`:
 
 | Program | What |
 |---|---|
-| `monica-run` | runs a sim.json, like the C++ `monica-run` |
+| `monica-run` | runs a format 2 document or a sim.json, like the C++ `monica-run` |
 | `monica-zmq-server`, `monica-zmq-proxy` | the ZeroMQ server and proxy (the Docker image runs them) |
 | `monica-capnp-server`, `monica-capnp-fbp-component` | the Cap'n Proto service and FBP component - need the shim |
 | `monica-module` | runs a swappable module ([`crop2ml-modules.md`](crop2ml-modules.md)) standalone |
@@ -38,7 +38,8 @@ CI (`.github/workflows/odin.yml`) builds with pixi on Linux and Windows, with
 Nix and with Docker, runs the test suites (`tests/suites.toml`) with the
 pixi-built `monica-run`, and checks that the results are identical, value by
 value, to the C++ MONICA 3 at the commit pinned in `versions.json`
-(`cpp_reference`, see [`UPDATING_VERSIONS.md`](UPDATING_VERSIONS.md)).
+(`cpp_reference`, see [`UPDATING_VERSIONS.md`](UPDATING_VERSIONS.md); intercropping
+is compared with tolerances).
 
 All commands below run in the repository root.
 

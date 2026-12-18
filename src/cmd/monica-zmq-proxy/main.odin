@@ -3,7 +3,7 @@
 // image's supervisord.conf runs two of these (jobs in, results out) in front
 // of the monica-zmq-server workers.
 //
-// The command line (docs/plan-server-cli.md): --sockets KIND says the socket
+// The command line (docs/how-to-use.md, "The servers' command lines"): --sockets KIND says the socket
 // types; the C++ options (-pps, -prs, -fst, -bst, ...) still work with a
 // deprecation warning. -c/--start-control-node and -d are accepted and do
 // nothing (with a warning): the C++ shells out to a `monica-zmq-control`

@@ -1,7 +1,7 @@
 # Odin conventions
 
-Read this before writing any Odin in this tree. Every later file copies these decisions; changing
-one of them later means touching thousands of lines.
+Read this before writing any Odin in this tree. All code follows these decisions; changing
+one of them means touching thousands of lines.
 
 MONICA 4 is a port of the C++ MONICA 3 (branch `monica_cpp_legacy`); C++ file names below
 (`src/core/...cpp`, `src/io/build-output.cpp`) are files of that branch.
@@ -11,12 +11,10 @@ MONICA 4 is a port of the C++ MONICA 3 (branch `monica_cpp_legacy`); C++ file na
 **Do not improve anything.** The acceptance test is byte-identical CSV output against the C++
 build, so any "cleanup" is a potential regression with no upside.
 
-- Keep C++ procedure names and argument order. Variable names originally kept their C++ spelling,
-  including the `vc_` / `vs_` / `vw_` / `pc_` / `vm_` / `vo_` prefixes; the post-port cleanup
-  snake_cased them and dropped the prefixes, everywhere since 2026-10-28: struct fields, locals,
-  parameters and procedures, leading underscores dropped and scientific symbols lowercased
-  (`EF_ISO` -> `ef_iso`). The one exception are the `__enable_..._fix__` feature flags, named
-  after their JSON keys. New code follows the same rule. [`NAME_MAP.md`](NAME_MAP.md) maps struct
+- Keep C++ procedure names (snake_cased) and argument order. Names are snake_case without the
+  C++'s `vc_` / `vs_` / `vw_` / `pc_` / `vm_` / `vo_` prefixes: struct fields, locals, parameters
+  and procedures, leading underscores dropped and scientific symbols lowercased
+  (`EF_ISO` -> `ef_iso`). New code follows the same rule. [`NAME_MAP.md`](NAME_MAP.md) maps struct
   fields back to C++.
 - Keep statement order in numeric routines. Reassociating float arithmetic (`a*b + a*c` ->
   `a*(b+c)`) changes the last bits.
@@ -63,9 +61,9 @@ percent a few years later: C++ builds on Windows and Linux differed in 8-21% of 
 over 48 simulations until the switch. The same mechanism made GCC 16 builds differ from GCC 15
 (compile-time evaluation of math calls with constant arguments). CORE-MATH is *correctly
 rounded*: every call returns the double nearest to the exact result, so every platform and
-compiler gives bit-identical results. History: the port first used `core:c/libc` here, after a
-`pow(pow(x, 1/m) - 1, 1/n)` chain in `soilMoisturePF` diverged from the C++ in the last 2 ULP -
-but libc only matched the C++ on Windows, where both called the MSVC CRT. With `cr_math` on both sides, Odin and C++ can match on Windows and Linux. [`cr-math.md`](cr-math.md)
+compiler gives bit-identical results. `core:c/libc` is no alternative: it matches the C++ only
+on Windows, where both call the MSVC CRT. With `cr_math` on both sides, Odin and C++ match on
+Windows and Linux. [`cr-math.md`](cr-math.md)
 explains correct rounding and the "last bit" in more detail.
 
 What stays: `libc.sqrt`, `math.sqrt` and `libc.fabs` (IEEE 754 makes `sqrt` correctly rounded
@@ -102,15 +100,13 @@ C++ is `namespace::camelCase`; Odin is `package` + `snake_case`. Map mechanicall
 | `Tools::readFile` | `tools.read_file` |
 | `Tools::Date` | `date.Date` |
 | `monica::makeSoilColumn` | `core.make_soil_column` |
-| struct field `vs_SoilMoisture_m3` | field `vs_soil_moisture_m3` |
+| struct field `vc_LeafAreaIndex` | field `leaf_area_index` |
 
-**Superseded:** struct fields used to keep their exact C++ spelling unchanged, so that they could
-be compared with the C++ by name. As of the `Crop_Module` cleanup, fields are snake_cased like
-everything else instead — see [`NAME_MAP.md`](NAME_MAP.md) for the C++-name -> Odin-name lookup,
-one table per renamed struct.
+Struct fields don't keep their C++ spelling; [`NAME_MAP.md`](NAME_MAP.md) is the C++-name ->
+Odin-name lookup, one table per struct.
 
 **Names that are an interface** (the model's state reachable by a path - output specs,
-`SetValue` -, format 2's keys, the module interfaces; renamed by these rules on 2026-12-07):
+`SetValue` -, format 2's keys, the module interfaces):
 
 - the same quantity has the same name everywhere: a parameter, the state holding it, a
   module's input (`pore_volume`, `nh4`, `elevation`, `stone_content`)
@@ -124,14 +120,13 @@ one table per renamed struct.
 - American spelling (`fertilizer`, `-ization`), whole words (`_reduction`, not `_redux`;
   `actual_`, not `act_`; `number_of_`, not `no_of_`); scientific symbols stay (`kc`, `lai`,
   `ef_iso`), so do the `aom_`/`som_`/`smb_` pool prefixes
-- true/false keys (2026-12-10), one form per job: a model switch that turns a process or a
+- true/false keys, one form per job: a model switch that turns a process or a
   variant on is `use_<process>` (`use_frost_kill`, `use_texture_kr`; no `enable_`, `disable_` or
   `_on`); a property of a thing is `is_<...>` (`is_winter_crop`, `is_drip_irrigation`); an
   option of an action or a file (a workstep, the output, the state files) is a verb or short
   phrase without a prefix (`export`, `repeat`, `write_file`, `include_header_row`). No negative
-  names: `true` always switches something on (`disable_daily_root_biomass_to_soil` became
-  `use_daily_root_biomass_to_soil`, default `true`; the old name is read inverted,
-  `names.OLD_NAMES_INVERTED`)
+  names: `true` always switches something on (`use_daily_root_biomass_to_soil`, default `true`;
+  the old name `disable_daily_root_biomass_to_soil` is read inverted, `names.OLD_NAMES_INVERTED`)
 - units in tags in one style: glued substance (`kgN ha-1`, `kgDM ha-1`), negative exponents,
   no slashes (`kg m-3`, `J kg-1 K-1`, `d-1`), `°`, `umol`, `kg L-1` (not `dm-3`: DM is dry
   matter)
@@ -139,18 +134,15 @@ one table per renamed struct.
 A rename keeps the old name readable: format 2's table (`src/monica/names`) gets a row for it, the
 output ids (`Mois`, `NDef`, ...) and `NAME_MAP.md` follow the paths.
 
-**One package per C++ directory:** the C++ `src/core/` became **one** Odin package, `core` — per C++ *directory*, not per C++ *namespace* — not a separate
-Odin package per `monica::soilcolumn`/`monica::soiltemperature`/`monica::soilmoisture`/... the way
-`monica::soilmoisture::step -> soilmoisture.step` might suggest. `SoilColumn`, `SoilTemperature`,
+**Packages follow the model's parts, not the C++ namespaces:** the C++ `src/core/` is the package
+`core` and its packages `crop`, `soil` and `shared` (§6), not one package per
+`monica::soilcolumn`/`monica::soiltemperature`/`monica::soilmoisture`/... namespace. `SoilTemperature`,
 `SoilMoisture`, `SnowComponent`, `FrostComponent` and their free procedures all live in
-`src/monica/core/`. Two C++ namespaces both declaring a same-named free function (`soiltemperature::
-step` and `soilmoisture::step`) therefore collide in the flat package — disambiguate by prefixing
+`src/monica/core/soil/`. Two C++ namespaces that declare a free function of the same name
+(`soiltemperature::step` and `soilmoisture::step`) would collide there - disambiguate by prefixing
 with the owning struct's snake_case name (`soil_temperature_step`, `soil_moisture_step`), not by
-picking one to leave bare. Check for a name collision before adding any new free procedure to `core`.
-Only procedure and package names get snake_cased.
-
-C++ free procedures that live in a lowercase namespace (`monica::soilmoisture::...`) become a
-package of the same name, so the call site reads almost identically.
+picking one to leave bare. Check for a name collision before adding a new free procedure to a
+package.
 
 ## 3. Memory
 
@@ -166,14 +158,13 @@ package of the same name, so the call site reads almost identically.
 
 ## 3a. JSON: known divergences from json11
 
-Established during the port by re-dumping 455 real MONICA parameter files through both
-implementations (json11 and the Odin reader, then `core:encoding/json`). Since
-2026-12-03 jsonx has its own parser (`src/support/jsonx/parse.odin`), which keeps both
-differences, pinned by tests. Objects are member lists in the file's order, not hash maps;
+Found by re-dumping 455 real MONICA parameter files through both implementations (json11 and
+the Odin reader). jsonx has its own parser (`src/support/jsonx/parse.odin`); both differences
+are pinned by tests. Objects are member lists in the file's order, not hash maps;
 `dump` sorts the keys like json11's `std::map`. Beyond json11 it reads comments and trailing
-commas (JSONC) and what core:encoding/json's `.JSON5` read.
+commas (JSONC) and the JSON5 extensions of core:encoding/json's `.JSON5`.
 
-1. **Empty object keys are silently dropped.** As core:encoding/json did, so `{"": 13.1}`
+1. **Empty object keys are silently dropped.** `{"": 13.1}`
    parses without error but loses the entry. Exactly one
    parameter file hits this (`monica-parameters/projects/fnr-voce/maize.json`, evidently a typo),
    it is not part of the Hohenfinow2 fixture, and MONICA never looks up `""`. Only empty keys are
@@ -255,7 +246,8 @@ monica-parameters     <- submodule (branch format2)
 `support/tools` deliberately does **not** import `support/date` (and vice versa) except where the
 C++ does, to keep the dependency graph acyclic.
 
-The packages of `core/` keep the model's boundaries ([`architecture.md`](architecture.md) §1): `crop`
+The packages of `core/` keep the model's boundaries ([`architecture.md`](architecture.md), the
+packages): `crop`
 and `soil` import only `shared` (and their research packages), never each other; what one needs
 from the other goes through the model. A name from another package is written with its prefix
 (`shared.Soil_Column`, `soil.Soil_Moisture`). Code that isn't part of the calibrated model - a
@@ -313,10 +305,10 @@ ships none of those, and the Windows SDK EULA permits redistributing only "the r
 such Distributable Code through a linker", never the `.lib` files. `-linker:lld` does **not** avoid
 this — Odin ships its own `bin/lld-link.exe` and still hard-fails with `VS library path not found`,
 a check that is not gated on the linker choice. `tools/odinw.py` resolves a toolchain in this order:
-an already-active developer environment → `$VCVARS` → a
-locally installed Visual Studio via `vswhere` → a portable toolchain from
-`pixi run setup-msvc -- --accept-license`. That last one downloads Microsoft's compiler under the
-Visual Studio license into `msvc/`, which is gitignored and **must not be redistributed**.
+an already-active developer environment → `$VCVARS` → a portable toolchain from
+`pixi run setup-msvc -- --accept-license` → a locally installed Visual Studio via `vswhere`. The
+portable toolchain is Microsoft's compiler, downloaded under the Visual Studio license into
+`msvc/`, which is gitignored and **must not be redistributed**.
 
 Anything under a hidden directory (`.odin/`, `.pixi/`) is out of scope for the §1 transcendentals
 guard — the bootstrapped compiler's own `core` library legitimately calls `math.pow`/`math.atanh`.
@@ -339,7 +331,7 @@ path's unit, a description), not into `outputs.jsonc`, which stays MONICA 3's. H
 The same paths are the *write* side: the SetValue workstep sets any field a path reaches, through
 `oid_set_value`; a derived value is settable only with a `set` procedure (`crop.stage`).
 
-Two consequences for the rules above. Field names keep mattering for a new reason - path *segments*
+Two consequences for the rules above. Field names matter - path *segments*
 are what make the path definitions of `outputs.jsonc` resolve, and `tests/output_paths_test.odin`
 fails if one drifts: after renaming a field, fix the paths that name it (and add its row to
 `NAME_MAP.md`). Never rename an output name itself: that is the C++ output name a sim.json asks
@@ -384,8 +376,8 @@ An object-form output column may override the unit (`"unit"`) and transform the 
 
 ## 9b. Crop components: state, declared inputs, wiring
 
-The crop module is split into components ([`component-interfaces.md`](component-interfaces.md),
-[`architecture.md`](architecture.md) §5 and §12). A component looks like this
+The crop module is split into components ([`components.md`](components.md), generated from the
+code; [`architecture.md`](architecture.md), the crop components). A component looks like this
 (`src/monica/core/crop/crop_canopy.odin`, `crop_stress.odin`, `crop_n_status.odin`):
 
 ```odin
@@ -414,7 +406,7 @@ canopy_growth :: proc(c: ^Crop_Canopy, ps: ^p.Crop_Parameters, input: Canopy_Gro
   value comes from - a component (its state struct without `Crop_`: `Phenology`, `Growth`,
   `Root_System`, ...) or `weather`, `site`, `soil`, `soil moisture`, `species`, `cultivar`,
   `crop parameters`, `crop module parameters`, `simulation parameters` - and `lag:"1d"` when it
-  is the previous day's value (from `Crop_Carry_Over`, §8 of architecture.md). Optional
+  is the previous day's value (from `Crop_Carry_Over`, architecture.md, previous-day values). Optional
   `cat:"state"|"rate"|"aux"` (Crop2ML's categories). `tests/component_inputs_test.odin` checks
   units and the vocabulary; add each new `*_In` there.
 - **Checks and the generated reference.** `pixi run check-components` (`tools/component_check.py`)

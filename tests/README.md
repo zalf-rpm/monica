@@ -7,10 +7,85 @@
   `pixi run python tests/regressions.py`
 - `check_plugins.py`, `check_modules.sh`, `check_drivers.py`: the module
   plugins and the Crop2ML modules (CI runs them; see their headers)
-- `diff_outputs.sh`, `diff_vs_cpp.sh`, `refactor_gate.sh`: before/after a
-  change, and against a C++ MONICA build
+- `check_state.py`, `check_intercropping.py`, `check_cli.py`,
+  `check_output_names.py`, `check_shortcuts.py`: saving and loading the
+  state, intercropping, the servers' command lines, the output names and
+  shortcuts (CI runs them; see their headers)
+- `diff_outputs.sh`, `diff_vs_cpp.sh`, `extra_scenarios.py`,
+  `refactor_gate.sh`: before/after a change, and against a C++ MONICA build
+  (the refactoring gate, below)
 - `run.py`, `compare.py`, `deviation.py`, `validate.py`: the test suites,
   below
+
+# Changes that must not change results (the refactoring gate)
+
+A refactoring - moving code, splitting a procedure, renaming, new packages -
+must not change a single output value. The rules:
+
+- **Bit-identical.** The same floating-point operations in the same order. A
+  step that can't stay identical is stopped and discussed, not "fixed" by
+  accepting differences. A change that is meant to change results is a model
+  change: behind a switch, off by default, and measured with
+  `deviation.py`/`validate.py` (below), not diffed.
+- **Outputs don't move.** Output paths (`crop.<field>`, `soil_column.layers.*`)
+  and the output names (`src/monica/io/outputs*.jsonc`) keep working. Fields
+  moved into a sub-struct are embedded with `using`, so their paths stay.
+- **Small and reversible.** Introduce the new thing next to the old one,
+  switch the users one by one, then remove the old thing.
+- **Docs follow.** Update the affected sections of `docs/architecture.md`
+  (and `docs/NAME_MAP.md`, `docs/CONVENTIONS.md` if names or rules change);
+  regenerate `docs/components.md`.
+
+## Before the first step
+
+Save the baselines from the commit the change starts from (a C++ MONICA 3
+checkout, branch `monica_cpp_legacy`, built in `../monica/build/`, is
+optional; see `diff_vs_cpp.sh`):
+
+    BASE=build/out-baseline pixi run bash tests/diff_outputs.sh --save
+    mkdir -p ../build/reference-bin && cp build/monica-run ../build/reference-bin/
+    pixi run python tests/extra_scenarios.py --save --reference ../build/reference-bin/monica-run
+
+## After every step
+
+    pixi run bash tests/refactor_gate.sh [--no-drivers]
+
+`refactor_gate.sh` stops at the first failing build and otherwise reports
+every check:
+
+1. build and unit tests;
+2. `diff_outputs.sh`: the fixtures (`sim-min`, `sim-min-events2`,
+   `sim-min-setvalue`) byte-identical to `$BASE` (default
+   `build/out-baseline`);
+3. `diff_vs_cpp.sh`: `sim-min` identical to the C++ MONICA 3 (`CPP_RUN`,
+   `CPP_REPO`; skipped without a C++ build). If only the daily section
+   differs, it is compared with `compare_mois_digits.py`, because the C++
+   writes `Mois` with 3 digits;
+4. `extra_scenarios.py`: scenarios the fixtures don't cover, byte-identical
+   to the reference binary (skipped if nothing was saved): automatic
+   irrigation (workstep and model-level), the FAO-56 dual Kc, output events
+   for every crop stage, N-min fertilizing, the hourly FvCB photosynthesis
+   with O3 and VOC, STICS nitrification/denitrification/N2O, intercropping, a
+   Transplant workstep, perennials with cuttings;
+5. `tools/component_check.py check`: the components' declared inputs
+   (`docs/CONVENTIONS.md` §9b), and `docs/components.md` up to date;
+6. `compile_drivers.sh`: the test drivers and `monica-module` still compile
+   (left out with `--no-drivers`).
+
+The logs are in `build/refactor-gate/`.
+
+## Where they apply, and before merging
+
+- `check_modules.sh` (Linux/CI) for changes touching the module glue
+  (`core/soil_temperature_impl.odin`, `core/soil_evapotranspiration_impl.odin`)
+  or `src/monica/modules`; `modules_before_after.sh <reference bin dir>`
+  compares the Crop2ML modules as drivers and integrated with the reference
+  binary (about 30 minutes a run).
+- `check_state.py` (saving and loading the model state), `check_plugins.py`,
+  `check_intercropping.py`.
+- The test suites: `pixi run suites ...` and `pixi run compare` against a run
+  of the reference binary (below); CI compares every push with the C++
+  MONICA 3, value by value.
 
 # Test suites
 

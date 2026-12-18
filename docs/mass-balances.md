@@ -1,9 +1,8 @@
 # Mass balances per component
 
 Every day, each soil component's balance is checked: the change of what it
-stores against what went in and out (`src/monica/core/mass_balance.odin`,
-`plan-code-structure.md` C). The checks are built in only on request and
-change no result:
+stores against what went in and out (`src/monica/core/mass_balance.odin`).
+The checks are built in only on request and change no result:
 
     pixi run check-balances      # the suites with the checks; CI runs it on Linux
 
@@ -28,7 +27,7 @@ Not checked: the evapotranspiration modules (their terms aren't known to
 MONICA), the crop, and what happens between the components (worksteps,
 harvest, incorporation, tillage).
 
-Diagnostic values added for this, no C++ counterpart:
+Diagnostic values for the checks, with no C++ counterpart:
 `Soil_Moisture.capillary_rise_added`, `.minimum_moisture_added` and
 `.groundwater_inflow` (water the model adds or takes),
 `Soil_Transport.n_out_at_bottom` (the NO3 leaving the bottom layer),
@@ -38,9 +37,9 @@ Diagnostic values added for this, no C++ counterpart:
 ## Findings
 
 Found with the checks on the hohenfinow2, muencheberg_v140 and
-microlysimeter suites and the example documents (2026-12-16). All of them are
-the same in the C++ MONICA 3. None is changed: each fix changes results
-(`docs/open-issues.md` section 4).
+microlysimeter suites and the example documents. All of them are the same
+in the C++ MONICA 3. None is changed, because each fix changes results
+(`docs/open-issues.md`, the possible model bugs).
 
 **Snow: only a depth.** `calc_potential_infiltration`
 (`soil_snow.odin`) returns the day's precipitation and sets the snow's

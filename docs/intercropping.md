@@ -6,8 +6,6 @@ the smaller one) and, if wanted, share the soil water. MONICA simulates each
 crop with a model of its own; the two models exchange what the other one needs
 once a day.
 
-How it came to be: [`plan-intercropping.md`](../plan-intercropping.md).
-
 ## Using it
 
 In format 2 the document's crop is the first one (its `rotation`/`rotations`
@@ -26,7 +24,7 @@ own rotation(s) and output:
 ```
 
 A complete example: [`format2/intercropping.jsonc`](format2/intercropping.jsonc).
-Today exactly one intercrop (the light competition is between two crops); the
+Exactly one intercrop is possible (the light competition is between two crops); the
 list leaves room for more. Each crop's output is written as its `output`
 section says; `monica-run -o FILE` is the first crop's file.
 
@@ -54,7 +52,7 @@ section's). The servers (`monica-zmq-server`, `monica-capnp-server`,
 object, `{"1": <the crop's output>, "2": <the intercrop's output>}` - the reply
 of MONICA 3's zmq server for intercropping (MONICA 3's Cap'n Proto server and
 FBP component didn't run intercropping). Without intercrops the reply is the
-one output, as before. `tests/zmq_intercropping_client.py` and
+one output. `tests/zmq_intercropping_client.py` and
 `tests/capnp/fbp_harness.py --request` check it.
 
 ## How it works
@@ -99,6 +97,13 @@ they only meet at the exchange points:
    temperature sums at the start of the day; on the second crop's first day
    its run computes the reduction (MONICA 3's formula) and sends it back with
    the next exchange.
+
+Why threads: without them, `crop_module_step` and `monica_model_step` would
+have to be split at every exchange point, and the run loop would drive both
+models step by step - the run loop would know both models again (MONICA 3's
+doubled code), and every new exchange point would split the steps further.
+With threads the model code stays linear, and an exchange is a procedure
+call that waits for the other run.
 
 A waiting run spins for a moment before it sleeps (`IC_SPIN`): the other run
 is mostly only microseconds away. `sim-min-ic` (7 years, both crops) takes

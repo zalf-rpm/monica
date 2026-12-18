@@ -630,7 +630,7 @@ Soil_Organic_Module_Parameters :: struct {
 	use_kaiteew_moisture_on_decomposition:    bool,
 	use_kaiteew_clay_on_decomposition:        bool,
 	stics_params:                                Stics_Parameters,
-	// Odin only, not in the C++ (docs/component-interfaces.md phase I): soil
+	// MONICA 4 only, not in the C++ (docs/open-issues.md, a model change): soil
 	// mineral N as rate/state with explicit limiting (core/soil/soil_mineral_n.odin)
 	// instead of the in-place sequence. MONICA 3 name "MineralNAsRates".
 	// Off by default.

@@ -82,10 +82,10 @@ A relative difference of 10⁻¹⁶ is physically meaningless, but it doesn't st
 - **It hides real errors.** If outputs may differ "a little", byte-identical comparisons are
   useless, and a harmless rounding difference can't be told from a real porting bug.
 
-Measured before the switch: C++ builds on Windows (MSVC + UCRT) and Linux (GCC + glibc) differed
-in all 48 muencheberg_v140 simulations, in 8-21% of all output values, harvest yields by up to
-3.3%, starting after a few simulated years - the model state diverged, not just the output
-rounding.
+Measured with each platform's own math library: C++ builds on Windows (MSVC + UCRT) and Linux
+(GCC + glibc) differed in all 48 muencheberg_v140 simulations, in 8-21% of all output values,
+harvest yields by up to 3.3%, starting after a few simulated years - the model state diverged,
+not just the output rounding.
 
 With correctly rounded functions on both sides, Odin and C++, on Linux and Windows, produce the
 same bits, and any difference in the test suites points to a real change in the code.

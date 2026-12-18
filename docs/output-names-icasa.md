@@ -61,7 +61,7 @@ event stays the document's choice.
 
 ## The codes
 
-The MONICA column is the readable name ([plan-output-names.md](plan-output-names.md));
+The MONICA column is the readable name ([how-to-use.md, "Output names"](how-to-use.md#output-names));
 the MONICA 3 name is in parentheses.
 
 ### Dates (event values)

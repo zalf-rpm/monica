@@ -12,7 +12,7 @@
 // startRestorerSetup(serviceAsBootstrap = true) - handy for a client that just
 // wants `capnp://host:port` with no token.
 //
-// The command line (docs/plan-server-cli.md): RestorableServiceMain's options
+// The command line (docs/how-to-use.md, "The servers' command lines"): RestorableServiceMain's options
 // for the parts of the Restorer that are not ported (--registrar_sr,
 // --reg_name, ... see OPTIONS) are accepted and ignored with a warning.
 // --output_srs and --srt are --print-sturdy-ref's and --token's old names,

@@ -1,6 +1,6 @@
 // Organic matter added to the soil (organic fertiliser, crop residues, dead
 // roots, cuttings): moved from soilorganic.cpp's addOrganicMatter
-// (plan-code-structure.md B3, architecture.md section 7). The worksteps and
+// (architecture.md section 7). The worksteps and
 // the crop add through soil_organic_add_organic_matter(_amount); it changes
 // the soil column's layers (urea, NH4, NO3, SOM fast, the AOM pools) and
 // records the day's inputs for soil organic, which reads and resets them.

@@ -1,5 +1,5 @@
 """A saved state continues a run exactly (src/monica/run/state.odin,
-docs/plan-serde.md): Hohenfinow2 straight through, to a save day with
+docs/how-to-use.md): Hohenfinow2 straight through, to a save day with
 serialized_state.save.at_end, and from the day after with load.at_start - the
 rows from that day on must be the straight run's, and the first part must not
 change by saving. The state holds the model and the run around it (the crop

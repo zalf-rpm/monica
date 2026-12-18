@@ -2,7 +2,7 @@ package crop
 
 import p "../../params"
 
-// Management of a growing crop (docs/component-interfaces.md F6): what a
+// Management of a growing crop: what a
 // Transplant or Cutting workstep does to it, as commands each owning
 // component applies to its own state - instead of one procedure writing
 // phenology, canopy, growth, root and N state directly. State:

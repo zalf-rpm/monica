@@ -3,8 +3,8 @@ package shared
 // The FAO-56 Penman-Monteith reference evapotranspiration, shared by the
 // crop's ET0 (crop_et0, with the stomata resistance from the crop's reference
 // photosynthesis) and soil moisture's (reference_evapotranspiration, with the
-// FAO default STOMATA_RESISTANCE). The two used to be two copies of the same
-// formulas (architecture.md §4 coupling 6, §6 step 6); the AMEI module
+// FAO default STOMATA_RESISTANCE). One function for both (architecture.md
+// section 7); the AMEI module
 // Monica_Evapotranspiration splits it the same way (StomataResistance /
 // CalcStomataResistance feeding one ReferenceEvapotranspiration).
 //

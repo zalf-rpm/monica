@@ -1,4 +1,4 @@
-// The command line parser of monica-run and the servers (docs/plan-server-cli.md).
+// The command line parser of monica-run and the servers (docs/how-to-use.md).
 // A program describes its options in a table of Cli_Option; cli_parse reads
 // os.args with it, and cli_print_help writes the help from the same table, so
 // help and code cannot drift apart. The same rules everywhere:

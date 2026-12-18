@@ -65,13 +65,11 @@ directory:
 
 **The table**: `src/monica/names/names.odin`, per kind of object (site, soil layer,
 simulation, each parameter set, crop parts, each workstep type, csv options, ...)
-`{new, old, kind of a nested object}`. It was generated once from the merge procedures
-themselves (every key a `jx.*` call read in them), so no key a merge read was missing; since
-then it is maintained by hand, and `tools/check_format2_names.py` (part of `pixi run test`)
-checks that every key a merge reads is in it. The new name is mostly the C++ field's name in
-snake_case, except:
+`{new, old, kind of a nested object}`. `tools/check_format2_names.py` (part of
+`pixi run test`) checks that every key a merge reads is in it. The new name is mostly the C++
+field's name in snake_case, except:
 
-| old | new | the C++ field | why |
+| old | new | the C++ field, snake_cased | why |
 |---|---|---|---|
 | `SoilProfileParameters` | `soil_profile` | `init_soil_profile_spec` | the key users write |
 | `irrigationParameters` | `irrigation_parameters` | `base` | `base` says nothing |
@@ -103,24 +101,23 @@ the C++'s keys, for the reference tests.
 
 **The fields have the table's names**: the parameter structs' fields carry the names the
 merges read (`Soil_Parameters.sand`, `pore_volume`, `ka5_texture_class`, ...,
-`species_name`, the `use_..._fix` switches, `leaching_depth`, a workstep's `days`, `after`,
+the species' and cultivar's `name`, the `use_..._fix` switches, `leaching_depth`, a workstep's `days`, `after`,
 Transplant's `initial_*`). Keys read into a field of another name are listed in
 `FIELD_ALIASES` (`src/monica/run/format2_check.odin`): intercropping, the serialized state
 (`at_start` is `load_serialized_monica_state_at_start`), the average soil temperature of an
 automatic sowing, the CSV line numbers.
 
-**The names are interfaces.** Before format 2 was used, every name that is an interface was
-reviewed once and renamed in one go: the model's state (`soil_column.layers.soil_moisture_m3`
--> `.moisture`, `soil_nh4` -> `nh4`, `crop_n_redux` -> `crop_n_reduction`, ...; the output
-ids stay), about 90 keys (`height_nn` -> `elevation`, `carbamid` -> `urea`,
-`partition`/`parameters` -> `fertilizer`, `-isation` -> `-ization`, `_redux` ->
-`_reduction`, ...), the structure (`parameters.crop_module`, the crop's `perennial_phase`,
-`climate.annual_*`, `output.rows_as_objects`, one table of workstep types,
-`site.groundwater_information: {"depths": {...}}`), the module interfaces (plugin ABI 3,
-`docs/module-plugins.md`) and the units' spelling. Earlier format 2 names are old names
-now: read, with a warning. Some keys are gone because MONICA never read them: a Sowing's
-`sowing_date`/`harvest_date`, `start_pv_index`, the soil transport's `n_deposition` (the
-site's is used), `modules.*.mode`.
+**The names are interfaces.** Every name that is an interface follows the same rules
+(`docs/CONVENTIONS.md` §2): the model's state (`soil_column.layers.moisture`, `nh4`,
+`crop_n_reduction`, ...; MONICA 3's output ids stay), the keys (`elevation`, not
+`height_nn`; `urea`, not `carbamid`; `fertilizer`, `-ization`, `_reduction`, ...), the
+structure (`parameters.crop_module`, the crop's `perennial_phase`, `climate.annual_*`,
+`output.rows_as_objects`, one table of workstep types, `site.groundwater_information:
+{"depths": {...}}`), the module interfaces (`docs/module-plugins.md`) and the units'
+spelling. Names of earlier format 2 drafts are old names: read, with a warning. Some keys
+are gone because MONICA never read them: a Sowing's `sowing_date`/`harvest_date`,
+`start_pv_index`, the soil transport's `n_deposition` (the site's is used),
+`modules.*.mode`.
 
 ## Rules
 
@@ -142,13 +139,13 @@ site's is used), `modules.*.mode`.
   holds exactly what would stand there.
 - An unknown key is an error, with the known ones and "did you mean". `x-*` keys are
   ignored everywhere. The known keys come from the Odin structs' field tags - the same tags
-  give the JSON Schema and the reference (step 4 below).
+  give the JSON Schema and the reference (below).
 - `[value, "unit"]` is checked: a unit that doesn't fit the parameter is an error, a
   convertible one is converted (as in the climate CSV).
 - `.jsonc` files may have comments (`//`, `/* */`) and trailing commas; `.json` files are
   strict JSON: comments, trailing commas, single quotes, unquoted keys, hex, `+1`, `.5`,
   `NaN`/`Infinity` and the extra escapes are errors that say to name the file `.jsonc`
-  (the parser's `strict`). A request's text may have them. `__` keys are no longer needed.
+  (the parser's `strict`). A request's text may have them. Comments need no `__` keys.
 - Running on its own, MONICA reads only the library entries that are used.
 - A parameter set that's left out is MONICA's defaults, and they are
   `monica-parameters/general/*.json`: the structs' defaults are those files' values, and
@@ -157,13 +154,13 @@ site's is used), `modules.*.mode`.
   without a set therefore gets the general values too, where the C++ MONICA 3 used its
   in-class defaults (mostly 0.0).
 
-No general `ref` and no `include-from-file` at arbitrary places any more; the humus/KA5/
-`%`-converter functions become what they are for: values MONICA computes (a `soil_profile`
-layer without `sand` gets it from `ka5_texture_class`, as the merge does).
+Format 2 has no general `ref` and no `include-from-file` at arbitrary places; what MONICA 3's
+humus/KA5/`%`-converter functions did are values MONICA computes (a `soil_profile` layer
+without `sand` gets it from `ka5_texture_class`, as the merge does).
 
 ### Climate columns
 
-`climate.csv.columns` (was `header-to-acd-names`) is keyed by MONICA's climate element
+`climate.csv.columns` (MONICA 3: `header-to-acd-names`) is keyed by MONICA's climate element
 (the target), not by the file's header:
 
 - `"precip": "Niederschlag"` - from that column of the file
@@ -202,10 +199,10 @@ also take depth ranges, `["Mois", {"depth": [0, 0.3]}]`, an `INT` op (integrates
 
 ### Output
 
-`output.file` is one path (was `path-to-output` + `file-name`). Each `events` entry may have
+`output.file` is one path (MONICA 3: `path-to-output` + `file-name`). Each `events` entry may have
 its own `"file"`; the entries without go to `output.file`, or - with `"file_per_event":
-true` - each to a file of its own named after the event (`sim-out_daily.csv`). monica-run's
-`-m` is gone: `file_per_event` (its files were `sim-out_section_daily.csv`).
+true` - each to a file of its own named after the event (`sim-out_daily.csv`). MONICA 3's
+`monica-run -m` is `file_per_event` (its files were named `sim-out_section_daily.csv`).
 
 The CSV's defaults: `,`, a header row and a units row; the file is written when `file` is
 given (`write_file` false switches it off). MONICA 3's defaults were no separator and no
@@ -219,7 +216,7 @@ Output names (`"crop.yield"`, ...) are definitions, built in (the readable names
 "monica:icasa"}`; files of one's own) or added in `library.outputs`:
 `docs/how-to-use.md`, "Output names".
 
-## Checking values, the JSON Schema and the reference (step 4)
+## Checking values, the JSON Schema and the reference
 
 Every value of a kind's key is checked against the field of its name
 (`src/monica/run/format2_check.odin`): the type, and the unit tag. `[value, "unit"]` is
@@ -263,7 +260,7 @@ site's cut the soil profile into layers, the simulation's thickness is what each
 layers got in the soil column. A request that set them only in `siteParameters` (as
 `examples/Hohenfinow2/python/test_env.json`: 42 x 0.05 m) got 42 layers of 0.1 m in MONICA
 3, a 4.2 m column with each soil layer's properties at twice its depth; MONICA 4 gives 42
-layers of 0.05 m. Only in sim.json (the usual case): as before, the converter moves them to
+layers of 0.05 m. Only in sim.json (the usual case): as in MONICA 3, the converter moves them to
 the site. In both and different: the site's, with a warning.
 
 ## Servers: content hashes

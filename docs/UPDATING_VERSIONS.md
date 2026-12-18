@@ -158,9 +158,10 @@ To move it, e.g. after a model change in the C++ MONICA 3:
    differences mean the change still has to be ported to Odin - port it, then
    CI is green again.
 
-`cpp_reference.ignore` lists simulations of features MONICA 4 doesn't have
-(`hohenfinow2/sim-min-ic`: intercropping), passed to `compare.py --ignore`.
-Remove an entry once the feature is ported.
+`cpp_reference.ignore` lists simulations MONICA 4 doesn't run as the C++ does,
+passed to `compare.py --ignore`: `hohenfinow2/sim-min-ic`, intercropping (two runs
+in two threads instead of the C++'s sequential variant; the results are close, not
+identical). CI compares it with tolerances instead (`tests/check_intercropping.py`).
 
 To run the same comparison locally (Linux), with a C++ checkout at that commit
 built with `nix build` (see [`tests/README.md`](../tests/README.md)):

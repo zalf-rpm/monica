@@ -1,6 +1,6 @@
 package crop
 
-// Crop N status (docs/component-interfaces.md D5; architecture.md section 5):
+// Crop N status (docs/components.md; architecture.md section 4):
 // critical and target N concentrations and the N stress factors. State:
 // Crop_N_Status (embedded in Crop_Module).
 

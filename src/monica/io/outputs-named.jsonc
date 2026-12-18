@@ -1,7 +1,10 @@
-// MONICA's readable output names (docs/plan-output-names.md), built into the
-// binary next to MONICA 3's names (outputs.jsonc), which stay as they are.
-// The scheme: domain.quantity in lowercase snake_case (weather., crop.,
-// water., soil., nitrogen., carbon., management., date.); fluxes are the
+// MONICA's readable output names (docs/how-to-use.md, "Output names"), built
+// into the binary next to MONICA 3's names (outputs.jsonc), which stay as they
+// are. The scheme: domain.quantity in lowercase snake_case (weather., crop.,
+// water., soil., nitrogen., carbon., management., date.); whole words, except
+// abbreviations of the field (lai, et0, kc, nee, npp, gpp, soc, no3, nh4, n2o,
+// lt50, ph); American spelling, as the paths (fertilizer, volatilization);
+// fluxes are the
 // day's amounts; a per-layer value has the name a profile value would have
 // (the column's "layers" says which layers), "_layer" only where a profile
 // value of the same name exists. No rounding (a column can round); the unit

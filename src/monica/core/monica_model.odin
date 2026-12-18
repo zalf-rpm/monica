@@ -166,7 +166,7 @@ make_monica_model :: proc(
 	// The C++ wires fireEvent/addOrganicMatter/getSnowDepthAndCalcTempUnderSnow
 	// callbacks into every CropModule; here the crop step returns its events,
 	// gets the snow state and soil organic as parameters, and harvest and
-	// cutting return their residues (docs/component-interfaces.md A4, A5, E1).
+	// cutting return their residues.
 
 	// NOTE(deviation): evapotranspiration modules; nothing without sim.json
 	// "Modules" (soil_evapotranspiration_impl.odin)
@@ -849,7 +849,7 @@ monica_model_general_step :: proc(model: ^Monica_Model, allocator := context.all
 		et0 = v
 	}
 
-	// plan-code-structure.md C: the components' mass balances (mass_balance.odin)
+	// the components' mass balances (mass_balance.odin, docs/mass-balances.md)
 	water_start: f64
 	when MONICA_BALANCE_CHECKS {
 		water_start = balance_water_start(model)

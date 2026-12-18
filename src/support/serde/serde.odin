@@ -1,5 +1,6 @@
 // A value as JSON and back, by reflection: any struct tree, with pointers
-// between its parts (docs/plan-serde.md).
+// between its parts (used for the model state:
+// docs/how-to-use.md, "Saving and loading the model state").
 //
 // The format follows the Odin types, with the field names as they are:
 //

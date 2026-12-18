@@ -3,7 +3,7 @@
 // for what serveZmqMonicaFull itself drops (Cap'n Proto sturdy-refs,
 // Intercropping).
 //
-// The command line (docs/plan-server-cli.md): one mode, said by its option -
+// The command line (docs/how-to-use.md, "The servers' command lines"): one mode, said by its option -
 // --serve (REP), --proxy (REP behind a proxy's backend), --pull/--push (a
 // pipeline) - with bind/connect as the address' prefix (bind:tcp://*:7777).
 // The C++ options still work (-bi, -or, -d, ... with a deprecation warning).

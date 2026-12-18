@@ -7,7 +7,7 @@
 //   - builtin_output_definitions, outputs.jsonc: MONICA 3's output names as
 //     definitions (a path plus rounding, or "computed") - built into the binary;
 //     builtin_named_output_definitions, outputs-named.jsonc: the readable
-//     names (crop.lai, water.et_actual, ...: docs/plan-output-names.md)
+//     names (crop.lai, water.et_actual, ...: docs/how-to-use.md, "Output names")
 //   - oid_bind_path, which compiles a path onto an OId at SETUP time
 //   - resolve_oid_value, the daily read, which hands an open (unindexed)
 //     dimension straight to get_complex_values so the layer-range and

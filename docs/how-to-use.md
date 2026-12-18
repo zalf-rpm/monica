@@ -18,12 +18,11 @@ same one) as drivers.
 
 ## A day in MONICA, for one process
 
-Two processes can be swapped so far: **soil temperature** and
+Two processes can be swapped: **soil temperature** and
 **evapotranspiration** (part of the soil moisture step). For each, MONICA's day
 goes like this:
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     IN["the day's weather and MONICA's state<br/>(soil column, crop, ...)"] --> CHOICE{"Modules.SoilTemperature.impl<br/>or Modules.Evapotranspiration.impl"}
     CHOICE -->|"none or 'internal'<br/>(MONICA as is)"| OWN["MONICA's own code"]
@@ -53,7 +52,6 @@ flowchart TB
 ## Standalone
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart LR
     J["input.json<br/>(per run: site, soil profile)"] --> MM["monica-module run process module"]
     C["daily CSV<br/>(one row per day)"] --> MM
@@ -107,7 +105,7 @@ Docker image load by default.
   format 2: `"modules": {"soil_temperature": {"module": "DSSAT_ST_standalone"},
   "soil_temperature_drivers": [...], "evapotranspiration": {...},
   "evapotranspiration_drivers": [...], "plugins": [...]}`; the messages use
-  these names. `"mode"` - only `"integrated"` existed - is gone.)
+  these names.)
 - `...Drivers`: the modules to run alongside, in this order.
 - A wrong name, an integrated module that can't be integrated, or a module
   listed twice stops the run before it starts, with a message.
@@ -181,7 +179,7 @@ names the closest known one. A parameter set left out of `parameters` is
 MONICA's defaults, which are its general parameters
 (`monica-parameters/general/*.json`; `tests/general_defaults_test.odin` checks
 they are the same) - nothing is read for it. `convert` writes it from
-today's files (`sim.json`'s `__` texts become comments); running the result
+MONICA 3's files (`sim.json`'s `__` texts become comments); running the result
 gives the same output (checked for all the suite's simulations).
 
 Without `MONICA_PARAMETERS`, MONICA looks for a `monica-parameters` directory
@@ -201,7 +199,7 @@ number is in the parameter's unit; `[value, "unit"]` gives another one, which
 is converted if it fits (`[30, "cm"]` for a depth in m, `[1.4, "g cm-3"]` for
 a density in kg m-3, `[80, "%"]` for a fraction) and an error if it doesn't
 (`[40, "kg N"]` for an amount in kgN ha-1). A share is always a fraction (0-1);
-percent only as `[80, "%"]`. `convert` writes today's values as MONICA 3 read
+percent only as `[80, "%"]`. `convert` writes the values as MONICA 3 read
 them: where it ignored a unit, the plain number (with a warning if the unit
 said something else).
 
@@ -220,9 +218,9 @@ Every parameter, its value, its unit and its old names: `format2/reference.md`
     monica-run env.jsonc                     # runs it
 
 What MONICA runs is always a format 2 document, resolved: a sim.json (with
-its crop.json and site.json) and a server request in today's form (`"type":
+its crop.json and site.json) and a server request in MONICA 3's form (`"type":
 "Env"`) are converted first, as `convert` does. `monica-run resolve DOCUMENT FILE` writes
-it: every include read, every `override` (today's `"="`) applied, library ids
+it: every include read, every `override` (MONICA 3's `"="`) applied, library ids
 replaced by the entries (`library.outputs` kept, as one object), the output's defaults filled in - in the same structure, with the new
 names, the keys in the files' order. Keys MONICA doesn't read (a parameter
 file's `"type"`, its explanations) are left out. It doesn't contain the
@@ -234,15 +232,15 @@ A script can change the file and run it again - the output is the same as
 from the sim.json (checked for Hohenfinow2). The paths into the model
 (`soil_column.layers.moisture`, `current_crop_module.crop_n_reduction`, ...)
 have the same names as the parameters ([`CONVENTIONS.md`](CONVENTIONS.md) §2); the output ids
-(`Mois`, `NDef`, ...) are unchanged. monica-run also runs today's env
+(`Mois`, `NDef`, ...) are MONICA 3's. monica-run also runs MONICA 3's env
 files (a server request saved as a file); relative climate paths in them are
 relative to the file.
 
-One thing differs from before: the simulation's soil layers are the site's
-`layer_thickness` and `number_of_layers` (format 2 has them once). Before,
+One thing differs from MONICA 3: the simulation's soil layers are the site's
+`layer_thickness` and `number_of_layers` (format 2 has them once). In MONICA 3,
 sim.json and site.json each had their own: a request that set 42 × 0.05 m only
 in `siteParameters` got 42 soil layers of 0.1 m each (each layer's properties
-at twice its depth). Set only in sim.json: the same as before.
+at twice its depth). Set only in sim.json: the same as in MONICA 3.
 
 ### The servers' command lines
 
@@ -259,7 +257,7 @@ The servers take their options in the same style (`--help` lists them):
 An address is `connect:` (the default, except for `--serve`) or `bind:`. The
 MONICA 3 options (`-bi`, `-or`, `-pps`, `-fst`, `-d`, `-h HOST`, ...) still
 work with a deprecation warning until MONICA 5; `--help-deprecated` lists them
-with their replacements (`docs/plan-server-cli.md`).
+with their replacements.
 
 ### The servers: format 2 requests
 
@@ -271,14 +269,14 @@ paths the server can read. Two keys are only for them:
   `{"nodata": true}` (ZeroMQ) returns at once without running.
 - `shared_id` (ZeroMQ): sent ahead of the reply (a router's frame).
 
-The reply is the same as before (`customId`, `data`, `errors`, `warnings`),
-also the env's warnings now (an old parameter name, ...).
+The reply is the same as MONICA 3's (`customId`, `data`, `errors`, `warnings`);
+the warnings include the request's own (an old parameter name, ...).
 
-Today's env (`"type": "Env"`, with `customId`/`sharedId`) still works: the
+MONICA 3's env (`"type": "Env"`, with `customId`/`sharedId`) still works: the
 server converts it, the results are the same. The servers' `--old-env` option
 phases it out without changing the clients:
 
-    --old-env accept    # the default: converted, as before
+    --old-env accept    # the default: converted
     --old-env warn      # converted, with a warning in each reply
     --old-env reject    # refused with an error
 
@@ -352,7 +350,7 @@ connects, restores the token from the vat's Restorer (no token: the vat's
 bootstrap is the service) and reads a climate `TimeSeries` (`range`, `header`,
 `dataT`) or a soil `Profile` (`data`). The climate may also come from
 `climate.files`: the sturdy refs' data is merged in, and wins on days both have.
-Today's env does the same with a `capnp://...` among `pathToClimateCSV` and as
+MONICA 3's env does the same with a `capnp://...` among `pathToClimateCSV` and as
 `SoilProfileParameters` - as the C++ did (`INCLUDE_SR_SUPPORT`). The vat id
 isn't checked. A service that can't be reached is an error (in the reply).
 
@@ -417,13 +415,13 @@ module's name. Paths into a module's own state
 ## Climate data (`climate.csv-options`)
 
 `"climate.csv"` names one file or a list of files (the later ones replace or add
-elements, as in the C++ since mas_cpp_misc `96be5bc`); `"climate.csv-options"` says how to read
+elements, as in the C++); `"climate.csv-options"` says how to read
 them. MONICA needs a date and `tmin`, `tmax`, `precip` and `globrad` (or
 `sunhours`) per day, in °C, mm, MJ m-2 and h (all units: `ACD_UNITS` in
 `src/support/climate/climate_common.odin`); `tavg` is calculated from `tmin` and
 `tmax` if it's missing.
 
-The C++ options, all still as they were:
+The C++ options, read as the C++ reads them:
 
 | Key | |
 |---|---|
@@ -557,7 +555,7 @@ In a format 2 document they are names only with `{"include":
 gives its readable name (`ignoring output "Mois" - a MONICA 3 name: use
 "soil.moisture", or include MONICA 3's names: ...`). A MONICA 3 file (sim.json
 + crop.json + site.json, a server's old env) is converted to format 2 with the
-include, so it runs as before; `monica-run convert` writes it, `resolve` keeps
+include, so it gives MONICA 3's outputs; `monica-run convert` writes it, `resolve` keeps
 it (`[{"include": "monica:monica3"}, {...the definitions}]`). Unlike the other
 sets the include is not a copy of the definitions but a switch: MONICA 3's
 names keep their own rounding rules (below).
@@ -573,8 +571,7 @@ have a name for the first time (`water.drainage`,
 `soil.water_storage`, `crop.harvest_index`, ...). One difference in meaning:
 the stresses (`crop.water_stress`, `crop.n_stress`, `crop.heat_stress`, ...)
 are 0 = no stress, 1 = the process stops - 1 minus MONICA 3's factors
-(`TraDef`, `NDef`, `HeatRed`: 1 = no stress)
-([plan-output-names.md](plan-output-names.md)).
+(`TraDef`, `NDef`, `HeatRed`: 1 = no stress).
 
 **ICASA codes.** For AgMIP and AMEI exercises, `{"include": "monica:icasa"}`
 makes the ICASA codes output names (`LAID`, `CWAD`, `ETAD`, `ADAT`, `CWAM`,
@@ -602,7 +599,7 @@ an earlier one.
   `"unit"` gives one. A name's own `calc` comes first, then the one of the
   column object that uses it.
 - An explicit `"round"` also rounds a value aggregated over layers or a depth
-  range; MONICA 3's names don't round those (as before).
+  range; MONICA 3's names don't round those (as in MONICA 3).
 - `resolve` writes the definitions as one object in `library.outputs` (with
   MONICA 3's names: `[{"include": "monica:monica3"}, {...}]`).
 
@@ -695,7 +692,7 @@ A run can save the whole model - at its end, or on any days during it - and
 another run can continue it
 (e.g. day by day with a weather forecast) or start from it (a spin-up of the
 soil carbon once, then many scenarios from there)
-(`src/monica/run/state.odin`, `docs/plan-serde.md`). In format 2:
+(`src/monica/run/state.odin`). In format 2:
 
 ```jsonc
 "parameters": {"simulation": {"serialized_state": {
@@ -755,7 +752,6 @@ one long one.
 ## Which one do I want?
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
     Q1{"Do you need MONICA<br/>(crop, soil water, nitrogen)?"}
     Q1 -->|"no, just the model on given inputs"| SA["standalone: monica-module"]
@@ -771,4 +767,4 @@ flowchart TB
   gives the same results; the modules exist only in MONICA 4.
 - **The servers** (`monica-zmq-server`, `monica-capnp-server`) run the same
   MONICA as `monica-run`, including the modules - from a format 2 request or
-  today's env (see "The servers: format 2 requests").
+  MONICA 3's env (see "The servers: format 2 requests").

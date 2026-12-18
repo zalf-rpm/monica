@@ -1,4 +1,4 @@
-// support/serde: a struct tree as JSON and back (docs/plan-serde.md), with
+// support/serde: a struct tree as JSON and back (docs/how-to-use.md), with
 // the pointer cases of MONICA's model - back-pointers, a cycle, an owned
 // value, a slice into an array, pointers into an array - and the other kinds.
 package tests

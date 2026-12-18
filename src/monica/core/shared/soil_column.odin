@@ -45,7 +45,7 @@ Aom_Properties :: struct {
 // C++: struct monica::SoilLayer (formerly composed via `Soil::SoilParameters
 // sps;`, flattened directly - see the C++ comment at soilcolumn.h:139)
 // The fields are grouped by the component that writes them during the day
-// (plan B4); `using` keeps `layer.nh4` etc. and the output paths unchanged.
+// ; `using` keeps `layer.nh4` etc. and the output paths unchanged.
 // Tillage (apply_tillage) mixes the top layers' pools, moisture and temperature.
 Soil_Layer :: struct {
 	using properties: Soil_Layer_Properties,

@@ -1,4 +1,4 @@
-// Mass balances per component (plan-code-structure.md C, docs/mass-balances.md;
+// Mass balances per component (docs/mass-balances.md;
 // no C++ counterpart). Built in only with -define:MONICA_BALANCE_CHECKS=true
 // (`pixi run check-balances`): monica_model_general_step brackets each soil
 // component's step, and the day's residual - the change of what the
