@@ -1,3 +1,6 @@
+<!-- The description of zalfrpm/monica-cluster on Docker Hub, kept up to date by hand:
+     paste this file into "Repository overview" there when it changes. -->
+
 MONICA - "The Model for Nitrogen and Carbon in Agro-ecosystems"
 -Leibniz Centre for Agricultural Landscape Research (ZALF)-
 
