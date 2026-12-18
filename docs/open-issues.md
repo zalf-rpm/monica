@@ -1,7 +1,7 @@
 # Open issues
 
 Sections 1-4 wait for decisions by the scientists or the MONICA team;
-sections 5-8 are development work.
+sections 5-8 are development work; section 10 lists the open GitHub issues.
 
 ## 1. Model questions for Claas
 
@@ -368,3 +368,53 @@ Branches on GitHub kept for reference:
 - `experiment-static-soil-temperature` (fixed-size arrays, `docs/performance.md` O7)
 - `experiment-5cm-diagnosis` (section 2)
 - `soil-n-rates` (section 3, merged behind the switch)
+
+## 10. Open GitHub issues (checked 2026-12-18)
+
+All checked against MONICA 4 and the C++ (`monica_cpp_legacy`): each still
+holds in both. Closed then as outdated or fixed: #9, #13, #15, #20, #29.
+
+For the scientists (behaviour as described, the port keeps it):
+- **#6 (2013) growth respiration before growth**
+  (`crop_photosynthesis.odin`, the respiration block): the order is
+  maintenance -> growth respiration -> growth. Since 2017 the growth
+  respiration is a share of the day's assimilates, but with the temperature
+  factor and coefficients up to 0.55 (wheat grain filling) growth gets
+  nothing at a day temperature of about 38 °C (at 30 °C about 60 % are
+  respired).
+- **#22 (2020) AssimilateReallocation and BaseTemperature** are species
+  parameters (`params/crop_parameters.odin`, the species files); the issue
+  wants them per cultivar. A format 2 change (move them, or let a cultivar
+  override the species value).
+- **#25 (2020) N deposition goes into NO3, not NH4**
+  (`soil_transport.odin`, `n_deposition`; the comment says ammonium).
+  Changing it changes results.
+- **#37 (2026) transplant efficiency**: applied to the gross assimilation,
+  not to the assimilates like the other factors - the same growth, only the
+  reported gross photosynthesis differs; the reference assimilation (stomata
+  resistance, ET0) isn't reduced. Its water-uptake side is in section 1
+  ("Transplant efficiency").
+- **#38 (2026) after the final stage**: no transpiration (and no N uptake),
+  but photosynthesis goes on with the transpiration deficit frozen at its
+  last value; organs grow with the final stage's partitioning until its
+  temperature sum is reached.
+- **#39 (2026) C3 heat response**: CO2 method 3 is fixed (method 2 can't be
+  chosen); C3 uses the Arrhenius response, `MaximumTemperatureForAssimilation`
+  only with the Wang-Engel switch (default off). The minimum cutoff is floored
+  at an assimilation rate of 0.1. A missing maximum is 0 °C and only wheat,
+  rape, soybean, cotton and maize set it, so switching Wang-Engel on for other
+  species stops photosynthesis. sudan-grass has `carboxylation_pathway` 0
+  (C4 branch, maximum 0).
+- **#40 (2026) dark growth respiration** uses the day ("photo") temperature,
+  dark maintenance respiration the night temperature (marked c++-quirk in
+  `crop_photosynthesis.odin`). Photo/Dark mean day/night; renaming suggested.
+
+Code fixes (no scientific decision needed):
+- **#10 (2017) SetValue `["Mois", [3]]`**: a one-element layer list sets
+  only the from-layer, the to-layer stays unset, so nothing is set (and as an
+  output the column stays empty) - silently. `3` and `[3, 3]` work. Fix:
+  `[n]` as `[n, n]` (`io/build_output.odin`, the layer parsing).
+- **#27 (2022) two climate files, the period in one**: with
+  `"climate.csv": [hist, future]` and start/end dates in only one of them,
+  the other one fails with "No data could be read from file!" and the run
+  stops. Reproduced in MONICA 4. Only an error if no file gives data.
