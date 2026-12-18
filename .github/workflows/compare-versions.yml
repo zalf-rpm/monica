@@ -21,7 +21,7 @@ on:
       b:
         description: "Version B (commit, tag or branch)"
         required: true
-        default: master
+        default: monica_cpp_legacy
 
 jobs:
   run:

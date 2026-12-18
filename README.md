@@ -1,4 +1,9 @@
-[![Build and test](https://github.com/zalf-rpm/monica/actions/workflows/build.yml/badge.svg)](https://github.com/zalf-rpm/monica/actions/workflows/build.yml)
+[![Build and test](https://github.com/zalf-rpm/monica/actions/workflows/build.yml/badge.svg?branch=monica_cpp_legacy)](https://github.com/zalf-rpm/monica/actions/workflows/build.yml?query=branch%3Amonica_cpp_legacy)
+
+> **Legacy C++ version of MONICA (3.7.x) - bug fixes only.** Current development: branch
+> [`main`](https://github.com/zalf-rpm/monica/tree/main) (MONICA 4, in Odin;
+> [documentation](https://zalf-rpm.github.io/monica-documentation/)). The MONICA 3
+> documentation: https://zalf-rpm.github.io/monica-documentation/3.7/
 
 # MONICA - The Model for Nitrogen and Carbon in Agro-ecosystems
 
