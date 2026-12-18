@@ -447,9 +447,8 @@ jobs:
 
   # For tags: the Linux build's test results and the validation report as an
   # asset of the release, e.g. to compare a later version with it
-  # (tests/compare.py, deviation.py, validate.py --baseline). The release may
-  # not exist yet (release.yml creates it too): whichever job comes first
-  # creates the draft.
+  # (tests/compare.py, deviation.py, validate.py --baseline). release.yml
+  # creates the draft first; if it doesn't exist yet, this job creates it.
   release-results:
     needs: [pixi, validate]
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.pixi.result == 'success' }}

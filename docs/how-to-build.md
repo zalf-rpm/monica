@@ -165,6 +165,27 @@ release, `/run/monica` layout, environment variables and `supervisord.conf`
 (two `monica-zmq-proxy` and `$monica_instances` `monica-zmq-server` workers).
 Cap'n Proto is built from source in the image at the pinned version.
 
+## Releases
+
+On `main`, at the commit to release:
+
+    ./tag_and_release.sh MAJOR MINOR PATCH [EXTRA]     # e.g. false false true
+
+MAJOR, MINOR, PATCH are `true`/`false` (at most one `true`); the script
+takes the newest version tag in the history, increases that number, and pushes
+the new tag (with EXTRA as a label: `4.0.1.beta1`). The tag is the version:
+there is no version file. The pushed tag starts `.github/workflows/release.yml`:
+
+- the packages for Linux and Windows (with monica-parameters `format2`, the
+  examples run in each package) in a **draft release** of the tag,
+- the Docker image `zalfrpm/monica-cluster:<tag>`,
+
+and `odin.yml` adds the test results and the validation to the draft. Check
+the draft on GitHub, then publish it. Releases of MONICA 3 (C++, branch
+`monica_cpp_legacy`, its own `tag_and_release.sh` and `on-tag.yml`) should be
+published with "Set as the latest release" unchecked (`gh release edit
+<tag> --latest=false`), so the newest MONICA 4 stays "Latest".
+
 ## Running
 
 `monica-run` reads a format 2 document or a sim.json; the parameter files are

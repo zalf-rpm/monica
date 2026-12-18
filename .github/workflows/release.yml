@@ -36,7 +36,24 @@ env:
   PARAMETERS_REF: ${{ inputs.parameters_ref || 'format2' }}
 
 jobs:
+  # The draft release first: odin.yml's release-results job attaches the test
+  # results to it too; created here before either uploads, there is one draft.
+  draft:
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Draft release
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 \
+            || gh release create "$RELEASE_TAG" --draft --verify-tag --title "MONICA $VERSION" --notes "MONICA $VERSION for Linux (x86-64, glibc 2.28+) and Windows (x64): unpack \`monica_<platform>_$VERSION.zip\` and run \`bin/monica-run\` - see its README.md. The binaries on their own: \`monica-run_<platform>_$VERSION\`, ... (they look for monica-parameters next to their directory, or in \$MONICA_PARAMETERS). Docker: \`zalfrpm/monica-cluster:$VERSION\`."
+
   package:
+    needs: draft
+    # also without a draft (by hand, artifacts only)
+    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -128,7 +145,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag' || inputs.release_tag != ''
-    needs: package
+    needs: [draft, package]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -137,14 +154,11 @@ jobs:
           merge-multiple: true
           path: assets
 
-      - name: Draft release
+      - name: Upload to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view "$RELEASE_TAG" >/dev/null 2>&1 \
-            || gh release create "$RELEASE_TAG" --draft --title "MONICA $VERSION" --notes "MONICA $VERSION for Linux (x86-64, glibc 2.28+) and Windows (x64): unpack \`monica_<platform>_$VERSION.zip\` and run \`bin/monica-run\` - see its README.md. The binaries on their own: \`monica-run_<platform>_$VERSION\`, ... (they look for monica-parameters next to their directory, or in \$MONICA_PARAMETERS)."
-          gh release upload "$RELEASE_TAG" assets/* --clobber
+        run: gh release upload "$RELEASE_TAG" assets/* --clobber
 
   # the image the docker job in odin.yml builds and smoke-tests
   docker:

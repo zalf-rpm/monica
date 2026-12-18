@@ -336,7 +336,7 @@ See `docs/crop2ml-modules.md`.
   and its state (`Crop_Canopy`); a canopy model
   would implement that interface (its inputs from phenology, growth and
   weather; photosynthesis, water uptake and `Crop_To_Soil` read its output),
-  which makes it a candidate for a slot (`docs/architecture.md` §6 step 7).
+  which makes it a candidate for a slot (`docs/process-slots.md`).
 
 ## 9. Release, housekeeping
 
