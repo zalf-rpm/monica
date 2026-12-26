@@ -1121,7 +1121,8 @@ def cmd_check_const_folding(ns: argparse.Namespace) -> int:
     ext = ".exe" if IS_WINDOWS else ""
     checker = (BUILD_DIR / f"check_const_folding{ext}").relative_to(REPO).as_posix()
     probe_dir = (BUILD_DIR / "const-folding").relative_to(REPO).as_posix()
-    probe = (BUILD_DIR / f"const-folding{ext}").relative_to(REPO).as_posix()
+    # not "const-folding{ext}": without .exe (Linux) that is probe_dir itself
+    probe = (BUILD_DIR / f"const-folding-probe{ext}").relative_to(REPO).as_posix()
     if (rc := run_odin(["build", "tools/check_const_folding", f"-out:{checker}"], REPO)) != 0:
         return rc
     if (rc := subprocess.call([str(REPO / checker), probe_dir, "src", "tests"], cwd=str(REPO))) != 0:
