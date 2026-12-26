@@ -4,6 +4,7 @@
     "Read by tools/odinw.py (pixi path), flake.nix (Nix path) and docker/Dockerfile (Docker image).",
     "pixi.toml cannot read this file; odinw.py checks that its zeromq spec agrees.",
     "odin.sha256: per sys.platform, of the release asset; verify with curl -sL <url> | sha256sum.",
+    "odin.asset_suffix (optional): appended to the tag in the release asset names, for releases whose assets aren't named odin-<os>-amd64-<tag>.<ext> (dev-2026-12a: -christmas).",
     "capnproto.nix_src_hash: SRI hash of the GitHub source tag; nix flake prefetch github:capnproto/capnproto/v<version>.",
     "vcpkg_baseline: a vcpkg commit whose versions database has capnproto.version.",
     "After editing: python tools/odinw.py check-pins. Procedure: docs/UPDATING_VERSIONS.md.",
@@ -11,10 +12,11 @@
     "crop2ml: what `pixi run gen-amei` generates src/amei/<package>/ from - the PyCrop2ML commit (its Odin target) and, per source repo, the Crop2ML packages taken from it. CI regenerates and checks that nothing changes."
   ],
   "odin": {
-    "tag": "dev-2026-08",
+    "tag": "dev-2026-12a",
+    "asset_suffix": "-christmas",
     "sha256": {
-      "linux": "d858c0a182bb28d7b04b04dbb8aed592a9c96c84e4400ee917c74b45848a4d87",
-      "win32": "4fa5bfcc1f51d748705a7b9bfe09de6ba71459429ac6c89fa6d2218a0976ba23"
+      "linux": "891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3",
+      "win32": "d5553b2200d810cdaf8b0a5bb9926a9b69d5626e7d857640327395a8045400d3"
     }
   },
   "zeromq": "4.3.5",

@@ -66,11 +66,11 @@ test_component_inputs_are_tagged :: proc(t: ^testing.T) {
 	for T in COMPONENT_INPUTS {
 		for f in reflect.struct_fields_zipped(T) {
 			ti := reflect.type_info_base(f.type)
-			if s, is_slice := ti.variant.(reflect.Type_Info_Slice); is_slice {
+			if s, is_slice := ti.variant.(^reflect.Type_Info_Slice); is_slice {
 				ti = reflect.type_info_base(s.elem)
 			}
 			#partial switch _ in ti.variant {
-			case reflect.Type_Info_Float, reflect.Type_Info_Integer, reflect.Type_Info_Boolean:
+			case ^reflect.Type_Info_Float, ^reflect.Type_Info_Integer, ^reflect.Type_Info_Boolean:
 				_, ok := reflect.struct_tag_lookup(f.tag, "unit")
 				testing.expectf(t, ok, "%v.%s has no unit tag", T, f.name)
 			}

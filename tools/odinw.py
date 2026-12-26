@@ -55,10 +55,13 @@ from pathlib import Path
 # together there.
 VERSIONS = json.loads((Path(__file__).resolve().parent.parent / "versions.json").read_text())
 ODIN_TAG = VERSIONS["odin"]["tag"]
+# Some releases name their assets differently from the tag (dev-2026-12a:
+# odin-linux-amd64-dev-2026-12a-christmas.tar.gz) - flake.nix reads it too.
+_ODIN_SUFFIX = VERSIONS["odin"].get("asset_suffix", "")
 ODIN_ASSETS = {
     # sys.platform -> (asset filename, sha256)
-    "linux": (f"odin-linux-amd64-{ODIN_TAG}.tar.gz", VERSIONS["odin"]["sha256"]["linux"]),
-    "win32": (f"odin-windows-amd64-{ODIN_TAG}.zip", VERSIONS["odin"]["sha256"]["win32"]),
+    "linux": (f"odin-linux-amd64-{ODIN_TAG}{_ODIN_SUFFIX}.tar.gz", VERSIONS["odin"]["sha256"]["linux"]),
+    "win32": (f"odin-windows-amd64-{ODIN_TAG}{_ODIN_SUFFIX}.zip", VERSIONS["odin"]["sha256"]["win32"]),
 }
 # -o: levels for build and build-plugin (docs/performance.md O1)
 OPT_LEVELS = ("none", "minimal", "size", "speed", "aggressive")
@@ -1106,6 +1109,26 @@ def cmd_test(ns: argparse.Namespace) -> int:
     return run_odin([*args, *ns.odin_args], REPO)
 
 
+def cmd_check_const_folding(ns: argparse.Namespace) -> int:
+    """CONVENTIONS.md §1: constant expressions fold as in double, like the C++.
+
+    tools/check_const_folding writes a probe program with every constant float
+    expression of src/ and tests/, twice - as written and with typed f64
+    literals; compiling and running it with this compiler shows where they
+    differ (it exits 1 then).
+    """
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    ext = ".exe" if IS_WINDOWS else ""
+    checker = (BUILD_DIR / f"check_const_folding{ext}").relative_to(REPO).as_posix()
+    probe_dir = (BUILD_DIR / "const-folding").relative_to(REPO).as_posix()
+    probe = (BUILD_DIR / f"const-folding{ext}").relative_to(REPO).as_posix()
+    if (rc := run_odin(["build", "tools/check_const_folding", f"-out:{checker}"], REPO)) != 0:
+        return rc
+    if (rc := subprocess.call([str(REPO / checker), probe_dir, "src", "tests"], cwd=str(REPO))) != 0:
+        return rc
+    return run_odin(["run", probe_dir, f"-out:{probe}"], REPO)
+
+
 def cmd_exec(ns: argparse.Namespace) -> int:
     if not ns.odin_args:
         die("nothing to run; try: pixi run odin -- version")
@@ -1402,6 +1425,9 @@ def main() -> int:
 
     p = sub.add_parser("test", help="run the unit tests (tests/)")
     p.set_defaults(fn=cmd_test)
+
+    p = sub.add_parser("check-const-folding", help="check that constant expressions fold as in double, like the C++ (CONVENTIONS.md §1)")
+    p.set_defaults(fn=cmd_check_const_folding)
 
     p = sub.add_parser("exec", help="run the pinned odin with arbitrary arguments")
     p.set_defaults(fn=cmd_exec)

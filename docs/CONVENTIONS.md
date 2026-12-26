@@ -40,6 +40,29 @@ Odin's `/` and `%` on signed integers truncate toward zero, matching C/C++. `f64
 conversion truncates toward zero, matching C++. `math.round` rounds half away from zero, matching
 `std::round`.
 
+### Constant expressions: in `double`, like the C++
+
+Odin folds **untyped** constant expressions exactly (as rationals; since Odin dev-2026-10/11,
+odin-lang/Odin#7666 and #7880) and rounds once, at the end. The C++ computes every step in
+`double`. So `1.0 - 0.33` is 0.67000000000000004 in Odin but 0.66999999999999993 in the C++ (and
+in Odin up to dev-2026-08), and one such last bit moves MONICA's results. Whenever two constants
+meet in an operation - literals, or an untyped named constant like `PI :: 3.14159...` - and one of
+them isn't exactly representable, **type an operand**: a typed constant makes Odin fold in `f64`,
+step by step, like the C++.
+
+```odin
+x := a / (1.0 - 0.33)        // wrong: exact, then rounded
+x := a / (f64(1.0) - 0.33)   // right: double, as the C++
+y := 0.009 * 100.0 * clay    // wrong: (0.009 * 100.0) is a constant subexpression
+y := f64(0.009) * 100.0 * clay
+```
+
+`x * 0.2 * 0.3` is `(x * 0.2) * 0.3` and has no constant subexpression; `x * (0.2 * 0.3)` and
+`0.2 * 0.3 * x` have. `pixi run check-const-folding` (part of `pixi run test`) finds every constant
+expression of `src/` and `tests/` that folds differently from `double`
+(`tools/check_const_folding`). Generated code (`src/amei/`) is reported but doesn't fail the check:
+it has to be fixed in the generator.
+
 ### Rounding: `double`, like the C++
 
 `mas_cpp_misc`'s `round_to_digits` (behind `Tools::round(x, digits)`) computes in `double` on

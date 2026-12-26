@@ -97,7 +97,7 @@ never_state :: proc(ti: ^runtime.Type_Info) -> bool {
 		return true
 	}
 	#partial switch _ in runtime.type_info_base(ti).variant {
-	case runtime.Type_Info_Procedure, runtime.Type_Info_Type_Id:
+	case ^runtime.Type_Info_Procedure, ^runtime.Type_Info_Type_Id:
 		return true
 	}
 	return false
@@ -121,17 +121,17 @@ join_index :: proc(path: string, i: int, allocator: runtime.Allocator) -> string
 @(private)
 variant_name :: proc(ti: ^runtime.Type_Info, allocator: runtime.Allocator) -> string {
 	t := ti
-	if p, ok := runtime.type_info_base(t).variant.(runtime.Type_Info_Pointer); ok && p.elem != nil {
+	if p, ok := runtime.type_info_base(t).variant.(^runtime.Type_Info_Pointer); ok && p.elem != nil {
 		t = p.elem
 	}
-	if n, ok := t.variant.(runtime.Type_Info_Named); ok {
+	if n, ok := t.variant.(^runtime.Type_Info_Named); ok {
 		return n.name
 	}
 	return fmt.aprintf("%v", t.id, allocator = allocator)
 }
 
 @(private)
-is_maybe :: proc(u: runtime.Type_Info_Union) -> bool {
+is_maybe :: proc(u: ^runtime.Type_Info_Union) -> bool {
 	return len(u.variants) == 1 && u.no_nil == false
 }
 
@@ -234,7 +234,7 @@ register :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: strin
 	}
 	base := runtime.type_info_base(ti)
 	#partial switch info in base.variant {
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		if .raw_union in info.flags {
 			fail(e, path, fmt.tprintf("%v is a #raw_union, not supported (tag it serde:\"-\")", ti.id))
 			return
@@ -249,28 +249,28 @@ register :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: strin
 			}
 			register(e, addr + info.offsets[i], info.types[i], join(path, info.names[i], context.temp_allocator))
 		}
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		for i in 0 ..< info.count {
 			register(e, addr + uintptr(i * info.elem_size), info.elem, join_index(path, i, context.temp_allocator))
 		}
-	case runtime.Type_Info_Enumerated_Array:
+	case ^runtime.Type_Info_Enumerated_Array:
 		for i in 0 ..< info.count {
 			register(e, addr + uintptr(i * info.elem_size), info.elem, join_index(path, i, context.temp_allocator))
 		}
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		raw := (^runtime.Raw_Dynamic_Array)(addr)
 		register_elements(e, uintptr(raw.data), raw.len, info.elem, path)
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		raw := (^runtime.Raw_Slice)(addr)
 		if raw.len > 0 && raw.data != nil {
 			append(&e.pending, Pending_Pointer{strings.clone(path, context.temp_allocator), {uintptr(raw.data), info.elem.id}, info.elem, raw.len})
 		}
-	case runtime.Type_Info_Pointer:
+	case ^runtime.Type_Info_Pointer:
 		p := (^rawptr)(addr)^
 		if p != nil && info.elem != nil {
 			append(&e.pending, Pending_Pointer{strings.clone(path, context.temp_allocator), {uintptr(p), info.elem.id}, info.elem, -1})
 		}
-	case runtime.Type_Info_Union:
+	case ^runtime.Type_Info_Union:
 		vti := union_active(addr, ti, info)
 		if vti == nil {
 			return
@@ -302,11 +302,11 @@ register_elements :: proc(e: ^Encoder, data: uintptr, n: int, elem: ^runtime.Typ
 
 // the active variant of the union at addr (nil: none)
 @(private)
-union_active :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: runtime.Type_Info_Union) -> ^runtime.Type_Info {
+union_active :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: ^runtime.Type_Info_Union) -> ^runtime.Type_Info {
 	if len(info.variants) == 0 {
 		return nil
 	}
-	if reflect.type_info_union_is_pure_maybe(info) {
+	if reflect.type_info_union_is_pure_maybe(info^) {
 		// Maybe(^T): no tag, the nil pointer is "none"
 		return (^rawptr)(addr)^ == nil ? nil : info.variants[0]
 	}
@@ -319,8 +319,8 @@ union_active :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: runtime.Type_I
 }
 
 @(private)
-set_union_variant :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: runtime.Type_Info_Union, idx: int) {
-	if reflect.type_info_union_is_pure_maybe(info) {
+set_union_variant :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: ^runtime.Type_Info_Union, idx: int) {
+	if reflect.type_info_union_is_pure_maybe(info^) {
 		return // the pointer itself says it
 	}
 	reflect.set_union_variant_raw_tag(any{rawptr(addr), ti.id}, info.no_nil ? i64(idx) : i64(idx + 1))
@@ -331,13 +331,13 @@ set_union_variant :: proc(addr: uintptr, ti: ^runtime.Type_Info, info: runtime.T
 @(private)
 is_plain :: proc(ti: ^runtime.Type_Info) -> bool {
 	#partial switch info in runtime.type_info_base(ti).variant {
-	case runtime.Type_Info_Integer, runtime.Type_Info_Float, runtime.Type_Info_Boolean,
-	     runtime.Type_Info_String, runtime.Type_Info_Enum, runtime.Type_Info_Bit_Set,
-	     runtime.Type_Info_Rune:
+	case ^runtime.Type_Info_Integer, ^runtime.Type_Info_Float, ^runtime.Type_Info_Boolean,
+	     ^runtime.Type_Info_String, ^runtime.Type_Info_Enum, ^runtime.Type_Info_Bit_Set,
+	     ^runtime.Type_Info_Rune:
 		return true
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		return is_plain(info.elem)
-	case runtime.Type_Info_Enumerated_Array:
+	case ^runtime.Type_Info_Enumerated_Array:
 		return is_plain(info.elem)
 	}
 	return false
@@ -381,31 +381,31 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 	}
 	base := runtime.type_info_base(ti)
 	switch info in base.variant {
-	case runtime.Type_Info_Named, runtime.Type_Info_Parameters:
+	case ^runtime.Type_Info_Named, ^runtime.Type_Info_Parameters:
 		unreachable()
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		return jx.Value(jx.Integer(read_int(addr, base.size, info.signed)))
-	case runtime.Type_Info_Rune:
+	case ^runtime.Type_Info_Rune:
 		return jx.Value(jx.Integer((^rune)(addr)^))
-	case runtime.Type_Info_Float:
+	case ^runtime.Type_Info_Float:
 		switch base.size {
 		case 4: return float_value(f64((^f32)(addr)^))
 		case 8: return float_value((^f64)(addr)^)
 		}
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		switch base.size {
 		case 1: return jx.b((^b8)(addr)^ != false)
 		case 2: return jx.b((^b16)(addr)^ != false)
 		case 4: return jx.b((^b32)(addr)^ != false)
 		case 8: return jx.b((^b64)(addr)^ != false)
 		}
-	case runtime.Type_Info_String:
+	case ^runtime.Type_Info_String:
 		if info.is_cstring {
 			fail(e, path, "cstring is not supported")
 			return nil
 		}
 		return jx.s((^string)(addr)^, a)
-	case runtime.Type_Info_Enum:
+	case ^runtime.Type_Info_Enum:
 		n := read_int(addr, base.size, reflect.is_signed(info.base))
 		for v, i in info.values {
 			if i64(v) == n {
@@ -413,10 +413,10 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			}
 		}
 		return jx.Value(jx.Integer(n))
-	case runtime.Type_Info_Bit_Set:
+	case ^runtime.Type_Info_Bit_Set:
 		bits := read_bits(addr, base.size)
 		if info.elem != nil {
-			if en, ok := runtime.type_info_base(info.elem).variant.(runtime.Type_Info_Enum); ok {
+			if en, ok := runtime.type_info_base(info.elem).variant.(^runtime.Type_Info_Enum); ok {
 				arr := make(jx.Array, 0, 8, a)
 				for v, i in en.values {
 					bit := i64(v) - info.lower
@@ -428,7 +428,7 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			}
 		}
 		return jx.Value(jx.Integer(i64(bits)))
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		o := jx.make_object(int(info.field_count), a)
 		for i in 0 ..< int(info.field_count) {
 			fti := info.types[i]
@@ -439,7 +439,7 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			jx.obj_put(&o, info.names[i], emit(e, addr + info.offsets[i], fti, fp))
 		}
 		return jx.Value(o)
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		arr := make(jx.Array, 0, info.count, a)
 		plain := is_plain(info.elem)
 		for i in 0 ..< info.count {
@@ -447,8 +447,8 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			append(&arr, emit(e, addr + uintptr(i * info.elem_size), info.elem, ep))
 		}
 		return jx.Value(arr)
-	case runtime.Type_Info_Enumerated_Array:
-		en := runtime.type_info_base(info.index).variant.(runtime.Type_Info_Enum)
+	case ^runtime.Type_Info_Enumerated_Array:
+		en := runtime.type_info_base(info.index).variant.(^runtime.Type_Info_Enum)
 		o := jx.make_object(info.count, a)
 		for i in 0 ..< info.count {
 			name := fmt.aprintf("%d", i64(info.min_value) + i64(i), allocator = a)
@@ -461,10 +461,10 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			jx.obj_put(&o, name, emit(e, addr + uintptr(i * info.elem_size), info.elem, ep))
 		}
 		return jx.Value(o)
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		raw := (^runtime.Raw_Dynamic_Array)(addr)
 		return emit_elements(e, uintptr(raw.data), raw.len, info.elem, path)
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		raw := (^runtime.Raw_Slice)(addr)
 		if raw.data == nil {
 			return jx.Value(jx.Null(nil))
@@ -477,7 +477,7 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			return ref_value(e, p, raw.len)
 		}
 		return emit_elements(e, uintptr(raw.data), raw.len, info.elem, path)
-	case runtime.Type_Info_Pointer:
+	case ^runtime.Type_Info_Pointer:
 		p := (^rawptr)(addr)^
 		if p == nil {
 			return jx.Value(jx.Null(nil))
@@ -494,7 +494,7 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 			return ref_value(e, tp)
 		}
 		return emit(e, uintptr(p), info.elem, path)
-	case runtime.Type_Info_Union:
+	case ^runtime.Type_Info_Union:
 		vti := union_active(addr, ti, info)
 		if vti == nil {
 			return jx.Value(jx.Null(nil))
@@ -506,13 +506,13 @@ emit :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, path: string) -
 		o := jx.make_object(1, a)
 		jx.obj_put(&o, name, emit(e, addr, vti, join(path, name, context.temp_allocator)))
 		return jx.Value(o)
-	case runtime.Type_Info_Map:
+	case ^runtime.Type_Info_Map:
 		return emit_map(e, addr, ti, info, path)
-	case runtime.Type_Info_Procedure, runtime.Type_Info_Type_Id:
+	case ^runtime.Type_Info_Procedure, ^runtime.Type_Info_Type_Id:
 		return nil // never_state: not reached
-	case runtime.Type_Info_Complex, runtime.Type_Info_Quaternion, runtime.Type_Info_Any,
-	     runtime.Type_Info_Multi_Pointer, runtime.Type_Info_Simd_Vector, runtime.Type_Info_Matrix,
-	     runtime.Type_Info_Soa_Pointer, runtime.Type_Info_Bit_Field, runtime.Type_Info_Fixed_Capacity_Dynamic_Array:
+	case ^runtime.Type_Info_Complex, ^runtime.Type_Info_Quaternion, ^runtime.Type_Info_Any,
+	     ^runtime.Type_Info_Multi_Pointer, ^runtime.Type_Info_Simd_Vector, ^runtime.Type_Info_Matrix,
+	     ^runtime.Type_Info_Soa_Pointer, ^runtime.Type_Info_Bit_Field, ^runtime.Type_Info_Fixed_Capacity_Dynamic_Array:
 		fail(e, path, fmt.tprintf("%v is not supported (tag it serde:\"-\")", ti.id))
 	}
 	return nil
@@ -537,7 +537,7 @@ Map_Entry :: struct {
 }
 
 @(private)
-emit_map :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, info: runtime.Type_Info_Map, path: string) -> jx.Value {
+emit_map :: proc(e: ^Encoder, addr: uintptr, ti: ^runtime.Type_Info, info: ^runtime.Type_Info_Map, path: string) -> jx.Value {
 	a := e.allocator
 	entries := make([dynamic]Map_Entry, context.temp_allocator)
 	m := any{rawptr(addr), ti.id}
@@ -768,9 +768,9 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 	}
 	base := runtime.type_info_base(ti)
 	switch info in base.variant {
-	case runtime.Type_Info_Named, runtime.Type_Info_Parameters:
+	case ^runtime.Type_Info_Named, ^runtime.Type_Info_Parameters:
 		unreachable()
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		n, ok := v.(jx.Integer)
 		if !ok {
 			if f, is_f := v.(jx.Float); is_f && f == math.trunc(f) {
@@ -780,12 +780,12 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 		if expect(d, ok, path, "an integer", v) {
 			write_int(addr, base.size, i64(n))
 		}
-	case runtime.Type_Info_Rune:
+	case ^runtime.Type_Info_Rune:
 		n, ok := v.(jx.Integer)
 		if expect(d, ok, path, "an integer", v) {
 			(^rune)(addr)^ = rune(n)
 		}
-	case runtime.Type_Info_Float:
+	case ^runtime.Type_Info_Float:
 		f, ok := number_of(v)
 		if expect(d, ok, path, "a number", v) {
 			switch base.size {
@@ -793,7 +793,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			case 8: (^f64)(addr)^ = f
 			}
 		}
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		b, ok := v.(jx.Boolean)
 		if expect(d, ok, path, "true or false", v) {
 			switch base.size {
@@ -803,12 +803,12 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			case 8: (^b64)(addr)^ = b64(b)
 			}
 		}
-	case runtime.Type_Info_String:
+	case ^runtime.Type_Info_String:
 		s, ok := v.(jx.String)
 		if expect(d, ok && !info.is_cstring, path, "a string", v) {
 			(^string)(addr)^ = strings.clone(s, d.allocator)
 		}
-	case runtime.Type_Info_Enum:
+	case ^runtime.Type_Info_Enum:
 		switch x in v {
 		case jx.String:
 			for name, i in info.names {
@@ -823,10 +823,10 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 		case jx.Null, jx.Float, jx.Boolean, jx.Array, jx.Object:
 			expect(d, false, path, "a name", v)
 		}
-	case runtime.Type_Info_Bit_Set:
+	case ^runtime.Type_Info_Bit_Set:
 		bits: u64
 		if arr, ok := v.(jx.Array); ok {
-			en, is_enum := runtime.type_info_base(info.elem).variant.(runtime.Type_Info_Enum)
+			en, is_enum := runtime.type_info_base(info.elem).variant.(^runtime.Type_Info_Enum)
 			if !expect(d, is_enum, path, "a number", v) {
 				return
 			}
@@ -847,7 +847,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			return
 		}
 		write_bits(addr, base.size, bits)
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		o, ok := v.(jx.Object)
 		if !expect(d, ok, path, "an object", v) {
 			return
@@ -874,7 +874,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			}
 			fill(d, fv, addr + info.offsets[i], fti, join(path, info.names[i], context.temp_allocator))
 		}
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		arr, ok := v.(jx.Array)
 		if !expect(d, ok && len(arr) == info.count, path, fmt.tprintf("an array of %d", info.count), v) {
 			return
@@ -884,12 +884,12 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			ep := plain ? path : join_index(path, i, context.temp_allocator)
 			fill(d, arr[i], addr + uintptr(i * info.elem_size), info.elem, ep)
 		}
-	case runtime.Type_Info_Enumerated_Array:
+	case ^runtime.Type_Info_Enumerated_Array:
 		o, ok := v.(jx.Object)
 		if !expect(d, ok, path, "an object", v) {
 			return
 		}
-		en := runtime.type_info_base(info.index).variant.(runtime.Type_Info_Enum)
+		en := runtime.type_info_base(info.index).variant.(^runtime.Type_Info_Enum)
 		for i in 0 ..< info.count {
 			name := fmt.tprintf("%d", i64(info.min_value) + i64(i))
 			for ev, k in en.values {
@@ -902,7 +902,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 				fill(d, fv, addr + uintptr(i * info.elem_size), info.elem, ep)
 			}
 		}
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		arr, ok := v.(jx.Array)
 		if !expect(d, ok, path, "an array", v) {
 			return
@@ -910,7 +910,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 		raw := (^runtime.Raw_Dynamic_Array)(addr)
 		resize_dynamic(raw, info, len(arr), d.allocator)
 		fill_elements(d, arr, uintptr(raw.data), info.elem, path)
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		raw := (^runtime.Raw_Slice)(addr)
 		if _, is_null := v.(jx.Null); is_null || v == nil {
 			raw^ = {}
@@ -930,7 +930,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			raw.len = len(arr)
 		}
 		fill_elements(d, arr, uintptr(raw.data), info.elem, path)
-	case runtime.Type_Info_Pointer:
+	case ^runtime.Type_Info_Pointer:
 		pp := (^rawptr)(addr)
 		if _, is_null := v.(jx.Null); is_null || v == nil {
 			pp^ = nil
@@ -950,7 +950,7 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 		}
 		d.places[strings.clone(path, context.temp_allocator)] = {uintptr(pp^), info.elem.id}
 		fill(d, v, uintptr(pp^), info.elem, path)
-	case runtime.Type_Info_Union:
+	case ^runtime.Type_Info_Union:
 		if _, is_null := v.(jx.Null); is_null || v == nil {
 			runtime.mem_zero(rawptr(addr), base.size)
 			return
@@ -981,12 +981,12 @@ fill :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, pa
 			return
 		}
 		dfail(d, path, fmt.tprintf("%q is not a variant of %v", name, ti.id))
-	case runtime.Type_Info_Map:
+	case ^runtime.Type_Info_Map:
 		fill_map(d, v, addr, ti, info, path)
-	case runtime.Type_Info_Procedure, runtime.Type_Info_Type_Id:
-	case runtime.Type_Info_Complex, runtime.Type_Info_Quaternion, runtime.Type_Info_Any,
-	     runtime.Type_Info_Multi_Pointer, runtime.Type_Info_Simd_Vector, runtime.Type_Info_Matrix,
-	     runtime.Type_Info_Soa_Pointer, runtime.Type_Info_Bit_Field, runtime.Type_Info_Fixed_Capacity_Dynamic_Array:
+	case ^runtime.Type_Info_Procedure, ^runtime.Type_Info_Type_Id:
+	case ^runtime.Type_Info_Complex, ^runtime.Type_Info_Quaternion, ^runtime.Type_Info_Any,
+	     ^runtime.Type_Info_Multi_Pointer, ^runtime.Type_Info_Simd_Vector, ^runtime.Type_Info_Matrix,
+	     ^runtime.Type_Info_Soa_Pointer, ^runtime.Type_Info_Bit_Field, ^runtime.Type_Info_Fixed_Capacity_Dynamic_Array:
 		dfail(d, path, fmt.tprintf("%v is not supported", ti.id))
 	}
 }
@@ -1006,7 +1006,7 @@ fill_elements :: proc(d: ^Decoder, arr: jx.Array, data: uintptr, elem: ^runtime.
 
 // resizes a dynamic array of any type, keeping its allocator (or giving it one)
 @(private)
-resize_dynamic :: proc(raw: ^runtime.Raw_Dynamic_Array, info: runtime.Type_Info_Dynamic_Array, n: int, allocator: runtime.Allocator) {
+resize_dynamic :: proc(raw: ^runtime.Raw_Dynamic_Array, info: ^runtime.Type_Info_Dynamic_Array, n: int, allocator: runtime.Allocator) {
 	if raw.allocator.procedure == nil {
 		raw.allocator = allocator
 	}
@@ -1026,7 +1026,7 @@ resize_dynamic :: proc(raw: ^runtime.Raw_Dynamic_Array, info: runtime.Type_Info_
 // All keys first, then the values in place in the map: a value's references
 // are set at the end, so its slot must not move any more.
 @(private)
-fill_map :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, info: runtime.Type_Info_Map, path: string) {
+fill_map :: proc(d: ^Decoder, v: jx.Value, addr: uintptr, ti: ^runtime.Type_Info, info: ^runtime.Type_Info_Map, path: string) {
 	raw := (^runtime.Raw_Map)(addr)
 	if raw.allocator.procedure == nil {
 		raw.allocator = d.allocator

@@ -641,14 +641,15 @@ get_e_reducer_1 :: proc(
 	} else if evaporation_reduction_method == 1 {
 		// HERMES
 		e_reduction_factor = 0.0
+		// f64(...): constant in double, as the C++ (CONVENTIONS §1, constant folding)
 		if relative_evaporable_water > 0.33 {
-			e_reduction_factor = 1.0 - (0.1 * (1.0 - relative_evaporable_water) / (1.0 - 0.33))
+			e_reduction_factor = 1.0 - (0.1 * (1.0 - relative_evaporable_water) / (f64(1.0) - 0.33))
 		} else if relative_evaporable_water > 0.22 {
 			e_reduction_factor =
-				0.9 - (0.625 * (0.33 - relative_evaporable_water) / (0.33 - 0.22))
+				0.9 - (0.625 * (0.33 - relative_evaporable_water) / (f64(0.33) - 0.22))
 		} else if relative_evaporable_water > 0.2 {
 			e_reduction_factor =
-				0.275 - (0.225 * (0.22 - relative_evaporable_water) / (0.22 - 0.2))
+				0.275 - (0.225 * (0.22 - relative_evaporable_water) / (f64(0.22) - 0.2))
 		} else {
 			e_reduction_factor = 0.05 - (0.05 * (0.2 - relative_evaporable_water) / 0.2)
 		}

@@ -1,7 +1,7 @@
 // A deflate compressor (RFC 1951) and its gzip wrapper (RFC 1952), in Odin:
 // core:compress reads gzip but doesn't write it, and vendor:zlib would make
 // the release binaries need a zlib library. Used for the model's state files
-// (run/state.odin: a path ending in ".gz"); core:compress/gzip reads them.
+// (run/state.odin: a path ending in ".gz"); core:compress/deflate reads them.
 //
 // LZ77 over the whole input (positions chained by a hash of their next three
 // bytes, at most MAX_CHAIN candidates a position, a match deferred by one

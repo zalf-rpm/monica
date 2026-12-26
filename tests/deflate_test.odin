@@ -1,10 +1,9 @@
-// support/deflate: what gzip_compress writes, core:compress/gzip reads back
+// support/deflate: what gzip_compress writes, core:compress/deflate reads back
 // exactly - empty, tiny, runs, text, incompressible bytes (stored blocks),
 // several blocks, stored blocks over 64 KB.
 package tests
 
-import "core:bytes"
-import "core:compress/gzip"
+import cdeflate "core:compress/deflate"
 import "core:math/rand"
 import "core:strings"
 import "core:testing"
@@ -13,11 +12,11 @@ import "../src/support/deflate"
 @(private = "file")
 round_trip :: proc(t: ^testing.T, name: string, data: []byte) -> (packed: int) {
 	z := deflate.gzip_compress(data, context.temp_allocator)
-	buf: bytes.Buffer
-	defer bytes.buffer_destroy(&buf)
-	err := gzip.load(z, &buf)
+	buf := make([dynamic]u8)
+	defer delete(buf)
+	err := cdeflate.decompress_gzip_from_bytes(&buf, z)
 	testing.expectf(t, err == nil, "%s: gzip can't read it: %v", name, err)
-	got := bytes.buffer_to_bytes(&buf)
+	got := buf[:]
 	testing.expectf(t, len(got) == len(data), "%s: %d bytes back, not %d", name, len(got), len(data))
 	if len(got) == len(data) {
 		for i in 0 ..< len(data) {

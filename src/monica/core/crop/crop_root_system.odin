@@ -296,6 +296,7 @@ root_system_transplant :: proc(
 	r.rooting_zone = min(int(libc.round(1.3 * r.rooting_depth / layer_thickness)), nols)
 
 	// Force total root length based on physical constants
+	// f64(...): constant in double, as the C++ (CONVENTIONS §1, constant folding)
 	r.total_root_length =
-		(r.root_biomass * 100000.0 * 100.0 / 7.0) / (0.015 * 0.015 * 3.14159265358979323)
+		(r.root_biomass * 100000.0 * 100.0 / 7.0) / (f64(0.015) * 0.015 * 3.14159265358979323)
 }

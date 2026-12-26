@@ -393,11 +393,11 @@ hash_type :: proc(h: ^u64, ti: ^runtime.Type_Info) {
 	mix_int(h, ti.size)
 	mix_int(h, ti.align)
 	#partial switch v in ti.variant {
-	case runtime.Type_Info_Named:
+	case ^runtime.Type_Info_Named:
 		mix_str(h, "named")
 		mix_str(h, v.name)
 		hash_type(h, v.base)
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		mix_str(h, "struct")
 		mix_int(h, int(v.field_count))
 		for i in 0 ..< int(v.field_count) {
@@ -405,23 +405,23 @@ hash_type :: proc(h: ^u64, ti: ^runtime.Type_Info) {
 			mix_int(h, int(v.offsets[i]))
 			hash_type(h, v.types[i])
 		}
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		mix_str(h, "slice")
 		hash_type(h, v.elem)
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		mix_str(h, "dynamic")
 		hash_type(h, v.elem)
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		mix_str(h, "array")
 		mix_int(h, v.count)
 		hash_type(h, v.elem)
-	case runtime.Type_Info_Pointer:
+	case ^runtime.Type_Info_Pointer:
 		mix_str(h, "pointer")
 		hash_type(h, v.elem)
-	case runtime.Type_Info_Multi_Pointer:
+	case ^runtime.Type_Info_Multi_Pointer:
 		mix_str(h, "multi-pointer")
 		hash_type(h, v.elem)
-	case runtime.Type_Info_Enum:
+	case ^runtime.Type_Info_Enum:
 		mix_str(h, "enum")
 		hash_type(h, v.base)
 		for n in v.names {
@@ -439,7 +439,7 @@ hash_type :: proc(h: ^u64, ti: ^runtime.Type_Info) {
 // MONICA compiles those of its built-in modules, a plugin those of its own.
 compile_module_path :: proc(type: typeid, path: string, allocator := context.allocator) -> (plan: ^rp.Path_Plan, err: string) {
 	rest := path
-	if named, ok := type_info_of(type).variant.(runtime.Type_Info_Named); ok {
+	if named, ok := type_info_of(type).variant.(^runtime.Type_Info_Named); ok {
 		if rest == named.name {
 			rest = ""
 		} else if strings.has_prefix(rest, named.name) && len(rest) > len(named.name) && rest[len(named.name)] == '.' {

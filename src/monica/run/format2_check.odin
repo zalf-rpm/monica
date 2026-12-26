@@ -189,13 +189,13 @@ field_spec :: proc(kind: nm.Names_Kind, key: string) -> (fs: Field_Spec, ok: boo
 @(private = "file")
 field_in :: proc(ti: ^runtime.Type_Info, key: string, depth: int) -> (fs: Field_Spec, ok: bool) {
 	base := runtime.type_info_base(ti)
-	st, is_struct := base.variant.(runtime.Type_Info_Struct)
+	st, is_struct := base.variant.(^runtime.Type_Info_Struct)
 	if !is_struct {
 		return
 	}
 	n := int(st.field_count)
 	for i in 0 ..< n {
-		if st.names[i] == key && !st.usings[i] {
+		if st.names[i] == key && .Using not_in st.field_flags[i] {
 			tag := reflect.Struct_Tag(st.tags[i])
 			fs.type = st.types[i]
 			fs.unit, fs.has_unit = reflect.struct_tag_lookup(tag, "unit")
@@ -205,7 +205,7 @@ field_in :: proc(ti: ^runtime.Type_Info, key: string, depth: int) -> (fs: Field_
 		}
 	}
 	for i in 0 ..< n {
-		if st.usings[i] {
+		if .Using in st.field_flags[i] {
 			if fs, ok = field_in(st.types[i], key, depth); ok {
 				return
 			}
@@ -213,7 +213,7 @@ field_in :: proc(ti: ^runtime.Type_Info, key: string, depth: int) -> (fs: Field_
 	}
 	if depth == 0 {
 		for i in 0 ..< n {
-			if !st.usings[i] && is_plain_struct(st.types[i]) {
+			if .Using not_in st.field_flags[i] && is_plain_struct(st.types[i]) {
 				if fs, ok = field_in(st.types[i], key, depth + 1); ok {
 					return
 				}
@@ -228,7 +228,7 @@ is_plain_struct :: proc(ti: ^runtime.Type_Info) -> bool {
 	if ti.id == d.Date {
 		return false
 	}
-	_, ok := runtime.type_info_base(ti).variant.(runtime.Type_Info_Struct)
+	_, ok := runtime.type_info_base(ti).variant.(^runtime.Type_Info_Struct)
 	return ok
 }
 
@@ -252,19 +252,19 @@ shape_of :: proc(ti: ^runtime.Type_Info) -> Value_Shape {
 		return .Date
 	}
 	#partial switch v in runtime.type_info_base(ti).variant {
-	case runtime.Type_Info_Float:
+	case ^runtime.Type_Info_Float:
 		return .Number
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		return .Integer
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		return .Bool
-	case runtime.Type_Info_String:
+	case ^runtime.Type_Info_String:
 		return .Text
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		return elems_shape(v.elem)
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		return elems_shape(v.elem)
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		return elems_shape(v.elem)
 	}
 	return .Other

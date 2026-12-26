@@ -96,7 +96,7 @@ test_climate_csv_unit_conversions :: proc(t: ^testing.T) {
 		want:  f64,
 	}
 	cases := []Case {
-		{"K", .tmax, 300, 300 - 273.15},
+		{"K", .tmax, 300, f64(300) - 273.15},
 		{"°F", .tmin, 212, (212 - 32) * (5.0 / 9)},
 		{"degC", .tavg, 3.5, 3.5},
 		{"MJ m-2 d-1", .globrad, 12, 12},

@@ -37,20 +37,21 @@ test_bulk_density_class_2_raw_density :: proc(t: ^testing.T) {
 	// term for term: 0.9 * 0.1 is 0.09000000000000001, not 0.09, so folding it to
 	// a literal here would compare against a different number. This is the
 	// reassociation trap from CONVENTIONS §1, in a test rather than in the port.
+	// f64(...): Odin folds untyped constants exactly, the C++ in double.
 	r := soil_params.bulk_density_class_2_raw_density(1, 0.1)
 	defer tl.errors_destroy(&r.errs)
 	testing.expect(t, tl.success(r.errs))
-	testing.expect_value(t, r.result, (1.3 - (0.9 * 0.1)) * 1000.0)
+	testing.expect_value(t, r.result, (f64(1.3) - (f64(0.9) * 0.1)) * 1000.0)
 
 	r5 := soil_params.bulk_density_class_2_raw_density(5, 0.2)
 	defer tl.errors_destroy(&r5.errs)
-	testing.expect_value(t, r5.result, (2.1 - (0.9 * 0.2)) * 1000.0)
+	testing.expect_value(t, r5.result, (f64(2.1) - (f64(0.9) * 0.2)) * 1000.0)
 
 	// NOTE(c++-quirk): an unknown class still computes a result, with x == 0
 	bad := soil_params.bulk_density_class_2_raw_density(9, 0.1)
 	defer tl.errors_destroy(&bad.errs)
 	testing.expect(t, tl.failure(bad.errs))
-	testing.expect_value(t, bad.result, (0.0 - (0.9 * 0.1)) * 1000.0)
+	testing.expect_value(t, bad.result, (f64(0.0) - (f64(0.9) * 0.1)) * 1000.0)
 }
 
 @(test)
