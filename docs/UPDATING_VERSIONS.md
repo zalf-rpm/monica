@@ -53,6 +53,12 @@ curl -sL https://github.com/odin-lang/Odin/releases/download/$TAG/odin-linux-amd
 curl -sL https://github.com/odin-lang/Odin/releases/download/$TAG/odin-windows-amd64-$TAG.zip   | sha256sum
 ```
 
+If the release's assets aren't named `odin-<os>-amd64-<tag>.<ext>` (e.g.
+`dev-2026-12a`'s `odin-linux-amd64-dev-2026-12a-christmas.tar.gz`), set
+`odin.asset_suffix` to what comes after the tag (`-christmas`); remove it again
+for the next regularly named release. GitHub shows each asset's SHA256 too
+(`curl -s https://api.github.com/repos/odin-lang/Odin/releases/tags/$TAG | grep digest`).
+
 Nothing else needs editing: pixi, Nix and Docker all take the tag and hashes
 from `versions.json`. `pixi run build` notices the new tag and bootstraps it.
 

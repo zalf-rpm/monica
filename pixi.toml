@@ -74,7 +74,8 @@ clang = "*"
 bootstrap = { cmd = "python tools/odinw.py bootstrap", description = "Download the pinned Odin compiler into .odin/" }
 build = { cmd = "python tools/odinw.py build", depends-on = ["bootstrap"], description = "Build monica-run, monica-zmq-server and monica-capnp-server into build/ (-o:speed)" }
 build-debug = { cmd = "python tools/odinw.py build --opt none -- -debug", depends-on = ["bootstrap"], description = "Build unoptimized with debug info, for a debugger (the default build is -o:speed)" }
-test = { cmd = "python tools/odinw.py test", depends-on = ["bootstrap", "check-format2-names"], description = "Run the unit tests (tests/)" }
+test = { cmd = "python tools/odinw.py test", depends-on = ["bootstrap", "check-format2-names", "check-const-folding"], description = "Run the unit tests (tests/)" }
+check-const-folding = { cmd = "python tools/odinw.py check-const-folding", depends-on = ["bootstrap"], description = "Check that constant expressions fold as in double, like the C++ (CONVENTIONS.md §1)" }
 check-format2-names = { cmd = "python tools/check_format2_names.py", description = "Check that src/monica/names/names.odin (format 2's names) has every key the merge procedures read" }
 capnp-shim = { cmd = "python tools/odinw.py capnp-shim", description = "Build the Cap'n Proto C++ shim DLL (needs cmake + $VCPKG_ROOT)" }
 capnp-shim-static = { cmd = "python tools/odinw.py capnp-shim --static", description = "Build the Cap'n Proto shim as one combined static lib, and a static libzmq (for single-binary releases)" }

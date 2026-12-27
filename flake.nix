@@ -26,7 +26,7 @@
         pname = "odin";
         version = versions.odin.tag;
         src = pkgs.fetchurl {
-          url = "https://github.com/odin-lang/Odin/releases/download/${versions.odin.tag}/odin-linux-amd64-${versions.odin.tag}.tar.gz";
+          url = "https://github.com/odin-lang/Odin/releases/download/${versions.odin.tag}/odin-linux-amd64-${versions.odin.tag}${versions.odin.asset_suffix or ""}.tar.gz";
           sha256 = versions.odin.sha256.linux;
         };
         nativeBuildInputs = [ pkgs.makeWrapper ];

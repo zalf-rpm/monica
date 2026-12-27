@@ -561,7 +561,7 @@ update_unset_pwp_fc_sat_from_van_genuchten_toth :: proc(
 ) -> tl.Errors {
 	if sp.field_capacity < 0 || sp.pore_volume < 0 || sp.permanent_wilting_point < 0 {
 		res := fc_sat_pwp_from_van_genuchten_toth(
-			f64(layer_no - 1) * layer_thickness < 0.3 - 1e-9,
+			f64(layer_no - 1) * layer_thickness < f64(0.3) - 1e-9, // f64: in double (CONVENTIONS §1)
 			sp.sand,
 			sp.clay,
 			sp.stone_content,

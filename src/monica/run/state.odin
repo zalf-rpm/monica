@@ -51,8 +51,7 @@ import core "../core"
 import mio "../io"
 import p "../params"
 import version "../version"
-import "core:bytes"
-import "core:compress/gzip"
+import cdeflate "core:compress/deflate"
 import "core:fmt"
 import vmem "core:mem/virtual"
 import "core:os"
@@ -186,12 +185,12 @@ state_load :: proc(
 	}
 	// gzip, whatever the name (its first two bytes)
 	if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {
-		buf: bytes.Buffer
-		if gerr := gzip.load(data, &buf, len(data), -1, context.temp_allocator); gerr != nil {
+		buf := make([dynamic]u8, context.temp_allocator)
+		if gerr := cdeflate.decompress_gzip_from_bytes(&buf, data, allocator = context.temp_allocator); gerr != nil {
 			append(errors, fmt.aprintf("Error: couldn't unpack the state %q (gzip): %v", file, gerr, allocator = allocator))
 			return false
 		}
-		data = bytes.buffer_to_bytes(&buf)
+		data = buf[:]
 	}
 	if e, failed := state_from_json(model, string(data), allocator, run).?; failed {
 		append(errors, fmt.aprintf("Error: loading the state %q: %s", file, e, allocator = allocator))

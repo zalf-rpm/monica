@@ -356,10 +356,10 @@ compile :: proc(
 			}
 
 			#partial switch info in ti.variant {
-			case runtime.Type_Info_Enumerated_Array:
+			case ^runtime.Type_Info_Enumerated_Array:
 				// an enum value's name: a fixed index
 				idx := -1
-				if ei, is_enum := runtime.type_info_base(info.index).variant.(runtime.Type_Info_Enum); is_enum && !info.is_sparse {
+				if ei, is_enum := runtime.type_info_base(info.index).variant.(^runtime.Type_Info_Enum); is_enum && !info.is_sparse {
 					for name, k in ei.names {
 						if name == seg {
 							idx = int(ei.values[k]) - int(info.min_value)
@@ -391,7 +391,7 @@ compile :: proc(
 				cur = info.elem.id
 				continue seg_loop
 
-			case runtime.Type_Info_Struct:
+			case ^runtime.Type_Info_Struct:
 				f := struct_field_through_using(cur, seg)
 				if f.type == nil {
 					return plan, mkerr(
@@ -410,7 +410,7 @@ compile :: proc(
 				cur = f.type.id
 				continue seg_loop
 
-			case runtime.Type_Info_Map:
+			case ^runtime.Type_Info_Map:
 				key, kerr := encode_map_key(info.key, seg, allocator)
 				if kerr != .NONE {
 					return plan, mkerr(
@@ -425,7 +425,7 @@ compile :: proc(
 						allocator,
 					)
 				}
-				if _, is_string := runtime.type_info_base(info.key).variant.(runtime.Type_Info_String); is_string {
+				if _, is_string := runtime.type_info_base(info.key).variant.(^runtime.Type_Info_String); is_string {
 					last_key = seg
 				}
 				append(
@@ -442,7 +442,7 @@ compile :: proc(
 				cur = info.value.id
 				continue seg_loop
 
-			case runtime.Type_Info_Union:
+			case ^runtime.Type_Info_Union:
 				// Not Maybe-shaped (peel took those): find the variant that
 				// has the field, then re-apply the segment to that variant -
 				// a pointer variant gets its DEREF from peel.
@@ -503,7 +503,7 @@ compile :: proc(
 		// same OId machinery.
 		cur = peel(&steps, cur)
 		ti := runtime.type_info_base(type_info_of(cur))
-		if _, is_map := ti.variant.(runtime.Type_Info_Map); is_map {
+		if _, is_map := ti.variant.(^runtime.Type_Info_Map); is_map {
 			return plan, mkerr(
 				.MAP_NEEDS_KEY,
 				"",
@@ -545,7 +545,7 @@ compile :: proc(
 leaf_is_numeric :: proc(plan: ^Path_Plan) -> bool {
 	ti := runtime.type_info_base(type_info_of(plan.leaf))
 	#partial switch _ in ti.variant {
-	case runtime.Type_Info_Float, runtime.Type_Info_Integer, runtime.Type_Info_Boolean, runtime.Type_Info_Enum:
+	case ^runtime.Type_Info_Float, ^runtime.Type_Info_Integer, ^runtime.Type_Info_Boolean, ^runtime.Type_Info_Enum:
 		return true
 	}
 	return false
@@ -616,7 +616,7 @@ as_f64 :: proc(a: any) -> (f64, bool) {
 	// its underlying integer - matching the `(int)enum` cast the C++ prints.
 	ti := runtime.type_info_core(type_info_of(a.id))
 	#partial switch info in ti.variant {
-	case runtime.Type_Info_Float:
+	case ^runtime.Type_Info_Float:
 		switch ti.size {
 		case 2:
 			return f64((^f16)(a.data)^), true
@@ -625,7 +625,7 @@ as_f64 :: proc(a: any) -> (f64, bool) {
 		case 8:
 			return (^f64)(a.data)^, true
 		}
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		switch ti.size {
 		case 1:
 			return info.signed ? f64((^i8)(a.data)^) : f64((^u8)(a.data)^), true
@@ -638,7 +638,7 @@ as_f64 :: proc(a: any) -> (f64, bool) {
 		case 16:
 			return info.signed ? f64((^i128)(a.data)^) : f64((^u128)(a.data)^), true
 		}
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		switch ti.size {
 		case 1:
 			return (^b8)(a.data)^ ? 1 : 0, true
@@ -786,7 +786,7 @@ write_f64 :: proc(a: any, v: f64) -> bool {
 	// state), and the caller's problem, not this procedure's.
 	ti := runtime.type_info_core(type_info_of(a.id))
 	#partial switch info in ti.variant {
-	case runtime.Type_Info_Float:
+	case ^runtime.Type_Info_Float:
 		switch ti.size {
 		case 2:
 			(^f16)(a.data)^ = f16(v)
@@ -798,7 +798,7 @@ write_f64 :: proc(a: any, v: f64) -> bool {
 			(^f64)(a.data)^ = v
 			return true
 		}
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		switch ti.size {
 		case 1:
 			if info.signed {(^i8)(a.data)^ = i8(v)} else {(^u8)(a.data)^ = u8(v)}
@@ -816,7 +816,7 @@ write_f64 :: proc(a: any, v: f64) -> bool {
 			if info.signed {(^i128)(a.data)^ = i128(v)} else {(^u128)(a.data)^ = u128(v)}
 			return true
 		}
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		switch ti.size {
 		case 1:
 			(^b8)(a.data)^ = v != 0
@@ -897,14 +897,14 @@ peel :: proc(steps: ^[dynamic]Step, cur: typeid) -> typeid {
 	for {
 		ti := runtime.type_info_base(type_info_of(cur))
 		#partial switch info in ti.variant {
-		case runtime.Type_Info_Pointer:
+		case ^runtime.Type_Info_Pointer:
 			if info.elem == nil {
 				return cur // rawptr: nothing to traverse to
 			}
 			append(steps, Step{kind = .DEREF, type = info.elem.id})
 			cur = info.elem.id
 			continue
-		case runtime.Type_Info_Union:
+		case ^runtime.Type_Info_Union:
 			// Maybe(T)-shaped only: one variant plus the nil state. A
 			// general union has no single "the value" to traverse into.
 			if len(info.variants) != 1 || info.no_nil || info.tag_type == nil {
@@ -930,10 +930,10 @@ peel :: proc(steps: ^[dynamic]Step, cur: typeid) -> typeid {
 @(private)
 variant_type_name :: proc(v: ^runtime.Type_Info) -> string {
 	t := v
-	if ptr, is_ptr := t.variant.(runtime.Type_Info_Pointer); is_ptr && ptr.elem != nil {
+	if ptr, is_ptr := t.variant.(^runtime.Type_Info_Pointer); is_ptr && ptr.elem != nil {
 		t = ptr.elem
 	}
-	if named, is_named := t.variant.(runtime.Type_Info_Named); is_named {
+	if named, is_named := t.variant.(^runtime.Type_Info_Named); is_named {
 		return named.name
 	}
 	return ""
@@ -943,13 +943,13 @@ variant_type_name :: proc(v: ^runtime.Type_Info) -> string {
 @(private)
 variant_has_field :: proc(v: ^runtime.Type_Info, field: string) -> bool {
 	t := runtime.type_info_base(v)
-	if ptr, is_ptr := t.variant.(runtime.Type_Info_Pointer); is_ptr {
+	if ptr, is_ptr := t.variant.(^runtime.Type_Info_Pointer); is_ptr {
 		if ptr.elem == nil {
 			return false
 		}
 		t = runtime.type_info_base(ptr.elem)
 	}
-	if _, is_struct := t.variant.(runtime.Type_Info_Struct); !is_struct {
+	if _, is_struct := t.variant.(^runtime.Type_Info_Struct); !is_struct {
 		return false
 	}
 	return struct_field_through_using(t.id, field).type != nil
@@ -970,16 +970,16 @@ struct_field_through_using :: proc(T: typeid, name: string) -> (field: reflect.S
 		return
 	}
 	ti := runtime.type_info_base(type_info_of(T))
-	s, is_struct := ti.variant.(runtime.Type_Info_Struct)
+	s, is_struct := ti.variant.(^runtime.Type_Info_Struct)
 	if !is_struct {
 		return
 	}
 	for i in 0 ..< int(s.field_count) {
-		if !s.usings[i] {
+		if .Using not_in s.field_flags[i] {
 			continue
 		}
 		ft := runtime.type_info_base(s.types[i])
-		if _, embedded := ft.variant.(runtime.Type_Info_Struct); !embedded {
+		if _, embedded := ft.variant.(^runtime.Type_Info_Struct); !embedded {
 			continue
 		}
 		inner := struct_field_through_using(s.types[i].id, name)
@@ -1001,11 +1001,11 @@ container_of :: proc(
 	count: int,
 ) {
 	#partial switch info in ti.variant {
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		return .FIXED, info.elem, uintptr(info.elem_size), info.count
-	case runtime.Type_Info_Slice:
+	case ^runtime.Type_Info_Slice:
 		return .SLICE, info.elem, uintptr(info.elem_size), 0
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		return .DYNAMIC, info.elem, uintptr(info.elem_size), 0
 	}
 	return .NONE, nil, 0, 0
@@ -1049,7 +1049,7 @@ encode_map_key :: proc(
 
 	base := runtime.type_info_base(key_ti)
 	#partial switch info in base.variant {
-	case runtime.Type_Info_Enum:
+	case ^runtime.Type_Info_Enum:
 		// Resolve the name against the *named* type, once. This is the whole
 		// reason a map key never costs a string comparison at runtime.
 		ev, ok := reflect.enum_from_name_any(key_ti.id, seg)
@@ -1060,7 +1060,7 @@ encode_map_key :: proc(
 		intrinsics.mem_copy_non_overlapping(raw_data(buf), &v, min(key_ti.size, size_of(i64)))
 		return buf, .NONE
 
-	case runtime.Type_Info_Integer:
+	case ^runtime.Type_Info_Integer:
 		v, ok := strconv.parse_i64_of_base(seg, 10)
 		if !ok {
 			return nil, .UNKNOWN_MAP_KEY
@@ -1068,7 +1068,7 @@ encode_map_key :: proc(
 		intrinsics.mem_copy_non_overlapping(raw_data(buf), &v, min(key_ti.size, size_of(i64)))
 		return buf, .NONE
 
-	case runtime.Type_Info_Boolean:
+	case ^runtime.Type_Info_Boolean:
 		if seg != "true" && seg != "false" {
 			return nil, .UNKNOWN_MAP_KEY
 		}
@@ -1077,7 +1077,7 @@ encode_map_key :: proc(
 		}
 		return buf, .NONE
 
-	case runtime.Type_Info_String:
+	case ^runtime.Type_Info_String:
 		if info.is_cstring {
 			return nil, .UNSUPPORTED_KEY_TYPE
 		}

@@ -105,7 +105,7 @@ test_document_output_definitions :: proc(t: ^testing.T) {
 		// a column object on a name: the name's calc first, then its own;
 		// rounding only as the object says
 		{`{"path": "ETratio", "calc": ["*", 3], "name": "x"}`, "x", "", {1.5}},
-		{`{"path": "Tavg03", "unit": "K", "calc": ["+", 273.15]}`, "Tavg03", "K", {37.0 / 3 + 273.15}},
+		{`{"path": "Tavg03", "unit": "K", "calc": ["+", 273.15]}`, "Tavg03", "K", {f64(37.0) / 3 + 273.15}},
 		// a display name as with any name
 		{`"ETratio|ratio"`, "ETratio", "1", {0.5}},
 	}

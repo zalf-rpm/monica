@@ -41,7 +41,7 @@ copy_state :: proc(dst, src: ^$T, allocator := context.allocator, loc := #caller
 copy_value :: proc(dst, src: rawptr, ti: ^runtime.Type_Info, loc: runtime.Source_Code_Location) {
 	base := runtime.type_info_base(ti)
 	#partial switch info in base.variant {
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		if is_plain(base) {
 			mem.copy(dst, src, base.size)
 			return
@@ -50,7 +50,7 @@ copy_value :: proc(dst, src: rawptr, ti: ^runtime.Type_Info, loc: runtime.Source
 			off := info.offsets[i]
 			copy_value(rawptr(uintptr(dst) + off), rawptr(uintptr(src) + off), info.types[i], loc)
 		}
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		if is_plain(base) {
 			mem.copy(dst, src, base.size)
 			return
@@ -59,7 +59,7 @@ copy_value :: proc(dst, src: rawptr, ti: ^runtime.Type_Info, loc: runtime.Source
 			off := uintptr(i * info.elem_size)
 			copy_value(rawptr(uintptr(dst) + off), rawptr(uintptr(src) + off), info.elem, loc)
 		}
-	case runtime.Type_Info_Dynamic_Array:
+	case ^runtime.Type_Info_Dynamic_Array:
 		if !is_plain(info.elem) {
 			fmt.panicf("crop2ml.copy_state: lists of %v are not supported", info.elem.id, loc = loc)
 		}
@@ -84,13 +84,13 @@ copy_value :: proc(dst, src: rawptr, ti: ^runtime.Type_Info, loc: runtime.Source
 is_plain :: proc(ti: ^runtime.Type_Info) -> bool {
 	base := runtime.type_info_base(ti)
 	#partial switch info in base.variant {
-	case runtime.Type_Info_Integer, runtime.Type_Info_Float, runtime.Type_Info_Boolean,
-	     runtime.Type_Info_Enum, runtime.Type_Info_Rune, runtime.Type_Info_String,
-	     runtime.Type_Info_Bit_Set:
+	case ^runtime.Type_Info_Integer, ^runtime.Type_Info_Float, ^runtime.Type_Info_Boolean,
+	     ^runtime.Type_Info_Enum, ^runtime.Type_Info_Rune, ^runtime.Type_Info_String,
+	     ^runtime.Type_Info_Bit_Set:
 		return true
-	case runtime.Type_Info_Array:
+	case ^runtime.Type_Info_Array:
 		return is_plain(info.elem)
-	case runtime.Type_Info_Struct:
+	case ^runtime.Type_Info_Struct:
 		for i in 0 ..< int(info.field_count) {
 			if !is_plain(info.types[i]) {
 				return false

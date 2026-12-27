@@ -71,7 +71,7 @@ crop_radiation :: proc(input: Radiation_In) -> (r: Crop_Radiation) {
 
 	// old DLP
 	arg_photo_day_length :=
-		(-cr_math.sin(f64(-6.0 * PI / 180.0)) + declination_sinus) / declination_cosinus
+		(-cr_math.sin(f64(-6.0) * PI / 180.0) + declination_sinus) / declination_cosinus
 	arg_photo_day_length = tl.bound(-1.0, arg_photo_day_length, 1.0)
 	r.photoperiodic_day_length = 12.0 * (PI + 2.0 * cr_math.asin(arg_photo_day_length)) / PI
 

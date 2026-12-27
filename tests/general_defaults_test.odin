@@ -20,14 +20,14 @@ import tl "../src/support/tools"
 @(private = "file")
 diff_fields :: proc(a, b: any, prefix: string, out: ^[dynamic]string) {
 	ti := reflect.type_info_base(type_info_of(a.id))
-	if _, is_map := ti.variant.(reflect.Type_Info_Map); is_map {
+	if _, is_map := ti.variant.(^reflect.Type_Info_Map); is_map {
 		// reflect.equal doesn't compare maps
 		if fmt.tprint(a) != fmt.tprint(b) {
 			append(out, fmt.tprintf("%s: %v -> %v", prefix, a, b))
 		}
 		return
 	}
-	if _, is_struct := ti.variant.(reflect.Type_Info_Struct); !is_struct {
+	if _, is_struct := ti.variant.(^reflect.Type_Info_Struct); !is_struct {
 		if !reflect.equal(a, b, true) {
 			append(out, fmt.tprintf("%s: %v -> %v", prefix, a, b))
 		}

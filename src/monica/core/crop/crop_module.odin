@@ -347,7 +347,7 @@ make_crop_module :: proc(
 
 	// @todo Christian: Umrechnung korrekt wenn Biomasse in [kg m-2]?
 	PI :: 3.14159265358979323
-	cm.total_root_length = (cm.root_biomass * 100000.0 * 100.0 / 7.0) / (0.015 * 0.015 * PI)
+	cm.total_root_length = (cm.root_biomass * 100000.0 * 100.0 / 7.0) / (f64(0.015) * 0.015 * PI) // f64: in double (CONVENTIONS §1)
 
 	cm.n_concentration_aboveground_biomass =
 		cm.crop_params.species_params.n_concentration_aboveground_biomass

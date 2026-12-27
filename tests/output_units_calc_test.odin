@@ -125,15 +125,15 @@ tprint_array :: proc(spec: string) -> string {
 test_module_structs_have_units :: proc(t: ^testing.T) {
 	check :: proc(t: ^testing.T, T: typeid) {
 		for f in reflect.struct_fields_zipped(T) {
-			if f.is_using {
+			if .Using in f.flags {
 				continue
 			}
 			ti := reflect.type_info_base(f.type)
-			if s, is_slice := ti.variant.(reflect.Type_Info_Slice); is_slice {
+			if s, is_slice := ti.variant.(^reflect.Type_Info_Slice); is_slice {
 				ti = reflect.type_info_base(s.elem)
 			}
 			#partial switch _ in ti.variant {
-			case reflect.Type_Info_Float, reflect.Type_Info_Integer, reflect.Type_Info_Boolean:
+			case ^reflect.Type_Info_Float, ^reflect.Type_Info_Integer, ^reflect.Type_Info_Boolean:
 				_, ok := reflect.struct_tag_lookup(f.tag, "unit")
 				testing.expectf(t, ok, "%v.%s has no unit tag", T, f.name)
 			}

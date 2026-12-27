@@ -217,7 +217,8 @@ soil_silt_content :: proc(sl: ^Soil_Layer) -> f64 {
 // C++: double soillayer::soilRawDensity(const SoilLayer*)
 soil_raw_density :: proc(sl: ^Soil_Layer) -> f64 {
 	if sl.raw_density < 0 {
-		return ((sl.bulk_density / 1000.0) - (0.009 * 100.0 * sl.clay)) * 1000.0
+		// f64(...): 0.009 * 100.0 in double, as the C++ (CONVENTIONS §1, constant folding)
+		return ((sl.bulk_density / 1000.0) - (f64(0.009) * 100.0 * sl.clay)) * 1000.0
 	}
 	return sl.raw_density
 }
@@ -225,7 +226,7 @@ soil_raw_density :: proc(sl: ^Soil_Layer) -> f64 {
 // C++: double soillayer::soilBulkDensity(const SoilLayer*)
 soil_bulk_density :: proc(sl: ^Soil_Layer) -> f64 {
 	if sl.bulk_density < 0 {
-		return ((sl.raw_density / 1000.0) + (0.009 * 100.0 * sl.clay)) * 1000.0
+		return ((sl.raw_density / 1000.0) + (f64(0.009) * 100.0 * sl.clay)) * 1000.0
 	}
 	return sl.bulk_density
 }
